@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="docs/assets/written-in-cargox.svg" alt="Written in Cargox Language" width="100%">
+</p>
+
+<p align="center">
   <img src="docs/assets/cargox-logo.svg" alt="Cargox logo" width="420">
 </p>
 
@@ -14,9 +18,12 @@
   <a href="LICENSE-APACHE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <img alt="Self-hosted" src="https://img.shields.io/badge/compiler-self--hosted-green.svg">
   <img alt="No cloud" src="https://img.shields.io/badge/cloud-none%2C%20self--hosted-orange.svg">
+  <img alt="Written in Cargox" src="https://img.shields.io/badge/written%20in-Cargox%20language-2ee887.svg">
 </p>
 
 ---
+
+> **Written in Cargox language.** The Cargox compiler, libraries, examples and tools in this repository are written in Cargox itself. GitHub does not recognise the `.cargox` language yet, so its Languages bar cannot name it.
 
 **Cargox** is a programming language designed around one idea: a beginner
 should be able to read code like English, write a real program in a handful
