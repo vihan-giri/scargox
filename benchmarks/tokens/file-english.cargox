@@ -1,3 +1,0 @@
-set text to read with "notes.txt"
-print word count of text and length of text
-print upper with text

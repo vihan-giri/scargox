@@ -1,7 +1,0 @@
-set text to "0123456789abcdef"
-repeat 20 times
-    set text to text plus text
-end
-write_file("/tmp/cargox-bench-file.txt", text)
-set back to read_file("/tmp/cargox-bench-file.txt")
-print length of back

@@ -1,3 +1,0 @@
-t=read("notes.txt")
-print(count_words(t),len(t))
-print(upper(trim(t)))

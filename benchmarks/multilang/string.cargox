@@ -1,3 +1,0 @@
-s = "x"
-repeat 27 times { s = s + s }
-print(len(s))

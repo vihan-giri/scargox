@@ -1,3 +1,0 @@
-total=0
-for i in 1..argc() { total+=parse_int(arg(i)) }
-print(total)

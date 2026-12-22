@@ -1,5 +1,0 @@
-set text to "0123456789abcdef"
-repeat 23 times
-    set text to text plus text
-end
-print length of text
