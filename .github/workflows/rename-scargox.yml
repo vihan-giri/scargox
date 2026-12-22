@@ -1,0 +1,23 @@
+name: Rename to Scargox
+on:
+  push:
+    paths: ['.github/workflows/rename-scargox.yml', 'scargox-source.zip']
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack Scargox source and remove old Cargox files
+        run: |
+          unzip -o scargox-source.zip
+          rm -f scargox-source.zip
+          find . -path ./.git -prune -o -name '*.cargox' -print -delete
+          rm -f cargox docs/assets/cargox-logo.svg docs/assets/cargox-ahead.svg docs/assets/written-in-cargox.svg selfhost/cargox-stage3.b64.part1 selfhost/cargox-stage3.b64.part2 selfhost/cargox-stage3.b64.part3 selfhost/cargox-stage3.b64.part4 selfhost/cargox-stage3.b64.part5 selfhost/cargox-stage3.b64.part6
+          rm -f .github/workflows/rename-scargox.yml
+          git config user.name "vihan-giri"
+          git config user.email "vg3515777@gmail.com"
+          git add -A
+          git commit -m "Rename Cargox to Scargox" || echo "nothing to commit"
+          git push
