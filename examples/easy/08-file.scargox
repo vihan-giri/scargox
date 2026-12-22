@@ -1,0 +1,6 @@
+// Lesson 8: File me likho, file se padho.
+path = "/tmp/scargox_easy_note.txt"
+ok = write_file(path, "Meri pehli Scargox file!\nYe line file se aayi hai.\n")
+print("File written:", ok)
+print("File exists:", file_exists(path))
+write(read_file(path))

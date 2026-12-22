@@ -1,4 +1,4 @@
-# Cargox libraries
+# Scargox libraries
 
 Zero-install standard libraries. Import in one line:
 
@@ -54,9 +54,9 @@ Or plain English: `use the math library`.
 
 40 libraries, 314 functions. Examples: `libraries/examples/`
 (one per library). Tests: `tests/libraries_test.py`.
-`./cargox libs` lists them. `./cargox add math` copies one into
-your project's `cargox_packages/` and records it in `cargox.toml`;
-`./cargox add <folder>` and `./cargox add <git-url>` install local
+`./scargox libs` lists them. `./scargox add math` copies one into
+your project's `scargox_packages/` and records it in `scargox.toml`;
+`./scargox add <folder>` and `./scargox add <git-url>` install local
 and git packages the same way.
 
 Honest limits: patterns is a simple pattern language (`*`, `?`,
@@ -71,6 +71,6 @@ tags). search/graph/stats lists hold whole numbers; sorting
 is insertion sort for small lists. hash/encoding are
 fingerprints and puzzles, not security.
 
-Honest count: Rust has ~150k crates, Python ~500k packages. Cargox
+Honest count: Rust has ~150k crates, Python ~500k packages. Scargox
 does not match that count. The win is that these are built in,
 tested, and need zero install.

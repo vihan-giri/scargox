@@ -3,7 +3,7 @@
 
 Builds core-subset programs with --arm64 (Linux AArch64 ET_EXEC
 ELF) and --arm64-so (Android AArch64 ET_DYN .so exporting
-ANativeActivity_onCreate + cargox_run) and verifies the ELF
+ANativeActivity_onCreate + scargox_run) and verifies the ELF
 headers / program headers / dynamic symbols by parsing the
 bytes directly (readelf cross-check when present). The subset
 now covers dict/JSON, records, tensors/LLM, website, game,
@@ -39,7 +39,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STAGE3 = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-    ROOT, "selfhost", "cargox-stage3")
+    ROOT, "selfhost", "scargox-stage3")
 QEMU = shutil.which("qemu-aarch64") or shutil.which(
     "qemu-aarch64-static")
 READELF = shutil.which("readelf")
@@ -62,9 +62,9 @@ PROGRAMS = {
                 "if score is greater than 90 then\n"
                 "    print \"Excellent\"\nend\n",
                 "95\nExcellent\n", "", 0),
-    "strings_loops": ('s="Cargox"\nt=0\nfor i in 1 to 100 '
+    "strings_loops": ('s="Scargox"\nt=0\nfor i in 1 to 100 '
                       '{ t+=i }\nprint(s+"!", len(s), t)\n',
-                      "Cargox! 6 5050\n", "", 0),
+                      "Scargox! 6 5050\n", "", 0),
     # argc()-derived: known-constant y=0 / i=9 are now
     # rejected at compile time by the validate safety pass
     # (tests/safety_test.py); these pin the runtime errors.
@@ -129,7 +129,7 @@ PROGRAMS = {
                   'set_key(d,"name","Vihan")\n'
                   'print(get_num(d,"score"), get_str(d,"name"),'
                   ' has_key(d,"score"), has_key(d,"nope"), len(d))\n'
-                  # \\" so the .cargox file itself contains
+                  # \\" so the .scargox file itself contains
                   # \" escapes inside its JSON string literals
                   'print(json_num("{\\"user\\":{\\"score\\":42}}",'
                   '"user.score"), json_str("{\\"city\\":\\"Delhi\\"}",'
@@ -173,7 +173,7 @@ PROGRAMS = {
 # built. (run_cmd, fs/archive/misc and http/https/SQLite
 # landed 2026-12-21; Android app programs remain outside.
 # Decimal bitwise ops used to be listed here, but
-# validate.cargox now rejects them as a program error before
+# validate.scargox now rejects them as a program error before
 # any backend runs -- see INVALID below, mirroring
 # native_test.py's float_bitand becoming "invalid".)
 OUT_OF_SUBSET = {
@@ -284,13 +284,13 @@ def parse_elf(path):
 
 
 def main():
-    tmp = tempfile.mkdtemp(prefix="cargox-arm64-test-")
-    env = dict(os.environ, CARGOX_NO_CACHE="1")
+    tmp = tempfile.mkdtemp(prefix="scargox-arm64-test-")
+    env = dict(os.environ, SCARGOX_NO_CACHE="1")
 
     for name, spec in PROGRAMS.items():
         code, want_out, want_err, want_rc = spec[:4]
         kw = spec[4] if len(spec) > 4 else {}
-        src = os.path.join(tmp, name + ".cargox")
+        src = os.path.join(tmp, name + ".scargox")
         with open(src, "w") as f:
             f.write(code)
 
@@ -362,11 +362,11 @@ def main():
                       and syms[s]["value"] != 0
                       and syms[s]["size"] > 0
                       for s in ("ANativeActivity_onCreate",
-                                "cargox_run")),
+                                "scargox_run")),
                   f"symbols={syms}")
 
     # determinism: same source, byte-identical ARM64 output
-    hello_src = os.path.join(tmp, "hello.cargox")
+    hello_src = os.path.join(tmp, "hello.scargox")
     again = os.path.join(tmp, "hello-again")
     rc, out, err = run([STAGE3, "build", hello_src, "-o", again,
                         "--arm64"], env=env)
@@ -412,7 +412,7 @@ def main():
     # outside subset: friendly error, no file, no wrong-arch
     # fallback -- for both flags
     for name, code in OUT_OF_SUBSET.items():
-        src = os.path.join(tmp, "oos-" + name + ".cargox")
+        src = os.path.join(tmp, "oos-" + name + ".scargox")
         with open(src, "w") as f:
             f.write(code)
         for flag in ("--arm64", "--arm64-so"):
@@ -429,7 +429,7 @@ def main():
                   f"exists={os.path.exists(out_path)}")
 
     # real program error must not be masked as a subset error
-    src = os.path.join(tmp, "unknown.cargox")
+    src = os.path.join(tmp, "unknown.scargox")
     with open(src, "w") as f:
         f.write("print(nope_xyz)\n")
     for flag in ("--arm64", "--arm64-so"):
@@ -446,7 +446,7 @@ def main():
     # invalid programs: real validate error unmasked, no file
     # -- for both flags (validate gates the ARM64 path)
     for name, (code, want) in INVALID.items():
-        src = os.path.join(tmp, "invalid-" + name + ".cargox")
+        src = os.path.join(tmp, "invalid-" + name + ".scargox")
         with open(src, "w") as f:
             f.write(code)
         for flag in ("--arm64", "--arm64-so"):
@@ -468,18 +468,18 @@ def main():
     check("check --arm64 ok", rc == 0 and "ok" in out,
           f"rc={rc} out={out!r} err={err[:200]!r}")
     rc, out, err = run([STAGE3, "check",
-                        os.path.join(tmp, "website.cargox"),
+                        os.path.join(tmp, "website.scargox"),
                         "--arm64"], env=env)
     check("check --arm64 website ok",
           rc == 0 and "ok" in out,
           f"rc={rc} out={out!r} err={err[:200]!r}")
     rc, out, err = run([STAGE3, "check",
-                        os.path.join(tmp, "dict_json.cargox"),
+                        os.path.join(tmp, "dict_json.scargox"),
                         "--arm64"], env=env)
     check("check --arm64 dict/json ok", rc == 0 and "ok" in out,
           f"rc={rc} out={out!r} err={err[:200]!r}")
     rc, out, err = run([STAGE3, "check",
-                        os.path.join(tmp, "floats.cargox"),
+                        os.path.join(tmp, "floats.scargox"),
                         "--arm64"], env=env)
     check("check --arm64 floats ok", rc == 0 and "ok" in out,
           f"rc={rc} out={out!r} err={err[:200]!r}")

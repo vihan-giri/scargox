@@ -1,0 +1,299 @@
+// Android app generator, written in Scargox: port of
+// parse_android_app + build_android_app from scargox.py.
+// app()/tab()/card()/item()/toggle()/form()/button()/make_app()
+// lines -> glassmorphism APK. No cloud, no INTERNET permission:
+// the app and its data live on the phone.
+//
+// State in g: app_name, app_tagline, ntab; per tab i:
+// tab_title{i}, tab_heading{i}, tab_rows{i}; per row k of tab i:
+// row_kind{i}_{k}, row_title{i}_{k}, row_sub{i}_{k}.
+
+fn kt_str(s: str) -> str {
+    out = replace(s, "\\", "\\\\")
+    out = replace(out, "\"", "\\\"")
+    out = replace(out, "$", "\\$")
+    out = replace(out, "\n", "\\n")
+    return "\"" + out + "\""
+}
+
+fn xml_escape(s: str) -> str {
+    out = replace(s, "&", "&amp;")
+    out = replace(out, "<", "&lt;")
+    out = replace(out, ">", "&gt;")
+    out = replace(out, "\"", "&quot;")
+    return out
+}
+
+fn android_sarg(g: dict, call_node: i64, idx: i64,
+                fallback: str) -> str {
+    if idx >= child_count(g, call_node) { return fallback }
+    a = child_at(g, call_node, idx)
+    if node_tag(g, a) == "str" { return node_s(g, a) }
+    if node_tag(g, a) == "bool" {
+        if node_a(g, a) == 1 { return "true" }
+        return "false"
+    }
+    return fallback
+}
+
+fn android_new_tab(g: dict, title: str, heading: str) -> i64 {
+    i = gi(g, "ntab")
+    gs(g, "ntab", i + 1)
+    gsets(g, "tab_title" + str_of_int(i), title)
+    gsets(g, "tab_heading" + str_of_int(i), heading)
+    gs(g, "tab_rows" + str_of_int(i), 0)
+    return i
+}
+
+// Parse expanded source; fills app_* / tab_* in g.
+// Returns 0, or -1 with err_* set.
+fn parse_android_app(g: dict, src: str) -> i64 {
+    gsets(g, "src", src)
+    gsets(g, "err_msg", "")
+    gs(g, "nnode", 0)
+    if lex(g) < 0 { return 0 - 1 }
+    gs(g, "pos", 0)
+    gs(g, "no_word_times", 0)
+    root = parse_program(g)
+    if root < 0 { return 0 - 1 }
+    name = "Scargox App"
+    tagline = ""
+    gs(g, "ntab", 0)
+    current = 0 - 1
+    fi = 0
+    while fi < child_count(g, root) {
+        fn_node = child_at(g, root, fi)
+        fi = fi + 1
+        if node_tag(g, fn_node) != "fn" { continue }
+        body = node_a(g, fn_node)
+        si = 0
+        while si < child_count(g, body) {
+            st = child_at(g, body, si)
+            si = si + 1
+            if node_tag(g, st) != "exprstmt" { continue }
+            call_node = node_a(g, st)
+            if node_tag(g, call_node) != "call" { continue }
+            fname = node_s(g, call_node)
+            if fname == "app" {
+                name = android_sarg(g, call_node, 0, name)
+                tagline = android_sarg(g, call_node, 1, "")
+            } elif fname == "tab" {
+                title = android_sarg(g, call_node, 0, "Home")
+                heading = android_sarg(g, call_node, 1,
+                                       android_sarg(g, call_node, 0, ""))
+                current = android_new_tab(g, title, heading)
+            } elif fname == "card" || fname == "item" ||
+                    fname == "toggle" || fname == "form" ||
+                    fname == "button" {
+                if current < 0 {
+                    current = android_new_tab(g, "Home", name)
+                }
+                k = gi(g, "tab_rows" + str_of_int(current))
+                gs(g, "tab_rows" + str_of_int(current), k + 1)
+                base = str_of_int(current) + "_" + str_of_int(k)
+                gsets(g, "row_kind" + base, fname)
+                gsets(g, "row_title" + base,
+                      android_sarg(g, call_node, 0, ""))
+                gsets(g, "row_sub" + base,
+                      android_sarg(g, call_node, 1, ""))
+            } elif fname == "make_app" {
+                // marker only
+            } else {
+                return set_err(g,
+                    "'" + fname +
+                    "' does not work inside an Android app yet",
+                    node_line(g, call_node),
+                    "Use app/tab/card/item/toggle/form/button/" +
+                    "make_app lines for an app.")
+            }
+        }
+    }
+    if gi(g, "ntab") == 0 {
+        return set_err(g, "this app has no screens yet", 0,
+                       "Add a tab, like: tab(\"Home\", \"Welcome\")")
+    }
+    gsets(g, "app_name", name)
+    gsets(g, "app_tagline", tagline)
+    return 0
+}
+
+fn android_tabs_kt(g: dict) -> str {
+    out = "listOf("
+    i = 0
+    while i < gi(g, "ntab") {
+        if i > 0 { out = out + ", " }
+        out = out + "TabData(" +
+            kt_str(gstr(g, "tab_title" + str_of_int(i))) + ", " +
+            kt_str(gstr(g, "tab_heading" + str_of_int(i))) +
+            ", listOf("
+        k = 0
+        rows = gi(g, "tab_rows" + str_of_int(i))
+        while k < rows {
+            if k > 0 { out = out + ", " }
+            base = str_of_int(i) + "_" + str_of_int(k)
+            out = out + "RowData(" +
+                kt_str(gstr(g, "row_kind" + base)) + ", " +
+                kt_str(gstr(g, "row_title" + base)) + ", " +
+                kt_str(gstr(g, "row_sub" + base)) + ")"
+            k = k + 1
+        }
+        out = out + "))"
+        i = i + 1
+    }
+    return out + ")"
+}
+
+fn android_manifest(name: str) -> str {
+    return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+        "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"\n" +
+        "    package=\"com.scargox.app\"\n" +
+        "    android:versionCode=\"2\"\n" +
+        "    android:versionName=\"1.1\">\n" +
+        "    <uses-sdk android:minSdkVersion=\"26\" android:targetSdkVersion=\"34\" />\n" +
+        "    <application android:label=\"" + xml_escape(name) + "\"\n" +
+        "        android:theme=\"@android:style/Theme.Material.NoActionBar\"\n" +
+        "        android:usesCleartextTraffic=\"false\">\n" +
+        "        <activity android:name=\".MainActivity\" android:exported=\"true\">\n" +
+        "            <intent-filter>\n" +
+        "                <action android:name=\"android.intent.action.MAIN\" />\n" +
+        "                <category android:name=\"android.intent.category.LAUNCHER\" />\n" +
+        "            </intent-filter>\n" +
+        "        </activity>\n" +
+        "    </application>\n" +
+        "</manifest>\n"
+}
+
+// Run one Android build step; on failure set err like Python
+// ("Android build step failed: <first two words>", hint = last
+// 600 chars of output). env_prefix may set JAVA_HOME/PATH.
+fn android_run(g: dict, env_prefix: str, cmdline: str,
+               label: str, log_path: str) -> i64 {
+    rc = run_cmd(env_prefix + cmdline + " >" + shell_quote(log_path) +
+                 " 2>&1")
+    if rc != 0 {
+        log = read(log_path)
+        if len(log) > 600 {
+            log = substr(log, len(log) - 600, 600)
+        }
+        return set_err(g, "Android build step failed: " + label, 0, log)
+    }
+    return 0
+}
+
+// Scargox source -> APK at out_path. Returns 0 or -1 with err_*.
+fn build_android_app(g: dict, src_path: str, out_path: str) -> i64 {
+    src = read(src_path)
+    expanded = expand_imports(g, src, path_dirname(path_abs(src_path)),
+                               path_abs(src_path))
+    if has_err(g) { return 0 - 1 }
+    if parse_android_app(g, expanded) < 0 { return 0 - 1 }
+    name = gstr(g, "app_name")
+    kotlin = tpl_android_kotlin()
+    kotlin = replace(kotlin, "__APP_NAME__", kt_str(name))
+    kotlin = replace(kotlin, "__TAGLINE__",
+                     kt_str(gstr(g, "app_tagline")))
+    kotlin = replace(kotlin, "__TABS__", android_tabs_kt(g))
+    manifest = android_manifest(name)
+
+    home = env("HOME")
+    sdk = env("ANDROID_HOME")
+    if sdk == "" {
+        sdk = home + "/workspace/tools/scooper-toolchain/android-sdk"
+    }
+    jdk = home + "/workspace/tools/scooper-toolchain/jdk17"
+    kotlinc = home + "/workspace/tools/scooper-toolchain/kotlinc/bin/kotlinc"
+    android_jar = sdk + "/platforms/android-34/android.jar"
+    build_tools = sdk + "/build-tools/34.0.0"
+    if !file_exists(android_jar) {
+        return set_err(g,
+            "Android SDK not found, so the APK cannot be built here",
+            0, "Install the free Android SDK + Kotlin compiler, " +
+            "or set ANDROID_HOME.")
+    }
+    if !file_exists(kotlinc) {
+        return set_err(g,
+            "kotlinc not found, so the APK cannot be built here",
+            0, "Install the free Android SDK + Kotlin compiler, " +
+            "or set ANDROID_HOME.")
+    }
+    env_prefix = ""
+    if is_dir(jdk) {
+        env_prefix = "JAVA_HOME=" + shell_quote(jdk) + " PATH=" +
+            shell_quote(jdk + "/bin") + ":$PATH "
+    }
+
+    tmpbase = env("TMPDIR")
+    if tmpbase == "" { tmpbase = "/tmp" }
+    tmp = tmpbase + "/scargox-android-" + str_of_int(time_ms())
+    make_dir(tmp)
+    log_path = tmp + "/step.log"
+    kt = tmp + "/MainActivity.kt"
+    mf = tmp + "/AndroidManifest.xml"
+    save(kt, kotlin)
+    save(mf, manifest)
+    base_apk = tmp + "/base.apk"
+    aapt2 = build_tools + "/aapt2"
+    rc = android_run(g, env_prefix,
+        shell_quote(aapt2) + " link -I " + shell_quote(android_jar) +
+        " --manifest " + shell_quote(mf) + " -o " +
+        shell_quote(base_apk),
+        aapt2 + " link", log_path)
+    classes = tmp + "/classes.jar"
+    if rc == 0 {
+        rc = android_run(g, env_prefix,
+            shell_quote(kotlinc) + " " + shell_quote(kt) +
+            " -classpath " + shell_quote(android_jar) +
+            " -include-runtime -d " + shell_quote(classes),
+            kotlinc + " " + kt, log_path)
+    }
+    dex_dir = tmp + "/dex"
+    if rc == 0 {
+        make_dir(dex_dir)
+        d8 = build_tools + "/d8"
+        rc = android_run(g, env_prefix,
+            shell_quote(d8) + " " + shell_quote(classes) +
+            " --lib " + shell_quote(android_jar) +
+            " --min-api 26 --output " + shell_quote(dex_dir),
+            d8 + " " + classes, log_path)
+    }
+    if rc == 0 {
+        if !zip_append(base_apk, "classes.dex",
+                       dex_dir + "/classes.dex") {
+            rc = set_err(g,
+                "Android build step failed: zip classes.dex", 0,
+                "Could not add classes.dex to the APK.")
+        }
+    }
+    aligned = tmp + "/aligned.apk"
+    if rc == 0 {
+        zipalign = build_tools + "/zipalign"
+        rc = android_run(g, env_prefix,
+            shell_quote(zipalign) + " -f 4 " + shell_quote(base_apk) +
+            " " + shell_quote(aligned),
+            zipalign + " -f", log_path)
+    }
+    keystore = home + "/.cache/scargox/debug.keystore"
+    if rc == 0 && !file_exists(keystore) {
+        make_dir(home + "/.cache")
+        make_dir(home + "/.cache/scargox")
+        rc = android_run(g, env_prefix,
+            "keytool -genkeypair -keystore " + shell_quote(keystore) +
+            " -storepass android -keypass android" +
+            " -alias androiddebugkey -keyalg RSA -keysize 2048" +
+            " -validity 10000" +
+            " -dname " + shell_quote("CN=Scargox Debug,O=Scargox,C=IN"),
+            "keytool -genkeypair", log_path)
+    }
+    if rc == 0 {
+        apksigner = build_tools + "/apksigner"
+        rc = android_run(g, env_prefix,
+            shell_quote(apksigner) + " sign --ks " +
+            shell_quote(keystore) +
+            " --ks-pass pass:android --key-pass pass:android" +
+            " --out " + shell_quote(path_abs(out_path)) + " " +
+            shell_quote(aligned),
+            apksigner + " sign", log_path)
+    }
+    run_cmd("rm -rf " + shell_quote(tmp))
+    return rc
+}

@@ -1,0 +1,94 @@
+// Test harness for the self-hosted parser: lex + parse a file and
+// dump the AST (tag, line, s, s2, a, b, c, d, children recursively).
+// Usage: parse_test file.scargox   (exit 1 + ERROR line on failure)
+import "common"
+import "lexer"
+import "parser"
+
+fn esc(s: str) -> str {
+    v = replace(s, "\\", "\\\\")
+    v = replace(v, "\n", "\\n")
+    v = replace(v, "\t", "\\t")
+    v = replace(v, "\r", "\\r")
+    v = replace(v, "\"", "\\\"")
+    return v
+}
+
+fn dump(g: dict, node: i64, depth: i64) {
+    indent = ""
+    i = 0
+    while i < depth {
+        indent = indent + "  "
+        i = i + 1
+    }
+    print(indent + node_tag(g, node) +
+        " line=" + str_of_int(node_line(g, node)) +
+        " s=\"" + esc(node_s(g, node)) + "\"" +
+        " s2=\"" + esc(node_s2x(g, node)) + "\"" +
+        " a=" + str_of_int(node_a(g, node)) +
+        " b=" + str_of_int(node_b(g, node)) +
+        " c=" + str_of_int(node_c(g, node)) +
+        " d=" + str_of_int(node_d(g, node)) +
+        " children=" + str_of_int(child_count(g, node)))
+    // a/b/c/d may hold child node indices (see parser.scargox header);
+    // dump those subtrees too, marked with their field name.
+    k = 0
+    while k < child_count(g, node) {
+        dump(g, child_at(g, node, k), depth + 1)
+        k = k + 1
+    }
+    if field_is_node(g, node, "a") { dump_field(g, node_a(g, node), depth) }
+    if field_is_node(g, node, "b") { dump_field(g, node_b(g, node), depth) }
+    if field_is_node(g, node, "c") { dump_field(g, node_c(g, node), depth) }
+    if field_is_node(g, node, "d") { dump_field(g, node_d(g, node), depth) }
+}
+
+// Which integer fields hold node indices depends on the tag
+// (parser.scargox header); small ints (bool, inclusive, mutable,
+// had_semi) must not be followed.
+fn field_is_node(g: dict, node: i64, which: str) -> bool {
+    tag = node_tag(g, node)
+    if which == "a" {
+        return tag == "fn" || tag == "const" || tag == "let" ||
+            tag == "if" || tag == "while" || tag == "repeat" ||
+            tag == "for" || tag == "foreach" || tag == "return" ||
+            tag == "exprstmt" || tag == "assign" || tag == "bin" ||
+            tag == "un" || tag == "cast" || tag == "index" ||
+            tag == "field"
+    }
+    if which == "b" {
+        return tag == "if" || tag == "while" || tag == "repeat" ||
+            tag == "for" || tag == "foreach" || tag == "assign" ||
+            tag == "bin" || tag == "index"
+    }
+    if which == "c" { return tag == "if" }
+    return tag == "for"
+}
+
+fn dump_field(g: dict, child: i64, depth: i64) {
+    if child < 0 { return }
+    dump(g, child, depth + 1)
+}
+
+g = dict()
+gsets(g, "err_msg", "")
+gsets(g, "src", read(arg(1)))
+r = lex(g)
+if r < 0 {
+    print("ERROR line=" + str_of_int(gi(g, "err_line")) +
+        " col=" + str_of_int(gi(g, "err_col")) +
+        " span=" + str_of_int(gi(g, "err_span")) +
+        " msg=\"" + esc(gstr(g, "err_msg")) + "\"" +
+        " hint=\"" + esc(gstr(g, "err_hint")) + "\"")
+    exit(1)
+}
+root = parse_program(g)
+if root < 0 {
+    print("ERROR line=" + str_of_int(gi(g, "err_line")) +
+        " col=" + str_of_int(gi(g, "err_col")) +
+        " span=" + str_of_int(gi(g, "err_span")) +
+        " msg=\"" + esc(gstr(g, "err_msg")) + "\"" +
+        " hint=\"" + esc(gstr(g, "err_hint")) + "\"")
+    exit(1)
+}
+dump(g, root, 0)

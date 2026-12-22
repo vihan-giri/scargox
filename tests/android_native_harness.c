@@ -1,7 +1,7 @@
 // Freestanding ARM32 harness (build: clang --target=armv7a-linux-gnueabihf
 // -mfloat-abi=softfp -mfpu=vfpv3-d16 -nostdlib -static -fuse-ld=lld
 // -o harness tests/android_native_harness.c; run in a dir with
-// libcargox.so: qemu-arm-static ./harness). Maps maps libcargox.so segments like
+// libscargox.so: qemu-arm-static ./harness). Maps maps libscargox.so segments like
 // the Android linker (RX + RW, gap unmapped), applies
 // R_ARM_GLOB_DAT relocations to stub imports, then drives
 // ANativeActivity_onCreate + full callback lifecycle.
@@ -70,7 +70,7 @@ __asm__(
 "bx lr\n"
 ".ltorg\n");
 void _start(void){
- long fd=sys3(5,(long)"libcargox.so",0,0); if(fd<0)fail("open so");
+ long fd=sys3(5,(long)"libscargox.so",0,0); if(fd<0)fail("open so");
  long n=sys3(3,fd,(long)filebuf,sizeof filebuf); if(n<=0)fail("read so");
  puts_("so bytes=");putdec(n);puts_("\n");
  unsigned phoff=rd32(filebuf+28); int phnum=filebuf[44]|filebuf[45]<<8;
@@ -137,7 +137,7 @@ void _start(void){
  ((cb2)callbacks[12])(activity,(void*)0x7777);puts_("inputDestroyed returned\n");
  ((cb1)callbacks[5])(activity);puts_("destroy returned\n");
  onCreate(activity,0,0);((cb2)callbacks[7])(activity,(void*)0x9999);puts_("relaunch ok\n");
- {long bfd=sys3(5,(long)"/tmp/ndharness/files/cargox-boot.log",0,0);if(bfd<0)fail("boot log missing");static char blog[8192];long bn=sys3(3,bfd,(long)blog,sizeof blog-1);if(bn<=0)fail("boot log empty");blog[bn]=0;int found=0;for(long i=0;i+5<bn;i++)if(blog[i]=='b'&&blog[i+1]=='o'&&blog[i+2]=='o'&&blog[i+3]=='t'&&blog[i+4]=='5')found=1;if(!found)fail("boot log has no boot5 line");puts_("boot log ok\n");}
+ {long bfd=sys3(5,(long)"/tmp/ndharness/files/scargox-boot.log",0,0);if(bfd<0)fail("boot log missing");static char blog[8192];long bn=sys3(3,bfd,(long)blog,sizeof blog-1);if(bn<=0)fail("boot log empty");blog[bn]=0;int found=0;for(long i=0;i+5<bn;i++)if(blog[i]=='b'&&blog[i+1]=='o'&&blog[i+2]=='o'&&blog[i+3]=='t'&&blog[i+4]=='5')found=1;if(!found)fail("boot log has no boot5 line");puts_("boot log ok\n");}
  puts_("ALL PASS\n");
  sys3(1,0,0,0);
 }

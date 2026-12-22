@@ -9,17 +9,17 @@ examples -- must still check clean, and defined-safe defaults
 (array_get_* outside the array returns 0, pop of an empty big
 list returns 0, substr clamps) must NOT be rejected.
 
-Compiler under test: ./cargox launcher by default, or
-CARGOX_COMPILER=X (same convention as security_test.py).
-CARGOX_NO_CACHE=1 is forced: a cached check success from an
+Compiler under test: ./scargox launcher by default, or
+SCARGOX_COMPILER=X (same convention as security_test.py).
+SCARGOX_NO_CACHE=1 is forced: a cached check success from an
 older compiler must never mask a new rejection.
 """
 import os, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_compiler = os.environ.get("CARGOX_COMPILER") or os.path.join(ROOT, "cargox")
+_compiler = os.environ.get("SCARGOX_COMPILER") or os.path.join(ROOT, "scargox")
 CMD = [sys.executable, _compiler] if _compiler.endswith(".py") else [_compiler]
-ENV = dict(os.environ, CARGOX_NO_CACHE="1")
+ENV = dict(os.environ, SCARGOX_NO_CACHE="1")
 print(f"compiler under test: {' '.join(CMD)}")
 passed = failed = 0
 
@@ -165,7 +165,7 @@ BAD = {
 GOOD_EXTRA = BAD.pop("clear while iterating")[0]
 
 GOOD = {
-    "website 2 lines": 'website("Cargox", "Code without limits")\nstart(8080)\n',
+    "website 2 lines": 'website("Scargox", "Code without limits")\nstart(8080)\n',
     "game 5 lines": 'game("Coin World")\ntrees(24)\ncoins(12)\nhouses(5)\nplay()\n',
     "llm 3 lines": 'text="vihan vihan vihan "\nmodel=llm(text)\ntrain(model,300)\nprint(generate(model,"vihan "))\n',
     "index in range": "a=[1,2,3]\nprint(a[2])\nw=zeros32(4)\npush(w,1.0)\nprint(w[4])\n",
@@ -251,16 +251,16 @@ GOOD = {
 }
 
 EXAMPLES = [
-    "examples/two-line-website.cargox",
-    "examples/game/coin-world.cargox",
-    "examples/llm/llm-3-lines.cargox",
-    "examples/android-app.cargox",
-    "examples/hello.cargox",
+    "examples/two-line-website.scargox",
+    "examples/game/coin-world.scargox",
+    "examples/llm/llm-3-lines.scargox",
+    "examples/android-app.scargox",
+    "examples/hello.scargox",
 ]
 
 with tempfile.TemporaryDirectory() as tmp:
     for name, (src, want) in BAD.items():
-        p = os.path.join(tmp, "bad.cargox")
+        p = os.path.join(tmp, "bad.scargox")
         open(p, "w").write(src)
         rc, out = run_check(p)
         check(f"reject: {name}",
@@ -268,7 +268,7 @@ with tempfile.TemporaryDirectory() as tmp:
               and "^" in out and "Solution:" in out,
               f"rc={rc} out={out[:200]!r}")
     for name, src in GOOD.items():
-        p = os.path.join(tmp, "good.cargox")
+        p = os.path.join(tmp, "good.scargox")
         open(p, "w").write(src)
         rc, out = run_check(p)
         check(f"accept: {name}", rc == 0, f"rc={rc} out={out[:200]!r}")

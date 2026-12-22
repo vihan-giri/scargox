@@ -4,11 +4,11 @@ dist/
 *.apk
 *.o
 .cache/
-*.cargoxz
+*.scargoxz
 benchmarks/multilang/mlbin/
-selfhost/cargox-stage1
-selfhost/cargox-stage2
-selfhost/cargox-stage*.c
+selfhost/scargox-stage1
+selfhost/scargox-stage2
+selfhost/scargox-stage*.c
 launch-video/
 benchmarks/3d-animation-demo/
 benchmarks/diag-*/
@@ -26,4 +26,4 @@ AGENTS.md
 
 # Binary assets ship as embedded SVG / base64 text (connector-safe)
 *.png
-selfhost/cargox-stage3
+selfhost/scargox-stage3

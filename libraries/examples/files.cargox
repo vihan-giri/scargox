@@ -1,3 +1,0 @@
-import "files"
-print(write_text("/tmp/cargox-lib-test.txt", "hello cargox"))
-print(read_text("/tmp/cargox-lib-test.txt"), file_words("/tmp/cargox-lib-test.txt"))

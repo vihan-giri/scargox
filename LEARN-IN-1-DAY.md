@@ -1,10 +1,10 @@
-# Cargox Seekho — Sirf 1 Din Me
+# Scargox Seekho — Sirf 1 Din Me
 
-Cargox Vihan ki apni language hai. Ye Rust jaisi hard nahi hai:
+Scargox Vihan ki apni language hai. Ye Rust jaisi hard nahi hai:
 koi `fn main` likhne ki majboori nahi, koi semicolon (`;`) nahi,
 koi type likhne ki tension nahi. Bas code likho, chalao.
 
-**Ek sach baat pehle:** abhi Cargox ka compiler computer par chalta hai,
+**Ek sach baat pehle:** abhi Scargox ka compiler computer par chalta hai,
 phone app abhi nahi bana hai. Agar tumhare paas sirf phone hai, to ye
 tutorial padho, code khud likh ke socho output kya hoga, aur Muse ko
 bhej ke chalwa ke check kar lo. Seekhna phone se bhi ho jayega.
@@ -12,8 +12,8 @@ bhej ke chalwa ke check kar lo. Seekhna phone se bhi ho jayega.
 Program chalane ka command (computer par):
 
 ```sh
-cd ~/workspace/projects/cargox
-./cargox run examples/easy/01-hello.cargox
+cd ~/workspace/projects/scargox
+./scargox run examples/easy/01-hello.scargox
 ```
 
 Har lesson ke baad 2-3 chhoti practice hain. Jawab sabse neeche hain —
@@ -44,7 +44,7 @@ Number bina quotes ke: `print(42)`
 1. Apna naam print karo.
 2. Teen line me apne baare me print karo (naam, sheher, pasandida game).
 
-Example file: `examples/easy/01-hello.cargox`
+Example file: `examples/easy/01-hello.scargox`
 
 ---
 
@@ -75,14 +75,14 @@ Dhyaan do:
 - Text ke saath number jodna ho to `+` chalega: `"Score: " + score`
 - Decimal number bhi chalega: `price = 99.5`
 - Ek baar variable number bana, to usme text nahi daal sakte.
-  `score = "hello"` par Cargox saaf error dega, line number ke saath.
+  `score = "hello"` par Scargox saaf error dega, line number ke saath.
 
 **Practice:**
 1. `a = 10` aur `b = 20` banao, dono ka total print karo.
 2. Apni age ko 10 saal baad wali age me badal ke print karo:
    `"10 saal baad meri age hogi: " + ...`
 
-Example file: `examples/easy/02-variables.cargox`
+Example file: `examples/easy/02-variables.scargox`
 
 ---
 
@@ -117,7 +117,7 @@ if age >= 18 and age < 60 {
 2. Number even hai ya odd? Hint: `n % 2 == 0` matlab 2 se divide karne par
    kuch nahi bacha, to even.
 
-Example file: `examples/easy/03-if.cargox`
+Example file: `examples/easy/03-if.scargox`
 
 ---
 
@@ -165,7 +165,7 @@ print("Game over")
 2. 1 se 50 tak ke numbers ka sum nikalo. (Jawab check karna: 1275)
 3. `repeat` se apna naam 5 baar print karo.
 
-Example file: `examples/easy/04-loops.cargox`
+Example file: `examples/easy/04-loops.scargox`
 
 ---
 
@@ -211,7 +211,7 @@ for friend in friends {
 1. Apne 4 doston ke naam ki list banao aur sabko hello bolo.
 2. `[10, 20, 30, 40]` ka total loop se nikalo.
 
-Example file: `examples/easy/05-list.cargox`
+Example file: `examples/easy/05-list.scargox`
 
 ---
 
@@ -250,7 +250,7 @@ Hello, Vihan!
 2. `fn is_adult(age)` banao jo 18 ya zyada par `true`, warna `false` de.
    Phir `print(is_adult(23))` aur `print(is_adult(15))` chalao.
 
-Example file: `examples/easy/06-function.cargox`
+Example file: `examples/easy/06-function.scargox`
 
 ---
 
@@ -295,15 +295,15 @@ print("Uska double hai:", n * 2)
 1. Game me guesses ki list badal ke dekho, output kaise badalta hai.
 2. `ask` se dost ka naam poochho aur use hello bolo.
 
-Example file: `examples/easy/07-game.cargox`
+Example file: `examples/easy/07-game.scargox`
 
 ---
 
 ## Lesson 8 (30 minute): File me likhna, file se padhna
 
 ```rust
-path = "/tmp/cargox_easy_note.txt"
-ok = write_file(path, "Meri pehli Cargox file!\n")
+path = "/tmp/scargox_easy_note.txt"
+ok = write_file(path, "Meri pehli Scargox file!\n")
 print("File written:", ok)
 print("File exists:", file_exists(path))
 write(read_file(path))
@@ -316,25 +316,25 @@ write(read_file(path))
 **Practice:**
 1. Apne naam wali file banao aur padh ke dikhao.
 
-Example file: `examples/easy/08-file.cargox`
+Example file: `examples/easy/08-file.scargox`
 
 ---
 
 ## Lesson 9 (45 minute): Apni website banao
 
-Cargox me website banana sabse mazedaar hai — sirf 7 lines:
+Scargox me website banana sabse mazedaar hai — sirf 7 lines:
 
 ```rust
 name = "Vihan"
-page("/", "<h1>Hello from Cargox</h1><p>Welcome to " + name + "'s website.</p>")
-page("/about", "<h1>About</h1><p>This website is made in Cargox.</p>")
+page("/", "<h1>Hello from Scargox</h1><p>Welcome to " + name + "'s website.</p>")
+page("/about", "<h1>About</h1><p>This website is made in Scargox.</p>")
 page("/hello", "<h1>Hello, {name|friend}!</h1>")
-api("/api", '{"ok": true, "language": "Cargox"}')
+api("/api", '{"ok": true, "language": "Scargox"}')
 not_found("<h1>404 - Page not found</h1>")
 start(8080)
 ```
 
-Chalao: `./cargox run examples/easy/09-website.cargox`
+Chalao: `./scargox run examples/easy/09-website.scargox`
 Phir browser me kholo: `http://localhost:8080/`
 Band karna ho to terminal me Ctrl+C dabao.
 
@@ -352,7 +352,7 @@ Band karna ho to terminal me Ctrl+C dabao.
 2. Ek naya page banao: `page("/game", "<h1>My Game</h1>")`
 3. `/hello` page par apne dost ka naam address me daal ke dekho.
 
-Example file: `examples/easy/09-website.cargox`
+Example file: `examples/easy/09-website.scargox`
 
 ---
 
@@ -391,7 +391,7 @@ Yaad rakhne wale sentences: `set ... to ...`, `add ... to ...`,
 Website bhi English me banti hai:
 
 ```rust
-make a page at home with heading "Hello from Cargox"
+make a page at home with heading "Hello from Scargox"
 start website on port 8080
 ```
 
@@ -401,7 +401,7 @@ Practice:
 3. Ek page banao jisme tumhare game ka naam heading me ho.
 
 Sach baat: ye tay English sentences hi chalte hain, koi bhi random
-English line nahi chalegi — galti par Cargox hint ke saath error dega.
+English line nahi chalegi — galti par Scargox hint ke saath error dega.
 
 
 ## Din ke aakhir me tumhe ye aana chahiye
@@ -416,15 +416,15 @@ English line nahi chalegi — galti par Cargox hint ke saath error dega.
 - Apni chhoti website banana (`page`, `api`, `start`)
 
 Yehi cheezein har bade program ki neev hain — game ho, app ho ya website.
-Aage ke kadam (graphics, Android) abhi Cargox me ban rahe hain,
+Aage ke kadam (graphics, Android) abhi Scargox me ban rahe hain,
 README me roadmap saaf likha hai ki kya hai aur kya abhi nahi hai.
 
-**Galti ho to ghabrana mat.** Cargox error me line number aur fix ka
+**Galti ho to ghabrana mat.** Scargox error me line number aur fix ka
 hint deta hai, jaise:
 
 ```
 Oops! I don't know the variable 'scroe' yet
-  --> program.cargox:3
+  --> program.scargox:3
   Hint: Did you mean 'score'? Check the spelling.
 ```
 
@@ -517,7 +517,7 @@ name = ask("Dost ka naam? ")
 print("Hello " + name)
 ```
 
-Lesson 9: website ke liye examples/easy/09-website.cargox dekho.
+Lesson 9: website ke liye examples/easy/09-website.scargox dekho.
 
 Lesson 10:
 ```rust
@@ -566,7 +566,7 @@ start the game
 
 WASD se character chalao, space se jump, coins collect karo.
 Bolke code likhna ho to terminal me:
-`./cargox voice "set score to ninety five print score" --run`
-Browser me likhna ho to `./cargox playground` chalao aur
+`./scargox voice "set score to ninety five print score" --run`
+Browser me likhna ho to `./scargox playground` chalao aur
 http://localhost:8765 kholo — error aaye to exact jagah underline
 hogi aur fix bhi dikhega.

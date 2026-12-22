@@ -1,2 +1,0 @@
-import "strings"
-print(shout("hello"), reverse_text("cargox"))

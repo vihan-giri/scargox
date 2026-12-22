@@ -1,33 +1,33 @@
 #!/usr/bin/env python3
-"""Security tests: attack the Cargox web server + compiler on purpose.
+"""Security tests: attack the Scargox web server + compiler on purpose.
 Every attack must get a clean refusal, never a crash/garbage/leak.
 
-Compiler under test: the ./cargox launcher by default (which
+Compiler under test: the ./scargox launcher by default (which
 defaults to the self-hosted stage3/native path), so this gate
-runs with cargox.py absent. Overrides, in order:
-  CARGOX_COMPILER=X    use X (a .py path runs via this Python)
-  CARGOX_TEST_PYTHON=1 old mode: cargox.py builds the site and
+runs with scargox.py absent. Overrides, in order:
+  SCARGOX_COMPILER=X    use X (a .py path runs via this Python)
+  SCARGOX_TEST_PYTHON=1 old mode: scargox.py builds the site and
                        answers the compiler attacks, for
                        Python-vs-selfhosted parity proof
-                       before cargox.py is deleted
+                       before scargox.py is deleted
 """
 import os, socket, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PY_PATH = os.path.join(ROOT, "cargox.py")
-_use_py = os.environ.get("CARGOX_TEST_PYTHON", "").strip().lower() \
+PY_PATH = os.path.join(ROOT, "scargox.py")
+_use_py = os.environ.get("SCARGOX_TEST_PYTHON", "").strip().lower() \
     not in ("", "0", "false", "no")
-if os.environ.get("CARGOX_COMPILER"):
-    _compiler = os.environ["CARGOX_COMPILER"]
+if os.environ.get("SCARGOX_COMPILER"):
+    _compiler = os.environ["SCARGOX_COMPILER"]
 elif _use_py:
     if not os.path.exists(PY_PATH):
-        print("FAIL: CARGOX_TEST_PYTHON=1 needs cargox.py, but "
+        print("FAIL: SCARGOX_TEST_PYTHON=1 needs scargox.py, but "
               f"{PY_PATH} is absent. Unset it to test the "
-              "./cargox launcher (the default).")
+              "./scargox launcher (the default).")
         sys.exit(2)
     _compiler = PY_PATH
 else:
-    _compiler = os.path.join(ROOT, "cargox")
+    _compiler = os.path.join(ROOT, "scargox")
 CMD = [sys.executable, _compiler] if _compiler.endswith(".py") \
     else [_compiler]
 print(f"compiler under test: {' '.join(CMD)}")
@@ -60,14 +60,14 @@ with tempfile.TemporaryDirectory() as tmp:
     os.makedirs(os.path.join(tmp, "public"))
     open(os.path.join(tmp, "public", "ok.txt"), "w").write("public-ok")
     open(os.path.join(tmp, "secret.txt"), "w").write("TOP-SECRET")
-    src = os.path.join(tmp, "site.cargox")
+    src = os.path.join(tmp, "site.scargox")
     open(src, "w").write(
         'website("SecTest", "security")\n'
         'static_files("public")\n'
         'page("/hello", "<h1>Hello {name|friend}</h1>")\n'
         'start(18099)\n')
     binp = os.path.join(tmp, "site")
-    env = dict(os.environ, CARGOX_NO_CACHE="1")
+    env = dict(os.environ, SCARGOX_NO_CACHE="1")
     r = subprocess.run([*CMD, "build", src,
                         "-o", binp], capture_output=True, text=True,
                        env=env, cwd=tmp)
@@ -135,10 +135,10 @@ cases = {
 }
 with tempfile.TemporaryDirectory() as tmp:
     for name, (code, want) in cases.items():
-        p = os.path.join(tmp, "a.cargox"); open(p, "w").write(code)
+        p = os.path.join(tmp, "a.scargox"); open(p, "w").write(code)
         r = subprocess.run([*CMD, "run", p],
                            capture_output=True, text=True,
-                           env=dict(os.environ, CARGOX_NO_CACHE="1"))
+                           env=dict(os.environ, SCARGOX_NO_CACHE="1"))
         check(f"compiler: {name}",
               r.returncode != 0 and want in (r.stdout + r.stderr),
               (r.stdout + r.stderr)[:160])

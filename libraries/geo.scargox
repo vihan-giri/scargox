@@ -1,0 +1,90 @@
+// geo library: distance and bearing between places, plus trig
+fn sin_degrees(degrees) -> f64 {
+    // sine of an angle in degrees (Scargox has no built-in sin)
+    d = degrees * 1.0
+    while d > 180.0 { d = d - 360.0 }
+    while d < 0 - 180.0 { d = d + 360.0 }
+    x = d * 3.14159265358979 / 180.0
+    term = x
+    series = x
+    n = 1
+    while n <= 7 {
+        term = 0 - term * x * x / ((2 * n) * (2 * n + 1))
+        series = series + term
+        n = n + 1
+    }
+    return series
+}
+fn cos_degrees(degrees) -> f64 {
+    return sin_degrees(90.0 - degrees)
+}
+fn atan_degrees(input_value) -> f64 {
+    // inverse tangent, answer in degrees (-90 to 90)
+    x = input_value * 1.0
+    if x < 0 { return 0 - atan_degrees(0 - x) }
+    if x > 1.0 { return 90.0 - atan_degrees(1.0 / x) }
+    factor = 1.0
+    repeat 2 times {
+        x = x / (1.0 + sqrt(1.0 + x * x))
+        factor = factor * 2.0
+    }
+    term = x
+    series = x
+    n = 1
+    while n <= 5 {
+        term = 0 - term * x * x
+        series = series + term / (2 * n + 1)
+        n = n + 1
+    }
+    return factor * series * 180.0 / 3.14159265358979
+}
+fn distance_km(lat1, lon1, lat2, lon2) -> f64 {
+    // great-circle distance; -1 if a coordinate is out of range
+    if lat1 < 0 - 90 || lat1 > 90 || lat2 < 0 - 90 || lat2 > 90 {
+        return 0 - 1
+    }
+    if lon1 < 0 - 180 || lon1 > 180 || lon2 < 0 - 180 || lon2 > 180 {
+        return 0 - 1
+    }
+    dlat = (lat2 - lat1) / 2.0
+    dlon = (lon2 - lon1) / 2.0
+    hav = sin_degrees(dlat) * sin_degrees(dlat) +
+        cos_degrees(lat1) * cos_degrees(lat2) *
+        sin_degrees(dlon) * sin_degrees(dlon)
+    if hav < 0 { hav = 0 }
+    if hav > 1 { hav = 1 }
+    root = sqrt(hav)
+    angle = 2.0 * atan_degrees(root / sqrt(1.0 - hav))
+    return 6371.0 * angle * 3.14159265358979 / 180.0
+}
+fn bearing_degrees(lat1, lon1, lat2, lon2) -> f64 {
+    // compass direction from place 1 to place 2: 0=N, 90=E
+    if lat1 == lat2 && lon1 == lon2 { return 0 }
+    dlon = lon2 - lon1
+    y = sin_degrees(dlon) * cos_degrees(lat2)
+    x = cos_degrees(lat1) * sin_degrees(lat2) -
+        sin_degrees(lat1) * cos_degrees(lat2) * cos_degrees(dlon)
+    if x == 0 {
+        if y > 0 { return 90.0 }
+        return 270.0
+    }
+    angle = atan_degrees(y / x)
+    if x < 0 { angle = angle + 180.0 }
+    while angle < 0 { angle = angle + 360.0 }
+    while angle >= 360.0 { angle = angle - 360.0 }
+    return angle
+}
+fn midpoint_text(lat1, lon1, lat2, lon2) -> str {
+    // simple average midpoint "lat,lon" (fine for nearby places)
+    lat = floor((lat1 + lat2) / 2.0 * 10000.0 + 0.5) / 10000.0
+    lon = floor((lon1 + lon2) / 2.0 * 10000.0 + 0.5) / 10000.0
+    return str_of_float(lat) + "," + str_of_float(lon)
+}
+fn is_near(lat1, lon1, lat2, lon2, radius_km) -> bool {
+    d = distance_km(lat1, lon1, lat2, lon2)
+    return d >= 0 && d <= radius_km
+}
+fn travel_minutes(distance, speed_kmh) -> f64 {
+    if speed_kmh <= 0 || distance < 0 { return 0 }
+    return distance * 60.0 / speed_kmh
+}

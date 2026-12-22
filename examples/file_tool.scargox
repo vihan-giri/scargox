@@ -1,0 +1,8 @@
+// All-rounder: file tool — write a file, read it back
+fn main() {
+    let path = "/tmp/scargox_demo.txt";
+    let ok = write_file(path, "Scargox file test\nline 2\n");
+    println("written:", ok);
+    println("exists:", file_exists(path));
+    write(read_file(path));
+}

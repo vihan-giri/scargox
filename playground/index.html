@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cargox Playground</title>
+<title>Scargox Playground</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -44,7 +44,7 @@
 </head>
 <body>
 <header>
-  <h1><span>Cargox</span> Playground</h1>
+  <h1><span>Scargox</span> Playground</h1>
   <button class="ghost" id="mic" title="Speak code words">🎤 Speak</button>
   <button id="run">▶ Run</button>
 </header>
@@ -72,7 +72,7 @@
   <p class="hint">Speak button: bolke code likho — aapke shabd hi code bante
   hain, symbols apne aap lagte hain (deterministic, AI nahi banata).
   Mic needs Chrome/Edge with Web Speech API; dusre browser me type karo
-  ya <code>cargox voice "..."</code> use karo.</p>
+  ya <code>scargox voice "..."</code> use karo.</p>
 </main>
 <script>
 const EXAMPLES = {
@@ -85,7 +85,7 @@ otherwise
     print "Keep trying" and name
 end
 repeat 3 times
-    print "Cargox is easy"
+    print "Scargox is easy"
 end`,
 easy: `name = "Vihan"
 score = 95
@@ -96,8 +96,8 @@ for i in 1 to 5 {
 compact: `w=fill32(1000000,0.5)
 print(sum(w))`,
 website: `theme("modern dark")
-page("/", "<h1>Hello Cargox</h1><p>Visits: {visits}</p>")
-page("/about", "<h1>About</h1><p>Made in Cargox.</p>")
+page("/", "<h1>Hello Scargox</h1><p>Visits: {visits}</p>")
+page("/about", "<h1>About</h1><p>Made in Scargox.</p>")
 api("/api", '{"ok": true}')
 start(8080)`,
 game: `make a game called "Coin World"

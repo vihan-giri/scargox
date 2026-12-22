@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cargox: plain-English programming by Vihan Labs</title>
-<meta name="description" content="Cargox is a beginner-easy, plain-English programming language by Vihan Labs. Very few lines, fast native binaries, no cloud.">
-<link rel="icon" href="docs/assets/cargox-logo.svg" type="image/svg+xml">
+<title>Scargox: plain-English programming by Vihan Labs</title>
+<meta name="description" content="Scargox is a beginner-easy, plain-English programming language by Vihan Labs. Very few lines, fast native binaries, no cloud.">
+<link rel="icon" href="docs/assets/scargox-logo.svg" type="image/svg+xml">
 <style>
 :root{--bg:#030504;--panel:#0b110e;--line:#1d2a23;--text:#eef6f1;--mute:#9db0a5;--green:#2ee887;--red:#ff4155;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -49,34 +49,34 @@ footer{border-top:1px solid var(--line);padding:36px 0;color:var(--mute)}
 </head>
 <body>
 <nav aria-label="Main"><div class="wrap">
-<a class="brand" href="#top">Cargox</a><a href="#start">Install</a><a href="#examples">Examples</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a><a href="https://github.com/vihan-giri/cargox">GitHub</a>
+<a class="brand" href="#top">Scargox</a><a href="#start">Install</a><a href="#examples">Examples</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a><a href="https://github.com/vihan-giri/scargox">GitHub</a>
 </div></nav>
 <main class="wrap" id="top">
 <header class="hero"><div>
 <h1>Plain English. Very few lines. Fast native binaries. No cloud.</h1>
-<p class="lead">Cargox is a beginner-easy programming language by Vihan Labs. Write what you mean, then build a program that runs on your own machine.</p>
-<a class="btn solid" href="#start">Get started</a><a class="btn" href="https://github.com/vihan-giri/cargox">View on GitHub</a>
-</div><img class="logo" src="docs/assets/cargox-logo.svg" alt="Cargox logo"></header>
+<p class="lead">Scargox is a beginner-easy programming language by Vihan Labs. Write what you mean, then build a program that runs on your own machine.</p>
+<a class="btn solid" href="#start">Get started</a><a class="btn" href="https://github.com/vihan-giri/scargox">View on GitHub</a>
+</div><img class="logo" src="docs/assets/scargox-logo.svg" alt="Scargox logo"></header>
 <section id="start"><h2>Install and get started</h2>
-<p class="sub">Get the source, then follow the <a href="https://github.com/vihan-giri/cargox#readme">README</a> to set up Cargox for your system.</p>
-<pre><code>git clone https://github.com/vihan-giri/cargox.git
-cd cargox</code></pre>
+<p class="sub">Get the source, then follow the <a href="https://github.com/vihan-giri/scargox#readme">README</a> to set up Scargox for your system.</p>
+<pre><code>git clone https://github.com/vihan-giri/scargox.git
+cd scargox</code></pre>
 <p class="sub" style="margin:24px 0 12px">Then run your first program:</p>
-<pre><code>./cargox run examples/hello.cargox</code></pre></section>
+<pre><code>./scargox run examples/hello.scargox</code></pre></section>
 <section id="examples"><h2>Code that reads like a sentence</h2>
 <p class="sub">Real examples from the repository — website in 2 lines, game in 5, LLM in 4.</p>
 <div class="grid">
 <div class="ex"><h3>Hello</h3><pre><code>fn main() {
-    println("Hello from Cargox!");
+    println("Hello from Scargox!");
 }</code></pre></div>
-<div class="ex"><h3>2-line website</h3><pre><code>website("Cargox", "Code without limits")
+<div class="ex"><h3>2-line website</h3><pre><code>website("Scargox", "Code without limits")
 start(8080)</code></pre></div>
 <div class="ex"><h3>5-line game</h3><pre><code>game("Coin World")
 trees(24)
 coins(12)
 houses(5)
 play()</code></pre></div>
-<div class="ex"><h3>Local LLM</h3><pre><code>text = "vihan cargox banata hai..."
+<div class="ex"><h3>Local LLM</h3><pre><code>text = "vihan scargox banata hai..."
 model = llm(text + text + text + text)
 print("loss", train(model, 300))
 print(generate(model, "vihan "))</code></pre></div>
@@ -87,10 +87,10 @@ print(generate(model, "vihan "))</code></pre></div>
 <figure><img src="docs/assets/3d-animation.svg" alt="3D animation example" loading="lazy"><figcaption>3D animation</figcaption></figure>
 <figure><img src="docs/assets/android-app.svg" alt="Android app example" loading="lazy"><figcaption>Android app</figcaption></figure>
 </div></section>
-<section id="why"><h2>Why Cargox</h2><div class="grid">
+<section id="why"><h2>Why Scargox</h2><div class="grid">
 <div><h3>Easy to read</h3><p class="sub">Instructions are written in plain English, so beginners can follow a program from top to bottom.</p></div>
 <div><h3>Less to type</h3><p class="sub">A small idea stays a small program, with very few lines of setup.</p></div>
-<div><h3>Native binaries</h3><p class="sub">Cargox builds fast native programs you can run directly.</p></div>
+<div><h3>Native binaries</h3><p class="sub">Scargox builds fast native programs you can run directly.</p></div>
 <div><h3>Yours to keep</h3><p class="sub">It is open source and works without a cloud service.</p></div>
 </div></section>
 <section id="numbers"><h2>Measured numbers</h2>
@@ -103,9 +103,9 @@ print(generate(model, "vihan "))</code></pre></div>
 <div><dt>40</dt><dd>libraries, with 314 functions</dd></div>
 <div><dt>Passed</dt><dd>on Windows, Mac and Redmi 9</dd></div>
 </dl>
-<figure class="shots"><img src="docs/assets/compare-frame.svg" alt="Cargox comparison frame" loading="lazy"><figcaption>Comparison frame</figcaption></figure></section>
+<figure class="shots"><img src="docs/assets/compare-frame.svg" alt="Scargox comparison frame" loading="lazy"><figcaption>Comparison frame</figcaption></figure></section>
 <section id="limits"><h2>Honest limits</h2>
-<p class="sub">Know these before you choose Cargox for a project.</p>
+<p class="sub">Know these before you choose Scargox for a project.</p>
 <ul class="limits">
 <li>Its libraries are far behind the Rust crates ecosystem.</li>
 <li>Its borrow checker is not equal to Rust's.</li>
@@ -119,10 +119,10 @@ print(generate(model, "vihan "))</code></pre></div>
 <li><b>Evening:</b> build a simple game and share it.</li>
 </ol></section>
 <section id="promise"><h2>The no cloud promise</h2>
-<p class="sub">Cargox is made to work on your computer. You don't need a cloud account to use the language, and your code stays with you.</p>
+<p class="sub">Scargox is made to work on your computer. You don't need a cloud account to use the language, and your code stays with you.</p>
 <h3>Licence</h3>
-<p class="sub">Cargox is open source under the MIT and Apache-2.0 licences.</p></section>
+<p class="sub">Scargox is open source under the MIT and Apache-2.0 licences.</p></section>
 </main>
-<footer><div class="wrap">Made by Vihan Labs. Website designed with Claude Sonnet 5.6. <a href="https://github.com/vihan-giri/cargox">Cargox on GitHub</a></div></footer>
+<footer><div class="wrap">Made by Vihan Labs. Website designed with Claude Sonnet 5.6. <a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
 </body>
 </html>

@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="docs/assets/written-in-cargox.svg" alt="Written in Cargox Language" width="100%">
+  <img src="docs/assets/written-in-scargox.svg" alt="Written in Scargox Language" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/assets/cargox-logo.svg" alt="Cargox logo" width="420">
+  <img src="docs/assets/scargox-logo.svg" alt="Scargox logo" width="420">
 </p>
 
-<h1 align="center">Cargox</h1>
+<h1 align="center">Scargox</h1>
 
 <p align="center">
-  <img src="docs/assets/cargox-ahead.svg" alt="Where Cargox is ahead" width="100%">
+  <img src="docs/assets/scargox-ahead.svg" alt="Where Scargox is ahead" width="100%">
 </p>
 
 <p align="center">
@@ -22,14 +22,14 @@
   <a href="LICENSE-APACHE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <img alt="Self-hosted" src="https://img.shields.io/badge/compiler-self--hosted-green.svg">
   <img alt="No cloud" src="https://img.shields.io/badge/cloud-none%2C%20self--hosted-orange.svg">
-  <img alt="Written in Cargox" src="https://img.shields.io/badge/written%20in-Cargox%20language-2ee887.svg">
+  <img alt="Written in Scargox" src="https://img.shields.io/badge/written%20in-Scargox%20language-2ee887.svg">
 </p>
 
 ---
 
-> **Written in Cargox language.** The Cargox compiler, libraries, examples and tools in this repository are written in Cargox itself. GitHub does not recognise the `.cargox` language yet, so its Languages bar cannot name it.
+> **Written in Scargox language.** The Scargox compiler, libraries, examples and tools in this repository are written in Scargox itself. GitHub does not recognise the `.scargox` language yet, so its Languages bar cannot name it.
 
-**Cargox** is a programming language designed around one idea: a beginner
+**Scargox** is a programming language designed around one idea: a beginner
 should be able to read code like English, write a real program in a handful
 of lines, and still get a tiny, fast, native binary at the end.
 
@@ -38,32 +38,32 @@ of lines, and still get a tiny, fast, native binary at the end.
 - **Very few lines for real results:** a full premium website in **2 lines**,
   a 3D game in **5 lines**, a small LLM interface in **3–4 lines**, an
   Android app in **10–15 lines**.
-- **Native machine code, directly.** The compiler is written in Cargox
+- **Native machine code, directly.** The compiler is written in Scargox
   itself (self-hosted). There is no Python compiler and no C backend in
   this tree — they were deleted on 2026-12-21 after the native compiler
   proved itself.
-- **No Cargox cloud, ever.** Your website or app runs on *your* computer or
+- **No Scargox cloud, ever.** Your website or app runs on *your* computer or
   phone. Your data stays with you.
 - **Honest numbers.** Every benchmark in this README was measured, with the
-  method and the losses stated next to the wins. Where Cargox is behind,
+  method and the losses stated next to the wins. Where Scargox is behind,
   this README says so plainly.
 
-> **Status:** Cargox is young and moving fast. The core language, native
+> **Status:** Scargox is young and moving fast. The core language, native
 > compiler, website/game/Android/LLM generators, Windows and macOS program
 > generation, and 40 standard libraries work and are tested. The ecosystem
 > is small compared to Rust or Python — see
 > [Honest comparison](#honest-comparison--wins-and-losses) for exactly
-> where Cargox wins and where it still loses.
+> where Scargox wins and where it still loses.
 
 ---
 
 ## Table of contents
 
-- [Why Cargox](#why-cargox)
-- [Cargox in 30 seconds](#cargox-in-30-seconds)
+- [Why Scargox](#why-scargox)
+- [Scargox in 30 seconds](#scargox-in-30-seconds)
 - [Install / build from source](#install--build-from-source)
 - [Your first program](#your-first-program)
-- [How to use Cargox](#how-to-use-cargox)
+- [How to use Scargox](#how-to-use-scargox)
   - [Website in 2 lines](#website-in-2-lines)
   - [3D game in 5 lines](#3d-game-in-5-lines)
   - [Android app in 15 lines](#android-app-in-15-lines)
@@ -100,7 +100,7 @@ of lines, and still get a tiny, fast, native binary at the end.
 
 ---
 
-## Why Cargox
+## Why Scargox
 
 Most languages force a choice:
 
@@ -110,11 +110,11 @@ Most languages force a choice:
 | Fast languages (Rust, C++) | Native speed | Steep learning curve, long code, slow builds |
 | Frameworks (Flask, axum, Unity) | Ready-made pieces | Installs, boilerplate, hundreds of lines before anything shows |
 
-Cargox refuses that choice:
+Scargox refuses that choice:
 
 1. **Easy first.** Code reads like English sentences. A beginner can learn
    the basics in one day — see [LEARN-IN-1-DAY.md](LEARN-IN-1-DAY.md).
-2. **Dense by design.** One manually written Cargox line does the work of
+2. **Dense by design.** One manually written Scargox line does the work of
    roughly 10–20 Python lines, because the design knowledge (premium web
    themes, game engine, app UI, tensor ops) is built into the language —
    not because of a readymade one-template generator. Different names and
@@ -125,13 +125,13 @@ Cargox refuses that choice:
 4. **Yours.** No cloud account, no server bill, no data leaving your
    machine. Dual MIT + Apache-2.0 licence, same as Rust.
 
-Cargox was created by **Vihan** (Vihan Labs), who works from a phone and
+Scargox was created by **Vihan** (Vihan Labs), who works from a phone and
 wanted a language a beginner in India could learn in a day and still build
 real websites, games, apps and AI with. The name was chosen on 2026-12-20.
 
 ---
 
-## Cargox in 30 seconds
+## Scargox in 30 seconds
 
 ```rust
 set name to "Vihan"
@@ -166,25 +166,25 @@ no build file.
 
 ## Install / build from source
 
-Cargox is self-hosted: the compiler is written in Cargox, and this
+Scargox is self-hosted: the compiler is written in Scargox, and this
 repository ships a bootstrap seed binary (base64-encoded at
-`selfhost/cargox-stage3.b64.part*`, decode it once after cloning) that
+`selfhost/scargox-stage3.b64.part*`, decode it once after cloning) that
 can rebuild the compiler from source. No Python, no C compiler and no
 external linker are needed for the normal native build.
 
 ```sh
-git clone https://github.com/vihan-giri/cargox.git
-cd cargox
+git clone https://github.com/vihan-giri/scargox.git
+cd scargox
 
 # One-time: decode the bootstrap seed binary
-cat selfhost/cargox-stage3.b64.part* | base64 -d > selfhost/cargox-stage3
-chmod +x selfhost/cargox-stage3
+cat selfhost/scargox-stage3.b64.part* | base64 -d > selfhost/scargox-stage3
+chmod +x selfhost/scargox-stage3
 
 # Run a program (compile + run, one command)
-./cargox run examples/easy/01-hello.cargox
+./scargox run examples/easy/01-hello.scargox
 
 # Build a standalone binary
-./cargox build examples/hello.cargox -o hello
+./scargox build examples/hello.scargox -o hello
 ./hello
 ```
 
@@ -198,22 +198,22 @@ sh selfhost/bootstrap.sh
 Useful commands:
 
 ```sh
-./cargox run program.cargox              # compile + run
-./cargox build program.cargox -o program # native binary only
-./cargox build program.cargox --timings  # per-phase build timings
-./cargox check program.cargox --json     # machine-readable errors
-./cargox playground                      # browser editor, http://localhost:8765
-./cargox voice "set score to ninety five print score" --run
-./cargox pack program.cargox             # compressed bundle program.cargoxz
-./cargox libs                            # list the 40 standard libraries
-./cargox add math                        # copy a library into your project
+./scargox run program.scargox              # compile + run
+./scargox build program.scargox -o program # native binary only
+./scargox build program.scargox --timings  # per-phase build timings
+./scargox check program.scargox --json     # machine-readable errors
+./scargox playground                      # browser editor, http://localhost:8765
+./scargox voice "set score to ninety five print score" --run
+./scargox pack program.scargox             # compressed bundle program.scargoxz
+./scargox libs                            # list the 40 standard libraries
+./scargox add math                        # copy a library into your project
 ```
 
 Builds are cached: if the source did not change, a rebuild returns from
-cache almost instantly. Set `CARGOX_NO_CACHE=1` to disable the cache.
+cache almost instantly. Set `SCARGOX_NO_CACHE=1` to disable the cache.
 
 > **Platform note:** the shipped bootstrap seed targets Linux x86_64.
-> Cargox *programs* can also be generated for Windows (`.exe`), macOS,
+> Scargox *programs* can also be generated for Windows (`.exe`), macOS,
 > ARM64/ARM32 and Android (APK) — see
 > [Platform proof](#platform-proof). A prebuilt installer for every OS is
 > on the [roadmap](#roadmap); today, building from source on Linux is the
@@ -223,29 +223,29 @@ cache almost instantly. Set `CARGOX_NO_CACHE=1` to disable the cache.
 
 ## Your first program
 
-Create `hello.cargox`:
+Create `hello.scargox`:
 
 ```rust
 set name to "friend"
 print "Hello" and name
 repeat 3 times
-    print "Cargox is easy"
+    print "Scargox is easy"
 end
 ```
 
 Run it:
 
 ```sh
-./cargox run hello.cargox
+./scargox run hello.scargox
 ```
 
 Output:
 
 ```text
 Hello friend
-Cargox is easy
-Cargox is easy
-Cargox is easy
+Scargox is easy
+Scargox is easy
+Scargox is easy
 ```
 
 Prefer symbols? The same program in easy mode:
@@ -253,7 +253,7 @@ Prefer symbols? The same program in easy mode:
 ```rust
 name = "friend"
 print("Hello", name)
-repeat 3 times { print("Cargox is easy") }
+repeat 3 times { print("Scargox is easy") }
 ```
 
 Both styles — and the typed style — can be mixed in one file. The full
@@ -263,14 +263,14 @@ lists, functions, a small game, files, websites, plain English, 3D game).
 
 ---
 
-## How to use Cargox
+## How to use Scargox
 
 ### Website in 2 lines
 
 Website support is built into the language. No import, no framework:
 
 ```rust
-website("Cargox", "Code without limits — the beginner-friendly language that makes coding feel natural")
+website("Scargox", "Code without limits — the beginner-friendly language that makes coding feel natural")
 start(8080)
 ```
 
@@ -278,7 +278,7 @@ This produces a complete premium multi-page site: home, features, about,
 contact form with thanks page, API docs, JSON APIs (`/api`, `/api/info`,
 `/api/features`, `/api/status`), custom 404, navigation and footer.
 
-**It is not one fixed template.** Cargox infers the purpose from the name
+**It is not one fixed template.** Scargox infers the purpose from the name
 and tagline — restaurant, clinic, gym, salon, shop, portfolio, software,
 school, real estate, hotel or generic — and composes the palette,
 typography, hero/layout, section order, pages and content for that
@@ -286,7 +286,7 @@ purpose. A restaurant gets `/menu` + `/book` (table booking), a clinic
 gets `/services` + `/book` (visit booking), a gym gets `/plans` +
 `/trial`, software gets `/features` + `/pricing`. Same input gives the
 same site (deterministic seed); a different purpose or name gives a
-visibly different site. The design knowledge lives inside Cargox — we do
+visibly different site. The design knowledge lives inside Scargox — we do
 not claim template-free magic with nothing inside.
 
 Seven different industries, each generated from exactly 2 lines:
@@ -302,7 +302,7 @@ Seven different industries, each generated from exactly 2 lines:
 Plain English works too:
 
 ```rust
-make a website for "Cargox" with tagline "Code without limits"
+make a website for "Scargox" with tagline "Code without limits"
 start website on port 8080
 ```
 
@@ -340,21 +340,21 @@ store`, plus `hero section grid statband page api theme`. `form` gives
 labels + HTML5 validation + styling; `store` appends the submission to a
 local file and shows a thanks page — self-hosted, no cloud.
 
-![Fully custom website written in 9 Cargox lines](docs/assets/website-custom.svg)
+![Fully custom website written in 9 Scargox lines](docs/assets/website-custom.svg)
 
-*Proof: the fully custom site above is **9 Cargox lines**; the equivalent
+*Proof: the fully custom site above is **9 Scargox lines**; the equivalent
 hand-written Python version measured **384 lines** (see
-`benchmarks/dense-custom/`). Cargox lines are longer because the spec
+`benchmarks/dense-custom/`). Scargox lines are longer because the spec
 lives in them — both numbers are stated so the ratio is honest.*
 
 Hand-written pages are also simple:
 
 ```rust
 name = "Vihan"
-page("/", "<h1>Hello from Cargox</h1><p>Welcome to " + name + "'s website.</p>")
-page("/about", "<h1>About</h1><p>This website is made in Cargox.</p>")
+page("/", "<h1>Hello from Scargox</h1><p>Welcome to " + name + "'s website.</p>")
+page("/about", "<h1>About</h1><p>This website is made in Scargox.</p>")
 page("/hello", "<h1>Hello, {name|friend}!</h1>")
-api("/api", '{"ok": true, "language": "Cargox"}')
+api("/api", '{"ok": true, "language": "Scargox"}')
 not_found("<h1>404 - Page not found</h1>")
 start(8080)
 ```
@@ -388,9 +388,9 @@ shading, fog), a humanoid character with walk animation and jump, trees,
 houses, spinning coins, a score HUD, WASD/arrow keys + space, and a
 third-person camera. With a display it opens an X11 window; headless it
 renders frames and a screenshot
-(`CARGOX_GAME_FRAMES=240 CARGOX_GAME_SHOT=shot.ppm`).
+(`SCARGOX_GAME_FRAMES=240 SCARGOX_GAME_SHOT=shot.ppm`).
 
-![Cargox 3D game screenshot](docs/assets/game.svg)
+![Scargox 3D game screenshot](docs/assets/game.svg)
 
 Measured on this machine: **127 FPS** at 960×540 in the simple scene,
 versus **107 FPS** for the same scene ported to Rust (see
@@ -400,7 +400,7 @@ than Blender. GLTF/OBJ loading, textures, sound and physics are not in
 yet; they are on the roadmap.
 
 The same engine also drives code-written 3D animation. This scene is
-14 lines of Cargox scene code (engine code counted separately and stated
+14 lines of Scargox scene code (engine code counted separately and stated
 in the benchmark notes — no hidden template):
 
 ![Code-written 3D animation frame](docs/assets/3d-animation.svg)
@@ -415,25 +415,25 @@ sphere/cone clumps, mountains are smooth cones, shadows are ellipses,
 there are no textures yet.*
 
 Same-scene comparison frame (the Rust/C++/Python ports of this scene
-rendered pixel-identical frames; line counts: Cargox scene 14, Rust 154,
+rendered pixel-identical frames; line counts: Scargox scene 14, Rust 154,
 C++ 134, Python 105):
 
 ![Same-scene comparison frame](docs/assets/compare-frame.svg)
 
 ### Android app in 15 lines
 
-`examples/android-app.cargox` is a complete app — 3 tabs
+`examples/android-app.scargox` is a complete app — 3 tabs
 (Home/Tasks/Settings), glass cards, task list, form, toggles and a button,
 with all data stored on the phone:
 
 ```rust
-app("Cargox Life", "Your day, beautifully simple")
+app("Scargox Life", "Your day, beautifully simple")
 tab("Home", "Good evening, Vihan")
 card("Focus", "Deep work block - 2 hours, phone away")
 card("Health", "8,420 steps today - almost at your goal")
 card("Money", "Saved Rs 1,250 this week, on this phone only")
 tab("Tasks", "Today")
-item("Finish the Cargox Android app", "High priority")
+item("Finish the Scargox Android app", "High priority")
 item("Call Mummy", "Evening, after dinner")
 item("Walk 20 minutes", "Health goal")
 tab("Settings", "Make it yours")
@@ -445,16 +445,16 @@ make_app()
 ```
 
 ```sh
-./cargox build examples/android-app.cargox -o cargox-life.apk
+./scargox build examples/android-app.scargox -o scargox-life.apk
 ```
 
-**Proof:** the pure Cargox APK (no Java shell, NativeActivity driven by
-Cargox-generated native code) opens and runs on a real Redmi 9 — Home,
+**Proof:** the pure Scargox APK (no Java shell, NativeActivity driven by
+Scargox-generated native code) opens and runs on a real Redmi 9 — Home,
 Tasks and Settings tabs verified with screenshots on 2026-12-22.
 
-| Cargox Life app preview |
+| Scargox Life app preview |
 |---|
-| ![Cargox Life app preview](docs/assets/android-app.svg) |
+| ![Scargox Life app preview](docs/assets/android-app.svg) |
 
 The app has no INTERNET permission requirement for its data: everything
 is stored on the phone. That is the no-cloud promise in practice.
@@ -465,12 +465,12 @@ Tensor operations and ML primitives are built in: `matmul`, `attention`,
 `softmax`, `relu`, `adam`, embeddings and gradients, all in-place with no
 temporary copies.
 
-`examples/llm/tiny-llm.cargox` is a real 2-layer character transformer
+`examples/llm/tiny-llm.scargox` is a real 2-layer character transformer
 (D=32, context 24, 19,164 parameters) trained from scratch with manual
 backprop + Adam. No PyTorch, no libraries.
 
 ```sh
-./cargox run examples/llm/tiny-llm.cargox
+./scargox run examples/llm/tiny-llm.scargox
 ```
 
 Measured: 300 training steps + generation in **0.73 seconds**, peak RAM
@@ -478,7 +478,7 @@ Measured: 300 training steps + generation in **0.73 seconds**, peak RAM
 recognizable sentences in the training language.
 
 **Honest limits:** PyTorch expresses the same model in fewer lines
-(autograd and classes help there; Cargox backprop is manual today). And
+(autograd and classes help there; Scargox backprop is manual today). And
 ChatGPT-scale AI is data + GPU compute + infrastructure — no language
 makes that half. This is a tiny-model proof with very low memory, not a
 ChatGPT claim. f16/int8 tensors, gradient checkpointing and mmap data
@@ -498,32 +498,32 @@ local test. That is a local-machine measurement, not real internet
 traffic. Details: `benchmarks/MULTILANG.md`.
 
 ```rust
-api("/api/status", '{"ok": true, "language": "Cargox"}')
+api("/api/status", '{"ok": true, "language": "Scargox"}')
 page("/", "<h1>API server</h1><p>Try /api/status</p>")
 start(8080)
 ```
 
 ### Windows and macOS programs
 
-Cargox contains its own PE32+ writer (Windows) and Mach-O writer (macOS),
-written in Cargox itself — no C compiler, no MinGW, no external linker.
+Scargox contains its own PE32+ writer (Windows) and Mach-O writer (macOS),
+written in Scargox itself — no C compiler, no MinGW, no external linker.
 
 ```sh
-./cargox build examples/windows-hello.cargox -o hello.exe   # .exe = Windows
-./cargox build examples/windows-app.cargox -o app.exe       # Win32 GUI app
-./cargox build examples/macos-hello.cargox -o hello --macos
+./scargox build examples/windows-hello.scargox -o hello.exe   # .exe = Windows
+./scargox build examples/windows-app.scargox -o app.exe       # Win32 GUI app
+./scargox build examples/macos-hello.scargox -o hello --macos
 ```
 
 - Windows console hello: **1,536-byte EXE**. Windows GUI app (same app
   DSL as Android): **5,120-byte EXE**.
 - macOS hello: **4,096 bytes**.
 - **Real-machine proof (2026-12-21):** the Windows programs ran on real
-  Windows ("Hello from Cargox on Windows! Answer: 42", GUI app opened),
+  Windows ("Hello from Scargox on Windows! Answer: 42", GUI app opened),
   and after fixing the signature page size and missing Mach-O parts
-  inside Cargox, the macOS program ran on a real Mac
-  ("Hello from Cargox on macOS!", "Answer: 42", exit code 0). The
+  inside Scargox, the macOS program ran on a real Mac
+  ("Hello from Scargox on macOS!", "Answer: 42", exit code 0). The
   temporary private test repository used for this was deleted afterwards;
-  no Cargox source was published and no money was spent.
+  no Scargox source was published and no money was spent.
 
 **Honest limits:** Windows/macOS support is a subset today (console
 output and the app DSL). Full-language Windows/macOS runtimes are roadmap
@@ -533,7 +533,7 @@ building something broken.
 ### Playground and voice coding
 
 ```sh
-./cargox playground
+./scargox playground
 # open http://localhost:8765
 ```
 
@@ -547,7 +547,7 @@ Voice coding is deterministic dictation, not AI generation: you speak
 your own code words and symbols/quotes are inserted by rule.
 
 ```sh
-./cargox voice "set score to ninety five print score" --run
+./scargox voice "set score to ninety five print score" --run
 ```
 
 Numbers spoken as words work ("ninety five", "one lakh"). The playground
@@ -560,7 +560,7 @@ mic uses the Web Speech API (Chrome/Edge).
 
 ## Language tour
 
-Cargox has three faces over one compiler. Mix them freely in one file.
+Scargox has three faces over one compiler. Mix them freely in one file.
 
 ### Plain English mode
 
@@ -578,7 +578,7 @@ otherwise
     print "Keep trying" and name
 end
 repeat 3 times
-    print "Cargox is easy"
+    print "Scargox is easy"
 end
 set total to 0
 for each number from 1 to 10
@@ -648,7 +648,7 @@ the call.
 ### Compact mode (for AI agents)
 
 The same compiler accepts a compact style with the fewest tokens, so AI
-agents can write correct Cargox cheaply:
+agents can write correct Scargox cheaply:
 
 ```rust
 x=95
@@ -662,8 +662,8 @@ fn add(a,b) { return a+b }
 fn sq(n) { n*n }
 ```
 
-Rule for agents: **always write the shortest Cargox that does the job.**
-Default to the generators/helpers; never hand-write what Cargox already
+Rule for agents: **always write the shortest Scargox that does the job.**
+Default to the generators/helpers; never hand-write what Scargox already
 generates.
 
 ### Typed mode
@@ -708,7 +708,7 @@ Type checking is real: putting text into a number variable gives a clear
 error with a line number, not a crash.
 
 **Type-guessing limit (honest):** if a function parameter has no type,
-Cargox guesses — from text usage or a literal at the call site, otherwise
+Scargox guesses — from text usage or a literal at the call site, otherwise
 whole number (`i64`). Return type is guessed from the `return` line. If a
 guess is wrong, write the type explicitly:
 `fn greet(who: str) -> str { ... }`.
@@ -741,13 +741,13 @@ guess is wrong, write the type explicitly:
 
 ### Errors that help instead of scaring
 
-A mistake should never crash your program or print garbage. Cargox errors
+A mistake should never crash your program or print garbage. Scargox errors
 underline the exact place, explain in friendly English, and show a
 solution:
 
 ```text
 Oops! I don't know the variable 'scroe' yet
-  --> program.cargox:2:7
+  --> program.scargox:2:7
   2 | print(scroe)
     |       ^^^^^
   Solution: Did you mean 'score'? Check the spelling.
@@ -760,7 +760,7 @@ pass). Runtime checks stay ON in release builds too: bounds, overflow,
 division by zero and bad shifts produce a friendly error, never garbage
 or a silent crash.
 
-> **Borrow/ownership checker (2026-12-22):** Cargox now tracks alias
+> **Borrow/ownership checker (2026-12-22):** Scargox now tracks alias
 > groups itself — no new syntax, no lifetime annotations, beginner code
 > unchanged. It rejects definite aliasing hazards at compile time:
 > size changes through any alias (`w=zeros32(2); b=w; pop(b); print(w[1])`
@@ -815,9 +815,9 @@ Or in plain English: `use the math library`.
 
 **40 libraries, 314 functions**, each with an example in
 `libraries/examples/` and tests in `tests/libraries_test.py`
-(114/114 passing). `./cargox libs` lists them; `./cargox add math` copies
-one into your project's `cargox_packages/` and records it in
-`cargox.toml`; `./cargox add <folder>` and `./cargox add <git-url>`
+(114/114 passing). `./scargox libs` lists them; `./scargox add math` copies
+one into your project's `scargox_packages/` and records it in
+`scargox.toml`; `./scargox add <folder>` and `./scargox add <git-url>`
 install local and git packages the same way.
 
 **Honest limits:** `patterns` is a simple pattern language (`*`, `?`,
@@ -827,7 +827,7 @@ at 22050 Hz. `sha256` is real SHA-256 (checked against test vectors) but
 is not a password hash.
 
 **Honest count:** Rust has ~150,000 crates and Python ~500,000 packages.
-Cargox does not match that count and will not pretend to. The win today
+Scargox does not match that count and will not pretend to. The win today
 is that the common 80% is built in, tested, and needs zero install. The
 library count will grow in tested batches, with community help.
 
@@ -850,7 +850,7 @@ for everyone, output verified:
 
 | | Startup median | Binary size |
 |---|---:|---:|
-| **Cargox native** | **0.52–0.54 ms** | **1,240 B** |
+| **Scargox native** | **0.52–0.54 ms** | **1,240 B** |
 | Zig 0.15.1 ReleaseFast | 0.54 ms | 16,376 B |
 | C (gcc -O3) | 1.17 ms | 15,960 B |
 | Rust 1.100.1 (opt3 + LTO + strip) | 1.47 ms | 289,760 B |
@@ -858,18 +858,18 @@ for everyone, output verified:
 
 How: native ELF, no libc, no dynamic loader, dead-runtime elimination,
 and a lazy heap arena (mapped on first allocation, not at startup).
-Cargox opens about **2.7× faster than Rust** here, level with Zig, in a
+Scargox opens about **2.7× faster than Rust** here, level with Zig, in a
 1.2 KB binary.
 
 Compile time: native build of hello takes about **6–12 ms**; a no-change
 rebuild measured **11.4 ms** versus Rust at about **108 ms** in the same
 comparison. Small binaries stay small in pack mode too:
-`cargox pack` compressed the tiny-LLM source bundle from 10,469 to
+`scargox pack` compressed the tiny-LLM source bundle from 10,469 to
 2,566 bytes (25%).
 
 ### Runtime speed
 
-| Workload | Cargox | Rust | Others | Verdict |
+| Workload | Scargox | Rust | Others | Verdict |
 |---|---:|---:|---|---|
 | fib + loop compute | **1,037–1,043 ms** | 1,155–1,170 ms | C 1,067–1,079, C++ 1,054, Go 1,307 | **win** (this workload) |
 | Loop, runtime bound (10M) | **5.89 ms** | — | C (gcc -O3) 6.47 ms | **win vs C** |
@@ -906,7 +906,7 @@ the running program. Rust = rustc 1.100.1 `-O -C lto=fat -C strip=symbols`.
 
 Runtime RSS, same workload both sides:
 
-| Workload | Cargox | Rust | C |
+| Workload | Scargox | Rust | C |
 |---|---:|---:|---:|
 | hello + sleep | **20 KB** | 2,120 KB | 1,544 KB |
 | tensor 4×10M f32 + Adam step | **156,276 KB** | 158,424 KB | — |
@@ -928,24 +928,24 @@ weak spot and is stated, not hidden.
 
 ### Server throughput
 
-Local heavy-load test (50 clients, same page, this machine): Cargox
+Local heavy-load test (50 clients, same page, this machine): Scargox
 **17,214 requests/second** at about **2 MB RAM**, versus Go ~9,585 req/s
-(13 MB) and Node ~8,841 req/s (83 MB). Single-client: Cargox 6,067 req/s
+(13 MB) and Node ~8,841 req/s (83 MB). Single-client: Scargox 6,067 req/s
 versus Python `http.server` (threading) 2,511 req/s. Flask was not
 installed on the measurement machine, so no Flask number is claimed.
 Local measurement only — not real internet traffic.
 
 ### Lines of code
 
-| Task | Cargox | Comparison |
+| Task | Scargox | Comparison |
 |---|---:|---|
-| Full premium website | **2 lines** | Hand-written in Cargox by Claude: 338 lines; by ChatGPT: 453 lines |
+| Full premium website | **2 lines** | Hand-written in Scargox by Claude: 338 lines; by ChatGPT: 453 lines |
 | Same website, frameworks | **7 lines** (custom) | Python/Flask 26, Rust/axum 51 |
 | Fully custom website | **9 lines** | Equivalent Python 384 lines |
 | 3D game | **5 lines** | C++/raylib 87 lines, C#/Unity script 99 lines |
 | Android app | **15 lines** | Kotlin ~350–500 (estimate), Flutter ~250–350 (estimate) |
 | 3D animation scene | **14 lines** | Rust 154, C++ 134, Python 105 (same scene) |
-| Tiny LLM | 187 lines (full manual backprop) | PyTorch 58 lines — **Cargox loses here today** |
+| Tiny LLM | 187 lines (full manual backprop) | PyTorch 58 lines — **Scargox loses here today** |
 
 Few lines must never mean a readymade template or a downgrade: each
 dense line is manually written spec that composes a distinct result, and
@@ -954,11 +954,11 @@ genuinely large custom projects can use as much code as they need.
 ### Tokens (for AI agents)
 
 Same 4 tasks, approximate tokens = chars/4 (`benchmarks/TOKENS.md`):
-Cargox compact **~107 tokens**, Python ~186, Rust ~326 — about 43% fewer
+Scargox compact **~107 tokens**, Python ~186, Rust ~326 — about 43% fewer
 than Python and 67% fewer than Rust. Honest notes: Python still wins a
 tiny CLI one-liner, and English mode uses ~30–45% more tokens than
 compact mode (it is for humans). Errors are token-cheap too:
-`./cargox check file.cargox --json`.
+`./scargox check file.scargox --json`.
 
 ### Safety tests
 
@@ -1002,8 +1002,8 @@ Measured and verified, with the proof level stated for each:
 |---|---|---|
 | Linux x86_64 | ✅ Full language, native | Self-hosted compiler, bootstrap byte-identical, full test gates |
 | Windows | ✅ Real-machine pass (subset) | Real Windows ran hello + GUI app, 2026-12-21 |
-| macOS | ✅ Real-machine pass (subset) | Real Mac ran hello, exit 0, 2026-12-21, after in-Cargox Mach-O signature fix |
-| Android (pure APK) | ✅ Real-phone pass | Pure Cargox APK v2.0 opens on Redmi 9, all tabs working, screenshots 2026-12-22 |
+| macOS | ✅ Real-machine pass (subset) | Real Mac ran hello, exit 0, 2026-12-21, after in-Scargox Mach-O signature fix |
+| Android (pure APK) | ✅ Real-phone pass | Pure Scargox APK v2.0 opens on Redmi 9, all tabs working, screenshots 2026-12-22 |
 | Android (emulator) | ✅ Pass | 32-bit ARM emulator, first frame drawn, full UI |
 | ARM64 | ✅ Emulated pass | 161/161 tests under qemu-aarch64: website server, SQLite, game, LLM |
 | ARM32 | ✅ Emulated pass | qemu-arm harness ALL PASS against the shipped armeabi-v7a library |
@@ -1017,7 +1017,7 @@ Redmi 9 pass is a real device, confirmed by the owner's screenshots.
 
 ## Honest comparison — wins and losses
 
-Where Cargox wins today (measured):
+Where Scargox wins today (measured):
 
 - **Startup:** 0.53 ms vs Rust 1.47 ms, C 1.17 ms, Go 2.6 ms.
 - **Binary size:** 1,240 B hello vs Rust 289,760 B.
@@ -1033,7 +1033,7 @@ Where Cargox wins today (measured):
 - **Loop:** runtime-bound 5.89 ms vs C 6.47 ms; constant-bound closed-form
   0.42 ms vs C ~1.0 ms (2026-12-22).
 
-Where Cargox loses today (stated, not hidden):
+Where Scargox loses today (stated, not hidden):
 
 - **Libraries/ecosystem:** 40 libraries / 314 functions vs Rust's
   ~150,000 crates and Python's ~500,000 packages. **Lose by far.** The
@@ -1044,7 +1044,7 @@ Where Cargox loses today (stated, not hidden):
   thread-safety or formal proof.
 - **Renderer:** ~4.0x faster frame measured 2026-12-22 (248.1 -> 61.8 ms,
   same scene/quality); still a software renderer, not GPU/AAA.
-- **Tiny LLM lines:** PyTorch 58 lines vs Cargox 187 (manual backprop).
+- **Tiny LLM lines:** PyTorch 58 lines vs Scargox 187 (manual backprop).
 - **Targets:** Windows/macOS are subsets; no wasm target yet; rope
   strings not yet on ARM/Android/Windows/macOS runtimes.
 - **Tooling:** no LSP/formatter/debugger maturity, no package registry,
@@ -1056,7 +1056,7 @@ Where Cargox loses today (stated, not hidden):
 
 Nobody promises companies will switch languages for one benchmark.
 Discord-class moves need ecosystem, safety guarantees, tooling,
-stability and support. Cargox's path is: keep the measured wins, close
+stability and support. Scargox's path is: keep the measured wins, close
 the stated gaps one by one, grow libraries with the community, and ship
 small frequent updates so users never fear the language stopping.
 
@@ -1064,11 +1064,11 @@ small frequent updates so users never fear the language stopping.
 
 ## No cloud: self-hosting promise
 
-**Cargox will not have its own cloud storage or server business.** Server
+**Scargox will not have its own cloud storage or server business.** Server
 costs are exactly what a beginner should not have to pay.
 
 - A website you build runs on **your** computer:
-  `./cargox run site.cargox` — live on your machine, data in a local
+  `./scargox run site.scargox` — live on your machine, data in a local
   file/SQLite.
 - An Android app stores data **on the phone**. No account, no upload.
 - Your users' data never has to leave your machine, which is a security
@@ -1076,7 +1076,7 @@ costs are exactly what a beginner should not have to pay.
 
 Honest limit: opening a home computer to the whole world needs a public
 address/domain and the machine kept on. Self-hosting is the default
-route; cloud is never forced. If Cargox earns money one day, the model
+route; cloud is never forced. If Scargox earns money one day, the model
 is support, pro tools, courses and sponsorship — not selling your data
 a home on someone else's server.
 
@@ -1084,23 +1084,23 @@ a home on someone else's server.
 
 ## How the compiler works
 
-- **Self-hosted:** the compiler is written in Cargox
-  (`selfhost/*.cargox`, ~63,000 lines across the project). It compiles
+- **Self-hosted:** the compiler is written in Scargox
+  (`selfhost/*.scargox`, ~63,000 lines across the project). It compiles
   itself repeatedly with byte-identical output (bootstrap gen1 = gen2 =
   gen3).
 - **Direct machine code:** x86_64 ELF, ARM64, ARM32/Android, Windows
-  PE32+ and macOS Mach-O writers are all inside Cargox. The old Python
+  PE32+ and macOS Mach-O writers are all inside Scargox. The old Python
   compiler and C backend were deleted on 2026-12-21 (stage N4) after the
   native path passed every gate. `--emit-c` now returns a friendly error.
 - **Optimizer:** an original LLVM-style optimizer approach rewritten in
-  Cargox (not copied from LLVM): LICM, loop rotation, overflow-check
+  Scargox (not copied from LLVM): LICM, loop rotation, overflow-check
   elision where a runtime guard proves safety, dead-runtime elimination,
   selective runtime inclusion (only the modules a program uses are
   compiled in — this is most of the build RAM/time/binary win).
 - **Runtime:** lazy heap arena, lazy rope strings, in-place tensor ops,
   bounds/overflow/div-zero checks that stay on in release builds and
   report friendly errors instead of crashing.
-- **No AI inside:** Cargox does not depend on Claude, ADK or any agent to
+- **No AI inside:** Scargox does not depend on Claude, ADK or any agent to
   run. AI tools helped during development and are credited below; the
   language itself stands alone.
 
@@ -1150,7 +1150,7 @@ claim must be true.
 
 ## FAQ
 
-**Is Cargox really plain English?**
+**Is Scargox really plain English?**
 About 90% English with fixed, learnable sentences. It is not an AI that
 understands any English sentence. Unknown sentences get a friendly error
 with a hint.
@@ -1158,7 +1158,7 @@ with a hint.
 **Is the 2-line website just a template?**
 No single fixed template: purpose is inferred from name + tagline and
 the palette, typography, layout, section order, pages and content are
-composed for that purpose. The design knowledge is built into Cargox,
+composed for that purpose. The design knowledge is built into Scargox,
 and we say so. Customize by composing helpers on top; write fully custom
 code when you need it.
 
@@ -1175,14 +1175,14 @@ beginner-friendly borrow checker tracks alias groups. Lifetimes/moves/thread
 proof do not exist yet and are not claimed.
 
 **Do I need Python or a C compiler?**
-No. The compiler is self-hosted Cargox with a shipped bootstrap seed.
+No. The compiler is self-hosted Scargox with a shipped bootstrap seed.
 Python/C were deleted from the tree on 2026-12-21.
 
 **Does my app need the cloud?**
 No. Websites and apps run on your own computer/phone; data stays local.
 That is a permanent design rule, not a missing feature.
 
-**Can AI agents write Cargox?**
+**Can AI agents write Scargox?**
 Yes — compact mode uses ~43% fewer tokens than Python and ~67% fewer
 than Rust on measured tasks, and errors are available as JSON.
 Agents must default to the smallest correct
@@ -1192,7 +1192,7 @@ code.
 Nothing. Dual MIT + Apache-2.0, free forever, no paid tiers for the
 language itself.
 
-**Who made Cargox?**
+**Who made Scargox?**
 Vihan, under **Vihan Labs**. Development help from AI tools is credited
 below; design decisions, rules and the final say are Vihan's.
 
@@ -1200,7 +1200,7 @@ below; design decisions, rules and the final say are Vihan's.
 
 ## Contributing
 
-Cargox rules that must not break:
+Scargox rules that must not break:
 
 - Website in 2 lines, 3D game in 5 lines, LLM in 3–4 lines, Android app
   in 10–15 lines.
@@ -1219,11 +1219,11 @@ python3 tests/security_test.py
 ```
 
 Both must pass. Add a test for every fix. After changing the compiler in
-`selfhost/*.cargox`, rebuild `selfhost/cargox-stage3` natively and re-run
+`selfhost/*.scargox`, rebuild `selfhost/scargox-stage3` natively and re-run
 `sh selfhost/bootstrap.sh` (gen1 = gen2 = gen3 byte-identical). See
 [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
-Library contributions are especially welcome — that is Cargox's biggest
+Library contributions are especially welcome — that is Scargox's biggest
 stated gap, and the community is how it closes.
 
 ---
@@ -1232,7 +1232,7 @@ stated gap, and the community is how it closes.
 
 Dual-licensed under **MIT** ([LICENSE-MIT](LICENSE-MIT)) and
 **Apache-2.0** ([LICENSE-APACHE](LICENSE-APACHE)), same as Rust.
-Copyright **Vihan Labs**. You may use Cargox under either licence.
+Copyright **Vihan Labs**. You may use Scargox under either licence.
 
 ---
 
@@ -1243,18 +1243,18 @@ Copyright **Vihan Labs**. You may use Cargox under either licence.
 - **Claude (claude.ai, Sonnet 5.5)** — compiler design advice: two-mode
   build, per-phase `--timings`, honest benchmark methodology (cold /
   no-op / edit builds separated, medians, identical outputs). Claude
-  also wrote a test website in Cargox (338 lines) that helped prove the
+  also wrote a test website in Scargox (338 lines) that helped prove the
   few-lines generator was needed.
-- **ChatGPT** — wrote a test website in Cargox (453 lines) used in the
+- **ChatGPT** — wrote a test website in Scargox (453 lines) used in the
   same comparison.
 - **Muse** — implementation, testing, benchmarking and QA throughout.
 
-AI help is credited where it was used. Cargox itself contains no AI, no
+AI help is credited where it was used. Scargox itself contains no AI, no
 ADK and no agent dependency.
 
 ---
 
 <p align="center">
-  <b>Cargox</b> — plain English, very few lines, fast native binaries, no cloud.<br>
+  <b>Scargox</b> — plain English, very few lines, fast native binaries, no cloud.<br>
   Made by <b>Vihan Labs</b> 🇮🇳
 </p>

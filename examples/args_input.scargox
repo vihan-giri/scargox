@@ -1,0 +1,11 @@
+// All-rounder: command-line args + stdin input
+// Run: python3 scargox.py run examples/args_input.scargox -- Vihan  (then type a number)
+fn main() {
+    println("args count:", argc());
+    if argc() > 1 {
+        println("hello,", arg(1));
+    }
+    write("enter a number: ");
+    let n = input_int();
+    println("double =", n * 2);
+}

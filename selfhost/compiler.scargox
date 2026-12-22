@@ -1,0 +1,888 @@
+// The Scargox compiler, written in Scargox (self-hosting).
+// The shipped native stage3 binary compiles this; the result
+// must compile itself byte-identically (see ../SELF-HOSTING.md
+// and bootstrap.sh for the bootstrap proof). The old Python
+// compiler and C backend were deleted in the N4 deletion
+// (2026-12-21); native machine code is the only build path.
+
+import "common"
+import "lexer"
+import "parser"
+import "android_template"
+import "validate"
+import "cli"
+import "tools"
+import "voice"
+import "android"
+import "playground"
+import "optimizer"
+import "native"
+import "native2"
+import "native_attn"
+import "native_sys"
+import "native_rt"
+import "native_llm"
+import "native_web"
+import "native_game"
+import "native_netdb"
+import "native_arm64"
+import "native_android"
+import "windows"
+import "macos"
+
+fn print_help() {
+    print("Scargox compiler v5.")
+    print("")
+    print("Plain-English sentence syntax (set score to 95, if score is greater")
+    print("than 90 then ... end), beginner-easy script mode, and Rust-like")
+    print("advanced syntax — all can be mixed in one file. Builds x86_64")
+    print("machine code directly (no C, no cc, no Python anywhere;")
+    print("the compiler itself is written in Scargox).")
+    print("")
+    print("Usage:")
+    print("    scargox run program.scargox [args...]      compile + run (release)")
+    print("    scargox build program.scargox -o program   compile only")
+    print("    scargox program.scargox                    same as run")
+    print("    scargox check program.scargox [--json]     friendly errors only")
+    print("    scargox build program.scargox --fast       quicker edit-to-binary")
+    print("    scargox build program.scargox --small      tiny native binary")
+    print("    scargox build program.scargox --timings    show build timings")
+    print("    scargox build program.scargox --native     same as the default")
+    print("        (--native-only is the same native build, kept")
+    print("        for scripts; --emit-c was removed)")
+    print("    scargox-stage3 build program.scargox -o program --arm64")
+    print("        ARM64 Linux ELF directly, no C/cc (website+game yes;")
+    print("        friendly error outside the subset, never wrong-arch)")
+    print("    scargox-stage3 build program.scargox -o libprogram.so --arm64-so")
+    print("        ARM64 Android .so (ANativeActivity_onCreate + scargox_run)")
+    print("    scargox-stage3 build app.scargox -o app.apk --apk-native")
+    print("        NativeActivity APK, no Kotlin/dex (default APK")
+    print("        build without the flag stays the Kotlin app)")
+    print("    scargox build program.scargox -o program.exe --windows")
+    print("        Windows PE32+ EXE directly, no C/MinGW (console")
+    print("        print programs + the 15-line app DSL as a Win32")
+    print("        window; -o name.exe alone also selects Windows)")
+    print("    scargox build program.scargox -o program --macos")
+    print("        macOS Mach-O console program, no C/clang")
+    print("        (both unverified on real Windows/Mac yet)")
+}
+
+fn arg_or(i: i64, fallback: str) -> str {
+    if i < argc() { return arg(i) }
+    return fallback
+}
+
+fn main() -> i64 {
+    g = dict()
+    gsets(g, "err_msg", "")
+    // compiler_dir: directory containing this binary (libraries/ is
+    // looked up relative to it).
+    exe = arg(0)
+    gsets(g, "exe_path", path_abs(exe))
+    dir = path_dirname(exe)
+    if dir == "" { dir = "." }
+    compiler_dir = path_abs(dir)
+    // When built into selfhost/, libraries live one level up.
+    home = env("SCARGOX_HOME")
+    if home != "" && is_dir(path_join(home, "libraries")) {
+        gsets(g, "compiler_dir", path_abs(home))
+    } elif is_dir(path_join(compiler_dir, "libraries")) {
+        gsets(g, "compiler_dir", compiler_dir)
+    } elif is_dir(path_join(path_dirname(compiler_dir), "libraries")) {
+        gsets(g, "compiler_dir", path_dirname(compiler_dir))
+    } elif is_dir(path_join(current_dir(), "libraries")) {
+        gsets(g, "compiler_dir", current_dir())
+    } else {
+        gsets(g, "compiler_dir", compiler_dir)
+    }
+
+    if argc() < 2 || arg(1) == "-h" || arg(1) == "--help" {
+        print_help()
+        return 0
+    }
+    if arg(1) == "-v" || arg(1) == "--version" {
+        print("Scargox v5.0")
+        return 0
+    }
+    if arg(1) == "libs" {
+        return libs_cli(g)
+    }
+    if arg(1) == "add" {
+        return add_cli(g, arg_or(2, ""))
+    }
+    if arg(1) == "pack" {
+        out = ""
+        i = 2
+        while i < argc() {
+            if arg(i) == "-o" && i + 1 < argc() {
+                out = arg(i + 1)
+                i = i + 2
+            } else {
+                i = i + 1
+            }
+        }
+        return pack_cli(arg_or(2, ""), out)
+    }
+    if arg(1) == "fmt" {
+        check = 0
+        files = dict()
+        count = 0
+        i = 2
+        while i < argc() {
+            if arg(i) == "--check" {
+                check = 1
+            } elif !starts_with(arg(i), "--") {
+                set_key(files, str_of_int(count), arg(i))
+                count = count + 1
+            }
+            i = i + 1
+        }
+        return fmt_cli(check, files, count)
+    }
+    if arg(1) == "playground" {
+        port = 8765
+        if argc() > 2 {
+            t = arg(2)
+            t = replace(t, "-", "")
+            t = replace(t, "port=", "")
+            if t != "" && parse_int(t) > 0 { port = parse_int(t) }
+        }
+        return serve_playground(g, port)
+    }
+    if arg(1) == "voice" {
+        run_it = 0
+        out_path = ""
+        words = ""
+        i = 2
+        while i < argc() {
+            if arg(i) == "--run" {
+                run_it = 1
+                i = i + 1
+            } elif arg(i) == "-o" && i + 1 < argc() {
+                out_path = arg(i + 1)
+                i = i + 2
+            } elif file_exists(arg(i)) && !is_dir(arg(i)) {
+                if words != "" { words = words + " " }
+                words = words + read(arg(i))
+                i = i + 1
+            } else {
+                if words != "" { words = words + " " }
+                words = words + arg(i)
+                i = i + 1
+            }
+        }
+        if words == "" {
+            print_err("error: speak/write the code words, e.g. " +
+                "scargox voice \"set score to ninety five print score\"")
+            return 1
+        }
+        code = voice_to_code(words)
+        write(code)
+        if out_path != "" {
+            save(out_path, code)
+            print_err("saved: " + out_path)
+        }
+        if run_it == 1 {
+            tmp = env("TMPDIR")
+            if tmp == "" { tmp = "/tmp" }
+            src = tmp + "/scargox-voice-" + str_of_int(time_ms()) +
+                ".scargox"
+            binary = tmp + "/scargox-voice-" + str_of_int(time_ms())
+            save(src, code)
+            // Native, like build/run: no cc needed. A valid
+            // program outside the native subset gets a
+            // friendly error from build_maybe_native.
+            if build_maybe_native(g, src, code, binary, 0, 0, 0, 0,
+                                  0, 0) < 0 {
+                print_err(show_error(g, "voice", code))
+                delete_file(src)
+                return 1
+            }
+            rc = run_cmd(shell_quote(binary))
+            delete_file(src)
+            delete_file(binary)
+            return rc
+        }
+        return 0
+    }
+
+    cmd = "run"
+    start = 1
+    if arg(1) == "run" || arg(1) == "build" || arg(1) == "check" {
+        cmd = arg(1)
+        start = 2
+    }
+    if start >= argc() {
+        print_err("error: give a .scargox file, e.g. scargox run hello.scargox")
+        return 1
+    }
+    src_path = arg(start)
+    out_path = ""
+    fast = 0
+    emit_c = 0
+    timings = 0
+    small = 0
+    json_out = 0
+    native = 0
+    native_only = 0
+    arm64 = 0
+    apk_native = 0
+    windows = 0
+    macos = 0
+    // arm64: 0 = host target, 1 = --arm64 Linux ELF,
+    // 2 = --arm64-so Android .so (last flag wins)
+    prog_args = dict()
+    prog_count = 0
+    i = start + 1
+    while i < argc() {
+        a = arg(i)
+        if a == "-o" && i + 1 < argc() {
+            out_path = arg(i + 1)
+            i = i + 2
+        } elif a == "--fast" || a == "--dev" {
+            fast = 1
+            i = i + 1
+        } elif a == "--emit-c" {
+            emit_c = 1
+            i = i + 1
+        } elif a == "--timings" {
+            timings = 1
+            i = i + 1
+        } elif a == "--json" {
+            json_out = 1
+            i = i + 1
+        } elif a == "--native" {
+            native = 1
+            i = i + 1
+        } elif a == "--native-only" {
+            native = 1
+            native_only = 1
+            i = i + 1
+        } elif a == "--arm64" {
+            arm64 = 1
+            i = i + 1
+        } elif a == "--arm64-so" {
+            arm64 = 2
+            i = i + 1
+        } elif a == "--apk-native" {
+            apk_native = 1
+            i = i + 1
+        } elif a == "--windows" {
+            windows = 1
+            i = i + 1
+        } elif a == "--macos" {
+            macos = 1
+            i = i + 1
+        } elif a == "--small" {
+            small = 1
+            i = i + 1
+        } elif a == "--" {
+            i = i + 1
+            while i < argc() {
+                set_key(prog_args, str_of_int(prog_count), arg(i))
+                prog_count = prog_count + 1
+                i = i + 1
+            }
+        } else {
+            set_key(prog_args, str_of_int(prog_count), a)
+            prog_count = prog_count + 1
+            i = i + 1
+        }
+    }
+    if !file_exists(src_path) || is_dir(src_path) {
+        print_err("error: file not found: " + src_path)
+        return 1
+    }
+    // packed source (.scargoxz): unpack to a temp .scargox
+    packed_tmp = ""
+    head = substr(read(src_path), 0, 8)
+    if head == "SCARGXZ1" {
+        tmp = env("TMPDIR")
+        if tmp == "" { tmp = "/tmp" }
+        packed_tmp = tmp + "/scargox-unpacked-" +
+            str_of_int(time_ms()) + ".scargox"
+        if !unpack_file(src_path, packed_tmp) {
+            print_err("error: cannot unpack " + src_path)
+            return 1
+        }
+        src_path = packed_tmp
+    }
+    src_text = read(src_path)
+    rc = 0
+    // --emit-c was removed: Scargox builds native machine code
+    // and no longer writes C code in any path (default,
+    // --native, --native-only, run/build/check, ARM64, APK).
+    // Say so plainly with rc=1 instead of silently writing
+    // no .c file. The C backend itself was deleted in the
+    // N4 deletion (2026-12-21).
+    if emit_c == 1 {
+        set_err(g, "--emit-c needs the C backend, which " +
+                "has been removed", 0,
+                "Drop --emit-c: build normally for a native " +
+                "binary (no C file is written).")
+        rc = report_error(g, src_path, src_text, json_out)
+        if packed_tmp != "" { delete_file(packed_tmp) }
+        return rc
+    }
+    if apk_native == 1 && cmd != "build" {
+        print_err("error: --apk-native builds an APK, so use " +
+            "build: build app.scargox -o app.apk --apk-native")
+        if packed_tmp != "" { delete_file(packed_tmp) }
+        return 1
+    }
+    if windows == 1 && macos == 1 {
+        print_err("error: --windows and --macos cannot be " +
+            "used together; pick one target.")
+        if packed_tmp != "" { delete_file(packed_tmp) }
+        return 1
+    }
+    if (windows == 1 || macos == 1) && arm64 != 0 {
+        print_err("error: --windows/--macos cannot be combined " +
+            "with --arm64/--arm64-so; pick one target.")
+        if packed_tmp != "" { delete_file(packed_tmp) }
+        return 1
+    }
+    if (windows == 1 || macos == 1) && apk_native == 1 {
+        print_err("error: --windows/--macos cannot be combined " +
+            "with --apk-native; pick one target.")
+        if packed_tmp != "" { delete_file(packed_tmp) }
+        return 1
+    }
+    if (windows == 1 || macos == 1) && cmd == "check" {
+        cmd = "deskcheck"
+    }
+    if (windows == 1 || macos == 1) && cmd == "run" {
+        cmd = "deskrun"
+    }
+    if arm64 != 0 && cmd == "check" { cmd = "arm64check" }
+    if arm64 != 0 && cmd == "run" { cmd = "arm64run" }
+    if cmd == "check" {
+        expanded = expand_imports(g, src_text,
+            path_dirname(path_abs(src_path)), path_abs(src_path))
+        if has_err(g) {
+            rc = report_error(g, src_path, src_text, json_out)
+        } else {
+            // Incremental check cache: unchanged source (exact
+            // content hash) that already passed is answered
+            // near-instantly, however large the file. Only
+            // successes are cached; errors always re-run so the
+            // friendly error is always fresh. Bump check-vN
+            // whenever check semantics change. (v2: the key now
+            // includes native_only, so a plain-check success can
+            // never answer a --native-only check. v3: plain
+            // check validates via validate.scargox, no C backend;
+            // semantics and errors unchanged. v4: Android app
+            // programs (make_app) validate via parse_android_app
+            // instead of failing as unknown function 'app'.
+            // v5: compile-time safety pass (borrow-lite) in
+            // validate.scargox rejects definite index/arithmetic/
+            // size/borrow errors that used to pass check.)
+            check_cache = ""
+            if env("SCARGOX_NO_CACHE") == "" {
+                cdir = env("SCARGOX_CACHE")
+                if cdir == "" {
+                    cdir = env("HOME") + "/.cache/scargox"
+                }
+                check_cache = cdir + "/check-v5-" +
+                    text_hash(expanded) + "-" +
+                    str_of_int(len(expanded)) + "-" +
+                    str_of_int(fast) + "-" +
+                    str_of_int(native_only)
+            }
+            if check_cache != "" && file_exists(check_cache) {
+                if json_out == 1 {
+                    print("{\"ok\": true}")
+                } elif native_only == 1 {
+                    print("ok: no errors (native subset)")
+                } else {
+                    print("ok: no errors")
+                }
+            } elif check_validate(g, expanded, src_text,
+                                  fast) < 0 {
+                // Plain check keeps today's exact meaning and
+                // exact friendly errors/JSON (valid Scargox
+                // program, dense-custom and Android app
+                // included), and real program errors are
+                // reported identically under --native-only:
+                // this runs first either way. Validation is
+                // validate.scargox (lex+parse+semantic walk, no
+                // code generation), so check does not depend
+                // on any backend.
+                rc = report_error(g, src_path, src_text, json_out)
+            } elif native_only == 1 &&
+                    gi(g, "check_is_app") == 1 {
+                // Valid Android app, but --native-only asks for
+                // a native binary for this computer; an app
+                // builds an APK instead. Say so plainly rather
+                // than letting the native backend call 'app' an
+                // unknown function.
+                set_err(g,
+                    "this Android app is outside the native " +
+                    "subset", 0,
+                    "This is valid Scargox, but an Android app " +
+                    "builds an APK, not a native binary for " +
+                    "this computer. Plain check (without " +
+                    "--native-only) passes it; build it with " +
+                    "-o name.apk (add --apk-native for the " +
+                    "native app).")
+                rc = report_error(g, src_path, src_text, json_out)
+            } elif native_only == 1 &&
+                    native_check(g, expanded) < 0 {
+                // Valid Scargox, but outside the native subset
+                // (or rejected by the native backend): that is
+                // exactly what --native-only additionally asks.
+                rc = report_error(g, src_path, src_text, json_out)
+            } else {
+                if check_cache != "" {
+                    make_dir(path_dirname(check_cache))
+                    save(check_cache, "ok")
+                }
+                if json_out == 1 {
+                    print("{\"ok\": true}")
+                } elif native_only == 1 {
+                    print("ok: no errors (native subset)")
+                } else {
+                    print("ok: no errors")
+                }
+            }
+        }
+    } elif cmd == "deskcheck" {
+        tmp = env("TMPDIR")
+        if tmp == "" { tmp = "/tmp" }
+        check_out = tmp + "/scargox-desk-check-" +
+            str_of_int(process_id()) + "-" + str_of_int(time_ms())
+        if windows == 1 { check_out = check_out + ".exe" }
+        desk_target = 2
+        if windows == 1 { desk_target = 1 }
+        if build_desk_validated(g, src_path, src_text,
+                                check_out, desk_target,
+                                fast) < 0 {
+            rc = report_error(g, src_path, src_text, json_out)
+        } elif json_out == 1 {
+            print("{\"ok\": true}")
+        } elif windows == 1 {
+            print("ok: no errors (Windows subset)")
+        } else {
+            print("ok: no errors (macOS subset)")
+        }
+        delete_file(check_out)
+    } elif cmd == "deskrun" {
+        if windows == 1 {
+            print_err("error: --windows builds a Windows EXE, " +
+                "which cannot be run directly here (no Wine " +
+                "on this machine). Build it first (build " +
+                "file.scargox -o program.exe --windows) and " +
+                "run it on Windows.")
+        } else {
+            print_err("error: --macos builds a macOS program, " +
+                "which cannot be run directly here. Build " +
+                "it first (build file.scargox -o program " +
+                "--macos) and run it on a Mac.")
+        }
+        rc = 1
+    } elif cmd == "arm64check" {
+        // Validate against the ARM64 subset without keeping the
+        // artifact: build to a temp file, then delete it.
+        tmp = env("TMPDIR")
+        if tmp == "" { tmp = "/tmp" }
+        check_out = tmp + "/scargox-arm64-check-" +
+            str_of_int(process_id()) + "-" + str_of_int(time_ms())
+        if build_arm64_validated(g, src_path, src_text,
+                                 check_out, arm64, fast) < 0 {
+            rc = report_error(g, src_path, src_text, json_out)
+        } elif json_out == 1 {
+            print("{\"ok\": true}")
+        } else {
+            print("ok: no errors (ARM64 subset)")
+        }
+        delete_file(check_out)
+    } elif cmd == "arm64run" {
+        print_err("error: --arm64/--arm64-so builds ARM64 code, " +
+            "which cannot be run directly here. Build it first " +
+            "(build file.scargox -o program --arm64) and run it " +
+            "on an ARM64 device or with qemu-aarch64.")
+        rc = 1
+    } elif cmd == "build" {
+        is_app = str_contains(src_text, "make_app") &&
+            arm64 == 0 && windows == 0 && macos == 0 &&
+            !ends_with(out_path, ".exe")
+        if (is_app || apk_native == 1) && out_path == "" {
+            out_path = path_no_ext(path_basename(src_path)) + ".apk"
+        }
+        if out_path == "" {
+            out_path = path_no_ext(path_basename(src_path))
+            if arm64 == 2 { out_path = out_path + ".so" }
+            if windows == 1 { out_path = out_path + ".exe" }
+        }
+        if ends_with(out_path, ".exe") && windows == 0 &&
+                macos == 0 && arm64 == 0 && apk_native == 0 {
+            windows = 1
+        }
+        if windows == 1 && !ends_with(out_path, ".exe") {
+            print_err("error: --windows writes a Windows EXE; " +
+                "use -o name.exe.")
+            rc = 1
+        } elif ends_with(out_path, ".exe") &&
+                (macos == 1 || arm64 != 0 || apk_native == 1) {
+            print_err("error: a .exe output is a Windows " +
+                "program; drop --macos/--arm64/--apk-native " +
+                "or use a different -o name.")
+            rc = 1
+        } elif windows == 1 || macos == 1 {
+            desk_target = 2
+            if windows == 1 { desk_target = 1 }
+            if build_desk_validated(g, src_path, src_text,
+                                    out_path, desk_target,
+                                    fast) < 0 {
+                rc = report_error(g, src_path, src_text, json_out)
+            } else {
+                print("built: " + out_path)
+            }
+        } elif apk_native == 1 && arm64 != 0 {
+            print_err("error: --apk-native already builds the " +
+                "ARM64 native app; drop --arm64/--arm64-so.")
+            rc = 1
+        } elif apk_native == 1 && !is_app {
+            print_err("error: --apk-native needs an Android " +
+                "app program (app/tab/.../make_app lines), " +
+                "like examples/android-app.scargox.")
+            rc = 1
+        } elif apk_native == 1 &&
+                !ends_with(out_path, ".apk") {
+            print_err("error: --apk-native writes an .apk; " +
+                "use -o name.apk.")
+            rc = 1
+        } elif apk_native == 1 {
+            if build_android_native_app(g, src_path,
+                                        out_path) < 0 {
+                rc = report_error(g, src_path, src_text, json_out)
+            } else {
+                print("built: " + out_path)
+            }
+        } elif ends_with(out_path, ".apk") && arm64 != 0 {
+            print_err("error: --arm64/--arm64-so cannot write an " +
+                ".apk yet. Use -o lib<name>.so with --arm64-so " +
+                "for the ARM64 Android library, or drop the " +
+                "ARM64 flag for the normal Android app build.")
+            rc = 1
+        } elif ends_with(out_path, ".apk") {
+            if build_android_app(g, src_path, out_path) < 0 {
+                rc = report_error(g, src_path, src_text, json_out)
+            } else {
+                print("built: " + out_path)
+            }
+        } elif arm64 != 0 {
+            if build_arm64_validated(g, src_path, src_text,
+                                     out_path, arm64, fast) < 0 {
+                rc = report_error(g, src_path, src_text, json_out)
+            } else {
+                print("built: " + out_path)
+            }
+        } elif build_maybe_native(g, src_path, src_text, out_path,
+                                  fast, emit_c, timings, small,
+                                  native, native_only) < 0 {
+            rc = report_error(g, src_path, src_text, json_out)
+        } else {
+            print("built: " + out_path)
+        }
+    } else {
+        // run
+        binary = out_path
+        if binary == "" {
+            tmp = env("TMPDIR")
+            if tmp == "" { tmp = "/tmp" }
+            binary = tmp + "/scargox-run-" + str_of_int(time_ms())
+        }
+        if build_maybe_native(g, src_path, src_text, binary, fast,
+                              emit_c, timings, small, native,
+                              native_only) < 0 {
+            rc = report_error(g, src_path, src_text, json_out)
+        } else {
+            run_cmdline = shell_quote(path_abs(binary))
+            k = 0
+            while k < prog_count {
+                run_cmdline = run_cmdline + " " +
+                    shell_quote(get_str(prog_args, str_of_int(k)))
+                k = k + 1
+            }
+            rc = run_cmd(run_cmdline)
+            if out_path == "" { delete_file(binary) }
+        }
+    }
+    if packed_tmp != "" { delete_file(packed_tmp) }
+    return rc
+}
+
+fn report_error(g: dict, src_path: str, src_text: str,
+                json_out: i64) -> i64 {
+    if json_out == 1 {
+        print(error_json(g, src_path, src_text))
+    } else {
+        print_err(show_error(g, src_path, src_text))
+    }
+    return 1
+}
+
+// Plain-check validation: validate_source (validate.scargox, no
+// code generation) for ordinary programs. Android app programs
+// (app/tab/card/item/toggle/form/button/make_app) are valid
+// Scargox too, but the general validator rightly does not know
+// those names, so when validation fails ONLY because an Android
+// DSL name is unknown and the program contains make_app (the
+// same marker build routes on), re-validate with
+// parse_android_app, the parser build itself uses, and report
+// its friendly app errors. Validating first matters: a normal
+// program that merely mentions "make_app" in a string or
+// comment (this compiler included) must check as itself.
+// Sets g["check_is_app"]=1 for a valid Android app so
+// --native-only can reject it as an APK program. 0 = valid;
+// -1 with err_* set otherwise.
+fn check_validate(g: dict, expanded: str, src_text: str,
+                  fast: i64) -> i64 {
+    gs(g, "check_is_app", 0)
+    if validate_source(g, expanded, fast) == 0 { return 0 }
+    msg = gstr(g, "err_msg")
+    dsl = msg == "I don't know the function 'app'" ||
+        msg == "I don't know the function 'tab'" ||
+        msg == "I don't know the function 'card'" ||
+        msg == "I don't know the function 'item'" ||
+        msg == "I don't know the function 'toggle'" ||
+        msg == "I don't know the function 'form'" ||
+        msg == "I don't know the function 'button'" ||
+        msg == "I don't know the function 'make_app'"
+    if !dsl || !str_contains(src_text, "make_app") {
+        return 0 - 1
+    }
+    if parse_android_app(g, expanded) < 0 { return 0 - 1 }
+    gs(g, "check_is_app", 1)
+    return 0
+}
+
+// Validate-first ARM64 build/check, mirroring
+// build_maybe_native: check_validate (validate.scargox, the
+// same validation plain `check` uses) runs before the ARM64
+// backend, so real program errors (decimal bitwise ~1.5,
+// ~"a", unknown variable, ...) are friendly rc=1 errors with
+// nothing built, instead of the ARM64 backend silently
+// building them or masking them as subset misses. Only a
+// valid program outside the ARM64 subset reaches build_arm64
+// (cli.scargox), which keeps its friendly subset error.
+// arm64: 1 = Linux ET_EXEC ELF, 2 = Android ET_DYN .so.
+fn build_arm64_validated(g: dict, src_path: str, src_text: str,
+                         out_path: str, arm64: i64,
+                         fast: i64) -> i64 {
+    expanded = expand_imports(g, src_text,
+        path_dirname(path_abs(src_path)), path_abs(src_path))
+    if has_err(g) { return 0 - 1 }
+    if check_validate(g, expanded, src_text, fast) < 0 {
+        return 0 - 1
+    }
+    if gi(g, "check_is_app") == 1 {
+        // Valid Android app, but --arm64/--arm64-so builds a
+        // Linux ELF / Android .so, not an APK.
+        return set_err(g,
+            "ARM64 native backend does not support Android " +
+            "app programs yet", 0,
+            "This is valid Scargox, but an Android app builds " +
+            "an APK, and nothing was built. Build it with " +
+            "-o name.apk (add --apk-native for the native " +
+            "app), or drop --arm64/--arm64-so.")
+    }
+    return build_arm64(g, src_path, src_text, out_path, arm64)
+}
+
+// Validate-first Windows/macOS build/check, mirroring
+// build_arm64_validated: check_validate runs first so real
+// program errors keep their exact friendly message; only a
+// valid program reaches the PE/Mach-O writer, whose subset
+// error (print of a variable, functions, macOS app) is
+// friendly with a line and builds nothing.
+// desk_target: 1 = Windows PE32+, 2 = macOS Mach-O.
+fn build_desk_validated(g: dict, src_path: str, src_text: str,
+                        out_path: str, desk_target: i64,
+                        fast: i64) -> i64 {
+    expanded = expand_imports(g, src_text,
+        path_dirname(path_abs(src_path)), path_abs(src_path))
+    if has_err(g) { return 0 - 1 }
+    if desk_target == 2 && str_contains(expanded, "make_app") {
+        // macOS app error first: check_validate would report
+        // Android-app details for a target with no GUI yet.
+        return build_macos(g, expanded, out_path)
+    }
+    if check_validate(g, expanded, src_text, fast) < 0 {
+        return 0 - 1
+    }
+    if desk_target == 1 {
+        return build_windows(g, expanded, out_path)
+    }
+    return build_macos(g, expanded, out_path)
+}
+
+// Native-subset validation for `check --native-only`: native
+// compile to a temp file and discard it (there is no dry-run
+// entry point in the native backend). 0 = inside the subset;
+// -1 with err_* set otherwise. The caller has already run the
+// plain check, so a non-fatal subset error gets a hint that
+// fits check.
+fn native_check(g: dict, expanded: str) -> i64 {
+    tmp = env("TMPDIR")
+    if tmp == "" { tmp = "/tmp" }
+    check_out = tmp + "/scargox-native-check-" +
+        str_of_int(process_id()) + "-" + str_of_int(time_ms())
+    rc = compile_native_source(g, expanded, check_out)
+    delete_file(check_out)
+    if rc == 0 { return 0 }
+    if gi(g, "nt_fatal") == 0 {
+        gsets(g, "err_hint",
+            "This is valid Scargox, but outside the native " +
+            "subset today, so it cannot be built yet. Plain " +
+            "check (without --native-only) passes it; " +
+            "simplify the program to the native subset.")
+    } else {
+        enrich_native_error(g)
+    }
+    return 0 - 1
+}
+
+// The validator suggests a close spelling for an unknown
+// variable ("Did you mean 'score'?"); the native backend only
+// says "Create it first". Restore the suggestion from the
+// native scope names so native paths (build/run, voice,
+// playground, check --native-only) keep the exact friendly
+// error check gave. Uses validate.scargox val_add_cand /
+// val_suggest. Validate-first in build_maybe_native means
+// most unknown variables now arrive with the suggestion
+// already attached; this covers native-only scope misses
+// validation cannot see.
+fn enrich_native_error(g: dict) {
+    msg = gstr(g, "err_msg")
+    prefix = "I don't know the variable '"
+    if !starts_with(msg, prefix) { return }
+    rest = substr(msg, len(prefix), len(msg) - len(prefix))
+    end = index_of(rest, "'")
+    if end <= 0 { return }
+    name = substr(rest, 0, end)
+    gs(g, "val_ncand", 0)
+    names = arr_h(g, "nt_sc_names")
+    j = 0
+    while j < array_len(names) {
+        cand = array_get_str(names, j)
+        if cand != "" && cand != name && is_ident_name(cand) {
+            val_add_cand(g, cand)
+        }
+        j = j + 1
+    }
+    i = 0
+    while i < gi(g, "nt_nconst") {
+        cand = gstr(g, "nt_cname" + str_of_int(i))
+        if cand != "" && cand != name && is_ident_name(cand) {
+            val_add_cand(g, cand)
+        }
+        i = i + 1
+    }
+    close = val_suggest(g, name)
+    if close != "" {
+        gsets(g, "err_hint", "Did you mean '" + close +
+              "'? Check the spelling.")
+    }
+}
+
+// Milliseconds since build_maybe_native stored bmn_t_start,
+// never negative (a compiler binary emitted by an older
+// backend can have a broken time_ms; timings must still not
+// print nonsense).
+fn native_elapsed_ms(g: dict) -> i64 {
+    took = time_ms() - gi(g, "bmn_t_start")
+    if took < 0 { return 0 }
+    return took
+}
+
+// Native backend: the only build path (the C backend and the
+// Python compiler were deleted in the N4 deletion,
+// 2026-12-21). `native` and `native_only` are kept in the
+// signature as no-op aliases (--native/--native-only mean the
+// same as no flag; voice/playground pass them too). A valid
+// program outside the native subset gets the backend's
+// friendly "does not support ... yet" error and nothing is
+// built (none are known today; the subset covers the whole
+// tested language).
+//
+// Validate-first: check_validate (validate.scargox, the same
+// validation plain `check` uses, incl. the Android DSL
+// parser fallback) runs before the native backend, so real
+// program errors are fatal with the exact friendly message
+// check gave, byte-identical, instead of the native
+// backend's non-fatal nt_err subset wording (e.g.
+// print_err(1, 2), "hi" - 1) or, worse, silent acceptance
+// (const reassignment, duplicate fn, text condition). Cost
+// measured 2026-12-21: hello check ~1.6 ms whole process vs
+// ~7.1 ms native build; compiler.scargox check ~5.7 s vs
+// ~13 s native build — validate-first does not double either
+// build, so no cheaper targeted route is used.
+//
+// Flag meanings: --emit-c is removed (rejected in main, and
+// defensively here for voice/playground callers); --small is
+// a documented no-op (the native ELF has no section header
+// to strip and a hello is already tiny); --timings prints the
+// real native validate+frontend+codegen time (there is no cc
+// phase).
+fn build_maybe_native(g: dict, src_path: str, src_text: str,
+                      out_path: str, fast: i64, emit_c: i64,
+                      timings: i64, small: i64, native: i64,
+                      native_only: i64) -> i64 {
+    if emit_c == 1 {
+        return set_err(g, "--emit-c needs the C backend, " +
+                       "which has been removed", 0,
+                       "Drop --emit-c: build normally for a " +
+                       "native binary (no C file is written).")
+    }
+    // Start time in g, not a local: it must survive the whole
+    // validate + native compile calls below.
+    gs(g, "bmn_t_start", time_ms())
+    expanded = expand_imports(g, src_text,
+        path_dirname(path_abs(src_path)), path_abs(src_path))
+    if has_err(g) { return 0 - 1 }
+    if check_validate(g, expanded, src_text, fast) < 0 {
+        if timings == 1 {
+            print_err("timings: native attempt " +
+                str_of_int(native_elapsed_ms(g)) + " ms")
+        }
+        return 0 - 1
+    }
+    if gi(g, "check_is_app") == 1 {
+        // Valid Android app, but this path builds a native
+        // binary for this computer; an app builds an APK.
+        // (.apk / --apk-native routing in main is unchanged
+        // and never reaches here; this is build/run of an app
+        // source to a non-.apk output.)
+        set_err(g,
+            "this Android app builds an APK, not a native " +
+            "binary for this computer", 0,
+            "Build it with -o name.apk (add --apk-native " +
+            "for the native app).")
+        if timings == 1 {
+            print_err("timings: native attempt " +
+                str_of_int(native_elapsed_ms(g)) + " ms")
+        }
+        return 0 - 1
+    }
+    if compile_native_source(g, expanded, out_path) == 0 {
+        if timings == 1 {
+            took = native_elapsed_ms(g)
+            print_err("timings: native validate+frontend+codegen " +
+                str_of_int(took) + " ms, total " +
+                str_of_int(took) + " ms (no cc phase)")
+        }
+        return 0
+    }
+    // Real program error, or a valid program outside the
+    // native subset: either way the friendly error in g is
+    // the answer and nothing was built. There is no fallback
+    // backend any more (N4 deletion).
+    enrich_native_error(g)
+    if timings == 1 {
+        print_err("timings: native attempt " +
+            str_of_int(native_elapsed_ms(g)) + " ms")
+    }
+    return 0 - 1
+}

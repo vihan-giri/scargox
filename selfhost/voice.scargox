@@ -1,0 +1,409 @@
+// Scargox voice dictation, written in Scargox. Port of
+// _voice_numbers / voice_to_code / _voice_value / _voice_stmt in
+// scargox.py: the user speaks the code words himself; symbols/quotes
+// are inserted by rule. No AI invention.
+
+fn number_word(w: str) -> i64 {
+    if w == "zero" { return 0 }
+    if w == "one" { return 1 }
+    if w == "two" { return 2 }
+    if w == "three" { return 3 }
+    if w == "four" { return 4 }
+    if w == "five" { return 5 }
+    if w == "six" { return 6 }
+    if w == "seven" { return 7 }
+    if w == "eight" { return 8 }
+    if w == "nine" { return 9 }
+    if w == "ten" { return 10 }
+    if w == "eleven" { return 11 }
+    if w == "twelve" { return 12 }
+    if w == "thirteen" { return 13 }
+    if w == "fourteen" { return 14 }
+    if w == "fifteen" { return 15 }
+    if w == "sixteen" { return 16 }
+    if w == "seventeen" { return 17 }
+    if w == "eighteen" { return 18 }
+    if w == "nineteen" { return 19 }
+    if w == "twenty" { return 20 }
+    if w == "thirty" { return 30 }
+    if w == "forty" { return 40 }
+    if w == "fifty" { return 50 }
+    if w == "sixty" { return 60 }
+    if w == "seventy" { return 70 }
+    if w == "eighty" { return 80 }
+    if w == "ninety" { return 90 }
+    return 0 - 1
+}
+
+fn is_starter(w: str) -> bool {
+    return w == "set" || w == "add" || w == "subtract" ||
+        w == "multiply" || w == "divide" || w == "increase" ||
+        w == "decrease" || w == "print" || w == "say" ||
+        w == "show" || w == "if" || w == "repeat" || w == "for" ||
+        w == "while" || w == "define" || w == "return" ||
+        w == "ask" || w == "make" || w == "start" || w == "use" ||
+        w == "end" || w == "otherwise" || w == "stop" ||
+        w == "skip" || w == "play"
+}
+
+// words in dict `words` (0..count-1) -> number-converted words in
+// dict `out`; returns new count.
+fn voice_numbers(words: dict, count: i64, out: dict) -> i64 {
+    oc = 0
+    i = 0
+    while i < count {
+        w = get_str(words, str_of_int(i))
+        if number_word(w) >= 0 || w == "hundred" ||
+                w == "thousand" || w == "lakh" || w == "crore" {
+            total = 0
+            current = 0
+            seen = 0
+            while i < count {
+                w = get_str(words, str_of_int(i))
+                if number_word(w) >= 0 {
+                    current = current + number_word(w)
+                    seen = 1
+                    i = i + 1
+                } elif w == "hundred" {
+                    if current == 0 { current = 1 }
+                    current = current * 100
+                    seen = 1
+                    i = i + 1
+                } elif w == "thousand" || w == "lakh" ||
+                        w == "crore" {
+                    mult = 1000
+                    if w == "lakh" { mult = 100000 }
+                    if w == "crore" { mult = 10000000 }
+                    if current == 0 { current = 1 }
+                    total = total + current * mult
+                    current = 0
+                    i = i + 1
+                } elif w == "and" && i + 1 < count &&
+                        number_word(get_str(words,
+                            str_of_int(i + 1))) >= 0 {
+                    i = i + 1
+                } else {
+                    break
+                }
+            }
+            if seen == 1 || total != 0 {
+                value = total + current
+                if i < count &&
+                        get_str(words, str_of_int(i)) == "point" {
+                    i = i + 1
+                    digits = ""
+                    while i < count &&
+                            number_word(get_str(words,
+                                str_of_int(i))) >= 0 &&
+                            number_word(get_str(words,
+                                str_of_int(i))) < 10 {
+                        digits = digits + str_of_int(number_word(
+                            get_str(words, str_of_int(i))))
+                        i = i + 1
+                    }
+                    if digits == "" { digits = "0" }
+                    set_key(out, str_of_int(oc),
+                            str_of_int(value) + "." + digits)
+                    oc = oc + 1
+                } else {
+                    set_key(out, str_of_int(oc), str_of_int(value))
+                    oc = oc + 1
+                }
+                continue
+            }
+        }
+        set_key(out, str_of_int(oc), w)
+        oc = oc + 1
+        i = i + 1
+    }
+    return oc
+}
+
+fn join_words(words: dict, start: i64, end: i64) -> str {
+    out = ""
+    i = start
+    while i < end {
+        if i > start { out = out + " " }
+        out = out + get_str(words, str_of_int(i))
+        i = i + 1
+    }
+    return out
+}
+
+fn is_number_text(w: str) -> bool {
+    if w == "" { return false }
+    dots = 0
+    i = 0
+    while i < len(w) {
+        if w[i] == 46 {
+            dots = dots + 1
+            if dots > 1 { return false }
+        } elif !is_digit(w[i]) {
+            return false
+        }
+        i = i + 1
+    }
+    return true
+}
+
+fn is_math_word(w: str) -> bool {
+    return w == "plus" || w == "minus" || w == "times" ||
+        w == "divided" || w == "multiplied" || w == "by" ||
+        w == "greater" || w == "less" || w == "equal" ||
+        w == "than" || w == "is" || w == "not" || w == "at" ||
+        w == "least" || w == "most" || w == "length" || w == "of"
+}
+
+fn voice_value(words: dict, start: i64, end: i64,
+               defined: dict) -> str {
+    if start >= end { return "\"\"" }
+    last = get_str(words, str_of_int(end - 1))
+    if last == "is" || last == "are" {
+        return "\"" + join_words(words, start, end) + "\""
+    }
+    all_ok = true
+    i = start
+    while i < end {
+        w = get_str(words, str_of_int(i))
+        if !is_number_text(w) && !has_key(defined, w) &&
+                !is_math_word(w) {
+            all_ok = false
+        }
+        i = i + 1
+    }
+    if all_ok { return join_words(words, start, end) }
+    return "\"" + join_words(words, start, end) + "\""
+}
+
+// One statement: words[start..end). defined tracks set variables.
+fn voice_stmt(words: dict, start: i64, end: i64,
+              defined: dict) -> str {
+    head = get_str(words, str_of_int(start))
+    count = end - start
+    if head == "set" && count >= 4 &&
+            get_str(words, str_of_int(start + 2)) == "to" {
+        name = get_str(words, str_of_int(start + 1))
+        set_key(defined, name, 1)
+        return "set " + name + " to " +
+            voice_value(words, start + 3, end, defined)
+    }
+    if head == "print" || head == "say" || head == "show" {
+        has_and = false
+        i = start + 1
+        while i < end {
+            if get_str(words, str_of_int(i)) == "and" {
+                has_and = true
+            }
+            i = i + 1
+        }
+        if has_and {
+            out = "print "
+            part_start = start + 1
+            first = true
+            i = start + 1
+            while i <= end {
+                if i == end ||
+                        get_str(words, str_of_int(i)) == "and" {
+                    if part_start < i {
+                        if !first { out = out + " and " }
+                        first = false
+                        out = out + voice_value(words, part_start,
+                                                i, defined)
+                    }
+                    part_start = i + 1
+                }
+                i = i + 1
+            }
+            return out
+        }
+        return "print " + voice_value(words, start + 1, end, defined)
+    }
+    if head == "make" {
+        has_page = false
+        has_game = false
+        at = 0 - 1
+        called = 0 - 1
+        i = start
+        while i < end {
+            w = get_str(words, str_of_int(i))
+            if w == "page" { has_page = true }
+            if w == "game" { has_game = true }
+            if w == "at" && at < 0 { at = i }
+            if w == "called" && called < 0 { called = i }
+            i = i + 1
+        }
+        if has_page {
+            if at < 0 || at + 1 >= end {
+                return join_words(words, start, end)
+            }
+            name = get_str(words, str_of_int(at + 1))
+            rest = at + 2
+            if rest < end &&
+                    get_str(words, str_of_int(rest)) == "with" {
+                rest = rest + 1
+            }
+            // parts: heading/text segments
+            bits = ""
+            kind = ""
+            seg_start = rest
+            i = rest
+            while i <= end {
+                w = ""
+                if i < end { w = get_str(words, str_of_int(i)) }
+                is_kind = false
+                if w == "heading" || w == "text" {
+                    if kind == "" { is_kind = true }
+                    if i > rest &&
+                            get_str(words, str_of_int(i - 1)) ==
+                            "and" {
+                        is_kind = true
+                    }
+                }
+                if i == end || is_kind {
+                    if kind != "" {
+                        seg_end = i
+                        // drop trailing "and" before next kind
+                        if seg_end > seg_start &&
+                                get_str(words,
+                                    str_of_int(seg_end - 1)) ==
+                                "and" {
+                            seg_end = seg_end - 1
+                        }
+                        if bits != "" { bits = bits + " and " }
+                        bits = bits + kind + " \"" +
+                            join_words(words, seg_start, seg_end) +
+                            "\""
+                    }
+                    kind = w
+                    seg_start = i + 1
+                }
+                i = i + 1
+            }
+            return "make a page at " + name + " with " + bits
+        }
+        if has_game {
+            title = "game"
+            if called >= 0 && called + 1 < end {
+                title = join_words(words, called + 1, end)
+            }
+            return "make a game called \"" + title + "\""
+        }
+    }
+    return join_words(words, start, end)
+}
+
+fn voice_to_code(transcript: str) -> str {
+    text = lower(transcript)
+    // keep only [a-z0-9 whitespace], everything else -> space
+    clean = ""
+    i = 0
+    while i < len(text) {
+        c = text[i]
+        if (c >= 97 && c <= 122) || is_digit(c) || c == 32 ||
+                c == 9 || c == 10 || c == 13 {
+            clean = clean + chr(c)
+        } else {
+            clean = clean + " "
+        }
+        i = i + 1
+    }
+    raw = dict()
+    raw_count = 0
+    i = 0
+    n = len(clean)
+    while i < n {
+        while i < n && (clean[i] == 32 || clean[i] == 9 ||
+                clean[i] == 10 || clean[i] == 13) {
+            i = i + 1
+        }
+        if i >= n { break }
+        j = i
+        while j < n && clean[j] != 32 && clean[j] != 9 &&
+                clean[j] != 10 && clean[j] != 13 {
+            j = j + 1
+        }
+        set_key(raw, str_of_int(raw_count), substr(clean, i, j - i))
+        raw_count = raw_count + 1
+        i = j
+    }
+    words = dict()
+    count = voice_numbers(raw, raw_count, words)
+    // segment into statements (start/end index pairs in dicts)
+    starts = dict()
+    ends = dict()
+    stmt_count = 0
+    cur_start = 0
+    cur_len = 0
+    i = 0
+    while i < count {
+        w = get_str(words, str_of_int(i))
+        if w == "new" && i + 1 < count &&
+                get_str(words, str_of_int(i + 1)) == "line" {
+            if cur_len > 0 {
+                set_key(starts, str_of_int(stmt_count), cur_start)
+                set_key(ends, str_of_int(stmt_count), i)
+                stmt_count = stmt_count + 1
+                cur_len = 0
+            }
+            i = i + 2
+            cur_start = i
+            continue
+        }
+        if is_starter(w) && cur_len > 0 {
+            prev = get_str(words, str_of_int(i - 1))
+            first = get_str(words, str_of_int(cur_start))
+            blocked = prev == "to" || prev == "from" ||
+                prev == "by" || prev == "with" || prev == "at" ||
+                prev == "on" || prev == "and" || prev == "is" ||
+                prev == "than" || prev == "each" || prev == "a" ||
+                prev == "an" || prev == "the" || prev == "called" ||
+                (first == "make" && w == "start") ||
+                (cur_len == 1 && (first == "print" ||
+                                  first == "say"))
+            if !blocked {
+                set_key(starts, str_of_int(stmt_count), cur_start)
+                set_key(ends, str_of_int(stmt_count), i)
+                stmt_count = stmt_count + 1
+                cur_start = i
+                cur_len = 0
+            }
+        }
+        if cur_len == 0 { cur_start = i }
+        cur_len = cur_len + 1
+        i = i + 1
+    }
+    if cur_len > 0 {
+        set_key(starts, str_of_int(stmt_count), cur_start)
+        set_key(ends, str_of_int(stmt_count), count)
+        stmt_count = stmt_count + 1
+    }
+    defined = dict()
+    lines = ""
+    indent = 0
+    s = 0
+    while s < stmt_count {
+        st_start = get_num(starts, str_of_int(s)) as i64
+        st_end = get_num(ends, str_of_int(s)) as i64
+        head = get_str(words, str_of_int(st_start))
+        if head == "end" || head == "otherwise" {
+            indent = indent - 1
+            if indent < 0 { indent = 0 }
+        }
+        line = voice_stmt(words, st_start, st_end, defined)
+        if line != "" {
+            pad = ""
+            k = 0
+            while k < indent { pad = pad + "    "; k = k + 1 }
+            if lines != "" { lines = lines + "\n" }
+            lines = lines + pad + line
+        }
+        if head == "if" || head == "repeat" || head == "for" ||
+                head == "while" || head == "define" {
+            indent = indent + 1
+        }
+        if head == "otherwise" { indent = indent + 1 }
+        s = s + 1
+    }
+    if lines == "" { return "" }
+    return lines + "\n"
+}

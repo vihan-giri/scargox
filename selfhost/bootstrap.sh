@@ -1,9 +1,9 @@
 #!/bin/sh
 # Bootstrap proof (native, no C, no Python):
 #
-#   seed (selfhost/cargox-stage3) builds compiler.cargox -> gen1
-#   gen1 builds compiler.cargox                         -> gen2
-#   gen2 builds compiler.cargox                         -> gen3
+#   seed (selfhost/scargox-stage3) builds compiler.scargox -> gen1
+#   gen1 builds compiler.scargox                         -> gen2
+#   gen2 builds compiler.scargox                         -> gen3
 #
 # Every build uses --native-only, so each compiler writes x86_64
 # machine code directly: no cc, no generated C, no Python stage-0
@@ -14,11 +14,11 @@
 # the temp directory for inspection, success cleans it up.
 #
 # The seed is the shipped native-built compiler binary
-# selfhost/cargox-stage3, committed in git (N4 decision,
+# selfhost/scargox-stage3, committed in git (N4 decision,
 # 2026-12-21), so a fresh clone can bootstrap. On a tree
 # without it this script stops with an
 # explanation instead of pretending to bootstrap from nothing.
-# Point CARGOX_BOOTSTRAP_SEED at another seed binary to override
+# Point SCARGOX_BOOTSTRAP_SEED at another seed binary to override
 # (absolute path, or relative to the project root).
 #
 # Usage: sh selfhost/bootstrap.sh   (from anywhere; it cds to the
@@ -27,7 +27,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-seed=${CARGOX_BOOTSTRAP_SEED:-selfhost/cargox-stage3}
+seed=${SCARGOX_BOOTSTRAP_SEED:-selfhost/scargox-stage3}
 case $seed in
     /*) ;;
     *) seed=$PWD/$seed ;;
@@ -35,9 +35,9 @@ esac
 if [ ! -x "$seed" ]; then
     echo "bootstrap: seed compiler not found or not executable:" >&2
     echo "  $seed" >&2
-    echo "The native bootstrap needs an existing Cargox compiler" >&2
-    echo "binary as seed (default selfhost/cargox-stage3, or set" >&2
-    echo "CARGOX_BOOTSTRAP_SEED). Nothing was built." >&2
+    echo "The native bootstrap needs an existing Scargox compiler" >&2
+    echo "binary as seed (default selfhost/scargox-stage3, or set" >&2
+    echo "SCARGOX_BOOTSTRAP_SEED). Nothing was built." >&2
     exit 1
 fi
 
@@ -45,10 +45,10 @@ fi
 # may be picked up even if the environment offers one
 # (--native-only already forbids the fallback; this is belt and
 # braces so the proof means what it says).
-export CARGOX_NO_CACHE=1
-unset CARGOX_CC || true
+export SCARGOX_NO_CACHE=1
+unset SCARGOX_CC || true
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/cargox-bootstrap.XXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/scargox-bootstrap.XXXXXX")
 keep_tmp=0
 cleanup() {
     if [ "$keep_tmp" -eq 0 ]; then
@@ -66,15 +66,15 @@ trap 'exit 143' TERM
 mkdir "$tmp/gen1" "$tmp/gen2" "$tmp/gen3"
 
 echo "bootstrap: seed = $seed"
-echo "bootstrap: gen1: seed builds selfhost/compiler.cargox"
-"$seed" build selfhost/compiler.cargox \
-    -o "$tmp/gen1/cargox" --native-only
-echo "bootstrap: gen2: gen1 builds selfhost/compiler.cargox"
-"$tmp/gen1/cargox" build selfhost/compiler.cargox \
-    -o "$tmp/gen2/cargox" --native-only
-echo "bootstrap: gen3: gen2 builds selfhost/compiler.cargox"
-"$tmp/gen2/cargox" build selfhost/compiler.cargox \
-    -o "$tmp/gen3/cargox" --native-only
+echo "bootstrap: gen1: seed builds selfhost/compiler.scargox"
+"$seed" build selfhost/compiler.scargox \
+    -o "$tmp/gen1/scargox" --native-only
+echo "bootstrap: gen2: gen1 builds selfhost/compiler.scargox"
+"$tmp/gen1/scargox" build selfhost/compiler.scargox \
+    -o "$tmp/gen2/scargox" --native-only
+echo "bootstrap: gen3: gen2 builds selfhost/compiler.scargox"
+"$tmp/gen2/scargox" build selfhost/compiler.scargox \
+    -o "$tmp/gen3/scargox" --native-only
 
 report() {
     size=$(wc -c < "$2" | tr -d ' ')
@@ -88,16 +88,16 @@ report() {
         echo "bootstrap: $1 $size bytes (no sha256sum/md5sum found)"
     fi
 }
-report gen1 "$tmp/gen1/cargox"
-report gen2 "$tmp/gen2/cargox"
-report gen3 "$tmp/gen3/cargox"
+report gen1 "$tmp/gen1/scargox"
+report gen2 "$tmp/gen2/scargox"
+report gen3 "$tmp/gen3/scargox"
 
 fail=0
-if ! cmp -s "$tmp/gen1/cargox" "$tmp/gen2/cargox"; then
+if ! cmp -s "$tmp/gen1/scargox" "$tmp/gen2/scargox"; then
     echo "bootstrap: FAIL: gen1 and gen2 differ" >&2
     fail=1
 fi
-if ! cmp -s "$tmp/gen2/cargox" "$tmp/gen3/cargox"; then
+if ! cmp -s "$tmp/gen2/scargox" "$tmp/gen3/scargox"; then
     echo "bootstrap: FAIL: gen2 and gen3 differ" >&2
     fail=1
 fi
@@ -109,13 +109,13 @@ if [ "$fail" -ne 0 ]; then
 fi
 
 # Smoke: the self-built compiler builds and runs hello natively.
-echo "bootstrap: smoke: gen3 builds examples/hello.cargox"
-"$tmp/gen3/cargox" build examples/hello.cargox \
+echo "bootstrap: smoke: gen3 builds examples/hello.scargox"
+"$tmp/gen3/scargox" build examples/hello.scargox \
     -o "$tmp/hello" --native-only
 "$tmp/hello" >/dev/null
 
 echo "BOOTSTRAP OK: gen1, gen2 and gen3 byte-identical"
 echo "(native machine code only; no cc, no generated C, no Python)."
 echo "Run the gates against a self-built compiler, e.g.:"
-echo "  CARGOX_NO_CACHE=1 CARGOX_COMPILER=\$PWD/selfhost/cargox-stage3 python3 tests/run_tests.py"
-echo "  python3 tests/arm64_test.py \$PWD/selfhost/cargox-stage3"
+echo "  SCARGOX_NO_CACHE=1 SCARGOX_COMPILER=\$PWD/selfhost/scargox-stage3 python3 tests/run_tests.py"
+echo "  python3 tests/arm64_test.py \$PWD/selfhost/scargox-stage3"

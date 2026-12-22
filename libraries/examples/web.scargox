@@ -1,0 +1,3 @@
+import "web"
+site("Scargox", "Code without limits")
+launch(8080)

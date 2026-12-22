@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Cargox library tests: every library in libraries/*.cargox.
+"""Scargox library tests: every library in libraries/*.scargox.
 
-Runs real Cargox programs through ./cargox and checks exact output,
+Runs real Scargox programs through ./scargox and checks exact output,
 including edge cases (invalid input must give a friendly empty/0/false
 answer, never a crash). SHA-256 is checked against hashlib, dates
 against datetime, geo against a Python haversine, WAV files with the
 wave module. Also: every library has an example, every example runs,
-all libraries import together, and ./cargox libs counts honestly.
+all libraries import together, and ./scargox libs counts honestly.
 """
 import datetime
 import glob
@@ -19,7 +19,7 @@ import tempfile
 import wave
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CARGOX = os.path.join(ROOT, "cargox")
+SCARGOX = os.path.join(ROOT, "scargox")
 
 passed = 0
 failed = 0
@@ -36,10 +36,10 @@ def report(label, ok, detail=""):
 
 
 def run_src(src, cwd):
-    path = os.path.join(cwd, "prog.cargox")
+    path = os.path.join(cwd, "prog.scargox")
     with open(path, "w") as f:
         f.write(src)
-    r = subprocess.run([CARGOX, "run", path], cwd=cwd,
+    r = subprocess.run([SCARGOX, "run", path], cwd=cwd,
                        capture_output=True, text=True, timeout=120)
     return r.returncode, r.stdout, r.stderr
 
@@ -555,16 +555,16 @@ print(path_is_absolute("/etc"), path_is_absolute("etc"),
             "c.txt\ntrue false 3 -1\n", tmp)
 
         # every library has an example, and every example runs
-        libs = sorted(glob.glob(os.path.join(ROOT, "libraries", "*.cargox")))
+        libs = sorted(glob.glob(os.path.join(ROOT, "libraries", "*.scargox")))
         for lib in libs:
             name = os.path.basename(lib)[:-7]
             example = os.path.join(ROOT, "libraries", "examples",
-                                   name + ".cargox")
+                                   name + ".scargox")
             report(f"example exists {name}", os.path.exists(example))
             # web example starts a server, http example needs network:
             # check they exist, do not run them here
             if os.path.exists(example) and name not in ("web", "http"):
-                r = subprocess.run([CARGOX, "run", example], cwd=tmp,
+                r = subprocess.run([SCARGOX, "run", example], cwd=tmp,
                                    capture_output=True, text=True,
                                    timeout=120)
                 report(f"example runs {name}",
@@ -578,13 +578,13 @@ print(path_is_absolute("/etc"), path_is_absolute("etc"),
         check("all libraries together", src,
               "100 hi-there 1,00,000 Monday\n", tmp)
 
-        # ./cargox libs counts honestly (same method as the listing:
+        # ./scargox libs counts honestly (same method as the listing:
         # one per line starting with "fn ")
         total = 0
         for lib in libs:
             text = open(lib).read()
             total += text.count("\nfn ") + (1 if text.startswith("fn ") else 0)
-        r = subprocess.run([CARGOX, "libs"], cwd=ROOT,
+        r = subprocess.run([SCARGOX, "libs"], cwd=ROOT,
                            capture_output=True, text=True, timeout=60)
         listed = sum(1 for line in r.stdout.splitlines()
                      if line.startswith('  import "'))

@@ -1,0 +1,453 @@
+theme("modern dark")
+
+// ==========================================
+// SCARGOX — OFFICIAL WEBSITE
+// Premium multi-page website
+// ==========================================
+
+
+// ==========================================
+// HOME PAGE
+// ==========================================
+
+page("/", "
+<h1>Welcome to Scargox 🚀</h1>
+
+<p style='text-align:center;color:#a0a0b8;font-size:18px'>
+The programming language built for simplicity, creativity and speed.
+</p>
+
+" + hero("Code Without Limits.", "Meet Scargox — a modern, beginner-friendly programming language that makes coding feel natural. No unnecessary complexity. Just ideas turned into reality.", "Explore Scargox", "/features") + "
+
+<section class='card'>
+<h2>👋 Hello, {name|friend}!</h2>
+<p>We're happy you're exploring Scargox.</p>
+<p>You have visited our website <strong>{visits}</strong> times!</p>
+<a href='/features' class='btn'>Discover Features</a>
+</section>
+
+" + section("Why Scargox?", "Everything you need to build amazing things.") + "
+
+<div class='grid'>
+<div class='card'>
+<h2>⚡ Simple Syntax</h2>
+<p>Write clean, readable code without unnecessary symbols, semicolons or complicated declarations.</p>
+</div>
+
+<div class='card'>
+<h2>🌐 Built-in Websites</h2>
+<p>Create beautiful multi-page websites and APIs directly with Scargox.</p>
+</div>
+
+<div class='card'>
+<h2>🧠 Beginner Friendly</h2>
+<p>Easy enough for beginners, flexible enough for experienced developers.</p>
+</div>
+
+<div class='card'>
+<h2>🎨 Premium Design</h2>
+<p>Use built-in design helpers to create beautiful responsive websites.</p>
+</div>
+</div>
+
+" + section("Scargox in Numbers", "A simple language with ambitious goals.") + "
+
+" + statband("
+<div><h2>100%</h2><p>Readable Syntax</p></div>
+<div><h2>0</h2><p>Required Semicolons</p></div>
+<div><h2>1</h2><p>Language, Many Possibilities</p></div>
+<div><h2>∞</h2><p>Creative Possibilities</p></div>
+") + "
+
+<section class='card'>
+<h2>Ready to experience Scargox?</h2>
+<p>Start writing cleaner code and building something amazing today.</p>
+<a href='/features' class='btn'>Explore Features</a>
+<a href='/about' class='btn'>About Scargox</a>
+</section>
+
+")
+
+
+// ==========================================
+// FEATURES PAGE
+// ==========================================
+
+page("/features", "
+<h1>Powerful Features ⚡</h1>
+<p style='text-align:center;color:#aaa'>Everything that makes Scargox special.</p>
+
+<div class='grid'>
+
+<div class='card'>
+<h2>📝 Simple Variables</h2>
+<p>No complicated declarations or mandatory types.</p>
+<pre>
+name = \"Scargox\"
+score = 95
+</pre>
+</div>
+
+<div class='card'>
+<h2>🖨️ Easy Printing</h2>
+<p>Print multiple values naturally.</p>
+<pre>
+print(\"Hello\", name)
+print(\"Score:\", score)
+</pre>
+</div>
+
+<div class='card'>
+<h2>🔀 Conditions</h2>
+<p>Make decisions using readable conditions.</p>
+<pre>
+if score > 90 {
+    print(\"great\")
+} else {
+    print(\"ok\")
+}
+</pre>
+</div>
+
+<div class='card'>
+<h2>🔁 Loops</h2>
+<p>Repeat operations without complicated syntax.</p>
+<pre>
+for i in 1 to 10 {
+    print(i)
+}
+
+repeat 3 times {
+    print(\"hi\")
+}
+</pre>
+</div>
+
+<div class='card'>
+<h2>🧩 Functions</h2>
+<p>Create reusable functions with optional types.</p>
+<pre>
+fn double(n) {
+    return n * 2
+}
+
+print(double(5))
+</pre>
+</div>
+
+<div class='card'>
+<h2>💬 Multiline Strings</h2>
+<p>Write strings across multiple lines and combine them with +.</p>
+<pre>
+message = \"Hello
+Welcome to Scargox!\"
+
+print(message)
+</pre>
+</div>
+
+<div class='card'>
+<h2>🌐 Website Builder</h2>
+<p>Build websites directly inside your Scargox program.</p>
+<pre>
+theme(\"modern dark\")
+
+page(\"/\", \"<h1>Hello</h1>\")
+
+start(8080)
+</pre>
+</div>
+
+<div class='card'>
+<h2>🔌 Built-in APIs</h2>
+<p>Create JSON endpoints without needing a separate backend framework.</p>
+<pre>
+api(\"/api\", 
+'{\"ok\": true}')
+</pre>
+</div>
+
+<div class='card'>
+<h2>🎨 Design Helpers</h2>
+<p>Generate attractive website sections with convenient helpers.</p>
+<pre>
+hero(
+    \"Welcome\",
+    \"Build something great\",
+    \"Explore\",
+    \"/about\"
+)
+</pre>
+</div>
+
+</div>
+
+<section class='card'>
+<h2>One language. Endless possibilities.</h2>
+<p>With Scargox, your imagination is the limit.</p>
+<a class='btn' href='/about'>Learn About Us</a>
+</section>
+")
+
+
+// ==========================================
+// ABOUT PAGE
+// ==========================================
+
+page("/about", "
+<h1>About Scargox 💙</h1>
+
+<section class='card'>
+<h2>What is Scargox?</h2>
+<p>Scargox is a modern programming language designed around one simple idea: coding should be easy to understand, enjoyable to write and powerful enough to build real projects.</p>
+
+<p>Instead of forcing developers to remember unnecessary syntax, Scargox focuses on readability and simplicity.</p>
+</section>
+
+" + section("Our Philosophy", "Making programming feel natural.") + "
+
+<div class='grid'>
+<div class='card'>
+<h2>01. Simplicity</h2>
+<p>Keep syntax clean and remove unnecessary complexity.</p>
+</div>
+
+<div class='card'>
+<h2>02. Creativity</h2>
+<p>Give developers the freedom to bring their ideas to life.</p>
+</div>
+
+<div class='card'>
+<h2>03. Accessibility</h2>
+<p>Make programming approachable for people at every skill level.</p>
+</div>
+
+<div class='card'>
+<h2>04. Power</h2>
+<p>Combine simple programming features with built-in web development capabilities.</p>
+</div>
+</div>
+
+<section class='card'>
+<h2>Our Vision</h2>
+<p>We imagine a future where anyone can turn an idea into a working application using code that feels almost like everyday language.</p>
+<h3>That's the Scargox vision.</h3>
+</section>
+
+<section class='card'>
+<h2>Want to get in touch?</h2>
+<p>We would love to hear from you.</p>
+<a class='btn' href='/contact'>Contact Us</a>
+</section>
+")
+
+
+// ==========================================
+// CONTACT PAGE
+// ==========================================
+
+page("/contact", "
+<h1>Contact Us ✉️</h1>
+<p style='text-align:center;color:#aaa'>Have a question, suggestion or idea? Let's talk.</p>
+
+<section class='card'>
+<h2>Send us a message</h2>
+
+<form action='/thanks' method='GET'>
+
+<label>Your Name</label>
+<input
+type='text'
+name='name'
+placeholder='Enter your name'
+required
+style='width:100%;padding:14px;margin:10px 0 20px;border-radius:10px;border:1px solid #444;background:#171725;color:white'
+>
+
+<label>Your Email</label>
+<input
+type='email'
+name='email'
+placeholder='Enter your email'
+required
+style='width:100%;padding:14px;margin:10px 0 20px;border-radius:10px;border:1px solid #444;background:#171725;color:white'
+>
+
+<label>Your Message</label>
+<textarea
+name='message'
+placeholder='Write your message here...'
+required
+rows='6'
+style='width:100%;padding:14px;margin:10px 0 20px;border-radius:10px;border:1px solid #444;background:#171725;color:white'
+></textarea>
+
+<button type='submit' class='btn'>Send Message →</button>
+
+</form>
+</section>
+
+<section class='card'>
+<h2>Why contact Scargox?</h2>
+<p>💡 Share your ideas.</p>
+<p>🐛 Report a problem.</p>
+<p>🚀 Suggest a new feature.</p>
+<p>🤝 Discuss collaborations.</p>
+</section>
+")
+
+
+// ==========================================
+// THANK YOU PAGE
+// ==========================================
+
+page("/thanks", "
+<section class='card' style='text-align:center;padding:55px 25px'>
+<h1>🎉 Thank You, {name|friend}!</h1>
+
+<h2>Your message is appreciated.</h2>
+
+<p style='color:#aaa;font-size:17px'>
+Thank you for taking the time to contact Scargox.
+We're glad you're part of our journey.
+</p>
+
+<a href='/' class='btn'>Back to Home</a>
+<a href='/features' class='btn'>Explore Features</a>
+</section>
+")
+
+
+// ==========================================
+// API DOCUMENTATION PAGE
+// ==========================================
+
+page("/docs", "
+<h1>API Documentation 📚</h1>
+
+<p style='text-align:center;color:#aaa'>
+Explore the Scargox built-in API endpoints.
+</p>
+
+<section class='card'>
+<h2>Introduction</h2>
+<p>Scargox makes it easy to create API endpoints directly inside your program using the built-in api() function.</p>
+
+<pre>
+api(\"/api\", '{\"ok\": true}')
+</pre>
+</section>
+
+<section class='card'>
+<h2>GET /api</h2>
+<p>Returns the basic API status.</p>
+
+<pre>
+{
+  \"ok\": true,
+  \"language\": \"Scargox\"
+}
+</pre>
+
+<a class='btn' href='/api'>Try Endpoint</a>
+</section>
+
+<section class='card'>
+<h2>GET /api/info</h2>
+<p>Returns information about the Scargox language.</p>
+
+<pre>
+{
+  \"name\": \"Scargox\",
+  \"type\": \"Programming Language\",
+  \"version\": \"1.0\",
+  \"status\": \"active\"
+}
+</pre>
+
+<a class='btn' href='/api/info'>Try Endpoint</a>
+</section>
+
+<section class='card'>
+<h2>GET /api/features</h2>
+<p>Returns a list of supported Scargox features.</p>
+
+<pre>
+{
+  \"features\": [
+    \"variables\",
+    \"conditions\",
+    \"loops\",
+    \"functions\",
+    \"websites\",
+    \"apis\"
+  ]
+}
+</pre>
+
+<a class='btn' href='/api/features'>Try Endpoint</a>
+</section>
+
+<section class='card'>
+<h2>GET /api/stats</h2>
+<p>Returns some basic language statistics.</p>
+
+<pre>
+{
+  \"semicolons_required\": false,
+  \"types_required\": false,
+  \"website_support\": true,
+  \"api_support\": true
+}
+</pre>
+
+<a class='btn' href='/api/stats'>Try Endpoint</a>
+</section>
+
+<section class='card'>
+<h2>Build with Scargox</h2>
+<p>Simple syntax. Powerful possibilities.</p>
+<a class='btn' href='/features'>Explore Features</a>
+</section>
+")
+
+
+// ==========================================
+// BUILT-IN API ENDPOINTS
+// ==========================================
+
+api("/api", '{\"ok\": true, \"language\": \"Scargox\", \"message\": \"Welcome to the Scargox API!\"}')
+
+api("/api/info", '{\"name\": \"Scargox\", \"type\": \"Programming Language\", \"version\": \"1.0\", \"status\": \"active\"}')
+
+api("/api/features", '{\"features\": [\"variables\", \"printing\", \"conditions\", \"loops\", \"functions\", \"multiline strings\", \"website builder\", \"design helpers\", \"API endpoints\"]}')
+
+api("/api/stats", '{\"semicolons_required\": false, \"types_required\": false, \"website_support\": true, \"api_support\": true, \"theme_support\": true}')
+
+api("/api/hello", '{\"message\": \"Hello from Scargox!\", \"success\": true}')
+
+
+// ==========================================
+// CUSTOM 404 PAGE
+// ==========================================
+
+not_found("
+<section class='card' style='text-align:center;padding:70px 20px'>
+<h1 style='font-size:90px;margin:0;color:#8b7cff'>404</h1>
+
+<h2>Oops! Page Not Found.</h2>
+
+<p style='color:#aaa;font-size:17px'>
+Looks like this page got lost in the Scargox universe.
+</p>
+
+<a class='btn' href='/'>← Return Home</a>
+</section>
+")
+
+
+// ==========================================
+// START SERVER — ALWAYS LAST
+// ==========================================
+
+start(8080)

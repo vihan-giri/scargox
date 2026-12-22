@@ -1,0 +1,3 @@
+import "files"
+print(write_text("/tmp/scargox-lib-test.txt", "hello scargox"))
+print(read_text("/tmp/scargox-lib-test.txt"), file_words("/tmp/scargox-lib-test.txt"))

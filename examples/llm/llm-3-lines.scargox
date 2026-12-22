@@ -1,0 +1,4 @@
+text = "vihan scargox banata hai. scargox tez hai. scargox asaan hai. vihan game banata hai. game mazedaar hai. scargox me website banti hai. website sundar hai. vihan llm banata hai. llm seekhta hai. data se llm seekhta hai. scargox tez hai aur asaan hai. vihan khush hai. "
+model = llm(text + text + text + text)
+print("params", llm_params(model), "loss", train(model, 300))
+print(generate(model, "vihan "))

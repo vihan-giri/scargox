@@ -1,0 +1,21 @@
+set name to "Vihan"
+set score to 95
+print "Score is" and score
+if score is greater than 90 then
+    print "Excellent" and name
+otherwise
+    print "Keep trying" and name
+end
+repeat 3 times
+    print "Scargox is easy"
+end
+set total to 0
+for each number from 1 to 10
+    add number to total
+end
+print "Total is" and total
+define double with number
+    return number times 2
+end
+set answer to double with 21
+print "Double is" and answer

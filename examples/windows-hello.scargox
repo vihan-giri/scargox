@@ -1,0 +1,3 @@
+print("Hello from Scargox on Windows!")
+print("This EXE was written by Scargox itself - no C, no MinGW.")
+print("Answer:", 42)

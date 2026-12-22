@@ -1,3 +1,0 @@
-import "web"
-site("Cargox", "Code without limits")
-launch(8080)

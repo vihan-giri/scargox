@@ -1,4 +1,0 @@
-app("Cargox Hello", "Minimal native test")
-tab("Home", "Hello Vihan")
-card("It works", "Native APK opened on this phone")
-make_app()

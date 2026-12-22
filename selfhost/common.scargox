@@ -1,0 +1,271 @@
+// Scargox compiler, written in Scargox (self-hosting).
+// Common state helpers. One dict `g` carries all compiler state,
+// because Scargox functions cannot see top-level variables and cannot
+// take list parameters yet. See ../SELF-HOSTING.md for the protocol.
+//
+// Performance (2026-12-20 large-file fix): AST nodes, tokens and
+// chunk buffers live in growable arrays (array_* builtins), not in
+// dict entries keyed by "na12345"-style strings. Dict key building
+// + hashing per node access made big files quadratic-feeling and
+// ~5x slower than Python; array slots are O(1) with no key text.
+
+fn gi(g: dict, k: str) -> i64 {
+    return get_num(g, k) as i64
+}
+
+fn gs(g: dict, k: str, v: i64) {
+    set_key(g, k, v)
+}
+
+fn gstr(g: dict, k: str) -> str {
+    return get_str(g, k)
+}
+
+fn gsets(g: dict, k: str, v: str) {
+    set_key(g, k, v)
+}
+
+// Record a compile error in g and return -1 (callers propagate -1).
+fn set_err(g: dict, msg: str, line: i64, hint: str) -> i64 {
+    gsets(g, "err_msg", msg)
+    gs(g, "err_line", line)
+    gsets(g, "err_hint", hint)
+    gs(g, "err_col", 0)
+    gs(g, "err_span", 0)
+    return 0 - 1
+}
+
+fn set_err_at(g: dict, msg: str, line: i64, hint: str,
+              col: i64, span: i64) -> i64 {
+    gsets(g, "err_msg", msg)
+    gs(g, "err_line", line)
+    gsets(g, "err_hint", hint)
+    gs(g, "err_col", col)
+    gs(g, "err_span", span)
+    return 0 - 1
+}
+
+fn has_err(g: dict) -> bool {
+    return gstr(g, "err_msg") != ""
+}
+
+// Growable-array handle stored in g under a literal key.
+fn arr_h(g: dict, k: str) -> i64 {
+    h = gi(g, k)
+    if h == 0 {
+        h = array_new()
+        gs(g, k, h)
+    }
+    return h
+}
+
+// ---- AST nodes (parallel arrays) ----
+// ntag tag text, nline, na/nb/nc/nd integer fields (-1 = none),
+// ns/nsx text fields, nchild = per-node child array handle.
+
+fn nodes_clear(g: dict) {
+    array_clear(arr_h(g, "arr_ntag"))
+    array_clear(arr_h(g, "arr_nline"))
+    array_clear(arr_h(g, "arr_na"))
+    array_clear(arr_h(g, "arr_nb"))
+    array_clear(arr_h(g, "arr_nc"))
+    array_clear(arr_h(g, "arr_nd"))
+    array_clear(arr_h(g, "arr_ns"))
+    array_clear(arr_h(g, "arr_nsx"))
+    array_clear(arr_h(g, "arr_nchild"))
+}
+
+fn new_node(g: dict, tag: str, line: i64) -> i64 {
+    i = gi(g, "nnode")
+    if i == 0 { nodes_clear(g) }
+    gs(g, "nnode", i + 1)
+    array_push_str(gi(g, "arr_ntag"), tag)
+    array_push_int(gi(g, "arr_nline"), line)
+    array_push_int(gi(g, "arr_na"), 0 - 1)
+    array_push_int(gi(g, "arr_nb"), 0 - 1)
+    array_push_int(gi(g, "arr_nc"), 0 - 1)
+    array_push_int(gi(g, "arr_nd"), 0 - 1)
+    array_push_str(gi(g, "arr_ns"), "")
+    array_push_str(gi(g, "arr_nsx"), "")
+    array_push_int(gi(g, "arr_nchild"), 0)
+    return i
+}
+
+fn node_tag(g: dict, i: i64) -> str {
+    return array_get_str(gi(g, "arr_ntag"), i)
+}
+
+fn node_line(g: dict, i: i64) -> i64 {
+    return array_get_int(gi(g, "arr_nline"), i)
+}
+
+fn node_a(g: dict, i: i64) -> i64 {
+    return array_get_int(gi(g, "arr_na"), i)
+}
+fn node_b(g: dict, i: i64) -> i64 {
+    return array_get_int(gi(g, "arr_nb"), i)
+}
+fn node_c(g: dict, i: i64) -> i64 {
+    return array_get_int(gi(g, "arr_nc"), i)
+}
+fn node_d(g: dict, i: i64) -> i64 {
+    return array_get_int(gi(g, "arr_nd"), i)
+}
+
+fn set_a(g: dict, i: i64, v: i64) {
+    array_set_int(gi(g, "arr_na"), i, v)
+}
+fn set_b(g: dict, i: i64, v: i64) {
+    array_set_int(gi(g, "arr_nb"), i, v)
+}
+fn set_c(g: dict, i: i64, v: i64) {
+    array_set_int(gi(g, "arr_nc"), i, v)
+}
+fn set_d(g: dict, i: i64, v: i64) {
+    array_set_int(gi(g, "arr_nd"), i, v)
+}
+
+fn node_s(g: dict, i: i64) -> str {
+    return array_get_str(gi(g, "arr_ns"), i)
+}
+fn node_s2(g: dict, i: i64) -> str {
+    return array_get_str(gi(g, "arr_nsx"), i)
+}
+fn set_s(g: dict, i: i64, v: str) {
+    array_set_str(gi(g, "arr_ns"), i, v)
+}
+fn set_s2(g: dict, i: i64, v: str) {
+    array_set_str(gi(g, "arr_nsx"), i, v)
+}
+
+fn add_child(g: dict, node: i64, child: i64) {
+    h = array_get_int(gi(g, "arr_nchild"), node)
+    if h == 0 {
+        h = array_new()
+        array_set_int(gi(g, "arr_nchild"), node, h)
+    }
+    array_push_int(h, child)
+}
+
+fn child_count(g: dict, node: i64) -> i64 {
+    h = array_get_int(gi(g, "arr_nchild"), node)
+    if h == 0 { return 0 }
+    return array_len(h)
+}
+
+fn child_at(g: dict, node: i64, k: i64) -> i64 {
+    h = array_get_int(gi(g, "arr_nchild"), node)
+    return array_get_int(h, k)
+}
+
+// Chunk buffer in g under a prefix: buf_add appends without
+// copying everything so far (plain text + text in a loop is
+// quadratic and leaks; building big text must stay linear).
+fn buf_reset(g: dict, prefix: str) {
+    array_clear(arr_h(g, prefix + "_arr"))
+}
+
+fn buf_add(g: dict, prefix: str, text: str) {
+    if prefix == "emit" {
+        array_push_str(arr_h(g, "emit_arr"), text)
+        return
+    }
+    if prefix == "cgcur" {
+        array_push_str(arr_h(g, "cgcur_arr"), text)
+        return
+    }
+    array_push_str(arr_h(g, prefix + "_arr"), text)
+}
+
+fn buf_text(g: dict, prefix: str) -> str {
+    return array_join(arr_h(g, prefix + "_arr"))
+}
+
+// Append text to the generated-C output accumulator.
+fn emit(g: dict, text: str) {
+    buf_add(g, "emit", text)
+}
+
+fn emit_line(g: dict, text: str) {
+    buf_add(g, "emit", text + "\n")
+}
+
+fn out_text(g: dict) -> str {
+    return buf_text(g, "emit")
+}
+
+// ---- tokens ----
+// tk kind code (0 eof, 1 ident, 2 kw, 3 int, 4 float, 5 str, 6 op),
+// tv value, tl line, tc column. Parallel arrays like nodes.
+
+fn add_tok(g: dict, kind: i64, val: str, line: i64, col: i64) {
+    i = gi(g, "ntok")
+    if i == 0 {
+        array_clear(arr_h(g, "arr_tk"))
+        array_clear(arr_h(g, "arr_tv"))
+        array_clear(arr_h(g, "arr_tl"))
+        array_clear(arr_h(g, "arr_tc"))
+    }
+    gs(g, "ntok", i + 1)
+    array_push_int(gi(g, "arr_tk"), kind)
+    array_push_str(gi(g, "arr_tv"), val)
+    array_push_int(gi(g, "arr_tl"), line)
+    array_push_int(gi(g, "arr_tc"), col)
+}
+
+fn tok_kind(g: dict, i: i64) -> i64 {
+    return array_get_int(gi(g, "arr_tk"), i)
+}
+fn tok_val(g: dict, i: i64) -> str {
+    return array_get_str(gi(g, "arr_tv"), i)
+}
+fn tok_line(g: dict, i: i64) -> i64 {
+    return array_get_int(gi(g, "arr_tl"), i)
+}
+fn tok_col(g: dict, i: i64) -> i64 {
+    return array_get_int(gi(g, "arr_tc"), i)
+}
+
+fn kind_name(kind: i64) -> str {
+    if kind == 0 { return "eof" }
+    if kind == 1 { return "ident" }
+    if kind == 2 { return "kw" }
+    if kind == 3 { return "int" }
+    if kind == 4 { return "float" }
+    if kind == 5 { return "str" }
+    return "op"
+}
+
+fn is_digit(c: i64) -> bool { return c >= 48 && c <= 57 }
+
+fn is_alpha(c: i64) -> bool {
+    // bytes >= 128: part of a UTF-8 letter (Python str.isalpha approx)
+    return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c >= 128
+}
+
+fn is_alnum(c: i64) -> bool { return is_alpha(c) || is_digit(c) }
+
+fn is_keyword(w: str) -> bool {
+    c = byte_at(w, 0)
+    if c == 102 { return w == "fn" || w == "for" || w == "false" ||
+        w == "from" }
+    if c == 108 { return w == "let" }
+    if c == 109 { return w == "mut" }
+    if c == 105 { return w == "if" || w == "in" }
+    if c == 101 { return w == "else" || w == "elif" }
+    if c == 119 { return w == "while" }
+    if c == 116 { return w == "to" || w == "true" }
+    if c == 114 { return w == "repeat" || w == "return" }
+    if c == 98 { return w == "break" }
+    if c == 99 { return w == "continue" || w == "const" }
+    if c == 97 { return w == "as" || w == "and" }
+    if c == 111 { return w == "or" }
+    if c == 110 { return w == "not" }
+    return false
+}
+
+fn is_type_name(w: str) -> bool {
+    return w == "i64" || w == "i32" || w == "f64" || w == "f32" ||
+        w == "bool" || w == "str" || w == "void" || w == "dict" ||
+        w == "llm"
+}

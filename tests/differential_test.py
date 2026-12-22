@@ -2,7 +2,7 @@
 """Differential + fuzz gate: self-hosted compiler, Python optional.
 
 Release gate (Vihan, 2026-12-20): no error may reach the user.
-Every malformed/fuzz input must end in a friendly Cargox error
+Every malformed/fuzz input must end in a friendly Scargox error
 (or success), never a crash, signal, or raw internal error.
 
 --emit-c is removed (friendly rc=1), so the old "identical
@@ -13,7 +13,7 @@ comparisons of at least the same reach:
   --native-only twice, with identical exit code, stdout (output
   path normalised), stderr and byte-identical non-empty
   executable output (native determinism);
-* in Python-oracle mode cargox.py must also build every such
+* in Python-oracle mode scargox.py must also build every such
   file successfully (its C/cc binary cannot byte-compare with a
   direct native binary, so build success plus the run parity
   below is the cross-compiler equivalent), and
@@ -25,19 +25,19 @@ comparisons of at least the same reach:
   counted SKIP with its reason, never silently omitted; their
   check and build comparisons above still run and count.
 
-Default mode (no cargox.py needed): the self-hosted stage3
+Default mode (no scargox.py needed): the self-hosted stage3
 compiler alone -- friendly check --json for every corpus file,
 native determinism + safe-run determinism as above, and a
 friendly stage3 answer for every edge/fuzz input. The
 Python-vs-selfhosted comparisons are counted and reported as
 SKIPPED with reasons, never silently dropped.
 
-CARGOX_TEST_PYTHON=1 (and cargox.py present): the full parity
-gate -- identical check --json output from cargox.py and
+SCARGOX_TEST_PYTHON=1 (and scargox.py present): the full parity
+gate -- identical check --json output from scargox.py and
 stage3, Python build success + stage3 native determinism,
 safe-run parity, and every edge/fuzz input friendly from both.
-This is the parity proof to run before cargox.py is deleted.
-If cargox.py is absent, this mode falls back to the default
+This is the parity proof to run before scargox.py is deleted.
+If scargox.py is absent, this mode falls back to the default
 checks with a clear SKIP message (not a failure, and not a
 silent pass of the comparison).
 
@@ -52,8 +52,8 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STAGE3 = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-    ROOT, "selfhost", "cargox-stage3")
-ENV = dict(os.environ, CARGOX_NO_CACHE="1")
+    ROOT, "selfhost", "scargox-stage3")
+ENV = dict(os.environ, SCARGOX_NO_CACHE="1")
 passed = failed = skipped = 0
 failures = []
 skip_reasons = {}
@@ -89,24 +89,24 @@ def check_json(compiler_cmd, path):
     return run(compiler_cmd + ["check", path, "--json"])
 
 
-PY_PATH = os.path.join(ROOT, "cargox.py")
+PY_PATH = os.path.join(ROOT, "scargox.py")
 PY = [sys.executable, PY_PATH]
 SH = [STAGE3]
-_want_py = os.environ.get("CARGOX_TEST_PYTHON", "").strip().lower() \
+_want_py = os.environ.get("SCARGOX_TEST_PYTHON", "").strip().lower() \
     not in ("", "0", "false", "no")
 USE_PY = _want_py and os.path.exists(PY_PATH)
 if USE_PY:
     print("mode: Python-vs-selfhosted differential "
-          "(CARGOX_TEST_PYTHON=1, cargox.py present)")
+          "(SCARGOX_TEST_PYTHON=1, scargox.py present)")
 elif _want_py:
-    print("SKIP: CARGOX_TEST_PYTHON=1 but cargox.py is absent "
+    print("SKIP: SCARGOX_TEST_PYTHON=1 but scargox.py is absent "
           f"({PY_PATH}); the Python-vs-selfhosted comparisons "
           "cannot run. Running the self-hosted checks only; "
           "every skipped comparison is counted below.")
 else:
-    print("mode: self-hosted only (default; no cargox.py "
+    print("mode: self-hosted only (default; no scargox.py "
           "needed). SKIP: Python-vs-selfhosted comparisons "
-          "not run -- set CARGOX_TEST_PYTHON=1 with cargox.py "
+          "not run -- set SCARGOX_TEST_PYTHON=1 with scargox.py "
           "present for the parity proof. Every skipped "
           "comparison is counted below.")
 
@@ -125,11 +125,11 @@ def friendly_check(rc, out, err):
 # (This replaces the removed --emit-c identical-C comparison;
 # see the module docstring for the equivalence argument.)
 corpus = sorted(
-    glob.glob(os.path.join(ROOT, "examples", "**", "*.cargox"),
+    glob.glob(os.path.join(ROOT, "examples", "**", "*.scargox"),
               recursive=True) +
-    glob.glob(os.path.join(ROOT, "libraries", "*.cargox")) +
-    glob.glob(os.path.join(ROOT, "libraries", "examples", "*.cargox")) +
-    glob.glob(os.path.join(ROOT, "selfhost", "*.cargox")))
+    glob.glob(os.path.join(ROOT, "libraries", "*.scargox")) +
+    glob.glob(os.path.join(ROOT, "libraries", "examples", "*.scargox")) +
+    glob.glob(os.path.join(ROOT, "selfhost", "*.scargox")))
 
 
 def build_native(path, out):
@@ -205,23 +205,23 @@ with tempfile.TemporaryDirectory() as tmp:
 # stdin/use network or time/write files); its check and build
 # comparisons above already ran.
 SAFE_RUN = [
-    "examples/hello.cargox",
-    "examples/fibonacci.cargox",
-    "examples/arrays.cargox",
-    "examples/strings_math.cargox",
-    "examples/table.cargox",
-    "examples/game_score.cargox",
-    "examples/easy/01-hello.cargox",
-    "examples/easy/02-variables.cargox",
-    "examples/easy/03-if.cargox",
-    "examples/easy/04-loops.cargox",
-    "examples/easy/05-list.cargox",
-    "examples/easy/06-function.cargox",
-    "examples/easy/10-english.cargox",
-    "libraries/examples/math.cargox",
-    "libraries/examples/strings.cargox",
-    "libraries/examples/csv.cargox",
-    "libraries/examples/testing.cargox",
+    "examples/hello.scargox",
+    "examples/fibonacci.scargox",
+    "examples/arrays.scargox",
+    "examples/strings_math.scargox",
+    "examples/table.scargox",
+    "examples/game_score.scargox",
+    "examples/easy/01-hello.scargox",
+    "examples/easy/02-variables.scargox",
+    "examples/easy/03-if.scargox",
+    "examples/easy/04-loops.scargox",
+    "examples/easy/05-list.scargox",
+    "examples/easy/06-function.scargox",
+    "examples/easy/10-english.scargox",
+    "libraries/examples/math.scargox",
+    "libraries/examples/strings.scargox",
+    "libraries/examples/csv.scargox",
+    "libraries/examples/testing.scargox",
 ]
 for rel in sorted(check_clean - set(SAFE_RUN)):
     skip("run parity/determinism not attempted for non-safe "
@@ -290,7 +290,7 @@ EDGE = [
     "app(\"X\")\nprint(1)\nmake_app()",
 ]
 with tempfile.TemporaryDirectory() as tmp:
-    path = os.path.join(tmp, "edge.cargox")
+    path = os.path.join(tmp, "edge.scargox")
     for idx, src in enumerate(EDGE):
         with open(path, "w", encoding="utf-8", errors="ignore") as f:
             f.write(src)
@@ -305,7 +305,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # random mutations of a real program
     rng = random.Random(20261220)
-    base = open(os.path.join(ROOT, "examples", "fibonacci.cargox"),
+    base = open(os.path.join(ROOT, "examples", "fibonacci.scargox"),
                 encoding="utf-8").read()
     alphabet = list("abcxyz0123(){}[]=+-*/\"' \n<>!.,:;")
     for trial in range(150):
@@ -337,7 +337,7 @@ for reason in sorted(skip_reasons):
 if skipped:
     print("Skipped comparisons were counted above with "
           "reasons, never silently dropped; run "
-          "CARGOX_TEST_PYTHON=1 with cargox.py present for "
+          "SCARGOX_TEST_PYTHON=1 with scargox.py present for "
           "the Python parity proof.")
 for f in failures[:30]:
     print("FAIL", f)

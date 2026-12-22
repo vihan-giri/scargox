@@ -1,0 +1,3685 @@
+// Native backend stage N2+, written in Scargox: dict/JSON, records,
+// growable tensors + LLM math, file/system builtins, >6-arg calls,
+// float %, printing parity. Runtime routines are syscall-only x86_64
+// machine code emitted with the nb_* encoder from native.scargox.
+// Higher-level runtime (JSON, LLM, SHA-256, zip, pack, website,
+// game, TLS, SQLite) is written in Scargox itself (cgxrt_* source in
+// native_rt.scargox) and compiled by this backend into the program:
+// only Scargox underneath, no C templates.
+//
+// Value layouts (all 64-bit slots):
+//   dict   -> ptr {entries, len, cap}; entry 16B {key|kind,
+//             value} kind 1=num 2=str tagged in the key
+//             pointer's low bits (rt_alloc is 16-aligned);
+//             value holds f64 bits or a str pointer by kind
+//   dyn    -> ptr {data, len, cap, kind} kind 4=f32 8=f64
+//   record -> ptr to nfields 8-byte slots (copy on assign/param/
+//             return, like the C struct value semantics)
+//   llm    -> dict (runtime-source model state)
+
+fn nx_label(g: dict, prefix: str) -> str {
+    return nt_new_label(g, prefix)
+}
+
+// mov eax, [base+disp] (32-bit load, zero-extended)
+fn nx_load32(g: dict, reg: i64, base: i64, disp: i64) {
+    if reg >= 8 { nb_b(g, 69) }
+    nb_b(g, 139)
+    if disp == 0 && (base & 7) != 5 {
+        nb_modrm(g, 0, reg, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+    } elif disp >= 0 - 128 && disp <= 127 {
+        nb_modrm(g, 1, reg, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_b(g, disp)
+    } else {
+        nb_modrm(g, 2, reg, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_32(g, disp)
+    }
+}
+
+// mov [base+disp], eax-style 32-bit store of reg
+fn nx_store32(g: dict, base: i64, disp: i64, reg: i64) {
+    if reg >= 8 { nb_b(g, 69) }
+    nb_b(g, 137)
+    if disp == 0 && (base & 7) != 5 {
+        nb_modrm(g, 0, reg, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+    } elif disp >= 0 - 128 && disp <= 127 {
+        nb_modrm(g, 1, reg, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_b(g, disp)
+    } else {
+        nb_modrm(g, 2, reg, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_32(g, disp)
+    }
+}
+
+// mov reg, [base + index*scale + disp], scale = 1,2,4,8 (log2 given)
+fn nx_load_scaled(g: dict, reg: i64, base: i64, index: i64,
+                  slog: i64, disp: i64) {
+    nb_rex(g, reg, index, base)
+    nb_b(g, 139)
+    if disp == 0 && (base & 7) != 5 {
+        nb_modrm(g, 0, reg, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+    } elif disp >= 0 - 128 && disp <= 127 {
+        nb_modrm(g, 1, reg, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+        nb_b(g, disp)
+    } else {
+        nb_modrm(g, 2, reg, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+        nb_32(g, disp)
+    }
+}
+
+fn nx_store_scaled(g: dict, base: i64, index: i64, slog: i64,
+                   disp: i64, reg: i64) {
+    nb_rex(g, reg, index, base)
+    nb_b(g, 137)
+    if disp == 0 && (base & 7) != 5 {
+        nb_modrm(g, 0, reg, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+    } elif disp >= 0 - 128 && disp <= 127 {
+        nb_modrm(g, 1, reg, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+        nb_b(g, disp)
+    } else {
+        nb_modrm(g, 2, reg, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+        nb_32(g, disp)
+    }
+}
+
+// lea dst, [base + index*scale + disp]
+fn nx_lea_scaled(g: dict, dst: i64, base: i64, index: i64,
+                 slog: i64, disp: i64) {
+    nb_rex(g, dst, index, base)
+    nb_b(g, 141)
+    if disp == 0 && (base & 7) != 5 {
+        nb_modrm(g, 0, dst, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+    } elif disp >= 0 - 128 && disp <= 127 {
+        nb_modrm(g, 1, dst, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+        nb_b(g, disp)
+    } else {
+        nb_modrm(g, 2, dst, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+        nb_32(g, disp)
+    }
+}
+
+// 32-bit ALU reg,reg (no REX.W): op 1=add 41=sub 57=cmp 33=and
+// 9=or 49=xor 133=test 137=mov
+fn nx_rr32(g: dict, op: i64, dst_rm: i64, src_reg: i64) {
+    if src_reg >= 8 || dst_rm >= 8 {
+        nb_b(g, 64 | ((src_reg & 8) >> 1) | ((dst_rm & 8) >> 3))
+    }
+    nb_b(g, op)
+    nb_modrm(g, 3, src_reg, dst_rm)
+}
+
+// shl/shr/sar reg, imm8 (ext 4=shl 5=shr 7=sar)
+fn nx_shift_ri(g: dict, ext: i64, reg: i64, imm: i64) {
+    nb_rex(g, 0, 0, reg)
+    nb_b(g, 193)
+    nb_modrm(g, 3, ext, reg)
+    nb_b(g, imm)
+}
+
+// imul reg, reg, imm (any i64): delegates to nb_imul_ri,
+// which picks imm8/imm32/scratch. The old imm32-only form
+// truncated user immediates past i32 (x * 5000000000).
+fn nx_imul_ri32(g: dict, reg: i64, imm: i64) {
+    nb_imul_ri(g, reg, imm)
+}
+
+// cvtss2sd xmm0, xmm0 ; cvtsd2ss xmm0, xmm0
+fn nx_cvtss2sd(g: dict) {
+    nb_b(g, 243); nb_b(g, 15); nb_b(g, 90); nb_b(g, 192)
+}
+fn nx_cvtsd2ss(g: dict) {
+    nb_b(g, 242); nb_b(g, 15); nb_b(g, 90); nb_b(g, 192)
+}
+
+// xmm op variants: prefix F3 = single, F2 = double; op xmm0, xmm1
+fn nx_xmm_op_ss(g: dict, op: i64) {
+    nb_b(g, 243); nb_b(g, 15); nb_b(g, op); nb_b(g, 193)
+}
+
+// movss xmm0, [base + index*4] ; movsd xmm0, [base + index*8]
+fn nx_loadss_idx(g: dict, base: i64, index: i64) {
+    nb_b(g, 243)
+    if index >= 8 || base >= 8 {
+        nb_b(g, 64 | ((index & 8) >> 2) | ((base & 8) >> 3))
+    }
+    nb_b(g, 15); nb_b(g, 16)
+    if (base & 7) == 5 {
+        nb_modrm(g, 1, 0, 4)
+        nb_b(g, 128 | ((index & 7) << 3) | (base & 7))
+        nb_b(g, 0)
+    } else {
+        nb_modrm(g, 0, 0, 4)
+        nb_b(g, 128 | ((index & 7) << 3) | (base & 7))
+    }
+}
+fn nx_loadsd_idx(g: dict, base: i64, index: i64) {
+    nb_b(g, 242)
+    if index >= 8 || base >= 8 {
+        nb_b(g, 64 | ((index & 8) >> 2) | ((base & 8) >> 3))
+    }
+    nb_b(g, 15); nb_b(g, 16)
+    if (base & 7) == 5 {
+        nb_modrm(g, 1, 0, 4)
+        nb_b(g, 192 | ((index & 7) << 3) | (base & 7))
+        nb_b(g, 0)
+    } else {
+        nb_modrm(g, 0, 0, 4)
+        nb_b(g, 192 | ((index & 7) << 3) | (base & 7))
+    }
+}
+
+// movss [base + index*4], xmm0 ; movsd [base + index*8], xmm0
+fn nx_storess_idx(g: dict, base: i64, index: i64) {
+    nb_b(g, 243)
+    if index >= 8 || base >= 8 {
+        nb_b(g, 64 | ((index & 8) >> 2) | ((base & 8) >> 3))
+    }
+    nb_b(g, 15); nb_b(g, 17)
+    if (base & 7) == 5 {
+        nb_modrm(g, 1, 0, 4)
+        nb_b(g, 128 | ((index & 7) << 3) | (base & 7))
+        nb_b(g, 0)
+    } else {
+        nb_modrm(g, 0, 0, 4)
+        nb_b(g, 128 | ((index & 7) << 3) | (base & 7))
+    }
+}
+fn nx_storesd_idx(g: dict, base: i64, index: i64) {
+    nb_b(g, 242)
+    if index >= 8 || base >= 8 {
+        nb_b(g, 64 | ((index & 8) >> 2) | ((base & 8) >> 3))
+    }
+    nb_b(g, 15); nb_b(g, 17)
+    if (base & 7) == 5 {
+        nb_modrm(g, 1, 0, 4)
+        nb_b(g, 192 | ((index & 7) << 3) | (base & 7))
+        nb_b(g, 0)
+    } else {
+        nb_modrm(g, 0, 0, 4)
+        nb_b(g, 192 | ((index & 7) << 3) | (base & 7))
+    }
+}
+
+// load elem (kind 4 or 8) at [base+index*kind] into xmm0 as f64
+fn nx_load_elem_xmm0(g: dict, base: i64, index: i64, kind: i64) {
+    if kind == 4 {
+        nx_loadss_idx(g, base, index)
+        nx_cvtss2sd(g)
+    } else {
+        nx_loadsd_idx(g, base, index)
+    }
+}
+
+// store xmm0 (f64) as elem at [base+index*kind]
+fn nx_store_elem_xmm0(g: dict, base: i64, index: i64, kind: i64) {
+    if kind == 4 {
+        nx_cvtsd2ss(g)
+        nx_storess_idx(g, base, index)
+    } else {
+        nx_storesd_idx(g, base, index)
+    }
+}
+
+// load elem bits into rax as f64 bits
+fn nx_load_elem_rax(g: dict, base: i64, index: i64, kind: i64) {
+    nx_load_elem_xmm0(g, base, index, kind)
+    nb_movq_rax_xmm(g, 0)
+}
+
+// store rax f64 bits as elem
+fn nx_store_elem_rax(g: dict, base: i64, index: i64, kind: i64) {
+    nb_movq_xmm_rax(g, 0)
+    nx_store_elem_xmm0(g, base, index, kind)
+}
+
+// ---- memory helpers runtime ----
+// rt_memcpy(rdi=dst, rsi=src, rdx=n) -> rax=dst
+// rt_memset(rdi=dst, rsi=byte, rdx=n) -> rax=dst
+// rt_strdup(rdi) -> rax
+// rt_memcmp(rdi, rsi, rdx=n) -> rax 0 if equal
+fn nx_emit_mem_runtime(g: dict) {
+    // rt_memcpy: qword loop for small n, rep movsb for large.
+    // Forward copy, same overlap behavior as the old byte loop.
+    // Clobbers rcx, rsi, rdi, r8, r9 (caller-saved).
+    nb_label(g, "rt_memcpy")
+    nb_mov_rr(g, 9, 7)
+    nb_cmp_ri(g, 2, 0)
+    nb_jcc(g, 14, "rt_mc_done")
+    nb_cmp_ri(g, 2, 64)
+    nb_jcc(g, 13, "rt_mc_rep")
+    nb_mov_rr(g, 1, 2)
+    nb_label(g, "rt_mc_loop8")
+    nb_cmp_ri(g, 1, 8)
+    nb_jcc(g, 12, "rt_mc_tail")
+    nb_load(g, 8, 6, 0)
+    nb_store(g, 7, 0, 8)
+    nb_add_ri(g, 6, 8)
+    nb_add_ri(g, 7, 8)
+    nb_sub_ri(g, 1, 8)
+    nb_jmp(g, "rt_mc_loop8")
+    nb_label(g, "rt_mc_tail")
+    nb_test_rr(g, 1, 1)
+    nb_jcc(g, 4, "rt_mc_done")
+    nb_load_byte(g, 6)
+    nb_store_byte(g, 7)
+    nb_inc(g, 6)
+    nb_inc(g, 7)
+    nb_dec(g, 1)
+    nb_jmp(g, "rt_mc_tail")
+    nb_label(g, "rt_mc_rep")
+    nb_mov_rr(g, 1, 2)
+    // rep movsb
+    nb_b(g, 243); nb_b(g, 164)
+    nb_label(g, "rt_mc_done")
+    nb_mov_rr(g, 0, 9)
+    nb_ret(g)
+
+    // rt_memset: byte loop for small n, rep stosb for large
+    // (dict growth zeroes megabytes through here).
+    nb_label(g, "rt_memset")
+    nb_mov_rr(g, 9, 7)
+    nb_cmp_ri(g, 2, 0)
+    nb_jcc(g, 14, "rt_ms_done")
+    nb_cmp_ri(g, 2, 32)
+    nb_jcc(g, 13, "rt_ms_rep")
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, "rt_ms_loop")
+    nb_cmp_rr(g, 1, 2)
+    nb_jcc(g, 13, "rt_ms_done")
+    nb_mov_rr(g, 0, 6)
+    nb_store_byte_idx(g, 7, 1)
+    nb_inc(g, 1)
+    nb_jmp(g, "rt_ms_loop")
+    nb_label(g, "rt_ms_rep")
+    nb_mov_rr(g, 0, 6)
+    nb_mov_rr(g, 1, 2)
+    // rep stosb
+    nb_b(g, 243); nb_b(g, 170)
+    nb_label(g, "rt_ms_done")
+    nb_mov_rr(g, 0, 9)
+    nb_ret(g)
+
+    // rt_memcmp: qword compare, byte finish; returns a-b of
+    // the first differing byte, 0 when equal (as before).
+    nb_label(g, "rt_memcmp")
+    nb_cmp_ri(g, 2, 0)
+    nb_jcc(g, 14, "rt_mcmp_eq")
+    nb_label(g, "rt_mcmp_loop8")
+    nb_cmp_ri(g, 2, 8)
+    nb_jcc(g, 12, "rt_mcmp_bytes")
+    nb_load(g, 8, 7, 0)
+    nb_load(g, 9, 6, 0)
+    nb_cmp_rr(g, 8, 9)
+    nb_jcc(g, 5, "rt_mcmp_bytes")
+    nb_add_ri(g, 7, 8)
+    nb_add_ri(g, 6, 8)
+    nb_sub_ri(g, 2, 8)
+    nb_jmp(g, "rt_mcmp_loop8")
+    nb_label(g, "rt_mcmp_bytes")
+    nb_test_rr(g, 2, 2)
+    nb_jcc(g, 4, "rt_mcmp_eq")
+    nb_load_byte(g, 7)
+    nb_mov_rr(g, 8, 0)
+    nb_load_byte(g, 6)
+    nb_cmp_rr(g, 8, 0)
+    nb_jcc(g, 5, "rt_mcmp_diff")
+    nb_inc(g, 7)
+    nb_inc(g, 6)
+    nb_dec(g, 2)
+    nb_jmp(g, "rt_mcmp_bytes")
+    nb_label(g, "rt_mcmp_diff")
+    nb_sub_rr(g, 8, 0)
+    nb_mov_rr(g, 0, 8)
+    nb_ret(g)
+    nb_label(g, "rt_mcmp_eq")
+    nb_xor_rr(g, 0, 0)
+    nb_ret(g)
+
+    // rt_strdup(rdi) -> rax (byte-counted: interior
+    // pointers from env/argv are welcome here)
+    nb_label(g, "rt_strdup")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_xor_rr(g, 13, 13)
+    nb_label(g, "rt_strdup_len")
+    nb_load_byte_idx(g, 12, 13)
+    nb_test_rr(g, 0, 0)
+    nb_jcc(g, 4, "rt_strdup_go")
+    nb_inc(g, 13)
+    nb_jmp(g, "rt_strdup_len")
+    nb_label(g, "rt_strdup_go")
+    nb_lea_idx(g, 7, 13, 13, 1)
+    nb_sub_rr(g, 7, 13)
+    nb_call(g, "rt_alloc")
+    nb_mov_rr(g, 7, 0)
+    nb_mov_rr(g, 6, 12)
+    nb_lea_idx(g, 2, 13, 13, 1)
+    nb_sub_rr(g, 2, 13)
+    nb_call(g, "rt_memcpy")
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_exit_msg(rdi=msg): eprint + exit(1)
+    nb_label(g, "rt_exit_msg")
+    nb_call(g, "rt_eprint_str")
+    nb_mov_ri(g, 7, 1)
+    nb_mov_ri(g, 0, 60)
+    nb_syscall(g)
+}
+
+// ---- dict runtime ----
+// dict {entries,len,cap}; entry 16B {key|kind,value} (see the
+// layout note at the top of this file). Halved from the old
+// 32B {key,num,str,kind}: num/str share one value slot and
+// kind rides in the key pointer's low 4 bits, which are zero
+// because rt_alloc returns 16-aligned bump-arena memory.
+// Every key load that dereferences must mask with -16 first;
+// copies (rehash) keep the tag. Empty entry = key 0.
+// rt_dict_new() -> rax
+// rt_dict_hash(rdi=key) -> rax (FNV-1a variant, same as C backend)
+// rt_dict_slot(rdi=dict, rsi=key, rdx=create) -> rax entry ptr
+// rt_dict_set_num(rdi,rsi=key,rdx=f64 bits)
+// rt_dict_set_str(rdi,rsi=key,rdx=str)
+// rt_dict_get_num(rdi,rsi) -> rax f64 bits
+// rt_dict_get_str(rdi,rsi) -> rax str
+// rt_dict_has(rdi,rsi) -> rax 0/1 ; rt_dict_len(rdi) -> rax
+fn nx_emit_dict_runtime(g: dict) {
+    nb_label(g, "rt_dict_new")
+    nb_push(g, 12)
+    nb_mov_ri(g, 7, 24)
+    nb_call(g, "rt_alloc")
+    nb_mov_rr(g, 12, 0)
+    // Initial capacity 4 entries (64B at 16B/entry): most
+    // dicts stay small (the 10k-small-dicts RAM workload is
+    // 3 keys each). A cap-4 table may fill to 3 entries (one
+    // slot always stays empty so missing-key probes end);
+    // larger tables grow at 70% load as before. No memset:
+    // rt_alloc is a bump allocator over fresh mmap, so
+    // returned memory is always zero pages; nothing is ever
+    // recycled into it.
+    nb_mov_ri(g, 7, 64)
+    nb_call(g, "rt_alloc")
+    nb_store(g, 12, 0, 0)
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 12, 8, 0)
+    nb_mov_ri(g, 0, 4)
+    nb_store(g, 12, 16, 0)
+    nb_mov_rr(g, 0, 12)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_dict_hash(rdi) -> rax
+    nb_label(g, "rt_dict_hash")
+    nb_call(g, "rt_str_flat")
+    nb_mov_rr(g, 7, 0)
+    nb_mov_ri(g, 8, 1469598103934665603)
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, "rt_dh_loop")
+    nb_load_byte_idx(g, 7, 1)
+    nb_test_rr(g, 0, 0)
+    nb_jcc(g, 4, "rt_dh_done")
+    nb_xor_rr(g, 8, 0)
+    nb_mov_ri(g, 9, 1099511628211)
+    nb_imul_rr(g, 8, 9)
+    nb_inc(g, 1)
+    nb_jmp(g, "rt_dh_loop")
+    nb_label(g, "rt_dh_done")
+    nb_mov_rr(g, 0, 8)
+    nb_ret(g)
+
+    // rt_dict_slot(rdi=dict, rsi=key, rdx=create) -> rax entry
+    // growth check first when create, exactly like C backend
+    nb_label(g, "rt_dict_slot")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_push(g, 14)
+    nb_push(g, 15)
+    nb_push(g, 3)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_mov_rr(g, 14, 2)
+    nb_mov_rr(g, 7, 13)
+    nb_call(g, "rt_str_flat")
+    nb_mov_rr(g, 13, 0)
+    nb_test_rr(g, 14, 14)
+    nb_jcc(g, 4, "rt_ds_lookup")
+    // Small table (cap 4): grow only when the insert would
+    // fill the last empty slot, i.e. len+1 >= cap, so a
+    // 3-key dict never grows. Larger: (len+1)*10 > cap*7.
+    nb_load(g, 1, 12, 16)
+    nb_cmp_ri(g, 1, 4)
+    nb_jcc(g, 15, "rt_ds_grow_check")
+    nb_load(g, 0, 12, 8)
+    nb_inc(g, 0)
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 12, "rt_ds_lookup")
+    nb_jmp(g, "rt_ds_grow")
+    nb_label(g, "rt_ds_grow_check")
+    nb_load(g, 0, 12, 8)
+    nb_inc(g, 0)
+    nx_imul_ri32(g, 0, 10)
+    nb_load(g, 1, 12, 16)
+    nx_imul_ri32(g, 1, 7)
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 14, "rt_ds_lookup")
+    nb_label(g, "rt_ds_grow")
+    // grow: ncap = cap*2 in r15, new entries in rbx
+    nb_load(g, 15, 12, 16)
+    nb_add_rr(g, 15, 15)
+    nb_mov_rr(g, 7, 15)
+    nx_shift_ri(g, 4, 7, 4)
+    nb_call(g, "rt_alloc")
+    nb_mov_rr(g, 3, 0)
+    // no memset: bump-allocator memory is fresh zero pages
+    // rehash old entries: i in stack slot
+    nb_xor_rr(g, 0, 0)
+    nb_push(g, 0)
+    nb_label(g, "rt_ds_rehash")
+    nb_load(g, 0, 4, 0)
+    nb_load(g, 1, 12, 16)
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 13, "rt_ds_rehash_done")
+    nb_load(g, 8, 12, 0)
+    nx_shift_ri(g, 4, 0, 4)
+    nb_add_rr(g, 8, 0)
+    nb_load(g, 7, 8, 0)
+    nb_test_rr(g, 7, 7)
+    nb_jcc(g, 4, "rt_ds_rehash_next")
+    nb_and_ri(g, 7, 0 - 16)
+    nb_push(g, 8)
+    nb_call(g, "rt_dict_hash")
+    nb_mov_rr(g, 9, 15)
+    nb_dec(g, 9)
+    nb_and_rr(g, 0, 9)
+    nb_pop(g, 8)
+    nb_label(g, "rt_ds_probe")
+    nb_mov_rr(g, 10, 0)
+    nx_shift_ri(g, 4, 10, 4)
+    nb_add_rr(g, 10, 3)
+    nb_load(g, 11, 10, 0)
+    nb_test_rr(g, 11, 11)
+    nb_jcc(g, 4, "rt_ds_place")
+    nb_inc(g, 0)
+    nb_mov_rr(g, 9, 15)
+    nb_dec(g, 9)
+    nb_and_rr(g, 0, 9)
+    nb_jmp(g, "rt_ds_probe")
+    nb_label(g, "rt_ds_place")
+    nb_load(g, 11, 8, 0)
+    nb_store(g, 10, 0, 11)
+    nb_load(g, 11, 8, 8)
+    nb_store(g, 10, 8, 11)
+    nb_label(g, "rt_ds_rehash_next")
+    nb_load(g, 0, 4, 0)
+    nb_inc(g, 0)
+    nb_store(g, 4, 0, 0)
+    nb_jmp(g, "rt_ds_rehash")
+    nb_label(g, "rt_ds_rehash_done")
+    nb_pop(g, 0)
+    nb_store(g, 12, 0, 3)
+    nb_store(g, 12, 16, 15)
+    nb_label(g, "rt_ds_lookup")
+    nb_mov_rr(g, 7, 13)
+    nb_call(g, "rt_dict_hash")
+    nb_load(g, 9, 12, 16)
+    nb_dec(g, 9)
+    nb_and_rr(g, 0, 9)
+    nb_label(g, "rt_ds_find")
+    nb_mov_rr(g, 8, 0)
+    nx_shift_ri(g, 4, 8, 4)
+    nb_load(g, 10, 12, 0)
+    nb_add_rr(g, 8, 10)
+    nb_load(g, 7, 8, 0)
+    nb_test_rr(g, 7, 7)
+    nb_jcc(g, 4, "rt_ds_empty")
+    nb_and_ri(g, 7, 0 - 16)
+    nb_mov_rr(g, 6, 13)
+    nb_push(g, 8)
+    nb_push(g, 0)
+    nb_call(g, "rt_strcmp")
+    nb_test_rr(g, 0, 0)
+    nb_pop(g, 0)
+    nb_pop(g, 8)
+    nb_jcc(g, 4, "rt_ds_found")
+    nb_inc(g, 0)
+    nb_load(g, 9, 12, 16)
+    nb_dec(g, 9)
+    nb_and_rr(g, 0, 9)
+    nb_jmp(g, "rt_ds_find")
+    nb_label(g, "rt_ds_empty")
+    nb_test_rr(g, 14, 14)
+    nb_jcc(g, 4, "rt_ds_found")
+    nb_push(g, 8)
+    nb_mov_rr(g, 7, 13)
+    nb_call(g, "rt_strdup")
+    nb_pop(g, 8)
+    nb_store(g, 8, 0, 0)
+    nb_load(g, 0, 12, 8)
+    nb_inc(g, 0)
+    nb_store(g, 12, 8, 0)
+    nb_label(g, "rt_ds_found")
+    nb_mov_rr(g, 0, 8)
+    nb_pop(g, 3)
+    nb_pop(g, 15)
+    nb_pop(g, 14)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_dict_set_num(rdi, rsi=key, rdx=f64 bits)
+    nb_label(g, "rt_dict_set_num")
+    nb_push(g, 12)
+    nb_mov_rr(g, 12, 2)
+    nb_mov_ri(g, 2, 1)
+    nb_call(g, "rt_dict_slot")
+    nb_store(g, 0, 8, 12)
+    nb_load(g, 1, 0, 0)
+    nb_and_ri(g, 1, 0 - 16)
+    nb_ri(g, 1, 1, 1)
+    nb_store(g, 0, 0, 1)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_dict_set_str(rdi, rsi=key, rdx=str). Stores the value
+    // pointer without strdup-ing it: Scargox strings are
+    // immutable (no mutation builtin) and every string lives in
+    // rodata or the never-freed bump arena (or argv/env), so the
+    // copy the C backend makes is unobservable here and only
+    // flooded the arena (every gsets of a big source text, every
+    // escaper part). Keys are still strdup-ed in rt_dict_slot.
+    nb_label(g, "rt_dict_set_str")
+    nb_push(g, 12)
+    nb_mov_rr(g, 12, 2)
+    nb_mov_ri(g, 2, 1)
+    nb_call(g, "rt_dict_slot")
+    nb_store(g, 0, 8, 12)
+    nb_load(g, 1, 0, 0)
+    nb_and_ri(g, 1, 0 - 16)
+    nb_ri(g, 1, 1, 2)
+    nb_store(g, 0, 0, 1)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_dict_get_num(rdi, rsi) -> rax f64 bits
+    nb_label(g, "rt_dict_get_num")
+    nb_xor_rr(g, 2, 2)
+    nb_call(g, "rt_dict_slot")
+    nb_load(g, 7, 0, 0)
+    nb_test_rr(g, 7, 7)
+    nb_jcc(g, 5, "rt_dgn_have")
+    nb_xor_rr(g, 0, 0)
+    nb_ret(g)
+    nb_label(g, "rt_dgn_have")
+    nb_and_ri(g, 7, 15)
+    nb_cmp_ri(g, 7, 2)
+    nb_jcc(g, 5, "rt_dgn_num")
+    nb_load(g, 7, 0, 8)
+    nb_jmp(g, "rt_parse_float")
+    nb_label(g, "rt_dgn_num")
+    nb_load(g, 0, 0, 8)
+    nb_ret(g)
+
+    // rt_dict_get_str(rdi, rsi) -> rax str
+    nb_label(g, "rt_dict_get_str")
+    nb_xor_rr(g, 2, 2)
+    nb_call(g, "rt_dict_slot")
+    nb_load(g, 7, 0, 0)
+    nb_test_rr(g, 7, 7)
+    nb_jcc(g, 5, "rt_dgs_have")
+    nb_lea_label(g, 0, nb_str_const(g, ""))
+    nb_ret(g)
+    nb_label(g, "rt_dgs_have")
+    nb_and_ri(g, 7, 15)
+    nb_cmp_ri(g, 7, 2)
+    nb_jcc(g, 5, "rt_dgs_num")
+    nb_load(g, 0, 0, 8)
+    nb_ret(g)
+    nb_label(g, "rt_dgs_num")
+    nb_load(g, 7, 0, 8)
+    nb_jmp(g, "rt_float_to_str")
+
+    // rt_dict_has(rdi, rsi) -> rax 0/1
+    nb_label(g, "rt_dict_has")
+    nb_xor_rr(g, 2, 2)
+    nb_call(g, "rt_dict_slot")
+    nb_load(g, 0, 0, 0)
+    nb_test_rr(g, 0, 0)
+    nb_setcc(g, 5)
+    nb_ret(g)
+
+    // rt_dict_len(rdi) -> rax
+    nb_label(g, "rt_dict_len")
+    nb_load(g, 0, 7, 8)
+    nb_ret(g)
+
+    // rt_join_parts(rdi=dict, rsi=count) -> rax str. Part
+    // pointers/lengths are cached in an arena array between the
+    // length and copy passes, so each part costs one
+    // int_to_str + dict lookup, not two.
+    nb_label(g, "rt_join_parts")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_push(g, 14)
+    nb_push(g, 15)
+    nb_push(g, 3)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_cmp_ri(g, 13, 0)
+    nb_jcc(g, 15, "rt_jp_go")
+    nb_lea_label(g, 0, nb_str_const(g, ""))
+    nb_jmp(g, "rt_jp_ret")
+    nb_label(g, "rt_jp_go")
+    nb_mov_rr(g, 7, 13)
+    nb_shift_ri(g, 4, 7, 4)
+    nb_call(g, "rt_alloc")
+    nb_mov_rr(g, 3, 0)
+    nb_xor_rr(g, 14, 14)
+    nb_xor_rr(g, 15, 15)
+    nb_label(g, "rt_jp_len_loop")
+    nb_cmp_rr(g, 15, 13)
+    nb_jcc(g, 13, "rt_jp_alloc")
+    nb_mov_rr(g, 7, 15)
+    nb_call(g, "rt_int_to_str")
+    nb_mov_rr(g, 6, 0)
+    nb_mov_rr(g, 7, 12)
+    nb_call(g, "rt_dict_get_str")
+    nb_mov_rr(g, 7, 0)
+    nb_call(g, "rt_str_flat")
+    nb_push(g, 0)
+    nb_mov_rr(g, 7, 0)
+    nb_call(g, "rt_strlen")
+    nb_pop(g, 8)
+    nb_mov_rr(g, 9, 15)
+    nb_shift_ri(g, 4, 9, 4)
+    nb_add_rr(g, 9, 3)
+    nb_store(g, 9, 0, 8)
+    nb_store(g, 9, 8, 0)
+    nb_add_rr(g, 14, 0)
+    nb_inc(g, 15)
+    nb_jmp(g, "rt_jp_len_loop")
+    nb_label(g, "rt_jp_alloc")
+    nb_mov_rr(g, 7, 14)
+    nb_inc(g, 7)
+    nb_call(g, "rt_alloc")
+    nb_push(g, 0)
+    nb_xor_rr(g, 14, 14)
+    nb_xor_rr(g, 15, 15)
+    nb_label(g, "rt_jp_copy_loop")
+    nb_cmp_rr(g, 15, 13)
+    nb_jcc(g, 13, "rt_jp_done")
+    nb_mov_rr(g, 9, 15)
+    nb_shift_ri(g, 4, 9, 4)
+    nb_add_rr(g, 9, 3)
+    nb_load(g, 6, 9, 0)
+    nb_load(g, 2, 9, 8)
+    nb_load(g, 7, 4, 0)
+    nb_add_rr(g, 7, 14)
+    nb_push(g, 2)
+    nb_call(g, "rt_memcpy")
+    nb_pop(g, 0)
+    nb_add_rr(g, 14, 0)
+    nb_inc(g, 15)
+    nb_jmp(g, "rt_jp_copy_loop")
+    nb_label(g, "rt_jp_done")
+    nb_pop(g, 8)
+    nb_xor_rr(g, 0, 0)
+    nb_store_byte_idx(g, 8, 14)
+    nb_mov_rr(g, 0, 8)
+    nb_label(g, "rt_jp_ret")
+    nb_pop(g, 3)
+    nb_pop(g, 15)
+    nb_pop(g, 14)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+}
+
+// movq xmm, reg ; movq reg, xmm
+fn nx_movq_xmm_reg(g: dict, xmm: i64, reg: i64) {
+    nb_b(g, 102)
+    nb_rex(g, xmm, 0, reg)
+    nb_b(g, 15); nb_b(g, 110)
+    nb_modrm(g, 3, xmm, reg)
+}
+fn nx_movq_reg_xmm(g: dict, reg: i64, xmm: i64) {
+    nb_b(g, 102)
+    nb_rex(g, xmm, 0, reg)
+    nb_b(g, 15); nb_b(g, 126)
+    nb_modrm(g, 3, xmm, reg)
+}
+
+// xmm dst op xmm src; prefix 243=ss 242=sd; op 88 add 92 sub
+// 89 mul 94 div
+fn nx_xmm_op2(g: dict, prefix: i64, op: i64, dst: i64, src: i64) {
+    nb_b(g, prefix); nb_b(g, 15); nb_b(g, op)
+    nb_modrm(g, 3, dst, src)
+}
+
+// movss/movsd xmm, [base+index*kind]
+fn nx_load_elem_xmm(g: dict, xmm: i64, base: i64, index: i64,
+                    kind: i64) {
+    if kind == 4 { nb_b(g, 243) } else { nb_b(g, 242) }
+    if index >= 8 || base >= 8 {
+        nb_b(g, 64 | ((index & 8) >> 2) | ((base & 8) >> 3))
+    }
+    nb_b(g, 15); nb_b(g, 16)
+    slog = 2
+    if kind == 8 { slog = 3 }
+    if (base & 7) == 5 {
+        nb_modrm(g, 1, xmm, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+        nb_b(g, 0)
+    } else {
+        nb_modrm(g, 0, xmm, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+    }
+}
+
+// movss/movsd [base+index*kind], xmm
+fn nx_store_elem_xmm(g: dict, base: i64, index: i64, kind: i64,
+                     xmm: i64) {
+    if kind == 4 { nb_b(g, 243) } else { nb_b(g, 242) }
+    if index >= 8 || base >= 8 {
+        nb_b(g, 64 | ((index & 8) >> 2) | ((base & 8) >> 3))
+    }
+    nb_b(g, 15); nb_b(g, 17)
+    slog = 2
+    if kind == 8 { slog = 3 }
+    if (base & 7) == 5 {
+        nb_modrm(g, 1, xmm, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+        nb_b(g, 0)
+    } else {
+        nb_modrm(g, 0, xmm, 4)
+        nb_b(g, (slog << 6) | ((index & 7) << 3) | (base & 7))
+    }
+}
+
+// ---- growable tensor (dyn) runtime ----
+// vec {data,len,cap,kind}; kind 4=f32 8=f64
+fn nx_emit_vec_basic_runtime(g: dict) {
+    // rt_vec_new(rdi=n, rsi=kind) -> rax vec (zero-filled)
+    nb_label(g, "rt_vec_new")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_cmp_ri(g, 12, 0)
+    nb_jcc(g, 13, "rt_vn_ok")
+    nb_lea_label(g, 7, nb_str_const(g,
+        "Oops! List size cannot be negative.\n"))
+    nb_call(g, "rt_exit_msg")
+    nb_label(g, "rt_vn_ok")
+    nb_mov_ri(g, 7, 32)
+    nb_call(g, "rt_alloc")
+    nb_push(g, 0)
+    nb_mov_rr(g, 7, 12)
+    nb_test_rr(g, 7, 7)
+    nb_jcc(g, 5, "rt_vn_alloc")
+    nb_mov_ri(g, 7, 1)
+    nb_label(g, "rt_vn_alloc")
+    nb_imul_rr(g, 7, 13)
+    nb_call(g, "rt_alloc")
+    nb_pop(g, 1)
+    nb_store(g, 1, 0, 0)
+    nb_store(g, 1, 8, 12)
+    nb_store(g, 1, 16, 12)
+    nb_store(g, 1, 24, 13)
+    // zero data
+    nb_push(g, 1)
+    nb_mov_rr(g, 7, 0)
+    nb_xor_rr(g, 6, 6)
+    nb_mov_rr(g, 2, 12)
+    nb_imul_rr(g, 2, 13)
+    nb_call(g, "rt_memset")
+    nb_pop(g, 0)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_vec_new_shared(rdi=n, rsi=kind=8) -> rax vec whose
+    // data is an anonymous MAP_SHARED mapping: after
+    // fork_process(), parent and children see each other's
+    // writes (parallel workers on disjoint slices). The vec
+    // header stays private, so do not push() from children.
+    // mmap(NULL, max(n,1)*8, PROT_READ|WRITE=3,
+    // MAP_SHARED|ANONYMOUS=33, -1, 0); failure is fatal
+    // (silently falling back to private memory would make
+    // parallel workers write into the void).
+    nb_label(g, "rt_vec_new_shared")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_cmp_ri(g, 12, 0)
+    nb_jcc(g, 13, "rt_vns_ok")
+    nb_lea_label(g, 7, nb_str_const(g,
+        "Oops! List size cannot be negative.\n"))
+    nb_call(g, "rt_exit_msg")
+    nb_label(g, "rt_vns_ok")
+    nb_mov_ri(g, 7, 32)
+    nb_call(g, "rt_alloc")
+    nb_push(g, 0)
+    nb_xor_rr(g, 7, 7)
+    nb_mov_rr(g, 6, 12)
+    nb_test_rr(g, 6, 6)
+    nb_jcc(g, 5, "rt_vns_len")
+    nb_mov_ri(g, 6, 1)
+    nb_label(g, "rt_vns_len")
+    nx_shift_ri(g, 4, 6, 3)
+    nb_mov_ri(g, 2, 3)
+    nb_mov_ri(g, 10, 33)
+    nb_mov_ri(g, 8, 0 - 1)
+    nb_xor_rr(g, 9, 9)
+    nb_mov_ri(g, 0, 9)
+    nb_syscall(g)
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 13, "rt_vns_mapped")
+    nb_lea_label(g, 7, nb_str_const(g,
+        "Oops! Could not allocate shared memory.\n"))
+    nb_call(g, "rt_exit_msg")
+    nb_label(g, "rt_vns_mapped")
+    nb_pop(g, 1)
+    nb_store(g, 1, 0, 0)
+    nb_store(g, 1, 8, 12)
+    nb_store(g, 1, 16, 12)
+    nb_store(g, 1, 24, 13)
+    nb_mov_rr(g, 0, 1)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_vec_fill(rdi=vec, rsi=f64 bits)
+    nb_label(g, "rt_vec_fill")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, "rt_vf_loop")
+    nb_load(g, 0, 12, 8)
+    nb_cmp_rr(g, 1, 0)
+    nb_jcc(g, 13, "rt_vf_done")
+    nb_load(g, 8, 12, 0)
+    nb_load(g, 9, 12, 24)
+    nb_cmp_ri(g, 9, 4)
+    nb_jcc(g, 5, "rt_vf_64")
+    nb_mov_rr(g, 0, 13)
+    nx_store_elem_rax(g, 8, 1, 4)
+    nb_jmp(g, "rt_vf_next")
+    nb_label(g, "rt_vf_64")
+    nb_mov_rr(g, 0, 13)
+    nx_store_elem_rax(g, 8, 1, 8)
+    nb_label(g, "rt_vf_next")
+    nb_inc(g, 1)
+    nb_jmp(g, "rt_vf_loop")
+    nb_label(g, "rt_vf_done")
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_vec_push(rdi=vec, rsi=f64 bits)
+    nb_label(g, "rt_vec_push")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_load(g, 0, 12, 8)
+    nb_load(g, 1, 12, 16)
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 12, "rt_vp_store")
+    // grow: cap = cap ? cap*2 : 16
+    nb_mov_rr(g, 0, 1)
+    nb_test_rr(g, 0, 0)
+    nb_jcc(g, 5, "rt_vp_double")
+    nb_mov_ri(g, 0, 16)
+    nb_jmp(g, "rt_vp_grow")
+    nb_label(g, "rt_vp_double")
+    nb_add_rr(g, 0, 0)
+    nb_label(g, "rt_vp_grow")
+    nb_store(g, 12, 16, 0)
+    nb_load(g, 1, 12, 24)
+    nb_imul_rr(g, 0, 1)
+    nb_mov_rr(g, 7, 0)
+    nb_call(g, "rt_alloc")
+    nb_push(g, 0)
+    nb_mov_rr(g, 7, 0)
+    nb_load(g, 6, 12, 0)
+    nb_load(g, 2, 12, 8)
+    nb_load(g, 1, 12, 24)
+    nb_imul_rr(g, 2, 1)
+    nb_call(g, "rt_memcpy")
+    nb_pop(g, 0)
+    nb_store(g, 12, 0, 0)
+    nb_label(g, "rt_vp_store")
+    nb_load(g, 8, 12, 0)
+    nb_load(g, 1, 12, 8)
+    nb_load(g, 9, 12, 24)
+    nb_cmp_ri(g, 9, 4)
+    nb_jcc(g, 5, "rt_vp_64")
+    nb_mov_rr(g, 0, 13)
+    nx_store_elem_rax(g, 8, 1, 4)
+    nb_jmp(g, "rt_vp_done")
+    nb_label(g, "rt_vp_64")
+    nb_mov_rr(g, 0, 13)
+    nx_store_elem_rax(g, 8, 1, 8)
+    nb_label(g, "rt_vp_done")
+    nb_load(g, 0, 12, 8)
+    nb_inc(g, 0)
+    nb_store(g, 12, 8, 0)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_vec_pop(rdi=vec) -> rax f64 bits (0 if empty)
+    nb_label(g, "rt_vec_pop")
+    nb_load(g, 1, 7, 8)
+    nb_test_rr(g, 1, 1)
+    nb_jcc(g, 15, "rt_vpop_go")
+    nb_xor_rr(g, 0, 0)
+    nb_ret(g)
+    nb_label(g, "rt_vpop_go")
+    nb_dec(g, 1)
+    nb_store(g, 7, 8, 1)
+    nb_load(g, 8, 7, 0)
+    nb_load(g, 9, 7, 24)
+    nb_cmp_ri(g, 9, 4)
+    nb_jcc(g, 5, "rt_vpop_64")
+    nx_load_elem_rax(g, 8, 1, 4)
+    nb_ret(g)
+    nb_label(g, "rt_vpop_64")
+    nx_load_elem_rax(g, 8, 1, 8)
+    nb_ret(g)
+
+    // rt_vec_len(rdi) -> rax
+    nb_label(g, "rt_vec_len")
+    nb_load(g, 0, 7, 8)
+    nb_ret(g)
+}
+
+// ---- tensor math, emitted per element kind (4=f32, 8=f64) ----
+// Routine names: rt_vec32_<op> / rt_vec64_<op>. Vec ptr args in
+// rdi, rsi, rdx, rcx, r8, r9, then stack. Scalar float args are
+// f64 bits in integer regs (converted to elem precision inside).
+
+fn nx_vec_name(kind: i64, op: str) -> str {
+    if kind == 4 { return "rt_vec32_" + op }
+    return "rt_vec64_" + op
+}
+
+fn nx_prefix(kind: i64) -> i64 {
+    if kind == 4 { return 243 }
+    return 242
+}
+
+// frame prologue: push r12-r15,rbx,rbp; slots at [rbp-8..]
+fn nx_frame(g: dict, slots: i64) {
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_push(g, 14)
+    nb_push(g, 15)
+    nb_push(g, 3)
+    nb_push(g, 5)
+    nb_mov_rr(g, 5, 4)
+    nb_sub_ri(g, 4, slots * 8)
+}
+fn nx_unframe(g: dict) {
+    nb_mov_rr(g, 4, 5)
+    nb_pop(g, 5)
+    nb_pop(g, 3)
+    nb_pop(g, 15)
+    nb_pop(g, 14)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+}
+fn nx_slot(i: i64) -> i64 { return 0 - i * 8 }
+
+fn nx_emit_vec_sum_dot(g: dict, kind: i64) {
+    name = nx_vec_name(kind, "sum")
+    nb_label(g, name)
+    nb_push(g, 12)
+    nb_mov_rr(g, 12, 7)
+    nb_xor_rr(g, 0, 0)
+    nb_movq_xmm_rax(g, 0)
+    nb_push(g, 0)
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, name + "_loop")
+    nb_load(g, 0, 12, 8)
+    nb_cmp_rr(g, 1, 0)
+    nb_jcc(g, 13, name + "_done")
+    nb_load(g, 8, 12, 0)
+    nx_load_elem_xmm(g, 1, 8, 1, kind)
+    if kind == 4 { nx_cvtss2sd_xmm1(g) }
+    nb_load(g, 0, 4, 0)
+    nb_movq_xmm_rax(g, 0)
+    nb_xmm_op(g, 88)
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 4, 0, 0)
+    nb_inc(g, 1)
+    nb_jmp(g, name + "_loop")
+    nb_label(g, name + "_done")
+    nb_pop(g, 0)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    name = nx_vec_name(kind, "dot")
+    nb_label(g, name)
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_load(g, 0, 12, 8)
+    nb_load(g, 1, 13, 8)
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 14, name + "_n")
+    nb_mov_rr(g, 0, 1)
+    nb_label(g, name + "_n")
+    nb_push(g, 0)
+    nb_xor_rr(g, 0, 0)
+    nb_push(g, 0)
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, name + "_loop")
+    nb_load(g, 0, 4, 8)
+    nb_cmp_rr(g, 1, 0)
+    nb_jcc(g, 13, name + "_done")
+    nb_load(g, 8, 12, 0)
+    nx_load_elem_xmm(g, 0, 8, 1, kind)
+    nb_load(g, 8, 13, 0)
+    nx_load_elem_xmm(g, 1, 8, 1, kind)
+    nx_xmm_op2(g, nx_prefix(kind), 89, 0, 1)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nb_movq_rax_xmm(g, 0)
+    nb_movq_xmm_rax(g, 1)
+    nb_load(g, 0, 4, 0)
+    nb_movq_xmm_rax(g, 0)
+    nb_xmm_op(g, 88)
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 4, 0, 0)
+    nb_inc(g, 1)
+    nb_jmp(g, name + "_loop")
+    nb_label(g, name + "_done")
+    nb_pop(g, 0)
+    nb_pop(g, 1)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+}
+
+// cvtss2sd xmm1, xmm1
+fn nx_cvtss2sd_xmm1(g: dict) {
+    nb_b(g, 243); nb_b(g, 15); nb_b(g, 90); nb_b(g, 201)
+}
+
+fn nx_emit_vec_simple(g: dict, kind: i64) {
+    // relu(x): packed maxps(0,x) (NaN/-0 kept, as scalar path)
+    name = nx_vec_name(kind, "relu")
+    w = 4
+    pp = 0
+    if kind == 8 { w = 2; pp = 102 }
+    nb_label(g, name)
+    nb_push(g, 12)
+    nb_load(g, 12, 7, 0)
+    nb_load(g, 0, 7, 8)
+    nb_label(g, name + "_vec")
+    nb_cmp_ri(g, 0, w)
+    nb_jcc(g, 12, name + "_scalar")
+    nx_mm_xmm_mem(g, pp, 16, 1, 12, 0)
+    nx_mm_zero_xmm(g, 0)
+    nx_mm_xmm_rr(g, pp, 95, 0, 1)
+    nx_mm_xmm_mem(g, pp, 17, 0, 12, 0)
+    nb_add_ri(g, 12, 16)
+    nb_sub_ri(g, 0, w)
+    nb_jmp(g, name + "_vec")
+    nb_label(g, name + "_scalar")
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, name + "_done")
+    nx_mm_xmm_mem(g, nx_prefix(kind), 16, 0, 12, 0)
+    nb_b(g, 15); nb_b(g, 87); nb_b(g, 201)
+    if kind == 4 {
+        nb_b(g, 15); nb_b(g, 47); nb_b(g, 193)
+    } else {
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 47); nb_b(g, 193)
+    }
+    nb_jcc(g, 10, name + "_next")
+    nb_jcc(g, 3, name + "_next")
+    nb_b(g, 15); nb_b(g, 87); nb_b(g, 192)
+    nx_mm_xmm_mem(g, nx_prefix(kind), 17, 0, 12, 0)
+    nb_label(g, name + "_next")
+    nb_add_ri(g, 12, kind)
+    nb_dec(g, 0)
+    nb_jmp(g, name + "_scalar")
+    nb_label(g, name + "_done")
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // zero(x)
+    name = nx_vec_name(kind, "zero")
+    nb_label(g, name)
+    nb_load(g, 2, 7, 8)
+    nb_load(g, 9, 7, 24)
+    nb_imul_rr(g, 2, 9)
+    nb_load(g, 7, 7, 0)
+    nb_xor_rr(g, 6, 6)
+    nb_jmp(g, "rt_memset")
+
+    // scale(x, s f64 bits)
+    name = nx_vec_name(kind, "scale")
+    nb_label(g, name)
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, name + "_loop")
+    nb_load(g, 0, 12, 8)
+    nb_cmp_rr(g, 1, 0)
+    nb_jcc(g, 13, name + "_done")
+    nb_load(g, 8, 12, 0)
+    nx_load_elem_xmm(g, 0, 8, 1, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nx_movq_xmm_reg(g, 1, 13)
+    nb_xmm_op(g, 89)
+    nb_load(g, 8, 12, 0)
+    nx_store_elem_xmm0(g, 8, 1, kind)
+    nb_inc(g, 1)
+    nb_jmp(g, name + "_loop")
+    nb_label(g, name + "_done")
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // add_to(dst, src) / copy_to(dst, src) / relu_grad(g, x):
+    // packed pointer loops, per-lane exact; scalar tail
+    oi = 0
+    while oi < 3 {
+        op = "add_to"
+        if oi == 1 { op = "copy_to" }
+        if oi == 2 { op = "relu_grad" }
+        name = nx_vec_name(kind, op)
+        w = 4
+        pp = 0
+        if kind == 8 { w = 2; pp = 102 }
+        nb_label(g, name)
+        nb_push(g, 12)
+        nb_push(g, 13)
+        nb_load(g, 12, 7, 0)
+        nb_load(g, 13, 6, 0)
+        nb_load(g, 0, 7, 8)
+        nb_load(g, 1, 6, 8)
+        nb_cmp_rr(g, 0, 1)
+        nb_jcc(g, 14, name + "_n")
+        nb_mov_rr(g, 0, 1)
+        nb_label(g, name + "_n")
+        nb_label(g, name + "_vec")
+        nb_cmp_ri(g, 0, w)
+        nb_jcc(g, 12, name + "_scalar")
+        if op == "relu_grad" {
+            nx_mm_xmm_mem(g, pp, 16, 1, 13, 0)
+            nx_mm_zero_xmm(g, 0)
+            nx_mm_xmm_rr(g, pp, 194, 1, 0)
+            nb_b(g, 6)
+            nx_mm_xmm_mem(g, pp, 16, 2, 12, 0)
+            nx_mm_xmm_rr(g, pp, 84, 2, 1)
+            nx_mm_xmm_mem(g, pp, 17, 2, 12, 0)
+        } elif op == "copy_to" {
+            nx_mm_xmm_mem(g, pp, 16, 1, 13, 0)
+            nx_mm_xmm_mem(g, pp, 17, 1, 12, 0)
+        } else {
+            nx_mm_xmm_mem(g, pp, 16, 1, 12, 0)
+            nx_mm_xmm_mem(g, pp, 16, 2, 13, 0)
+            nx_mm_xmm_rr(g, pp, 88, 1, 2)
+            nx_mm_xmm_mem(g, pp, 17, 1, 12, 0)
+        }
+        nb_add_ri(g, 12, 16)
+        nb_add_ri(g, 13, 16)
+        nb_sub_ri(g, 0, w)
+        nb_jmp(g, name + "_vec")
+        nb_label(g, name + "_scalar")
+        nb_cmp_ri(g, 0, 0)
+        nb_jcc(g, 14, name + "_done")
+        if op == "relu_grad" {
+            nx_mm_xmm_mem(g, nx_prefix(kind), 16, 0, 13, 0)
+            nb_b(g, 15); nb_b(g, 87); nb_b(g, 201)
+            if kind == 4 {
+                nb_b(g, 15); nb_b(g, 47); nb_b(g, 193)
+            } else {
+                nb_b(g, 102); nb_b(g, 15); nb_b(g, 47)
+                nb_b(g, 193)
+            }
+            nb_jcc(g, 10, name + "_next")
+            nb_jcc(g, 7, name + "_next")
+            nb_b(g, 15); nb_b(g, 87); nb_b(g, 192)
+            nx_mm_xmm_mem(g, nx_prefix(kind), 17, 0, 12, 0)
+        } elif op == "copy_to" {
+            nx_mm_xmm_mem(g, nx_prefix(kind), 16, 0, 13, 0)
+            nx_mm_xmm_mem(g, nx_prefix(kind), 17, 0, 12, 0)
+        } else {
+            nx_mm_xmm_mem(g, nx_prefix(kind), 16, 0, 12, 0)
+            nx_mm_xmm_mem(g, nx_prefix(kind), 16, 1, 13, 0)
+            nx_xmm_op2(g, nx_prefix(kind), 88, 0, 1)
+            nx_mm_xmm_mem(g, nx_prefix(kind), 17, 0, 12, 0)
+        }
+        nb_label(g, name + "_next")
+        nb_add_ri(g, 12, kind)
+        nb_add_ri(g, 13, kind)
+        nb_dec(g, 0)
+        nb_jmp(g, name + "_scalar")
+        nb_label(g, name + "_done")
+        nb_pop(g, 13)
+        nb_pop(g, 12)
+        nb_ret(g)
+        oi = oi + 1
+    }
+
+    // add_bias(x, b, rows, cols): packed row loop
+    name = nx_vec_name(kind, "add_bias")
+    w = 4
+    pp = 0
+    klog = 2
+    if kind == 8 { w = 2; pp = 102; klog = 3 }
+    nb_label(g, name)
+    nx_frame(g, 1)
+    nb_load(g, 12, 7, 0)
+    nb_load(g, 13, 6, 0)
+    nb_mov_rr(g, 3, 2)
+    nb_mov_rr(g, 14, 1)
+    nb_mov_rr(g, 15, 14)
+    nx_shift_ri(g, 4, 15, klog)
+    nb_label(g, name + "_r")
+    nb_cmp_ri(g, 3, 0)
+    nb_jcc(g, 14, name + "_done")
+    nb_mov_rr(g, 1, 12)
+    nb_mov_rr(g, 2, 13)
+    nb_mov_rr(g, 0, 14)
+    nb_label(g, name + "_vec")
+    nb_cmp_ri(g, 0, w)
+    nb_jcc(g, 12, name + "_scalar")
+    nx_mm_xmm_mem(g, pp, 16, 1, 1, 0)
+    nx_mm_xmm_mem(g, pp, 16, 2, 2, 0)
+    nx_mm_xmm_rr(g, pp, 88, 1, 2)
+    nx_mm_xmm_mem(g, pp, 17, 1, 1, 0)
+    nb_add_ri(g, 1, 16)
+    nb_add_ri(g, 2, 16)
+    nb_sub_ri(g, 0, w)
+    nb_jmp(g, name + "_vec")
+    nb_label(g, name + "_scalar")
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, name + "_rnext")
+    nx_mm_xmm_mem(g, nx_prefix(kind), 16, 0, 1, 0)
+    nx_mm_xmm_mem(g, nx_prefix(kind), 16, 1, 2, 0)
+    nx_xmm_op2(g, nx_prefix(kind), 88, 0, 1)
+    nx_mm_xmm_mem(g, nx_prefix(kind), 17, 0, 1, 0)
+    nb_add_ri(g, 1, kind)
+    nb_add_ri(g, 2, kind)
+    nb_dec(g, 0)
+    nb_jmp(g, name + "_scalar")
+    nb_label(g, name + "_rnext")
+    nb_add_rr(g, 12, 15)
+    nb_dec(g, 3)
+    nb_jmp(g, name + "_r")
+    nb_label(g, name + "_done")
+    nx_unframe(g)
+
+    // bias_grad(gb, g, rows, cols): packed, rows in order
+    name = nx_vec_name(kind, "bias_grad")
+    nb_label(g, name)
+    nx_frame(g, 1)
+    nb_load(g, 12, 7, 0)
+    nb_load(g, 13, 6, 0)
+    nb_mov_rr(g, 3, 2)
+    nb_mov_rr(g, 14, 1)
+    nb_mov_rr(g, 15, 14)
+    nx_shift_ri(g, 4, 15, klog)
+    // zero gb[0..cols)
+    nb_mov_rr(g, 1, 12)
+    nb_mov_rr(g, 0, 14)
+    nx_mm_zero_xmm(g, 0)
+    nb_label(g, name + "_zvec")
+    nb_cmp_ri(g, 0, w)
+    nb_jcc(g, 12, name + "_zscalar")
+    nx_mm_xmm_mem(g, pp, 17, 0, 1, 0)
+    nb_add_ri(g, 1, 16)
+    nb_sub_ri(g, 0, w)
+    nb_jmp(g, name + "_zvec")
+    nb_label(g, name + "_zscalar")
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, name + "_r")
+    nx_mm_xmm_mem(g, nx_prefix(kind), 17, 0, 1, 0)
+    nb_add_ri(g, 1, kind)
+    nb_dec(g, 0)
+    nb_jmp(g, name + "_zscalar")
+    nb_label(g, name + "_r")
+    nb_cmp_ri(g, 3, 0)
+    nb_jcc(g, 14, name + "_done")
+    nb_mov_rr(g, 1, 12)
+    nb_mov_rr(g, 2, 13)
+    nb_mov_rr(g, 0, 14)
+    nb_label(g, name + "_vec")
+    nb_cmp_ri(g, 0, w)
+    nb_jcc(g, 12, name + "_scalar")
+    nx_mm_xmm_mem(g, pp, 16, 1, 1, 0)
+    nx_mm_xmm_mem(g, pp, 16, 2, 2, 0)
+    nx_mm_xmm_rr(g, pp, 88, 1, 2)
+    nx_mm_xmm_mem(g, pp, 17, 1, 1, 0)
+    nb_add_ri(g, 1, 16)
+    nb_add_ri(g, 2, 16)
+    nb_sub_ri(g, 0, w)
+    nb_jmp(g, name + "_vec")
+    nb_label(g, name + "_scalar")
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, name + "_rnext")
+    nx_mm_xmm_mem(g, nx_prefix(kind), 16, 0, 1, 0)
+    nx_mm_xmm_mem(g, nx_prefix(kind), 16, 1, 2, 0)
+    nx_xmm_op2(g, nx_prefix(kind), 88, 0, 1)
+    nx_mm_xmm_mem(g, nx_prefix(kind), 17, 0, 1, 0)
+    nb_add_ri(g, 1, kind)
+    nb_add_ri(g, 2, kind)
+    nb_dec(g, 0)
+    nb_jmp(g, name + "_scalar")
+    nb_label(g, name + "_rnext")
+    nb_add_rr(g, 13, 15)
+    nb_dec(g, 3)
+    nb_jmp(g, name + "_r")
+    nb_label(g, name + "_done")
+    nx_unframe(g)
+}
+
+// ---- matmul (packed SSE + pointer inner loops) ----
+// Exactness: mode0/1 accumulate each out element over kk in the
+// original order; packing is across j only (independent lanes,
+// same mul/add rounding per element), so results are bit-
+// identical to the scalar loop. Mode2 packs across j with one
+// accumulator per j, kk order per element unchanged. If out
+// aliases b (mode0/1) or a/b (mode2) the packed order could
+// differ from scalar read/write interleaving, so those cases
+// take an exact-order scalar pointer loop.
+// xmm op with memory operand: prefix 0=ps 102=pd 243=ss 242=sd,
+// op 16=load 17=store 88=add 89=mul; addr [base+disp]
+fn nx_mm_xmm_mem(g: dict, prefix: i64, op: i64, xmm: i64,
+                 base: i64, disp: i64) {
+    if prefix != 0 { nb_b(g, prefix) }
+    if xmm >= 8 || base >= 8 {
+        nb_b(g, 64 | ((xmm & 8) >> 1) | ((base & 8) >> 3))
+    }
+    nb_b(g, 15); nb_b(g, op)
+    if disp == 0 && (base & 7) != 5 {
+        nb_modrm(g, 0, xmm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+    } elif disp >= 0 - 128 && disp <= 127 {
+        nb_modrm(g, 1, xmm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_b(g, disp)
+    } else {
+        nb_modrm(g, 2, xmm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_32(g, disp)
+    }
+}
+fn nx_mm_xmm_rr(g: dict, prefix: i64, op: i64, dst: i64,
+                src: i64) {
+    if prefix != 0 { nb_b(g, prefix) }
+    if dst >= 8 || src >= 8 {
+        nb_b(g, 64 | ((dst & 8) >> 1) | ((src & 8) >> 3))
+    }
+    nb_b(g, 15); nb_b(g, op)
+    nb_modrm(g, 3, dst, src)
+}
+// xmm0 = broadcast of elem at [base]
+fn nx_mm_broadcast(g: dict, kind: i64, base: i64) {
+    if kind == 4 {
+        nx_mm_xmm_mem(g, 243, 16, 0, base, 0)
+        nb_b(g, 15); nb_b(g, 198); nb_b(g, 192); nb_b(g, 0)
+    } else {
+        nx_mm_xmm_mem(g, 242, 18, 0, base, 0)
+    }
+}
+fn nx_mm_zero_xmm(g: dict, xmm: i64) {
+    nb_b(g, 15); nb_b(g, 87)
+    nb_modrm(g, 3, xmm, xmm)
+}
+// inner j loop, mode0/1: rdx=B cursor, rcx=out cursor,
+// rax=elems remaining, xmm0=broadcast(av). Clobbers rax,rcx,rdx,
+// xmm1-xmm5 (packed add is reg-reg: addps/addpd mem
+// operands fault on unaligned rows). Entry _jscalar is the exact-order scalar loop (also
+// the packed tail); falls through to _jdone.
+fn nx_mm_inner_j(g: dict, kind: i64, name: str) {
+    w = 4
+    pp = 0
+    if kind == 8 { w = 2; pp = 102 }
+    nb_label(g, name + "_j4")
+    nb_cmp_ri(g, 0, 4 * w)
+    nb_jcc(g, 12, name + "_j1")
+    t = 0
+    while t < 4 {
+        nx_mm_xmm_mem(g, pp, 16, 1 + t, 2, t * 16)
+        nx_mm_xmm_rr(g, pp, 89, 1 + t, 0)
+        nx_mm_xmm_mem(g, pp, 16, 5, 1, t * 16)
+        nx_mm_xmm_rr(g, pp, 88, 1 + t, 5)
+        nx_mm_xmm_mem(g, pp, 17, 1 + t, 1, t * 16)
+        t = t + 1
+    }
+    nb_add_ri(g, 2, 64)
+    nb_add_ri(g, 1, 64)
+    nb_sub_ri(g, 0, 4 * w)
+    nb_jmp(g, name + "_j4")
+    nb_label(g, name + "_j1")
+    nb_cmp_ri(g, 0, w)
+    nb_jcc(g, 12, name + "_jscalar")
+    nx_mm_xmm_mem(g, pp, 16, 1, 2, 0)
+    nx_mm_xmm_rr(g, pp, 89, 1, 0)
+    nx_mm_xmm_mem(g, pp, 16, 5, 1, 0)
+    nx_mm_xmm_rr(g, pp, 88, 1, 5)
+    nx_mm_xmm_mem(g, pp, 17, 1, 1, 0)
+    nb_add_ri(g, 2, 16)
+    nb_add_ri(g, 1, 16)
+    nb_sub_ri(g, 0, w)
+    nb_jmp(g, name + "_j1")
+    nb_label(g, name + "_jscalar")
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, name + "_jdone")
+    nx_mm_xmm_mem(g, nx_prefix(kind), 16, 1, 2, 0)
+    nx_mm_xmm_rr(g, nx_prefix(kind), 89, 1, 0)
+    nx_mm_xmm_mem(g, nx_prefix(kind), 88, 1, 1, 0)
+    nx_mm_xmm_mem(g, nx_prefix(kind), 17, 1, 1, 0)
+    nb_add_ri(g, 2, kind)
+    nb_add_ri(g, 1, kind)
+    nb_dec(g, 0)
+    nb_jmp(g, name + "_jscalar")
+    nb_label(g, name + "_jdone")
+}
+
+// matmul modes: 0 out=a.b (m,k,n), 1 out=aT.b, 2 out=a.bT
+// args: out rdi, a rsi, b rdx, m rcx, k r8, n r9
+// slots: 1 out 2 a 3 b 4 m 5 k 6 n 7 rowptr1 8 rowptr2 10 alias
+// regs: r12=a.data r13=b.data r14=out.data rbx=n r15=row bytes
+fn nx_emit_vec_matmul(g: dict, kind: i64, mode: i64) {
+    op = "matmul"
+    if mode == 1 { op = "matmul_at" }
+    if mode == 2 { op = "matmul_bt" }
+    name = nx_vec_name(kind, op)
+    klog = 2
+    if kind == 8 { klog = 3 }
+    nb_label(g, name)
+    nx_frame(g, 10)
+    nb_store(g, 5, nx_slot(1), 7)
+    nb_store(g, 5, nx_slot(2), 6)
+    nb_store(g, 5, nx_slot(3), 2)
+    nb_store(g, 5, nx_slot(4), 1)
+    nb_store(g, 5, nx_slot(5), 8)
+    nb_store(g, 5, nx_slot(6), 9)
+    nb_load(g, 12, 5, nx_slot(2))
+    nb_load(g, 12, 12, 0)
+    nb_load(g, 13, 5, nx_slot(3))
+    nb_load(g, 13, 13, 0)
+    nb_load(g, 14, 5, nx_slot(1))
+    nb_load(g, 14, 14, 0)
+    nb_load(g, 3, 5, nx_slot(6))
+    nb_mov_rr(g, 15, 3)
+    nx_shift_ri(g, 4, 15, klog)
+    if mode != 2 {
+        // zero out[0..m*n) packed (same byte count as before:
+        // m*n*out.kind, skipped when <= 0 like rt_memset)
+        nb_load(g, 0, 5, nx_slot(4))
+        nb_load(g, 1, 5, nx_slot(6))
+        nb_imul_rr(g, 0, 1)
+        nb_load(g, 9, 5, nx_slot(1))
+        nb_load(g, 9, 9, 24)
+        nb_imul_rr(g, 0, 9)
+        nb_mov_rr(g, 7, 14)
+        nx_mm_zero_xmm(g, 0)
+        nb_label(g, name + "_z32")
+        nb_cmp_ri(g, 0, 32)
+        nb_jcc(g, 12, name + "_z16")
+        nx_mm_xmm_mem(g, 0, 17, 0, 7, 0)
+        nx_mm_xmm_mem(g, 0, 17, 0, 7, 16)
+        nb_add_ri(g, 7, 32)
+        nb_sub_ri(g, 0, 32)
+        nb_jmp(g, name + "_z32")
+        nb_label(g, name + "_z16")
+        nb_cmp_ri(g, 0, 16)
+        nb_jcc(g, 12, name + "_zb")
+        nx_mm_xmm_mem(g, 0, 17, 0, 7, 0)
+        nb_add_ri(g, 7, 16)
+        nb_sub_ri(g, 0, 16)
+        nb_label(g, name + "_zb")
+        nb_cmp_ri(g, 0, 0)
+        nb_jcc(g, 14, name + "_zdone")
+        nb_xor_rr(g, 2, 2)
+        nb_b(g, 136); nb_modrm(g, 0, 2, 7)
+        nb_inc(g, 7)
+        nb_dec(g, 0)
+        nb_jmp(g, name + "_zb")
+        nb_label(g, name + "_zdone")
+        // alias flag: out.data == b.data -> scalar inner
+        nb_xor_rr(g, 0, 0)
+        nb_cmp_rr(g, 14, 13)
+        nb_jcc(g, 5, name + "_noalias")
+        nb_mov_ri(g, 0, 1)
+        nb_label(g, name + "_noalias")
+        nb_store(g, 5, nx_slot(10), 0)
+    }
+    if mode == 0 {
+        // for i, kk: av=A[i*k+kk]; for j: O[i*n+j]+=av*B[kk*n+j]
+        nb_store(g, 5, nx_slot(7), 12)
+        nb_store(g, 5, nx_slot(8), 14)
+        nb_xor_rr(g, 8, 8)
+        nb_label(g, name + "_i")
+        nb_load(g, 0, 5, nx_slot(4))
+        nb_cmp_rr(g, 8, 0)
+        nb_jcc(g, 13, name + "_done")
+        nb_load(g, 6, 5, nx_slot(7))
+        nb_mov_rr(g, 10, 13)
+        nb_xor_rr(g, 9, 9)
+        nb_label(g, name + "_kk")
+        nb_load(g, 0, 5, nx_slot(5))
+        nb_cmp_rr(g, 9, 0)
+        nb_jcc(g, 13, name + "_inext")
+        nx_mm_broadcast(g, kind, 6)
+        nb_add_ri(g, 6, kind)
+        nb_mov_rr(g, 2, 10)
+        nb_load(g, 1, 5, nx_slot(8))
+        nb_mov_rr(g, 0, 3)
+        nb_load(g, 11, 5, nx_slot(10))
+        nb_test_rr(g, 11, 11)
+        nb_jcc(g, 5, name + "_jscalar")
+        nx_mm_inner_j(g, kind, name)
+        nb_add_rr(g, 10, 15)
+        nb_inc(g, 9)
+        nb_jmp(g, name + "_kk")
+        nb_label(g, name + "_inext")
+        nb_load(g, 0, 5, nx_slot(5))
+        nx_shift_ri(g, 4, 0, klog)
+        nb_load(g, 1, 5, nx_slot(7))
+        nb_add_rr(g, 1, 0)
+        nb_store(g, 5, nx_slot(7), 1)
+        nb_load(g, 1, 5, nx_slot(8))
+        nb_add_rr(g, 1, 15)
+        nb_store(g, 5, nx_slot(8), 1)
+        nb_inc(g, 8)
+        nb_jmp(g, name + "_i")
+    } elif mode == 1 {
+        // for kk, i: av=A[kk*m+i]; for j: O[i*n+j]+=av*B[kk*n+j]
+        nb_store(g, 5, nx_slot(7), 13)
+        nb_store(g, 5, nx_slot(8), 12)
+        nb_xor_rr(g, 8, 8)
+        nb_label(g, name + "_kk")
+        nb_load(g, 0, 5, nx_slot(5))
+        nb_cmp_rr(g, 8, 0)
+        nb_jcc(g, 13, name + "_done")
+        nb_load(g, 6, 5, nx_slot(8))
+        nb_mov_rr(g, 10, 14)
+        nb_xor_rr(g, 9, 9)
+        nb_label(g, name + "_i")
+        nb_load(g, 0, 5, nx_slot(4))
+        nb_cmp_rr(g, 9, 0)
+        nb_jcc(g, 13, name + "_kknext")
+        nx_mm_broadcast(g, kind, 6)
+        nb_add_ri(g, 6, kind)
+        nb_load(g, 2, 5, nx_slot(7))
+        nb_mov_rr(g, 1, 10)
+        nb_mov_rr(g, 0, 3)
+        nb_load(g, 11, 5, nx_slot(10))
+        nb_test_rr(g, 11, 11)
+        nb_jcc(g, 5, name + "_jscalar")
+        nx_mm_inner_j(g, kind, name)
+        nb_add_rr(g, 10, 15)
+        nb_inc(g, 9)
+        nb_jmp(g, name + "_i")
+        nb_label(g, name + "_kknext")
+        nb_load(g, 1, 5, nx_slot(7))
+        nb_add_rr(g, 1, 15)
+        nb_store(g, 5, nx_slot(7), 1)
+        nb_load(g, 0, 5, nx_slot(4))
+        nx_shift_ri(g, 4, 0, klog)
+        nb_load(g, 1, 5, nx_slot(8))
+        nb_add_rr(g, 1, 0)
+        nb_store(g, 5, nx_slot(8), 1)
+        nb_inc(g, 8)
+        nb_jmp(g, name + "_kk")
+    } else {
+        // for i, j: O[i*n+j]=sum_kk A[i*k+kk]*B[j*k+kk]
+        // r15 = k*kind (b row bytes); alias -> scalar nest
+        nb_load(g, 15, 5, nx_slot(5))
+        nx_shift_ri(g, 4, 15, klog)
+        nb_cmp_rr(g, 14, 12)
+        nb_jcc(g, 4, name + "_scalar")
+        nb_cmp_rr(g, 14, 13)
+        nb_jcc(g, 4, name + "_scalar")
+        nb_store(g, 5, nx_slot(7), 12)
+        nb_store(g, 5, nx_slot(8), 14)
+        nb_xor_rr(g, 8, 8)
+        nb_label(g, name + "_i")
+        nb_load(g, 0, 5, nx_slot(4))
+        nb_cmp_rr(g, 8, 0)
+        nb_jcc(g, 13, name + "_done")
+        nb_xor_rr(g, 9, 9)
+        nb_label(g, name + "_j4chk")
+        nb_mov_rr(g, 0, 3)
+        nb_sub_rr(g, 0, 9)
+        nb_cmp_ri(g, 0, 4)
+        nb_jcc(g, 12, name + "_jtail")
+        t = 1
+        while t <= 4 {
+            nx_mm_zero_xmm(g, t)
+            t = t + 1
+        }
+        nb_load(g, 6, 5, nx_slot(7))
+        nb_mov_rr(g, 2, 9)
+        nb_imul_rr(g, 2, 15)
+        nb_add_rr(g, 2, 13)
+        nb_mov_rr(g, 1, 2)
+        nb_add_rr(g, 1, 15)
+        nb_mov_rr(g, 10, 1)
+        nb_add_rr(g, 10, 15)
+        nb_mov_rr(g, 11, 10)
+        nb_add_rr(g, 11, 15)
+        nb_load(g, 0, 5, nx_slot(5))
+        nb_cmp_ri(g, 0, 0)
+        nb_jcc(g, 14, name + "_j4store")
+        nb_label(g, name + "_j4kk")
+        nx_mm_xmm_mem(g, nx_prefix(kind), 16, 0, 6, 0)
+        nb_add_ri(g, 6, kind)
+        ptrs = "2 1 10 11"
+        t = 0
+        while t < 4 {
+            pr = 2
+            if t == 1 { pr = 1 }
+            if t == 2 { pr = 10 }
+            if t == 3 { pr = 11 }
+            nx_mm_xmm_mem(g, nx_prefix(kind), 16, 5, pr, 0)
+            nb_add_ri(g, pr, kind)
+            nx_mm_xmm_rr(g, nx_prefix(kind), 89, 5, 0)
+            nx_mm_xmm_rr(g, nx_prefix(kind), 88, 1 + t, 5)
+            t = t + 1
+        }
+        nb_dec(g, 0)
+        nb_jcc(g, 5, name + "_j4kk")
+        nb_label(g, name + "_j4store")
+        nb_load(g, 1, 5, nx_slot(8))
+        nb_mov_rr(g, 0, 9)
+        nx_shift_ri(g, 4, 0, klog)
+        nb_add_rr(g, 1, 0)
+        t = 0
+        while t < 4 {
+            nx_mm_xmm_mem(g, nx_prefix(kind), 17, 1 + t, 1,
+                          t * kind)
+            t = t + 1
+        }
+        nb_add_ri(g, 9, 4)
+        nb_jmp(g, name + "_j4chk")
+        nb_label(g, name + "_jtail")
+        nb_cmp_rr(g, 9, 3)
+        nb_jcc(g, 13, name + "_inext")
+        nx_mm_zero_xmm(g, 1)
+        nb_load(g, 6, 5, nx_slot(7))
+        nb_mov_rr(g, 2, 9)
+        nb_imul_rr(g, 2, 15)
+        nb_add_rr(g, 2, 13)
+        nb_load(g, 0, 5, nx_slot(5))
+        nb_cmp_ri(g, 0, 0)
+        nb_jcc(g, 14, name + "_jtstore")
+        nb_label(g, name + "_jtkk")
+        nx_mm_xmm_mem(g, nx_prefix(kind), 16, 0, 6, 0)
+        nb_add_ri(g, 6, kind)
+        nx_mm_xmm_mem(g, nx_prefix(kind), 16, 5, 2, 0)
+        nb_add_ri(g, 2, kind)
+        nx_mm_xmm_rr(g, nx_prefix(kind), 89, 0, 5)
+        nx_mm_xmm_rr(g, nx_prefix(kind), 88, 1, 0)
+        nb_dec(g, 0)
+        nb_jcc(g, 5, name + "_jtkk")
+        nb_label(g, name + "_jtstore")
+        nb_load(g, 1, 5, nx_slot(8))
+        nb_mov_rr(g, 0, 9)
+        nx_shift_ri(g, 4, 0, klog)
+        nb_add_rr(g, 1, 0)
+        nx_mm_xmm_mem(g, nx_prefix(kind), 17, 1, 1, 0)
+        nb_inc(g, 9)
+        nb_jmp(g, name + "_jtail")
+        nb_label(g, name + "_inext")
+        nb_load(g, 1, 5, nx_slot(7))
+        nb_add_rr(g, 1, 15)
+        nb_store(g, 5, nx_slot(7), 1)
+        nb_mov_rr(g, 0, 3)
+        nx_shift_ri(g, 4, 0, klog)
+        nb_load(g, 1, 5, nx_slot(8))
+        nb_add_rr(g, 1, 0)
+        nb_store(g, 5, nx_slot(8), 1)
+        nb_inc(g, 8)
+        nb_jmp(g, name + "_i")
+        // exact-order scalar nest for aliased out
+        nb_label(g, name + "_scalar")
+        nb_store(g, 5, nx_slot(7), 12)
+        nb_store(g, 5, nx_slot(8), 14)
+        nb_xor_rr(g, 8, 8)
+        nb_label(g, name + "_si")
+        nb_load(g, 0, 5, nx_slot(4))
+        nb_cmp_rr(g, 8, 0)
+        nb_jcc(g, 13, name + "_done")
+        nb_xor_rr(g, 9, 9)
+        nb_label(g, name + "_sj")
+        nb_cmp_rr(g, 9, 3)
+        nb_jcc(g, 13, name + "_sinext")
+        nx_mm_zero_xmm(g, 1)
+        nb_load(g, 6, 5, nx_slot(7))
+        nb_mov_rr(g, 2, 9)
+        nb_imul_rr(g, 2, 15)
+        nb_add_rr(g, 2, 13)
+        nb_load(g, 0, 5, nx_slot(5))
+        nb_cmp_ri(g, 0, 0)
+        nb_jcc(g, 14, name + "_sstore")
+        nb_label(g, name + "_skk")
+        nx_mm_xmm_mem(g, nx_prefix(kind), 16, 0, 6, 0)
+        nb_add_ri(g, 6, kind)
+        nx_mm_xmm_mem(g, nx_prefix(kind), 16, 5, 2, 0)
+        nb_add_ri(g, 2, kind)
+        nx_mm_xmm_rr(g, nx_prefix(kind), 89, 0, 5)
+        nx_mm_xmm_rr(g, nx_prefix(kind), 88, 1, 0)
+        nb_dec(g, 0)
+        nb_jcc(g, 5, name + "_skk")
+        nb_label(g, name + "_sstore")
+        nb_load(g, 1, 5, nx_slot(8))
+        nb_mov_rr(g, 0, 9)
+        nx_shift_ri(g, 4, 0, klog)
+        nb_add_rr(g, 1, 0)
+        nx_mm_xmm_mem(g, nx_prefix(kind), 17, 1, 1, 0)
+        nb_inc(g, 9)
+        nb_jmp(g, name + "_sj")
+        nb_label(g, name + "_sinext")
+        nb_load(g, 1, 5, nx_slot(7))
+        nb_add_rr(g, 1, 15)
+        nb_store(g, 5, nx_slot(7), 1)
+        nb_mov_rr(g, 0, 3)
+        nx_shift_ri(g, 4, 0, klog)
+        nb_load(g, 1, 5, nx_slot(8))
+        nb_add_rr(g, 1, 0)
+        nb_store(g, 5, nx_slot(8), 1)
+        nb_inc(g, 8)
+        nb_jmp(g, name + "_si")
+    }
+    nb_label(g, name + "_done")
+    nx_unframe(g)
+}
+
+// softmax(x, rows, cols): row max, exp and total in f64,
+// elements stored at element precision (same as the C
+// backend). Stored probabilities can still sum to 1 +/- a
+// few ulp in f64 (e.g. f32 [1,2,3] sums to
+// 0.999999992549419; C only printed 1 because f32+f32
+// arithmetic rounded the sum back to 1.0f). So after the
+// divide, one element absorbs the residual 1-sum: the
+// candidate round(elem+residual) whose stored step lands
+// closest to the residual, guarded to a few ulp relative
+// change so a tiny element is never distorted. Applied
+// only when it strictly improves the row sum.
+// slots: 1 x 2 rows 3 cols 4 r 5 base 6 mx/elem 7 total
+//        8 stored sum 9 residual 10 best idx 11 best err
+//        12 best value 13 err
+fn nx_emit_vec_softmax(g: dict, kind: i64) {
+    name = nx_vec_name(kind, "softmax")
+    nb_label(g, name)
+    nx_frame(g, 13)
+    nb_store(g, 5, nx_slot(1), 7)
+    nb_store(g, 5, nx_slot(2), 6)
+    nb_store(g, 5, nx_slot(3), 2)
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 5, nx_slot(4), 0)
+    nb_label(g, name + "_r")
+    nb_load(g, 0, 5, nx_slot(4))
+    nb_load(g, 1, 5, nx_slot(2))
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 13, name + "_done")
+    // base index r*cols in slot5; mx bits slot6; total slot7
+    nb_load(g, 8, 5, nx_slot(4))
+    nb_load(g, 1, 5, nx_slot(3))
+    nb_imul_rr(g, 8, 1)
+    nb_store(g, 5, nx_slot(5), 8)
+    nb_load(g, 9, 5, nx_slot(1))
+    nb_load(g, 9, 9, 0)
+    nx_load_elem_xmm(g, 0, 9, 8, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(6), 0)
+    nb_mov_ri(g, 1, 1)
+    nb_label(g, name + "_max")
+    nb_load(g, 0, 5, nx_slot(3))
+    nb_cmp_rr(g, 1, 0)
+    nb_jcc(g, 13, name + "_exp_init")
+    nb_load(g, 8, 5, nx_slot(5))
+    nb_add_rr(g, 8, 1)
+    nb_load(g, 9, 5, nx_slot(1))
+    nb_load(g, 9, 9, 0)
+    nx_load_elem_xmm(g, 0, 9, 8, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nb_load(g, 0, 5, nx_slot(6))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_comisd(g)
+    nb_jcc(g, 6, name + "_max_next")
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(6), 0)
+    nb_label(g, name + "_max_next")
+    nb_inc(g, 1)
+    nb_jmp(g, name + "_max")
+    nb_label(g, name + "_exp_init")
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 5, nx_slot(7), 0)
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, name + "_exp")
+    nb_load(g, 0, 5, nx_slot(3))
+    nb_cmp_rr(g, 1, 0)
+    nb_jcc(g, 13, name + "_div_init")
+    nb_push(g, 1)
+    nb_load(g, 8, 5, nx_slot(5))
+    nb_add_rr(g, 8, 1)
+    nb_load(g, 9, 5, nx_slot(1))
+    nb_load(g, 9, 9, 0)
+    nx_load_elem_xmm(g, 0, 9, 8, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nb_load(g, 0, 5, nx_slot(6))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 92)
+    nb_movq_rax_xmm(g, 0)
+    nb_mov_rr(g, 7, 0)
+    nb_call(g, "rt_exp")
+    nb_pop(g, 1)
+    // store (elem)exp, total += (double)(elem)exp
+    nb_movq_xmm_rax(g, 0)
+    if kind == 4 {
+        nx_cvtsd2ss(g)
+        nx_cvtss2sd(g)
+    }
+    nb_movq_rax_xmm(g, 0)
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_load(g, 0, 5, nx_slot(7))
+    nb_movq_xmm_rax(g, 0)
+    nb_xmm_op(g, 88)
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(7), 0)
+    nb_b(g, 15); nb_b(g, 40); nb_b(g, 193)
+    nb_load(g, 8, 5, nx_slot(5))
+    nb_add_rr(g, 8, 1)
+    nb_load(g, 9, 5, nx_slot(1))
+    nb_load(g, 9, 9, 0)
+    nx_store_elem_xmm0(g, 9, 8, kind)
+    nb_inc(g, 1)
+    nb_jmp(g, name + "_exp")
+    nb_label(g, name + "_div_init")
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 5, nx_slot(8), 0)
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, name + "_div")
+    nb_load(g, 0, 5, nx_slot(3))
+    nb_cmp_rr(g, 1, 0)
+    nb_jcc(g, 13, name + "_fix_init")
+    nb_load(g, 8, 5, nx_slot(5))
+    nb_add_rr(g, 8, 1)
+    nb_load(g, 9, 5, nx_slot(1))
+    nb_load(g, 9, 9, 0)
+    nx_load_elem_xmm(g, 0, 9, 8, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nb_load(g, 0, 5, nx_slot(7))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 94)
+    // stored sum (slot8) += value at stored precision
+    if kind == 4 {
+        nx_cvtsd2ss(g)
+        nx_cvtss2sd(g)
+    }
+    nb_movq_rax_xmm(g, 0)
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_load(g, 0, 5, nx_slot(8))
+    nb_movq_xmm_rax(g, 0)
+    nb_xmm_op(g, 88)
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(8), 0)
+    nb_b(g, 15); nb_b(g, 40); nb_b(g, 193)
+    nb_load(g, 8, 5, nx_slot(5))
+    nb_add_rr(g, 8, 1)
+    nb_load(g, 9, 5, nx_slot(1))
+    nb_load(g, 9, 9, 0)
+    nx_store_elem_xmm0(g, 9, 8, kind)
+    nb_inc(g, 1)
+    nb_jmp(g, name + "_div")
+    // residual correction (see header comment)
+    nb_label(g, name + "_fix_init")
+    nb_load(g, 0, 5, nx_slot(3))
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, name + "_rnext")
+    nb_movsd_label(g, nt_flt(g, 1.0))
+    nb_load(g, 0, 5, nx_slot(8))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 92)
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(9), 0)
+    // residual 0 or NaN (comisd unordered sets ZF): done
+    nb_xor_rr(g, 0, 0)
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_load(g, 0, 5, nx_slot(9))
+    nb_movq_xmm_rax(g, 0)
+    nb_comisd(g)
+    nb_jcc(g, 4, name + "_rnext")
+    nb_mov_ri(g, 0, 0 - 1)
+    nb_store(g, 5, nx_slot(10), 0)
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, name + "_fix")
+    nb_load(g, 0, 5, nx_slot(3))
+    nb_cmp_rr(g, 1, 0)
+    nb_jcc(g, 13, name + "_fix_apply")
+    nb_load(g, 8, 5, nx_slot(5))
+    nb_add_rr(g, 8, 1)
+    nb_load(g, 9, 5, nx_slot(1))
+    nb_load(g, 9, 9, 0)
+    nx_load_elem_xmm(g, 0, 9, 8, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(6), 0)
+    nb_load(g, 0, 5, nx_slot(9))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 88)
+    if kind == 4 {
+        nx_cvtsd2ss(g)
+        nx_cvtss2sd(g)
+    }
+    nb_movq_rax_xmm(g, 0)
+    nb_mov_rr(g, 10, 0)
+    // delta = candidate - elem; err = |residual - delta|
+    nb_load(g, 0, 5, nx_slot(6))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 92)
+    nb_movq_rax_xmm(g, 0)
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_load(g, 0, 5, nx_slot(9))
+    nb_movq_xmm_rax(g, 0)
+    nb_xmm_op(g, 92)
+    nb_movq_rax_xmm(g, 0)
+    nb_and_ri(g, 0, 9223372036854775807)
+    nb_store(g, 5, nx_slot(13), 0)
+    // guard: |delta| * 2^22 <= elem (f32), 2^51 (f64)
+    nx_movq_xmm_reg(g, 0, 10)
+    nb_load(g, 0, 5, nx_slot(6))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 92)
+    nb_movq_rax_xmm(g, 0)
+    nb_and_ri(g, 0, 9223372036854775807)
+    nb_movq_xmm_rax(g, 0)
+    if kind == 4 {
+        nt_fconst1(g, 4194304.0)
+    } else {
+        nt_fconst1(g, 2251799813685248.0)
+    }
+    nb_xmm_op(g, 89)
+    nb_load(g, 0, 5, nx_slot(6))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_comisd(g)
+    nb_jcc(g, 7, name + "_fix_next")
+    nb_load(g, 0, 5, nx_slot(10))
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 12, name + "_fix_take")
+    nb_load(g, 0, 5, nx_slot(13))
+    nb_movq_xmm_rax(g, 0)
+    nb_load(g, 0, 5, nx_slot(11))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_comisd(g)
+    nb_jcc(g, 2, name + "_fix_take")
+    nb_jmp(g, name + "_fix_next")
+    nb_label(g, name + "_fix_take")
+    nb_store(g, 5, nx_slot(10), 1)
+    nb_load(g, 0, 5, nx_slot(13))
+    nb_store(g, 5, nx_slot(11), 0)
+    nb_store(g, 5, nx_slot(12), 10)
+    nb_label(g, name + "_fix_next")
+    nb_inc(g, 1)
+    nb_jmp(g, name + "_fix")
+    nb_label(g, name + "_fix_apply")
+    nb_load(g, 0, 5, nx_slot(10))
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 12, name + "_rnext")
+    // apply only if best err < |residual|
+    nb_load(g, 0, 5, nx_slot(9))
+    nb_and_ri(g, 0, 9223372036854775807)
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_load(g, 0, 5, nx_slot(11))
+    nb_movq_xmm_rax(g, 0)
+    nb_comisd(g)
+    nb_jcc(g, 3, name + "_rnext")
+    nb_load(g, 8, 5, nx_slot(5))
+    nb_load(g, 0, 5, nx_slot(10))
+    nb_add_rr(g, 8, 0)
+    nb_load(g, 9, 5, nx_slot(1))
+    nb_load(g, 9, 9, 0)
+    nb_load(g, 0, 5, nx_slot(12))
+    nb_movq_xmm_rax(g, 0)
+    nx_store_elem_xmm0(g, 9, 8, kind)
+    nb_label(g, name + "_rnext")
+    nb_load(g, 0, 5, nx_slot(4))
+    nb_inc(g, 0)
+    nb_store(g, 5, nx_slot(4), 0)
+    nb_jmp(g, name + "_r")
+    nb_label(g, name + "_done")
+    nx_unframe(g)
+}
+
+// adam(w,g,m,v, lr f64 bits, step)
+// slots: 1 w 2 g 3 m 4 v 5 lr 6 step 7 step_size 8 inv_bc2
+//        9 i 10 gi 11 mi 12 vi 13 denom
+fn nx_emit_vec_adam(g: dict, kind: i64) {
+    name = nx_vec_name(kind, "adam")
+    nb_label(g, name)
+    nx_frame(g, 13)
+    nb_store(g, 5, nx_slot(1), 7)
+    nb_store(g, 5, nx_slot(2), 6)
+    nb_store(g, 5, nx_slot(3), 2)
+    nb_store(g, 5, nx_slot(4), 1)
+    nb_store(g, 5, nx_slot(5), 8)
+    nb_store(g, 5, nx_slot(6), 9)
+    // step_size = lr / (1 - pow(0.9, step))
+    nb_movsd_label(g, nt_flt(g, 0.9))
+    nb_movq_rax_xmm(g, 0)
+    nb_mov_rr(g, 7, 0)
+    nb_load(g, 0, 5, nx_slot(6))
+    nb_cvtsi2sd(g)
+    nb_movq_rax_xmm(g, 0)
+    nb_mov_rr(g, 6, 0)
+    nb_call(g, "rt_pow")
+    nb_movq_xmm_rax(g, 1)
+    nb_movsd_label(g, nt_flt(g, 1.0))
+    nb_xmm_op(g, 92)
+    nb_movq_rax_xmm(g, 0)
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_load(g, 0, 5, nx_slot(5))
+    nb_movq_xmm_rax(g, 0)
+    nb_xmm_op(g, 94)
+    if kind == 4 {
+        nx_cvtsd2ss(g)
+        nx_cvtss2sd(g)
+    }
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(7), 0)
+    // inv_bc2 = 1 / (1 - pow(0.999, step))
+    nb_movsd_label(g, nt_flt(g, 0.999))
+    nb_movq_rax_xmm(g, 0)
+    nb_mov_rr(g, 7, 0)
+    nb_load(g, 0, 5, nx_slot(6))
+    nb_cvtsi2sd(g)
+    nb_movq_rax_xmm(g, 0)
+    nb_mov_rr(g, 6, 0)
+    nb_call(g, "rt_pow")
+    nb_movq_xmm_rax(g, 1)
+    nb_movsd_label(g, nt_flt(g, 1.0))
+    nb_xmm_op(g, 92)
+    nb_movq_rax_xmm(g, 0)
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_movsd_label(g, nt_flt(g, 1.0))
+    nb_xmm_op(g, 94)
+    if kind == 4 {
+        nx_cvtsd2ss(g)
+        nx_cvtss2sd(g)
+    }
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(8), 0)
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 5, nx_slot(9), 0)
+    nb_label(g, name + "_loop")
+    nb_load(g, 0, 5, nx_slot(9))
+    nb_load(g, 1, 5, nx_slot(1))
+    nb_load(g, 1, 1, 8)
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 13, name + "_done")
+    // gi = G[i]
+    nb_load(g, 8, 5, nx_slot(2))
+    nb_load(g, 8, 8, 0)
+    nb_load(g, 1, 5, nx_slot(9))
+    nx_load_elem_xmm(g, 0, 8, 1, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(10), 0)
+    // mi = 0.9*M[i] + 0.1*gi
+    nb_load(g, 8, 5, nx_slot(3))
+    nb_load(g, 8, 8, 0)
+    nb_load(g, 1, 5, nx_slot(9))
+    nx_load_elem_xmm(g, 0, 8, 1, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nt_fconst1(g, 0.9)
+    nb_xmm_op(g, 89)
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(11), 0)
+    nb_load(g, 0, 5, nx_slot(10))
+    nb_movq_xmm_rax(g, 0)
+    nt_fconst1(g, 0.1)
+    nb_xmm_op(g, 89)
+    nb_load(g, 0, 5, nx_slot(11))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 88)
+    if kind == 4 {
+        nx_cvtsd2ss(g)
+        nx_cvtss2sd(g)
+    }
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(11), 0)
+    nb_load(g, 8, 5, nx_slot(3))
+    nb_load(g, 8, 8, 0)
+    nb_load(g, 1, 5, nx_slot(9))
+    nx_store_elem_rax(g, 8, 1, kind)
+    // vi = 0.999*V[i] + 0.001*gi*gi
+    nb_load(g, 8, 5, nx_slot(4))
+    nb_load(g, 8, 8, 0)
+    nb_load(g, 1, 5, nx_slot(9))
+    nx_load_elem_xmm(g, 0, 8, 1, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nt_fconst1(g, 0.999)
+    nb_xmm_op(g, 89)
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(12), 0)
+    nb_load(g, 0, 5, nx_slot(10))
+    nb_movq_xmm_rax(g, 0)
+    nb_load(g, 0, 5, nx_slot(10))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 89)
+    nt_fconst1(g, 0.001)
+    nb_xmm_op(g, 89)
+    nb_load(g, 0, 5, nx_slot(12))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 88)
+    if kind == 4 {
+        nx_cvtsd2ss(g)
+        nx_cvtss2sd(g)
+    }
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(12), 0)
+    nb_load(g, 8, 5, nx_slot(4))
+    nb_load(g, 8, 8, 0)
+    nb_load(g, 1, 5, nx_slot(9))
+    nx_store_elem_rax(g, 8, 1, kind)
+    // denom = sqrt(vi*inv_bc2) + 1e-8
+    nb_load(g, 0, 5, nx_slot(12))
+    nb_movq_xmm_rax(g, 0)
+    nb_load(g, 0, 5, nx_slot(8))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 89)
+    if kind == 4 {
+        nx_cvtsd2ss(g)
+        nb_b(g, 243); nb_b(g, 15); nb_b(g, 81); nb_b(g, 192)
+        nx_cvtss2sd(g)
+    } else {
+        nb_b(g, 242); nb_b(g, 15); nb_b(g, 81); nb_b(g, 192)
+    }
+    nt_fconst1(g, 0.00000001)
+    nb_xmm_op(g, 88)
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(13), 0)
+    // W[i] -= step_size * mi / denom
+    nb_load(g, 0, 5, nx_slot(7))
+    nb_movq_xmm_rax(g, 0)
+    nb_load(g, 0, 5, nx_slot(11))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 89)
+    nb_load(g, 0, 5, nx_slot(13))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 94)
+    nb_movq_rax_xmm(g, 0)
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_load(g, 8, 5, nx_slot(1))
+    nb_load(g, 8, 8, 0)
+    nb_load(g, 1, 5, nx_slot(9))
+    nx_load_elem_xmm(g, 0, 8, 1, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nb_xmm_op(g, 92)
+    nb_load(g, 8, 5, nx_slot(1))
+    nb_load(g, 8, 8, 0)
+    nb_load(g, 1, 5, nx_slot(9))
+    nx_store_elem_xmm0(g, 8, 1, kind)
+    nb_load(g, 0, 5, nx_slot(9))
+    nb_inc(g, 0)
+    nb_store(g, 5, nx_slot(9), 0)
+    nb_jmp(g, name + "_loop")
+    nb_label(g, name + "_done")
+    nx_unframe(g)
+}
+
+// rand_fill(x, scale f64 bits): xorshift64 state per kind in BSS
+fn nx_emit_vec_rand_fill(g: dict, kind: i64) {
+    name = nx_vec_name(kind, "rand_fill")
+    state = "g_rand32"
+    if kind == 8 { state = "g_rand64" }
+    nb_label(g, name)
+    nx_frame(g, 4)
+    nb_store(g, 5, nx_slot(1), 7)
+    nb_store(g, 5, nx_slot(2), 6)
+    nb_load_label(g, 0, state)
+    nb_test_rr(g, 0, 0)
+    nb_jcc(g, 5, name + "_seeded")
+    nb_mov_ri(g, 0, 88172645463325252)
+    nb_store_label(g, state, 0)
+    nb_label(g, name + "_seeded")
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 5, nx_slot(3), 0)
+    nb_label(g, name + "_loop")
+    nb_load(g, 0, 5, nx_slot(3))
+    nb_load(g, 1, 5, nx_slot(1))
+    nb_load(g, 1, 1, 8)
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 13, name + "_done")
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 5, nx_slot(4), 0)
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, name + "_u")
+    nb_cmp_ri(g, 1, 4)
+    nb_jcc(g, 13, name + "_store")
+    nb_load_label(g, 0, state)
+    nb_mov_rr(g, 8, 0)
+    nx_shift_ri(g, 4, 8, 13)
+    nb_xor_rr(g, 0, 8)
+    nb_mov_rr(g, 8, 0)
+    nx_shift_ri(g, 5, 8, 7)
+    nb_xor_rr(g, 0, 8)
+    nb_mov_rr(g, 8, 0)
+    nx_shift_ri(g, 4, 8, 17)
+    nb_xor_rr(g, 0, 8)
+    nb_store_label(g, state, 0)
+    nx_shift_ri(g, 5, 0, 11)
+    nb_cvtsi2sd(g)
+    // numerator is live in xmm0: denominator must go to xmm1
+    // (nb_movsd_label loads xmm0 and would clobber it)
+    nt_fconst1(g, 9007199254740992.0)
+    nb_xmm_op(g, 94)
+    nb_movq_rax_xmm(g, 0)
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_load(g, 0, 5, nx_slot(4))
+    nb_movq_xmm_rax(g, 0)
+    nb_xmm_op(g, 88)
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(4), 0)
+    nb_inc(g, 1)
+    nb_jmp(g, name + "_u")
+    nb_label(g, name + "_store")
+    nb_load(g, 0, 5, nx_slot(4))
+    nb_movq_xmm_rax(g, 0)
+    // total is live in xmm0: subtrahend must go to xmm1
+    nt_fconst1(g, 2.0)
+    nb_xmm_op(g, 92)
+    nb_load(g, 0, 5, nx_slot(2))
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_xmm_op(g, 89)
+    nb_load(g, 8, 5, nx_slot(1))
+    nb_load(g, 8, 8, 0)
+    nb_load(g, 1, 5, nx_slot(3))
+    nx_store_elem_xmm0(g, 8, 1, kind)
+    nb_load(g, 0, 5, nx_slot(3))
+    nb_inc(g, 0)
+    nb_store(g, 5, nx_slot(3), 0)
+    nb_jmp(g, name + "_loop")
+    nb_label(g, name + "_done")
+    nx_unframe(g)
+}
+
+// embed(out, table, tokens, rows, dim) / embed_grad(dtable, dout,
+// tokens, rows, dim)
+fn nx_emit_vec_embed(g: dict, kind: i64, grad: i64) {
+    op = "embed"
+    if grad == 1 { op = "embed_grad" }
+    name = nx_vec_name(kind, op)
+    nb_label(g, name)
+    nx_frame(g, 8)
+    nb_store(g, 5, nx_slot(1), 7)
+    nb_store(g, 5, nx_slot(2), 6)
+    nb_store(g, 5, nx_slot(3), 2)
+    nb_store(g, 5, nx_slot(4), 1)
+    nb_store(g, 5, nx_slot(5), 8)
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 5, nx_slot(6), 0)
+    nb_label(g, name + "_r")
+    nb_load(g, 0, 5, nx_slot(6))
+    nb_load(g, 1, 5, nx_slot(4))
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 13, name + "_done")
+    // id = (i64)tokens[r]
+    nb_load(g, 8, 5, nx_slot(3))
+    nb_load(g, 8, 8, 0)
+    nb_load(g, 1, 5, nx_slot(6))
+    nx_load_elem_xmm(g, 0, 8, 1, kind)
+    if kind == 4 { nx_cvtss2sd(g) }
+    nb_cvttsd2si(g)
+    nb_store(g, 5, nx_slot(7), 0)
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 5, nx_slot(8), 0)
+    nb_label(g, name + "_c")
+    nb_load(g, 0, 5, nx_slot(8))
+    nb_load(g, 1, 5, nx_slot(5))
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 13, name + "_rnext")
+    if grad == 0 {
+        // out[r*dim+j] = table[id*dim+j]
+        nb_load(g, 8, 5, nx_slot(7))
+        nb_load(g, 1, 5, nx_slot(5))
+        nb_imul_rr(g, 8, 1)
+        nb_load(g, 0, 5, nx_slot(8))
+        nb_add_rr(g, 8, 0)
+        nb_load(g, 9, 5, nx_slot(2))
+        nb_load(g, 9, 9, 0)
+        nx_load_elem_xmm(g, 0, 9, 8, kind)
+        nb_load(g, 8, 5, nx_slot(6))
+        nb_load(g, 1, 5, nx_slot(5))
+        nb_imul_rr(g, 8, 1)
+        nb_load(g, 0, 5, nx_slot(8))
+        nb_add_rr(g, 8, 0)
+        nb_load(g, 9, 5, nx_slot(1))
+        nb_load(g, 9, 9, 0)
+        nx_store_elem_xmm(g, 9, 8, kind, 0)
+    } else {
+        // dtable[id*dim+j] += dout[r*dim+j]
+        nb_load(g, 8, 5, nx_slot(6))
+        nb_load(g, 1, 5, nx_slot(5))
+        nb_imul_rr(g, 8, 1)
+        nb_load(g, 0, 5, nx_slot(8))
+        nb_add_rr(g, 8, 0)
+        nb_load(g, 9, 5, nx_slot(2))
+        nb_load(g, 9, 9, 0)
+        nx_load_elem_xmm(g, 1, 9, 8, kind)
+        nb_load(g, 8, 5, nx_slot(7))
+        nb_load(g, 1, 5, nx_slot(5))
+        nb_imul_rr(g, 8, 1)
+        nb_load(g, 0, 5, nx_slot(8))
+        nb_add_rr(g, 8, 0)
+        nb_load(g, 9, 5, nx_slot(1))
+        nb_load(g, 9, 9, 0)
+        nx_load_elem_xmm(g, 0, 9, 8, kind)
+        nx_xmm_op2(g, nx_prefix(kind), 88, 0, 1)
+        nx_store_elem_xmm(g, 9, 8, kind, 0)
+    }
+    nb_load(g, 0, 5, nx_slot(8))
+    nb_inc(g, 0)
+    nb_store(g, 5, nx_slot(8), 0)
+    nb_jmp(g, name + "_c")
+    nb_label(g, name + "_rnext")
+    nb_load(g, 0, 5, nx_slot(6))
+    nb_inc(g, 0)
+    nb_store(g, 5, nx_slot(6), 0)
+    nb_jmp(g, name + "_r")
+    nb_label(g, name + "_done")
+    nx_unframe(g)
+}
+
+// ---- records runtime: copy value (nbytes in rsi) ----
+fn nx_emit_rec_runtime(g: dict) {
+    // rt_rec_copy(rdi=src, rsi=nbytes) -> rax new ptr
+    nb_label(g, "rt_rec_copy")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_mov_rr(g, 7, 6)
+    nb_test_rr(g, 7, 7)
+    nb_jcc(g, 15, "rt_rc_alloc")
+    nb_mov_ri(g, 7, 8)
+    nb_label(g, "rt_rc_alloc")
+    nb_call(g, "rt_alloc")
+    nb_mov_rr(g, 7, 0)
+    nb_mov_rr(g, 6, 12)
+    nb_mov_rr(g, 2, 13)
+    nb_call(g, "rt_memcpy")
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+    // rt_state() -> rax global dict (BSS g_state, created once)
+    nb_label(g, "rt_state")
+    nb_load_label(g, 0, "g_state")
+    nb_test_rr(g, 0, 0)
+    nb_jcc(g, 5, "rt_state_done")
+    nb_call(g, "rt_dict_new")
+    nb_store_label(g, "g_state", 0)
+    nb_label(g, "rt_state_done")
+    nb_ret(g)
+}
+
+fn nx_emit_all_vec_runtime(g: dict) {
+    nx_emit_vec_basic_runtime(g)
+    kind = 4
+    while kind <= 8 {
+        nx_emit_vec_sum_dot(g, kind)
+        nx_emit_vec_simple(g, kind)
+        nx_emit_vec_matmul(g, kind, 0)
+        nx_emit_vec_matmul(g, kind, 1)
+        nx_emit_vec_matmul(g, kind, 2)
+        nx_emit_vec_softmax(g, kind)
+        nx_emit_vec_adam(g, kind)
+        nx_emit_vec_rand_fill(g, kind)
+        nx_emit_vec_embed(g, kind, 0)
+        nx_emit_vec_embed(g, kind, 1)
+        nx_emit_vec_attention(g, kind)
+        nx_emit_vec_attention_grad(g, kind)
+        kind = kind + 4
+    }
+}
+
+// ---- type helpers ----
+fn nx_rec_index(g: dict, name: str) -> i64 {
+    if has_key(g, "nt_recidx_" + name) {
+        return gi(g, "nt_recidx_" + name)
+    }
+    return 0 - 1
+}
+fn nx_rec_node(g: dict, name: str) -> i64 {
+    ri = nx_rec_index(g, name)
+    if ri < 0 { return 0 - 1 }
+    return gi(g, "nt_recnode" + str_of_int(ri))
+}
+fn nx_is_record_t(t: str) -> bool {
+    return starts_with(t, "record:")
+}
+fn nx_rec_name(t: str) -> str {
+    return substr(t, 7, len(t) - 7)
+}
+fn nx_is_dyn_t(t: str) -> bool { return starts_with(t, "dyn:") }
+fn nx_dyn_elem(t: str) -> str {
+    return substr(t, 4, len(t) - 4)
+}
+fn nx_dyn_kind(t: str) -> i64 {
+    if nx_dyn_elem(t) == "f32" { return 4 }
+    return 8
+}
+fn nx_is_tuple_t(t: str) -> bool {
+    return starts_with(t, "arr:") || starts_with(t, "dyn:") ||
+        starts_with(t, "record:")
+}
+fn nx_norm_type(g: dict, t: str) -> str {
+    if t == "" { return t }
+    if nx_rec_index(g, t) >= 0 { return "record:" + t }
+    return t + ""
+}
+fn nx_field_index(g: dict, rec: str, field: str) -> i64 {
+    rnode = nx_rec_node(g, rec)
+    if rnode < 0 { return 0 - 1 }
+    j = 0
+    while j < child_count(g, rnode) {
+        if node_s(g, child_at(g, rnode, j)) == field { return j }
+        j = j + 1
+    }
+    return 0 - 1
+}
+fn nx_field_type(g: dict, rec: str, field: str) -> str {
+    rnode = nx_rec_node(g, rec)
+    j = nx_field_index(g, rec, field)
+    if j < 0 { return "" }
+    t = node_s2x(g, child_at(g, rnode, j))
+    if t == "" { return "f64" }
+    return t
+}
+fn nx_field_list(g: dict, rec: str) -> str {
+    rnode = nx_rec_node(g, rec)
+    out = ""
+    j = 0
+    while j < child_count(g, rnode) {
+        if j > 0 { out = out + ", " }
+        out = out + node_s(g, child_at(g, rnode, j))
+        j = j + 1
+    }
+    return out
+}
+
+// copy record value in rax if type is record (value semantics)
+fn nx_copy_if_record(g: dict, t: str) {
+    if nx_is_record_t(t) {
+        rnode = nx_rec_node(g, nx_rec_name(t))
+        n = 0
+        if rnode >= 0 { n = child_count(g, rnode) }
+        nb_mov_rr(g, 7, 0)
+        nb_mov_ri(g, 6, n * 8)
+        nb_call(g, "rt_rec_copy")
+    }
+}
+
+// convert rax fromt -> tot, including dict/llm/dyn/record identity
+// and record copy. Returns 0 ok, -1 error.
+fn nx_convert(g: dict, fromt: str, tot: str, line: i64) -> i64 {
+    tot = nx_norm_type(g, tot)
+    fromt = nx_norm_type(g, fromt)
+    if fromt == tot {
+        nx_copy_if_record(g, tot)
+        return 0
+    }
+    if nx_is_record_t(fromt) && nx_is_record_t(tot) {
+        return nt_fatal_err(g, "this value is a " +
+            nx_rec_name(fromt) + " record, not a " +
+            nx_rec_name(tot) + " record", line, "")
+    }
+    if tot == "dict" || tot == "llm" || nx_is_dyn_t(tot) ||
+            nx_is_record_t(tot) {
+        if fromt == "dict" || fromt == "llm" ||
+                nx_is_dyn_t(fromt) || nx_is_record_t(fromt) {
+            return 0
+        }
+        return nt_fatal_err(g, "this value does not fit here",
+                            line, "")
+    }
+    return nt_convert(g, fromt, tot, line)
+}
+
+fn nx_fatal(g: dict, msg: str, line: i64, hint: str) -> i64 {
+    return nt_fatal_err(g, msg, line, hint)
+}
+
+// guess type for new builtins/records/fields ("" = not handled)
+fn nx_guess_call(g: dict, e: i64) -> str {
+    name = node_s(g, e)
+    if nx_rec_index(g, name) >= 0 { return "record:" + name }
+    if name == "dict" || name == "json_parse" { return "dict" }
+    if name == "llm" { return "llm" }
+    if name == "zeros" || name == "ones" || name == "fill" ||
+            name == "shared_zeros" {
+        return "dyn:f64"
+    }
+    if name == "zeros32" || name == "ones32" ||
+            name == "fill32" {
+        return "dyn:f32"
+    }
+    if name == "get_num" || name == "json_num" ||
+            name == "train" || name == "llm_loss" ||
+            name == "sum" || name == "dot" ||
+            name == "sqrt" || name == "exp" || name == "log" ||
+            name == "pow" || name == "tanh" ||
+            name == "parse_float" || name == "floor" ||
+            name == "ceil" || name == "bits_float" {
+        return "f64"
+    }
+    if name == "abs" || name == "min" || name == "max" {
+        if child_count(g, e) > 0 {
+            t = nt_guess(g, child_at(g, e, 0))
+            if t != "" { return t }
+        }
+        return "i64"
+    }
+    if name == "pop" {
+        if child_count(g, e) > 0 {
+            t = nt_guess(g, child_at(g, e, 0))
+            if nx_is_dyn_t(t) { return nx_dyn_elem(t) }
+        }
+        return "f64"
+    }
+    if name == "get_str" || name == "json_str" ||
+            name == "generate" || name == "https_get" ||
+            name == "http_get" || name == "db_query" ||
+            name == "list_dir" || name == "current_dir" ||
+            name == "tcp_read" || name == "join_parts" ||
+            name == "text_hash" || name == "array_join" ||
+            name == "array_get_str" || name == "chr" ||
+            name == "upper" || name == "lower" ||
+            name == "trim" || name == "replace" ||
+            name == "substr" || name == "slice" ||
+            name == "str_of_int" || name == "str_of_float" ||
+            name == "env" || name == "input" ||
+            name == "read" || name == "arg" ||
+            name == "hero" || name == "section" ||
+            name == "grid" || name == "statband" ||
+            name == "cards" || name == "menu" ||
+            name == "pricing" || name == "gallery" ||
+            name == "quotes" || name == "faq" ||
+            name == "stats" || name == "table" ||
+            name == "chart" || name == "steps" ||
+            name == "checklist" || name == "strip" ||
+            name == "searchbox" || name == "tabs" ||
+            name == "paginate" || name == "form" ||
+            name == "cta" || name == "block" {
+        return "str"
+    }
+    if name == "has_key" || name == "db_open" ||
+            name == "db_exec" || name == "append_file" ||
+            name == "delete_file" || name == "make_dir" ||
+            name == "is_dir" || name == "rename_file" ||
+            name == "pack_file" || name == "unpack_file" ||
+            name == "copy_file" || name == "zip_append" ||
+            name == "tcp_write" || name == "tcp_close" ||
+            name == "write_bytes" ||
+            name == "write_bytes_arr" ||
+            name == "write_packed_bytes_at" ||
+            name == "make_executable" ||
+            name == "file_exists" || name == "save" ||
+            name == "starts_with" || name == "ends_with" ||
+            name == "contains" {
+        return "bool"
+    }
+    if name == "llm_params" || name == "run_cmd" ||
+            name == "file_size" || name == "file_mtime" ||
+            name == "tcp_listen" || name == "tcp_accept" ||
+            name == "fork_process" || name == "process_id" ||
+            name == "wait_children" || name == "cpu_count" ||
+            name == "raster_spans" || name == "downsample_pack" ||
+            name == "copy_range" || name == "zero_range" ||
+            name == "count_words" || name == "len" ||
+            name == "array_len" || name == "array_new" ||
+            name == "array_get_int" || name == "byte_at" ||
+            name == "index_of" || name == "count" ||
+            name == "parse_int" || name == "time_ms" ||
+            name == "random_range" || name == "float_bits" {
+        return "i64"
+    }
+    if name == "set_key" || name == "push" ||
+            name == "print" || name == "println" ||
+            name == "write" ||
+            name == "print_err" || name == "reap_children" ||
+            name == "array_push_int" ||
+            name == "array_push_str" ||
+            name == "array_set_int" ||
+            name == "array_set_str" ||
+            name == "array_clear" || name == "array_resize" ||
+            name == "sleep_ms" || name == "seed_random" ||
+            name == "website" || name == "feature" ||
+            name == "theme" || name == "page" ||
+            name == "api" || name == "not_found" ||
+            name == "static_files" || name == "start" ||
+            name == "brand" || name == "store" ||
+            name == "game" || name == "trees" ||
+            name == "coins" || name == "houses" ||
+            name == "play" {
+        return "void"
+    }
+    if starts_with(name, "__") {
+        if name == "__state" { return "dict" }
+        if name == "__str" { return "str" }
+        if name == "__dict" { return "dict" }
+        if name == "__dyn32" { return "dyn:f32" }
+        if name == "__dyn64" { return "dyn:f64" }
+        if name == "__f32_at" || name == "__f64_at" {
+            return "f64"
+        }
+        if name == "__f32_set" || name == "__f64_set" ||
+                name == "__mem_set8" ||
+                name == "__mem_set32" ||
+                name == "__mem_set64" {
+            return "void"
+        }
+        return "i64"
+    }
+    return ""
+}
+
+// ---- call helpers (any arg count) ----
+fn nx_csv_at(s: str, idx: i64) -> str {
+    start = 0
+    cur = 0
+    i = 0
+    while i <= len(s) {
+        if i == len(s) || s[i] == 44 {
+            if cur == idx { return substr(s, start, i - start) }
+            cur = cur + 1
+            start = i + 1
+        }
+        i = i + 1
+    }
+    return ""
+}
+
+// args already evaluated+pushed left-to-right; move to regs/stack
+// and call. Stack args: arg7 at [rsp] at call, arg8 below, etc.
+fn nx_finish_call(g: dict, name: str, n: i64) {
+    if n <= 6 {
+        nt_pop_args(g, n)
+        nb_call(g, name)
+        return
+    }
+    scratch = (n - 6) * 8
+    nb_sub_ri(g, 4, scratch)
+    i = n - 1
+    while i >= 6 {
+        nb_load(g, 0, 4, scratch + (n - 1 - i) * 8)
+        nb_store(g, 4, (i - 6) * 8, 0)
+        i = i - 1
+    }
+    regs = "7,6,2,1,8,9"
+    j = 0
+    while j < 6 {
+        reg = parse_int(substr(regs, j * 2, 1))
+        nb_load(g, reg, 4, scratch + (n - 1 - j) * 8)
+        j = j + 1
+    }
+    nb_call(g, name)
+    nb_add_ri(g, 4, (2 * n - 6) * 8)
+}
+
+// evaluate args of call e, convert to csv types ("" = keep),
+// push each. Returns count or -1.
+fn nx_eval_args_typed(g: dict, e: i64, types: str) -> i64 {
+    n = child_count(g, e)
+    i = 0
+    while i < n {
+        if nt_expr(g, child_at(g, e, i)) < 0 { return 0 - 1 }
+        t = nx_csv_at(types, i)
+        if t != "" {
+            if nx_convert(g, gstr(g, "nt_t"), t,
+                          node_line(g, e)) < 0 {
+                return 0 - 1
+            }
+        }
+        gsets(g, "nt_argt" + str_of_int(i), gstr(g, "nt_t"))
+        gs(g, "nt_arga" + str_of_int(i), gi(g, "nt_t_arr"))
+        nb_push(g, 0)
+        i = i + 1
+    }
+    return n
+}
+
+fn nx_call_rt(g: dict, e: i64, rt: str, types: str,
+              rett: str) -> i64 {
+    if nx_eval_args_typed(g, e, types) < 0 { return 0 - 1 }
+    nx_finish_call(g, rt, child_count(g, e))
+    nt_set_type(g, rett)
+    return 0
+}
+
+fn nx_need(g: dict, name: str, e: i64, n: i64, example: str,
+           line: i64) -> i64 {
+    if child_count(g, e) != n {
+        return nx_fatal(g, name + "() needs " + str_of_int(n) +
+            " value(s), like: " + example, line, "")
+    }
+    return 0
+}
+
+fn nx_var_dyn_type(g: dict, e: i64, name: str,
+                   line: i64) -> str {
+    if node_tag(g, e) != "var" {
+        nx_fatal(g, name + "() needs big-list names, like: " +
+                 name + "(weights, ...)", line,
+                 "Make lists first: weights = zeros32(1000)")
+        return ""
+    }
+    i = nt_scope_find(g, node_s(g, e))
+    if i < 0 {
+        nx_fatal(g, "I don't know the variable '" +
+                 node_s(g, e) + "' yet", line,
+                 "Create it first, like this: " + node_s(g, e) +
+                 " = zeros(100)")
+        return ""
+    }
+    t = nt_sc_type(g, i)
+    if !nx_is_dyn_t(t) {
+        nx_fatal(g, name + "() works on big lists from " +
+                 "zeros32()/zeros()", line, "")
+        return ""
+    }
+    return t
+}
+
+// builtin dispatch for N2. Returns 0 handled, -1 error,
+// -2 not handled (caller tries other paths / fallback).
+fn nx_builtin(g: dict, e: i64, name: str, line: i64) -> i64 {
+    n = child_count(g, e)
+    // internal runtime-source builtins
+    if starts_with(name, "__") {
+        return nx_internal(g, e, name, line)
+    }
+    // record constructor
+    if nx_rec_index(g, name) >= 0 {
+        rnode = nx_rec_node(g, name)
+        nf = child_count(g, rnode)
+        if n != nf {
+            return nx_fatal(g, name + " needs " + str_of_int(nf) +
+                " values (" + nx_field_list(g, name) + ")", line,
+                "")
+        }
+        i = 0
+        while i < n {
+            if nt_expr(g, child_at(g, e, i)) < 0 { return 0 - 1 }
+            ft = node_s2x(g, child_at(g, rnode, i))
+            if ft == "" { ft = "f64" }
+            if nx_convert(g, gstr(g, "nt_t"), ft, line) < 0 {
+                return 0 - 1
+            }
+            nb_push(g, 0)
+            i = i + 1
+        }
+        nb_mov_ri(g, 7, nf * 8)
+        if nf == 0 { nb_mov_ri(g, 7, 8) }
+        nb_call(g, "rt_alloc")
+        i = n - 1
+        while i >= 0 {
+            nb_pop(g, 1)
+            nb_store(g, 0, i * 8, 1)
+            i = i - 1
+        }
+        nt_set_type(g, "record:" + name)
+        return 0
+    }
+    // dict
+    if name == "dict" {
+        if nx_need(g, name, e, 0, "d = dict()", line) < 0 {
+            return 0 - 1
+        }
+        nb_call(g, "rt_dict_new")
+        nt_set_type(g, "dict")
+        return 0
+    }
+    if name == "set_key" {
+        if nx_need(g, name, e, 3, "set_key(d, \"score\", 95)",
+                   line) < 0 { return 0 - 1 }
+        vt = nt_guess(g, child_at(g, e, 2))
+        if vt == "str" {
+            return nx_call_rt(g, e, "rt_dict_set_str",
+                              "dict,str,str", "void")
+        }
+        return nx_call_rt(g, e, "rt_dict_set_num",
+                          "dict,str,f64", "void")
+    }
+    if name == "get_num" || name == "get_str" ||
+            name == "has_key" {
+        if nx_need(g, name, e, 2, name + "(d, \"score\")",
+                   line) < 0 { return 0 - 1 }
+        if name == "get_num" {
+            return nx_call_rt(g, e, "rt_dict_get_num",
+                              "dict,str", "f64")
+        }
+        if name == "get_str" {
+            return nx_call_rt(g, e, "rt_dict_get_str",
+                              "dict,str", "str")
+        }
+        return nx_call_rt(g, e, "rt_dict_has", "dict,str",
+                          "bool")
+    }
+    // runtime-source functions
+    if name == "json_parse" {
+        if nx_need(g, name, e, 1, "d = json_parse(text)",
+                   line) < 0 { return 0 - 1 }
+        return nx_call_rt(g, e, "fn_cgxrt_json_parse", "str",
+                          "dict")
+    }
+    if name == "json_num" || name == "json_str" {
+        if nx_need(g, name, e, 2,
+                   name + "(text, \"user.score\")", line) < 0 {
+            return 0 - 1
+        }
+        if name == "json_num" {
+            return nx_call_rt(g, e, "fn_cgxrt_json_num",
+                              "str,str", "f64")
+        }
+        return nx_call_rt(g, e, "fn_cgxrt_json_str", "str,str",
+                          "str")
+    }
+    if name == "text_hash" {
+        return nx_call_rt(g, e, "fn_cgxrt_text_hash", "str",
+                          "str")
+    }
+    if name == "zip_append" {
+        return nx_call_rt(g, e, "fn_cgxrt_zip_append",
+                          "str,str,str", "bool")
+    }
+    if name == "pack_file" || name == "unpack_file" {
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "str,str",
+                          "bool")
+    }
+    // tensors constructors
+    if name == "zeros" || name == "ones" || name == "fill" ||
+            name == "zeros32" || name == "ones32" ||
+            name == "fill32" || name == "shared_zeros" {
+        kind = 8
+        elem = "f64"
+        if ends_with(name, "32") { kind = 4; elem = "f32" }
+        is_fill = starts_with(name, "fill")
+        want = 1
+        if is_fill { want = 2 }
+        if n != want {
+            return nx_fatal(g, name + "() needs " +
+                str_of_int(want) + " value(s), like: weights = " +
+                name + "(1000)", line, "")
+        }
+        if nt_expr(g, child_at(g, e, 0)) < 0 { return 0 - 1 }
+        if nx_convert(g, gstr(g, "nt_t"), "i64", line) < 0 {
+            return 0 - 1
+        }
+        nb_push(g, 0)
+        if is_fill {
+            if nt_expr(g, child_at(g, e, 1)) < 0 { return 0 - 1 }
+            if nx_convert(g, gstr(g, "nt_t"), "f64", line) < 0 {
+                return 0 - 1
+            }
+            nb_push(g, 0)
+        } elif starts_with(name, "ones") {
+            nb_mov_ri(g, 0, float_bits(1.0))
+            nb_push(g, 0)
+        }
+        // stack: [value] n ; call rt_vec_new(n, kind)
+        if is_fill || starts_with(name, "ones") {
+            nb_load(g, 7, 4, 8)
+        } else {
+            nb_pop(g, 7)
+        }
+        nb_mov_ri(g, 6, kind)
+        if name == "shared_zeros" {
+            nb_call(g, "rt_vec_new_shared")
+        } else {
+            nb_call(g, "rt_vec_new")
+        }
+        if is_fill || starts_with(name, "ones") {
+            nb_mov_rr(g, 7, 0)
+            nb_pop(g, 6)
+            nb_pop(g, 1)
+            nb_push(g, 7)
+            nb_call(g, "rt_vec_fill")
+            nb_pop(g, 0)
+        }
+        nt_set_type(g, "dyn:" + elem)
+        return 0
+    }
+    if name == "push" || name == "pop" || name == "sum" ||
+            name == "dot" {
+        if n < 1 {
+            return nx_fatal(g, name + "() needs a big list name",
+                            line, "")
+        }
+        t = nx_var_dyn_type(g, child_at(g, e, 0), name, line)
+        if t == "" { return 0 - 1 }
+        kind = nx_dyn_kind(t)
+        if name == "push" {
+            if n != 2 {
+                return nx_fatal(g, "push() needs list and " +
+                    "value: push(scores, 100)", line, "")
+            }
+            return nx_call_rt(g, e, "rt_vec_push", t + ",f64",
+                              "void")
+        }
+        if name == "pop" {
+            return nx_call_rt(g, e, "rt_vec_pop", t,
+                              nx_dyn_elem(t))
+        }
+        if name == "sum" {
+            return nx_call_rt(g, e, nx_vec_name(kind, "sum"), t,
+                              "f64")
+        }
+        if n != 2 {
+            return nx_fatal(g, "dot() needs two big lists: " +
+                "dot(weights, inputs)", line, "")
+        }
+        t2 = nx_var_dyn_type(g, child_at(g, e, 1), name, line)
+        if t2 == "" { return 0 - 1 }
+        if t2 != t {
+            return nx_fatal(g, "dot() lists must be the same kind",
+                            line, "")
+        }
+        return nx_call_rt(g, e, nx_vec_name(kind, "dot"),
+                          t + "," + t, "f64")
+    }
+    // ML builtins
+    ml_nvars = 0 - 1
+    ml_total = 0 - 1
+    ml_scalars = ""
+    if name == "matmul" || name == "matmul_at" ||
+            name == "matmul_bt" {
+        ml_nvars = 3; ml_total = 6; ml_scalars = "i64,i64,i64"
+    } elif name == "relu" || name == "zero" {
+        ml_nvars = 1; ml_total = 1
+    } elif name == "softmax" {
+        ml_nvars = 1; ml_total = 3; ml_scalars = "i64,i64"
+    } elif name == "adam" {
+        ml_nvars = 4; ml_total = 6; ml_scalars = "f64,i64"
+    } elif name == "rand_fill" || name == "scale" {
+        ml_nvars = 1; ml_total = 2; ml_scalars = "f64"
+    } elif name == "add_to" || name == "copy_to" ||
+            name == "relu_grad" {
+        ml_nvars = 2; ml_total = 2
+    } elif name == "attention" {
+        ml_nvars = 5; ml_total = 9
+        ml_scalars = "i64,i64,i64,i64"
+    } elif name == "attention_grad" {
+        ml_nvars = 8; ml_total = 12
+        ml_scalars = "i64,i64,i64,i64"
+    } elif name == "embed" || name == "embed_grad" {
+        ml_nvars = 3; ml_total = 5; ml_scalars = "i64,i64"
+    } elif name == "add_bias" || name == "bias_grad" {
+        ml_nvars = 2; ml_total = 4; ml_scalars = "i64,i64"
+    }
+    if ml_nvars >= 0 {
+        if n != ml_total {
+            return nx_fatal(g, name + "() needs " +
+                str_of_int(ml_total) + " value(s)", line, "")
+        }
+        elem = ""
+        types = ""
+        j = 0
+        while j < ml_nvars {
+            t = nx_var_dyn_type(g, child_at(g, e, j), name, line)
+            if t == "" { return 0 - 1 }
+            if elem == "" { elem = nx_dyn_elem(t) }
+            if nx_dyn_elem(t) != elem {
+                return nx_fatal(g, name + "() lists must all be " +
+                    "the same kind (all zeros32 or all zeros)",
+                    line, "")
+            }
+            if j > 0 { types = types + "," }
+            types = types + t
+            j = j + 1
+        }
+        if ml_scalars != "" { types = types + "," + ml_scalars }
+        kind = 8
+        if elem == "f32" { kind = 4 }
+        return nx_call_rt(g, e, nx_vec_name(kind, name), types,
+                          "void")
+    }
+    // file / system
+    sys_rt = ""
+    sys_types = ""
+    sys_ret = ""
+    if name == "append_file" {
+        sys_rt = "rt_append_file"; sys_types = "str,str"
+        sys_ret = "bool"
+    } elif name == "delete_file" {
+        sys_rt = "rt_delete_file"; sys_types = "str"
+        sys_ret = "bool"
+    } elif name == "make_dir" {
+        sys_rt = "rt_make_dir"; sys_types = "str"; sys_ret = "bool"
+    } elif name == "list_dir" {
+        sys_rt = "rt_list_dir"; sys_types = "str"; sys_ret = "str"
+    } elif name == "current_dir" {
+        sys_rt = "rt_current_dir"; sys_ret = "str"
+    } elif name == "is_dir" {
+        sys_rt = "rt_is_dir"; sys_types = "str"; sys_ret = "bool"
+    } elif name == "file_size" {
+        sys_rt = "rt_file_size"; sys_types = "str"; sys_ret = "i64"
+    } elif name == "file_mtime" {
+        sys_rt = "rt_file_mtime"; sys_types = "str"
+        sys_ret = "i64"
+    } elif name == "rename_file" {
+        sys_rt = "rt_rename_file"; sys_types = "str,str"
+        sys_ret = "bool"
+    } elif name == "copy_file" {
+        sys_rt = "rt_copy_file"; sys_types = "str,str"
+        sys_ret = "bool"
+    } elif name == "run_cmd" {
+        sys_rt = "rt_run_cmd"; sys_types = "str"; sys_ret = "i64"
+    } elif name == "make_executable" {
+        sys_rt = "rt_make_executable"; sys_types = "str"
+        sys_ret = "bool"
+    } elif name == "count_words" {
+        sys_rt = "rt_count_words"; sys_types = "str"
+        sys_ret = "i64"
+    } elif name == "tcp_listen" {
+        sys_rt = "rt_tcp_listen"; sys_types = "i64"
+        sys_ret = "i64"
+    } elif name == "tcp_accept" {
+        sys_rt = "rt_tcp_accept"; sys_types = "i64"
+        sys_ret = "i64"
+    } elif name == "tcp_read" {
+        sys_rt = "rt_tcp_read"; sys_types = "i64,i64"
+        sys_ret = "str"
+    } elif name == "tcp_write" {
+        sys_rt = "rt_tcp_write"; sys_types = "i64,str"
+        sys_ret = "bool"
+    } elif name == "tcp_close" {
+        sys_rt = "rt_tcp_close"; sys_types = "i64"
+        sys_ret = "bool"
+    } elif name == "fork_process" {
+        sys_rt = "rt_fork_process"; sys_ret = "i64"
+    } elif name == "process_id" {
+        sys_rt = "rt_process_id"; sys_ret = "i64"
+    } elif name == "reap_children" {
+        sys_rt = "rt_reap_children"; sys_ret = "void"
+    } elif name == "join_parts" {
+        sys_rt = "rt_join_parts"; sys_types = "dict,i64"
+        sys_ret = "str"
+    } elif name == "write_bytes" {
+        sys_rt = "rt_write_bytes_dict"
+        sys_types = "str,dict,i64"; sys_ret = "bool"
+    } elif name == "write_bytes_arr" {
+        sys_rt = "rt_write_bytes_arr"
+        sys_types = "str,i64,i64"; sys_ret = "bool"
+    } elif name == "wait_children" {
+        sys_rt = "rt_wait_children"; sys_ret = "i64"
+    } elif name == "cpu_count" {
+        sys_rt = "rt_cpu_count"; sys_ret = "i64"
+    } elif name == "write_packed_bytes_at" {
+        sys_rt = "rt_write_packed_bytes_at"
+        sys_types = "str,i64,i64,i64"; sys_ret = "bool"
+    } elif name == "raster_spans" {
+        sys_rt = "rt_raster_spans"
+        sys_types = "dyn:f64,dyn:f64,dyn:f64,dyn:f64"
+        sys_ret = "i64"
+    } elif name == "downsample_pack" {
+        sys_rt = "rt_downsample_pack"
+        sys_types = "dyn:f64,i64,dyn:f64"; sys_ret = "i64"
+    } elif name == "copy_range" {
+        sys_rt = "rt_copy_range"
+        sys_types = "dyn:f64,dyn:f64,i64,i64"; sys_ret = "i64"
+    } elif name == "zero_range" {
+        sys_rt = "rt_zero_range"
+        sys_types = "dyn:f64,i64,i64"; sys_ret = "i64"
+    }
+    if sys_rt != "" {
+        want = 0
+        if sys_types != "" {
+            want = count(sys_types, ",") + 1
+        }
+        if n != want {
+            return nx_fatal(g, name + "() needs " +
+                str_of_int(want) + " value(s) inside the " +
+                "brackets, but you gave " + str_of_int(n), line,
+                "Count the values between ( and ).")
+        }
+        return nx_call_rt(g, e, sys_rt, sys_types, sys_ret)
+    }
+    // LLM (Scargox-written runtime)
+    if name == "llm" {
+        if n < 1 || n > 5 {
+            return nx_fatal(g, "llm() needs training text, " +
+                "like: model = llm(text)", line, "")
+        }
+        i = 0
+        while i < 5 {
+            if i < n {
+                if nt_expr(g, child_at(g, e, i)) < 0 {
+                    return 0 - 1
+                }
+                t = "i64"
+                if i == 0 { t = "str" }
+                if nt_convert(g, gstr(g, "nt_t"), t, line) < 0 {
+                    return 0 - 1
+                }
+            } else {
+                nb_xor_rr(g, 0, 0)
+            }
+            nb_push(g, 0)
+            i = i + 1
+        }
+        nx_finish_call(g, "fn_cgxrt_llm_new", 5)
+        nt_set_type(g, "llm")
+        return 0
+    }
+    if name == "train" {
+        if n != 2 && n != 3 {
+            return nx_fatal(g, "train() like: train(model, 300)",
+                            line, "")
+        }
+        if nt_expr(g, child_at(g, e, 0)) < 0 { return 0 - 1 }
+        nb_push(g, 0)
+        if nt_expr(g, child_at(g, e, 1)) < 0 { return 0 - 1 }
+        if nt_convert(g, gstr(g, "nt_t"), "i64", line) < 0 {
+            return 0 - 1
+        }
+        nb_push(g, 0)
+        if n == 3 {
+            if nt_expr(g, child_at(g, e, 2)) < 0 { return 0 - 1 }
+            if nt_convert(g, gstr(g, "nt_t"), "f64", line) < 0 {
+                return 0 - 1
+            }
+        } else {
+            nb_xor_rr(g, 0, 0)
+        }
+        nb_push(g, 0)
+        nx_finish_call(g, "fn_cgxrt_llm_train", 3)
+        nt_set_type(g, "f64")
+        return 0
+    }
+    if name == "generate" {
+        if n != 2 && n != 3 {
+            return nx_fatal(g, "generate() like: " +
+                "generate(model, \"vihan \")", line, "")
+        }
+        if nt_expr(g, child_at(g, e, 0)) < 0 { return 0 - 1 }
+        nb_push(g, 0)
+        if nt_expr(g, child_at(g, e, 1)) < 0 { return 0 - 1 }
+        if nt_convert(g, gstr(g, "nt_t"), "str", line) < 0 {
+            return 0 - 1
+        }
+        nb_push(g, 0)
+        if n == 3 {
+            if nt_expr(g, child_at(g, e, 2)) < 0 { return 0 - 1 }
+            if nt_convert(g, gstr(g, "nt_t"), "i64", line) < 0 {
+                return 0 - 1
+            }
+        } else {
+            nb_xor_rr(g, 0, 0)
+        }
+        nb_push(g, 0)
+        nx_finish_call(g, "fn_cgxrt_llm_generate", 3)
+        nt_set_type(g, "str")
+        return 0
+    }
+    if name == "llm_loss" || name == "llm_params" {
+        if nx_need(g, name, e, 1, name + "(model)", line) < 0 {
+            return 0 - 1
+        }
+        if name == "llm_loss" {
+            return nx_call_rt(g, e, "fn_cgxrt_llm_loss", "llm",
+                              "f64")
+        }
+        return nx_call_rt(g, e, "fn_cgxrt_llm_params", "llm",
+                          "i64")
+    }
+    // website / game / https / db (Scargox-written runtime)
+    if name == "website" || name == "feature" {
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "str,str",
+                          "void")
+    }
+    if name == "theme" || name == "static_files" ||
+            name == "not_found" || name == "game" {
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "str",
+                          "void")
+    }
+    if name == "page" || name == "api" {
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "str,str",
+                          "void")
+    }
+    if name == "start" || name == "trees" || name == "coins" ||
+            name == "houses" {
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "i64",
+                          "void")
+    }
+    if name == "play" {
+        return nx_call_rt(g, e, "fn_cgxrt_play", "", "void")
+    }
+    if name == "hero" {
+        return nx_call_rt(g, e, "fn_cgxrt_hero",
+                          "str,str,str,str", "str")
+    }
+    if name == "section" {
+        return nx_call_rt(g, e, "fn_cgxrt_section", "str,str",
+                          "str")
+    }
+    if name == "grid" || name == "statband" {
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "str",
+                          "str")
+    }
+    // dense custom primitives (spec: items ';', fields '|')
+    if name == "cards" || name == "menu" ||
+            name == "pricing" || name == "gallery" ||
+            name == "quotes" || name == "faq" ||
+            name == "stats" || name == "table" ||
+            name == "chart" || name == "steps" ||
+            name == "checklist" || name == "strip" ||
+            name == "searchbox" || name == "tabs" {
+        if nx_need(g, name, e, 1,
+                name + "(\"Title|Text;Title2|Text2\")",
+                line) < 0 { return 0 - 1 }
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "str",
+                          "str")
+    }
+    if name == "form" {
+        if nx_need(g, name, e, 2,
+                "form(\"/thanks\", \"Name:text, Email:email\")",
+                line) < 0 { return 0 - 1 }
+        return nx_call_rt(g, e, "fn_cgxrt_form", "str,str",
+                          "str")
+    }
+    if name == "paginate" {
+        if nx_need(g, name, e, 2,
+                "paginate(\"Title|Text;Title2|Text2\", 5)",
+                line) < 0 { return 0 - 1 }
+        return nx_call_rt(g, e, "fn_cgxrt_paginate", "str,i64",
+                          "str")
+    }
+    if name == "cta" {
+        if nx_need(g, name, e, 4,
+                "cta(\"Join us\", \"First week free\", " +
+                "\"Start\", \"/join\")", line) < 0 {
+            return 0 - 1
+        }
+        return nx_call_rt(g, e, "fn_cgxrt_cta",
+                          "str,str,str,str", "str")
+    }
+    if name == "block" {
+        if nx_need(g, name, e, 3,
+                "block(\"Programs\", \"Pick your path\", " +
+                "cards(\"...\"))", line) < 0 { return 0 - 1 }
+        return nx_call_rt(g, e, "fn_cgxrt_block",
+                          "str,str,str", "str")
+    }
+    if name == "brand" {
+        if nx_need(g, name, e, 1, "brand(\"My Site\")",
+                   line) < 0 { return 0 - 1 }
+        return nx_call_rt(g, e, "fn_cgxrt_brand", "str",
+                          "void")
+    }
+    if name == "store" {
+        if nx_need(g, name, e, 3,
+                "store(\"/thanks\", \"leads.txt\", " +
+                "\"<h1>Thanks, {name|friend}!</h1>\")",
+                line) < 0 { return 0 - 1 }
+        return nx_call_rt(g, e, "fn_cgxrt_store",
+                          "str,str,str", "void")
+    }
+    if name == "https_get" || name == "http_get" {
+        return nx_call_rt(g, e, "fn_cgxrt_https_get", "str",
+                          "str")
+    }
+    if name == "db_open" || name == "db_exec" {
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "str",
+                          "bool")
+    }
+    if name == "db_query" {
+        return nx_call_rt(g, e, "fn_cgxrt_db_query", "str",
+                          "str")
+    }
+    return 0 - 2
+}
+
+fn nx_internal(g: dict, e: i64, name: str, line: i64) -> i64 {
+    n = child_count(g, e)
+    if name == "__alloc" {
+        return nx_call_rt(g, e, "rt_alloc", "i64", "i64")
+    }
+    if name == "__state" {
+        nb_call(g, "rt_state")
+        nt_set_type(g, "dict")
+        return 0
+    }
+    if name == "__ptr" || name == "__str" ||
+            name == "__dict" || name == "__dyn32" ||
+            name == "__dyn64" {
+        if nt_expr(g, child_at(g, e, 0)) < 0 { return 0 - 1 }
+        if name == "__ptr" {
+            // byte access through __ptr must see flat text
+            if gstr(g, "nt_t") == "str" {
+                nb_mov_rr(g, 7, 0)
+                nb_call(g, "rt_str_flat")
+            }
+            nt_set_type(g, "i64")
+        }
+        elif name == "__str" { nt_set_type(g, "str") }
+        elif name == "__dict" { nt_set_type(g, "dict") }
+        elif name == "__dyn32" { nt_set_type(g, "dyn:f32") }
+        else { nt_set_type(g, "dyn:f64") }
+        return 0
+    }
+    if name == "__mem8" || name == "__mem32" ||
+            name == "__mem64" {
+        if nx_eval_args_typed(g, e, "i64,i64") < 0 {
+            return 0 - 1
+        }
+        nb_pop(g, 1)
+        nb_pop(g, 0)
+        nb_add_rr(g, 0, 1)
+        if name == "__mem8" {
+            nb_xor_rr(g, 1, 1)
+            nb_load_byte_idx(g, 0, 1)
+        } elif name == "__mem32" {
+            nx_load32(g, 0, 0, 0)
+        } else {
+            nb_load(g, 0, 0, 0)
+        }
+        nt_set_type(g, "i64")
+        return 0
+    }
+    if name == "__mem_set8" || name == "__mem_set32" ||
+            name == "__mem_set64" {
+        if nx_eval_args_typed(g, e, "i64,i64,i64") < 0 {
+            return 0 - 1
+        }
+        nb_pop(g, 2)
+        nb_pop(g, 1)
+        nb_pop(g, 0)
+        nb_add_rr(g, 0, 1)
+        if name == "__mem_set8" {
+            nb_mov_rr(g, 1, 2)
+            nb_and_ri(g, 1, 255)
+            nb_push(g, 0)
+            nb_mov_rr(g, 0, 1)
+            nb_pop(g, 1)
+            nb_xor_rr(g, 8, 8)
+            nb_store_byte_idx(g, 1, 8)
+        } elif name == "__mem_set32" {
+            nx_store32(g, 0, 0, 2)
+        } else {
+            nb_store(g, 0, 0, 2)
+        }
+        nt_set_type(g, "void")
+        return 0
+    }
+    if name == "__f32_at" || name == "__f64_at" {
+        if nx_eval_args_typed(g, e, "i64,i64") < 0 {
+            return 0 - 1
+        }
+        nb_pop(g, 1)
+        nb_pop(g, 8)
+        kind = 8
+        if name == "__f32_at" { kind = 4 }
+        nx_load_elem_xmm0(g, 8, 1, kind)
+        nb_movq_rax_xmm(g, 0)
+        nt_set_type(g, "f64")
+        return 0
+    }
+    if name == "__f32_set" || name == "__f64_set" {
+        if nx_eval_args_typed(g, e, "i64,i64,f64") < 0 {
+            return 0 - 1
+        }
+        nb_pop(g, 0)
+        nb_pop(g, 1)
+        nb_pop(g, 8)
+        kind = 8
+        if name == "__f32_set" { kind = 4 }
+        nb_movq_xmm_rax(g, 0)
+        nx_store_elem_xmm0(g, 8, 1, kind)
+        nt_set_type(g, "void")
+        return 0
+    }
+    if name == "__syscall6" {
+        if nx_eval_args_typed(g, e,
+                "i64,i64,i64,i64,i64,i64,i64") < 0 {
+            return 0 - 1
+        }
+        nb_pop(g, 9)
+        nb_pop(g, 8)
+        nb_pop(g, 10)
+        nb_pop(g, 2)
+        nb_pop(g, 6)
+        nb_pop(g, 7)
+        nb_pop(g, 0)
+        nb_syscall(g)
+        nt_set_type(g, "i64")
+        return 0
+    }
+    return 0 - 2
+}
+
+// ---- combined Scargox-written runtime source ----
+fn nx_all_runtime_needs(name: str) -> bool {
+    return nx_runtime_needs(name) ||
+        nx_llm_runtime_needs(name) ||
+        nx_web_runtime_needs(name) ||
+        nx_game_runtime_needs(name) ||
+        nx_netdb_runtime_needs(name)
+}
+fn nx_all_runtime_source() -> str {
+    return nx_runtime_source() + "\n" +
+        nx_llm_runtime_source() + "\n" +
+        nx_web_runtime_source() + "\n" +
+        nx_game_runtime_source() + "\n" +
+        nx_netdb_runtime_source() + "\n"
+}
+
+// ---- dead runtime / dead function elimination ----
+// Code is split into chunks at label positions. Roots are the
+// entry chunk; edges are fixups (call/jmp/jcc/lea) plus
+// fallthrough to the next chunk unless a chunk ends in ret or
+// an unconditional jmp. Unreachable chunks (unused runtime
+// routines and unused cgxrt_*/user functions) are dropped and
+// label/fixup positions are remapped. String/float/BSS labels
+// are created later by the ELF writer and are not code chunks.
+fn nx_chunk_of(starts: i64, nchunk: i64, pos: i64) -> i64 {
+    lo = 0
+    hi = nchunk - 1
+    ans = 0
+    while lo <= hi {
+        mid = (lo + hi) / 2
+        if array_get_int(starts, mid) <= pos {
+            ans = mid
+            lo = mid + 1
+        } else {
+            hi = mid - 1
+        }
+    }
+    return ans
+}
+fn nx_dead_runtime_eliminate(g: dict) {
+    bytes_h = arr_h(g, "nb_bytes")
+    code_len = array_len(bytes_h)
+    if code_len == 0 { return }
+    lab_names = arr_h(g, "nb_lab_names")
+    lab_poss = arr_h(g, "nb_lab_poss")
+    nlab = array_len(lab_names)
+    marks = array_new()
+    array_resize(marks, code_len + 1)
+    array_set_int(marks, 0, 1)
+    li = 0
+    while li < nlab {
+        p = array_get_int(lab_poss, li)
+        if p >= 0 && p <= code_len {
+            array_set_int(marks, p, 1)
+        }
+        li = li + 1
+    }
+    starts = array_new()
+    pos = 0
+    while pos <= code_len {
+        if array_get_int(marks, pos) == 1 {
+            array_push_int(starts, pos)
+        }
+        pos = pos + 1
+    }
+    nchunk = array_len(starts)
+    if nchunk <= 1 { return }
+    // label name -> chunk+1 (0 from get_num means "not a code
+    // label": string/float/BSS labels are resolved by the ELF
+    // writer, and a missing label errors there as before)
+    label_chunk = dict()
+    li = 0
+    while li < nlab {
+        set_key(label_chunk, array_get_str(lab_names, li),
+                nx_chunk_of(starts, nchunk,
+                            array_get_int(lab_poss, li)) + 1)
+        li = li + 1
+    }
+    adj = array_new()
+    array_resize(adj, nchunk)
+    ci = 0
+    while ci < nchunk {
+        array_set_int(adj, ci, array_new())
+        ci = ci + 1
+    }
+    fposs = arr_h(g, "nbf_poss")
+    fnames = arr_h(g, "nbf_names")
+    nfix = array_len(fposs)
+    fi = 0
+    while fi < nfix {
+        dst = get_num(label_chunk,
+                      array_get_str(fnames, fi)) as i64
+        if dst > 0 {
+            src = nx_chunk_of(starts, nchunk,
+                              array_get_int(fposs, fi))
+            array_push_int(array_get_int(adj, src), dst - 1)
+        }
+        fi = fi + 1
+    }
+    // chunk_fall[c]=1 when execution can fall through from
+    // chunk c-1 into chunk c (recorded at label emission;
+    // guessing from the last byte breaks on mov rax,rbx=..C3)
+    chunk_fall = array_new()
+    array_resize(chunk_fall, nchunk)
+    lab_fall = arr_h(g, "nb_lab_fall")
+    li = 0
+    while li < nlab {
+        if li < array_len(lab_fall) &&
+                array_get_int(lab_fall, li) == 1 {
+            array_set_int(chunk_fall,
+                          nx_chunk_of(starts, nchunk,
+                                      array_get_int(lab_poss,
+                                                    li)), 1)
+        }
+        li = li + 1
+    }
+    visited = array_new()
+    array_resize(visited, nchunk)
+    queue = array_new()
+    array_set_int(visited, 0, 1)
+    array_push_int(queue, 0)
+    qlen = 1
+    qi = 0
+    while qi < qlen {
+        c = array_get_int(queue, qi)
+        qi = qi + 1
+        lst = array_get_int(adj, c)
+        llen = array_len(lst)
+        j = 0
+        while j < llen {
+            dst = array_get_int(lst, j)
+            if array_get_int(visited, dst) == 0 {
+                array_set_int(visited, dst, 1)
+                array_push_int(queue, dst)
+                qlen = qlen + 1
+            }
+            j = j + 1
+        }
+        if c + 1 < nchunk &&
+                array_get_int(visited, c + 1) == 0 {
+            if array_get_int(chunk_fall, c + 1) == 1 {
+                array_set_int(visited, c + 1, 1)
+                array_push_int(queue, c + 1)
+                qlen = qlen + 1
+            }
+        }
+    }
+    // Compact visited chunks into a presized array (set by index,
+    // no grow copies), then swap it in as nb_bytes instead of
+    // copying every byte back into the old array.
+    new_starts = array_new()
+    array_resize(new_starts, nchunk)
+    new_bytes = array_new()
+    array_resize(new_bytes, code_len)
+    wpos = 0
+    c = 0
+    while c < nchunk {
+        array_set_int(new_starts, c, wpos)
+        if array_get_int(visited, c) == 1 {
+            cstart = array_get_int(starts, c)
+            cend = code_len
+            if c + 1 < nchunk {
+                cend = array_get_int(starts, c + 1)
+            }
+            p = cstart
+            while p < cend {
+                array_set_int(new_bytes, wpos,
+                              array_get_int(bytes_h, p))
+                wpos = wpos + 1
+                p = p + 1
+            }
+        }
+        c = c + 1
+    }
+    array_resize(new_bytes, wpos)
+    li = 0
+    while li < nlab {
+        p = array_get_int(lab_poss, li)
+        c = nx_chunk_of(starts, nchunk, p)
+        gs(g, "nbl_" + array_get_str(lab_names, li),
+           array_get_int(new_starts, c) +
+           (p - array_get_int(starts, c)))
+        li = li + 1
+    }
+    fi = 0
+    while fi < nfix {
+        fpos = array_get_int(fposs, fi)
+        c = nx_chunk_of(starts, nchunk, fpos)
+        if array_get_int(visited, c) == 1 {
+            array_set_int(fposs, fi,
+                          array_get_int(new_starts, c) +
+                          (fpos - array_get_int(starts, c)))
+        } else {
+            array_set_int(fposs, fi, 0 - 1)
+        }
+        fi = fi + 1
+    }
+    gs(g, "nb_bytes", new_bytes)
+}

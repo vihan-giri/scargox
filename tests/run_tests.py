@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cargox tests: compile+run every example (v1 + easy), assert exact output."""
+"""Scargox tests: compile+run every example (v1 + easy), assert exact output."""
 import os
 import socket
 import subprocess
@@ -8,24 +8,24 @@ import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PY_PATH = os.path.join(ROOT, "cargox.py")
-STAGE3 = os.path.join(ROOT, "selfhost", "cargox-stage3")
+PY_PATH = os.path.join(ROOT, "scargox.py")
+STAGE3 = os.path.join(ROOT, "selfhost", "scargox-stage3")
 # Compiler under test: the self-hosted stage3 binary by default,
-# so the suite runs with cargox.py absent (expected outputs below
+# so the suite runs with scargox.py absent (expected outputs below
 # are hardcoded, no Python oracle is needed). Overrides, in order:
-#   CARGOX_COMPILER=X    use X (a .py path runs via this Python)
-#   CARGOX_TEST_PYTHON=1 old mode: cargox.py as the compiler,
+#   SCARGOX_COMPILER=X    use X (a .py path runs via this Python)
+#   SCARGOX_TEST_PYTHON=1 old mode: scargox.py as the compiler,
 #                        for Python-vs-selfhosted parity proof
-#                        before cargox.py is deleted
+#                        before scargox.py is deleted
 def _truthy(name):
     return os.environ.get(name, "").strip().lower() not in (
         "", "0", "false", "no")
 
-if os.environ.get("CARGOX_COMPILER"):
-    COMPILER = os.environ["CARGOX_COMPILER"]
-elif _truthy("CARGOX_TEST_PYTHON"):
+if os.environ.get("SCARGOX_COMPILER"):
+    COMPILER = os.environ["SCARGOX_COMPILER"]
+elif _truthy("SCARGOX_TEST_PYTHON"):
     if not os.path.exists(PY_PATH):
-        print("FAIL: CARGOX_TEST_PYTHON=1 needs cargox.py, but "
+        print("FAIL: SCARGOX_TEST_PYTHON=1 needs scargox.py, but "
               f"{PY_PATH} is absent. Unset it to test the "
               "self-hosted compiler (the default).")
         sys.exit(2)
@@ -36,23 +36,23 @@ CMD = [sys.executable, COMPILER] if COMPILER.endswith(".py") \
     else [COMPILER]
 
 EXPECTED = {
-    "hello.cargox": "Hello from Cargox!\nVihan\nx is big\n21\n",
-    "fibonacci.cargox": "0\n1\n1\n2\n3\n5\n8\n13\n21\n34\n55\n89\n144\n233\n377\n",
-    "table.cargox": (
+    "hello.scargox": "Hello from Scargox!\nVihan\nx is big\n21\n",
+    "fibonacci.scargox": "0\n1\n1\n2\n3\n5\n8\n13\n21\n34\n55\n89\n144\n233\n377\n",
+    "table.scargox": (
         "7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n7 x 5 = 35\n"
         "7 x 6 = 42\n7 x 7 = 49\n7 x 8 = 56\n7 x 9 = 63\n7 x 10 = 70\n"
         "sum of odd numbers 1..100 =\n2500\n"
     ),
-    "arrays.cargox": "count: 5\ntotal: 438\naverage: 87.6\nbest: 95\n3.14159\ntrue\n12\n",
-    "strings_math.cargox": (
+    "arrays.scargox": "count: 5\ntotal: 438\naverage: 87.6\nbest: 95\n3.14159\ntrue\n12\n",
+    "strings_math.scargox": (
         "Hello, world!\nlength: 13\ncontains world: true\n"
         "pow(2, 10) = 1024\nmin/max: 3 7\nfloor/ceil: 3 4\n"
         "number to string: score=950\nstring to number: 50\n"
         "random 1..100: 67\nsum: 499999500000\n"
         "took at least 0 ms: true\n"
     ),
-    "file_tool.cargox": "written: true\nexists: true\nCargox file test\nline 2\n",
-    "game_score.cargox": (
+    "file_tool.scargox": "written: true\nexists: true\nScargox file test\nline 2\n",
+    "game_score.scargox": (
         "round 1 score 15 level 1\nround 2 score 45 level 1\n"
         "round 3 score 90 level 1\nround 4 score 150 level 2\n"
         "round 5 score 225 level 2\nround 6 score 315 level 3\n"
@@ -62,34 +62,34 @@ EXPECTED = {
 }
 
 EASY_EXPECTED = {
-    "01-hello.cargox": "Hello, world!\nMy name is Vihan\nCargox is easy\n",
-    "02-variables.cargox": (
+    "01-hello.scargox": "Hello, world!\nMy name is Vihan\nScargox is easy\n",
+    "02-variables.scargox": (
         "Name: Vihan\nAge: 23\nScore: 95\nNew score: 100\nPrice: 99.5\n"
     ),
-    "03-if.cargox": "Grade B\nAdult\n",
-    "04-loops.cargox": (
+    "03-if.scargox": "Grade B\nAdult\n",
+    "04-loops.scargox": (
         "Table of 7:\n7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n"
         "7 x 5 = 35\n7 x 6 = 42\n7 x 7 = 49\n7 x 8 = 56\n7 x 9 = 63\n"
         "7 x 10 = 70\nSum 1 to 100: 5050\n"
         "Practice makes perfect\nPractice makes perfect\n"
         "Practice makes perfect\n"
     ),
-    "05-list.cargox": (
+    "05-list.scargox": (
         "Total students: 5\nFirst score: 85\nTotal marks: 438\n"
         "Best score: 95\nHello Aman\nHello Riya\nHello Kabir\n"
     ),
-    "06-function.cargox": "30\nHello, Vihan!\nSquare of 9: 81\nSquare of 12: 144\n",
-    "07-game.cargox": (
+    "06-function.scargox": "30\nHello, Vihan!\nSquare of 9: 81\nSquare of 12: 144\n",
+    "07-game.scargox": (
         "50 is too small\n75 is too big\n"
         "67 is correct! You win in 3 tries\n"
     ),
-    "08-file.cargox": (
+    "08-file.scargox": (
         "File written: true\nFile exists: true\n"
-        "Meri pehli Cargox file!\nYe line file se aayi hai.\n"
+        "Meri pehli Scargox file!\nYe line file se aayi hai.\n"
     ),
-    "10-english.cargox": (
-        "Score is 95\nExcellent Vihan\nCargox is easy\n"
-        "Cargox is easy\nCargox is easy\nTotal is 55\nDouble is 42\n"
+    "10-english.scargox": (
+        "Score is 95\nExcellent Vihan\nScargox is easy\n"
+        "Scargox is easy\nScargox is easy\nTotal is 55\nDouble is 42\n"
     ),
 }
 
@@ -222,16 +222,16 @@ DYN_CASES = {
         "fn banner(title, ver) {\n"
         '    return "<div>" + title + " v" + ver + "</div>"\n'
         "}\n"
-        'print(banner("Cargox", "5.0"))\n',
-        "<div>Cargox v5.0</div>\n"),
+        'print(banner("Scargox", "5.0"))\n',
+        "<div>Scargox v5.0</div>\n"),
     "hero helper": (
         'print(hero("Hi", "Sub", "Go", "/learn"))\n',
-        "<section class='hero'><span class='eyebrow'>Cargox</span>"
+        "<section class='hero'><span class='eyebrow'>Scargox</span>"
         "<h1>Hi</h1><p class='lead'>Sub</p>"
         "<div class='hero-actions'><a class='btn' href='/learn'>Go</a>"
         "</div></section>\n"),
     "website generator calls": (
-        'website("Cargox", "Code without limits")\n'
+        'website("Scargox", "Code without limits")\n'
         'feature("Fast", "Native speed")\nprint("ok")\n',
         "ok\n"),
     "dict and record": (
@@ -250,23 +250,23 @@ DYN_CASES = {
         'print(clamp(150, 0, 100), gcd(12, 18), shout("hi"))\n',
         "100 6 HI!\n"),
     "sqlite db": (
-        'print(db_open("/tmp/cargox-test-suite.db"))\n'
+        'print(db_open("/tmp/scargox-test-suite.db"))\n'
         'print(db_exec("drop table if exists t"))\n'
         'print(db_exec("create table t (name text, score int)"))\n'
         "print(db_exec(\"insert into t values ('Vihan', 95)\"))\n"
         'print(db_query("select name, score from t"))\n',
         "true\ntrue\ntrue\ntrue\nVihan|95\n"),
     "llm few lines": (
-        'text = "cargox tez hai. cargox asaan hai. vihan cargox banata hai. "\n'
+        'text = "scargox tez hai. scargox asaan hai. vihan scargox banata hai. "\n'
         "model = llm(text + text + text + text)\n"
         "loss = train(model, 60)\n"
         'print(loss < 1.0, llm_params(model) > 1000)\n'
-        'print(len(generate(model, "cargox ")) > 10)\n',
+        'print(len(generate(model, "scargox ")) > 10)\n',
         "true true\ntrue\n"),
     "string reassign": (
         'name = "Vihan"\nname = name + " Giri"\nprint(name)\n'
-        'name = "Cargox"\nprint(name)\n',
-        "Vihan Giri\nCargox\n"),
+        'name = "Scargox"\nprint(name)\n',
+        "Vihan Giri\nScargox\n"),
 }
 
 DEV_ERROR_CASES = {
@@ -408,7 +408,7 @@ def main():
             failed += 1
     with tempfile.TemporaryDirectory() as tmp:
         for label, (src, expected) in sorted(EASY_CASES.items()):
-            path = os.path.join(tmp, "easy.cargox")
+            path = os.path.join(tmp, "easy.scargox")
             with open(path, "w") as f:
                 f.write(src)
             r = subprocess.run([*CMD, "run", path],
@@ -421,7 +421,7 @@ def main():
                 print(f"  exit={r.returncode} stdout={r.stdout!r} "
                       f"expected={expected!r} stderr={r.stderr!r}")
         for label, (src, expected) in sorted(ENGLISH_CASES.items()):
-            path = os.path.join(tmp, "english.cargox")
+            path = os.path.join(tmp, "english.scargox")
             with open(path, "w") as f:
                 f.write(src)
             r = subprocess.run([*CMD, "run", path],
@@ -434,7 +434,7 @@ def main():
                 print(f"  exit={r.returncode} stdout={r.stdout!r} "
                       f"expected={expected!r} stderr={r.stderr!r}")
         # English ask with stdin
-        path = os.path.join(tmp, "ask_english.cargox")
+        path = os.path.join(tmp, "ask_english.scargox")
         with open(path, "w") as f:
             f.write('ask name "Your name? "\nprint "Hi" and name\n')
         r = subprocess.run([*CMD, "run", path],
@@ -447,7 +447,7 @@ def main():
             print(f"  exit={r.returncode} stdout={r.stdout!r} "
                   f"stderr={r.stderr!r}")
         # ask() with stdin
-        path = os.path.join(tmp, "ask.cargox")
+        path = os.path.join(tmp, "ask.scargox")
         with open(path, "w") as f:
             f.write('name = ask("Your name? ")\nprint("Hi " + name)\n')
         r = subprocess.run([*CMD, "run", path],
@@ -461,7 +461,7 @@ def main():
                   f"stderr={r.stderr!r}")
 
         for label, (src, expected) in sorted(DYN_CASES.items()):
-            path = os.path.join(tmp, "dyn.cargox")
+            path = os.path.join(tmp, "dyn.scargox")
             with open(path, "w") as f:
                 f.write(src)
             r = subprocess.run([*CMD, "run", path],
@@ -474,7 +474,7 @@ def main():
                 print(f"  exit={r.returncode} stdout={r.stdout!r} "
                       f"expected={expected!r} stderr={r.stderr!r}")
         for label, (src, needle) in sorted(DEV_ERROR_CASES.items()):
-            path = os.path.join(tmp, "dev.cargox")
+            path = os.path.join(tmp, "dev.scargox")
             binary = os.path.join(tmp, "devbin")
             with open(path, "w") as f:
                 f.write(src)
@@ -496,7 +496,7 @@ def main():
             if not ok:
                 print(f"  {detail!r}")
         for label, (src, needle) in sorted(ERROR_CASES.items()):
-            path = os.path.join(tmp, "bad.cargox")
+            path = os.path.join(tmp, "bad.scargox")
             with open(path, "w") as f:
                 f.write(src)
             r = subprocess.run([*CMD, "run", path],
@@ -509,12 +509,12 @@ def main():
             if not ok:
                 print(f"  exit={r.returncode} stderr={r.stderr!r}")
     # args + stdin example
-    path = os.path.join(ROOT, "examples", "args_input.cargox")
+    path = os.path.join(ROOT, "examples", "args_input.scargox")
     r = subprocess.run([*CMD, "run", path, "--", "Vihan"],
                        input="21\n", capture_output=True, text=True)
     expected = "args count: 2\nhello, Vihan\nenter a number: double = 42\n"
     ok = r.returncode == 0 and r.stdout == expected
-    print(f"{'PASS' if ok else 'FAIL'} args_input.cargox (args + stdin)")
+    print(f"{'PASS' if ok else 'FAIL'} args_input.scargox (args + stdin)")
     passed += ok
     failed += not ok
     if not ok:
@@ -530,7 +530,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         def run_src(src, extra=None, env=None):
-            path = os.path.join(tmp, "case.cargox")
+            path = os.path.join(tmp, "case.scargox")
             with open(path, "w") as f:
                 f.write(src)
             return subprocess.run(
@@ -542,18 +542,18 @@ def main():
                     'print(count("banana", "na"))\nprint(chr(65))\n')
         report("compact string builtins",
                r.stdout == "HI VIHAN\n3\nx-b-x\nok\n2\nA\n", r.stderr)
-        r = run_src('s = "hello cargox world"\n'
-                    'print(substr(s, 6, 6), index_of(s, "cargox"), index_of(s, "rust"))\n'
+        r = run_src('s = "hello scargox world"\n'
+                    'print(substr(s, 6, 7), index_of(s, "scargox"), index_of(s, "rust"))\n'
                     'print(starts_with(s, "hello"), ends_with(s, "world"))\n'
                     'print(run_cmd("true"), run_cmd("false"))\n'
                     'print(len(current_dir()) > 0, is_dir("."), file_size("nope-xyz"))\n')
         report("system/text builtins (self-hosting)",
-               r.stdout == "cargox 6 -1\ntrue true\n0 1\ntrue true -1\n",
+               r.stdout == "scargox 6 -1\ntrue true\n0 1\ntrue true -1\n",
                r.stdout + r.stderr)
         r = run_src('print(process_id() > 0)\n'
                     'save("/tmp/cgx-zip-src.txt", "zip me")\n'
-                    'print(pack_file("/tmp/cgx-zip-src.txt", "/tmp/cgx-zip-src.cargoxz"))\n'
-                    'print(unpack_file("/tmp/cgx-zip-src.cargoxz", "/tmp/cgx-zip-out.txt"))\n'
+                    'print(pack_file("/tmp/cgx-zip-src.txt", "/tmp/cgx-zip-src.scargoxz"))\n'
+                    'print(unpack_file("/tmp/cgx-zip-src.scargoxz", "/tmp/cgx-zip-out.txt"))\n'
                     'print(read("/tmp/cgx-zip-out.txt"))\n')
         report("pack/unpack/process builtins",
                r.stdout == "true\ntrue\ntrue\nzip me\n",
@@ -569,14 +569,14 @@ def main():
         r = subprocess.run(
             [*CMD, "voice",
              "set score to ninety five print score is and score "
-             "repeat three times print hello cargox end", "--run"],
+             "repeat three times print hello scargox end", "--run"],
             capture_output=True, text=True)
         report("voice transcript converts and runs",
                "set score to 95" in r.stdout
                and "score is 95" in r.stdout
-               and r.stdout.count("hello cargox") == 4, r.stdout + r.stderr)
+               and r.stdout.count("hello scargox") == 4, r.stdout + r.stderr)
         # structured error: underline + solution + JSON fix
-        path = os.path.join(tmp, "err.cargox")
+        path = os.path.join(tmp, "err.scargox")
         with open(path, "w") as f:
             f.write("score = 95\nprint(scroe)\n")
         r = subprocess.run([*CMD, "run", path],
@@ -596,15 +596,15 @@ def main():
             ok = False
         report("error JSON structured", ok, r.stdout)
         # pack roundtrip + --small
-        path = os.path.join(tmp, "hello.cargox")
+        path = os.path.join(tmp, "hello.scargox")
         with open(path, "w") as f:
             f.write('print("packed hello")\n')
         r = subprocess.run([*CMD, "pack", path],
                            capture_output=True, text=True)
-        packed = os.path.join(tmp, "hello.cargoxz")
+        packed = os.path.join(tmp, "hello.scargoxz")
         r2 = subprocess.run([*CMD, "run", packed],
                             capture_output=True, text=True)
-        report("pack + run .cargoxz",
+        report("pack + run .scargoxz",
                r.returncode == 0 and r2.stdout == "packed hello\n",
                r.stdout + r2.stdout + r2.stderr)
         small_bin = os.path.join(tmp, "smallbin")
@@ -617,7 +617,7 @@ def main():
                r.returncode == 0 and r2.stdout == "packed hello\n",
                r.stderr)
         # game headless smoke (skip gracefully without X11 headers/lib)
-        game_src = os.path.join(ROOT, "examples", "easy", "13-game.cargox")
+        game_src = os.path.join(ROOT, "examples", "easy", "13-game.scargox")
         game_bin = os.path.join(tmp, "game")
         build = subprocess.run([*CMD, "build", game_src,
                                 "-o", game_bin],
@@ -626,8 +626,8 @@ def main():
             print("SKIP game smoke (no X11 on this machine)")
         else:
             shot = os.path.join(tmp, "shot.ppm")
-            env = dict(os.environ, CARGOX_GAME_FRAMES="120",
-                       CARGOX_GAME_SHOT=shot)
+            env = dict(os.environ, SCARGOX_GAME_FRAMES="120",
+                       SCARGOX_GAME_SHOT=shot)
             r = subprocess.run([game_bin], capture_output=True, text=True,
                                env=env, timeout=60)
             report("game headless 120 frames + screenshot",
@@ -635,7 +635,7 @@ def main():
                    and os.path.getsize(shot) > 10000,
                    r.stdout + r.stderr)
         # tiny LLM smoke: few steps, loss printed and finite
-        llm_src = os.path.join(ROOT, "examples", "llm", "tiny-llm.cargox")
+        llm_src = os.path.join(ROOT, "examples", "llm", "tiny-llm.scargox")
         r = subprocess.run([*CMD, "run", llm_src, "--", "5"],
                            capture_output=True, text=True, timeout=120)
         report("tiny llm smoke (5 steps)",
@@ -668,7 +668,7 @@ def main():
             err_d = post("/run", {"code": "score = 95\nprint(scroe)"})
             voice_d = post("/voice", {"text": "set score to ninety five"})
             report("playground page+run+error+voice",
-                   "Cargox" in page and "Playground" in page
+                   "Scargox" in page and "Playground" in page
                    and run_d.get("output") == "95\n"
                    and err_d.get("line") == 2
                    and err_d.get("fix", {}).get("to") == "score"
@@ -688,7 +688,7 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             binary = os.path.join(tmp, "website")
             src = os.path.join(ROOT, "examples", src_name) \
-                if "/" in src_name or src_name == "two-line-website.cargox" \
+                if "/" in src_name or src_name == "two-line-website.scargox" \
                 else os.path.join(ROOT, "examples", "easy", src_name)
             build = subprocess.run(
                 [*CMD, "build", src, "-o", binary],
@@ -699,7 +699,7 @@ def main():
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
             sock.close()
-            env = dict(os.environ, CARGOX_PORT=str(port))
+            env = dict(os.environ, SCARGOX_PORT=str(port))
             server = subprocess.Popen([binary], env=env,
                                       stdout=subprocess.PIPE,
                                       stderr=subprocess.STDOUT, text=True)
@@ -738,53 +738,53 @@ def main():
                     server.kill()
 
     for src_name, checks in [
-        ("09-website.cargox", [
-            ("/", None, "200 OK", "Hello from Cargox"),
+        ("09-website.scargox", [
+            ("/", None, "200 OK", "Hello from Scargox"),
             ("/about", None, "200 OK", "About"),
             ("/hello?name=Vihan", None, "200 OK", "Hello, Vihan!"),
             ("/hello", None, "200 OK", "Hello, friend!"),
             ("/hello", "name=Aman+Riya", "200 OK", "Hello, Aman Riya!"),
             ("/api", None, "application/json",
-             '{"ok": true, "language": "Cargox"}'),
+             '{"ok": true, "language": "Scargox"}'),
             ("/nope", None, "404 Not Found", "404 - Page not found"),
         ]),
-        ("12-beautiful-website.cargox", [
-            ("/", None, "200 OK", "Hello from Cargox"),
+        ("12-beautiful-website.scargox", [
+            ("/", None, "200 OK", "Hello from Scargox"),
             ("/", None, "200 OK", "radial-gradient"),
-            ("/", None, "200 OK", ">Cargox</a>"),
+            ("/", None, "200 OK", ">Scargox</a>"),
             ("/", None, "200 OK", "<nav>"),
             ("/about", None, "200 OK", "About me"),
             ("/hello?name=Vihan", None, "200 OK", "Hello, Vihan!"),
             ("/status", None, "application/json", '{"message": "ok"}'),
         ]),
-        ("11-english-website.cargox", [
-            ("/", None, "200 OK", "Hello from Cargox"),
+        ("11-english-website.scargox", [
+            ("/", None, "200 OK", "Hello from Scargox"),
             ("/", None, "200 OK", "Welcome to my website"),
             ("/about", None, "200 OK", "About me"),
             ("/hello?name=Vihan", None, "200 OK", "Hello, Vihan!"),
             ("/hello", None, "200 OK", "Hello, friend!"),
             ("/nope", None, "404 Not Found", "404"),
         ]),
-        ("two-line-website.cargox", [
+        ("two-line-website.scargox", [
             ("/", None, "200 OK", "Code without limits"),
             ("/", None, "200 OK", "Hello, friend."),
-            ("/", None, "200 OK", ">Cargox</a>"),
+            ("/", None, "200 OK", ">Scargox</a>"),
             ("/?name=Vihan", None, "200 OK", "Hello, Vihan."),
             ("/features", None, "200 OK", "Simple by design"),
             ("/features", None, "200 OK", "two lines"),
-            ("/about", None, "200 OK", "About Cargox"),
+            ("/about", None, "200 OK", "About Scargox"),
             ("/contact", None, "200 OK", "Send message"),
             ("/thanks?name=Vihan", None, "200 OK", "Thank you, Vihan."),
             ("/docs", None, "200 OK", "GET /api/info"),
             ("/api-docs", None, "200 OK", "GET /api/info"),
             ("/api", None, "application/json", '"ok": true'),
-            ("/api/info", None, "application/json", '"name": "Cargox"'),
+            ("/api/info", None, "application/json", '"name": "Scargox"'),
             ("/api/features", None, "application/json",
              "Simple by design"),
             ("/api/status", None, "application/json", '"online"'),
             ("/nope", None, "404 Not Found", "wandered off"),
         ]),
-        ("14-english-website-generator.cargox", [
+        ("14-english-website-generator.scargox", [
             ("/", None, "200 OK", "Fresh bread"),
             ("/", None, "200 OK", "Sourdough"),
             ("/", None, "200 OK", "#fbfbfc"),

@@ -1,0 +1,159 @@
+// Browser playground server, written in Scargox: port of
+// serve_playground from scargox.py. Local only (127.0.0.1 via
+// tcp_listen). GET / serves playground/index.html, POST /voice
+// turns spoken words into code, POST /run compiles + runs with a
+// 5 second limit. One forked child per connection, like Python's
+// ThreadingHTTPServer.
+
+fn pg_send(fd: i64, body: str, ctype: str) {
+    head = "HTTP/1.1 200 OK\r\nContent-Type: " + ctype +
+        "\r\nContent-Length: " + str_of_int(len(body)) +
+        "\r\nConnection: close\r\n\r\n"
+    tcp_write(fd, head)
+    tcp_write(fd, body)
+}
+
+fn pg_send_404(fd: i64) {
+    tcp_write(fd, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n" +
+              "Connection: close\r\n\r\n")
+}
+
+// Read one HTTP request. Returns method + " " + path in
+// g["pg_req"], body in g["pg_body"]. Returns 0 or -1.
+fn pg_read_request(g: dict, fd: i64) -> i64 {
+    data = ""
+    head_end = 0 - 1
+    while head_end < 0 {
+        chunk = tcp_read(fd, 65536)
+        if chunk == "" { return 0 - 1 }
+        data = data + chunk
+        head_end = index_of(data, "\r\n\r\n")
+        if len(data) > 210000 { return 0 - 1 }
+    }
+    head = substr(data, 0, head_end)
+    body = substr(data, head_end + 4, len(data) - head_end - 4)
+    // request line: METHOD PATH HTTP/x
+    sp1 = index_of(head, " ")
+    rest = substr(head, sp1 + 1, len(head) - sp1 - 1)
+    sp2 = index_of(rest, " ")
+    method = substr(head, 0, sp1)
+    path = substr(rest, 0, sp2)
+    // Content-Length (header name case-insensitive in practice;
+    // browsers send "Content-Length")
+    want = 0
+    at = index_of(head, "Content-Length:")
+    if at < 0 { at = index_of(head, "content-length:") }
+    if at >= 0 {
+        tail = substr(head, at + 15, len(head) - at - 15)
+        want = parse_int(trim(tail))
+    }
+    if want > 200000 { want = 200000 }
+    while len(body) < want {
+        chunk = tcp_read(fd, 65536)
+        if chunk == "" { break }
+        body = body + chunk
+    }
+    if len(body) > want { body = substr(body, 0, want) }
+    gsets(g, "pg_req", method + " " + path)
+    gsets(g, "pg_body", body)
+    return 0
+}
+
+fn pg_handle_run(g: dict, fd: i64, body: str) {
+    code = json_str(body, "code")
+    if len(code) > 100000 { code = substr(code, 0, 100000) }
+    input_text = json_str(body, "input")
+    tmpbase = env("TMPDIR")
+    if tmpbase == "" { tmpbase = "/tmp" }
+    tmp = tmpbase + "/scargox-play-" + str_of_int(time_ms()) + "-" +
+        str_of_int(process_id())
+    make_dir(tmp)
+    src = tmp + "/play.scargox"
+    binary = tmp + "/play"
+    save(src, code)
+    // Native only, like build/run (no C/Python fallback since
+    // the N4 deletion); a valid out-of-subset program gets a
+    // friendly error. Real program errors
+    // keep their exact friendly message/JSON.
+    if build_maybe_native(g, src, code, binary, 0, 0, 0, 0,
+                          1, 0) < 0 {
+        pg_send(fd, error_json(g, "playground", code),
+                "application/json")
+        run_cmd("rm -rf " + shell_quote(tmp))
+        return
+    }
+    in_path = tmp + "/input.txt"
+    out_path = tmp + "/output.txt"
+    err_path = tmp + "/error.txt"
+    save(in_path, input_text)
+    rc = run_cmd("timeout 5 " + shell_quote(binary) + " <" +
+                 shell_quote(in_path) + " >" + shell_quote(out_path) +
+                 " 2>" + shell_quote(err_path))
+    if rc == 124 {
+        pg_send(fd, "{\"ok\": false, \"output\": \"\", \"error\": " +
+            "\"Program ran too long (5 second limit). " +
+            "Check for a loop that never ends.\"}",
+            "application/json")
+        run_cmd("rm -rf " + shell_quote(tmp))
+        return
+    }
+    output = read(out_path)
+    err_text = trim(read(err_path))
+    ok_s = "false"
+    if rc == 0 { ok_s = "true" }
+    err_s = "null"
+    if err_text != "" {
+        err_s = "\"" + json_escape(err_text) + "\""
+    }
+    pg_send(fd, "{\"ok\": " + ok_s + ", \"output\": \"" +
+            json_escape(output) + "\", \"error\": " + err_s +
+            ", \"exit\": " + str_of_int(rc) + "}",
+            "application/json")
+    run_cmd("rm -rf " + shell_quote(tmp))
+}
+
+fn pg_handle(g: dict, fd: i64, page: str) {
+    if pg_read_request(g, fd) < 0 { return }
+    req = gstr(g, "pg_req")
+    body = gstr(g, "pg_body")
+    if req == "GET /" || req == "GET /index.html" {
+        pg_send(fd, page, "text/html; charset=utf-8")
+    } elif req == "POST /voice" {
+        code = voice_to_code(json_str(body, "text"))
+        pg_send(fd, "{\"ok\": true, \"code\": \"" +
+                json_escape(code) + "\"}", "application/json")
+    } elif req == "POST /run" {
+        pg_handle_run(g, fd, body)
+    } else {
+        pg_send_404(fd)
+    }
+}
+
+fn serve_playground(g: dict, port: i64) -> i64 {
+    page_path = path_join(path_join(gstr(g, "compiler_dir"),
+                                    "playground"), "index.html")
+    page = read(page_path)
+    srv = tcp_listen(port)
+    if srv < 0 {
+        print_err("error: cannot start playground on port " +
+                  str_of_int(port))
+        return 1
+    }
+    print("Scargox playground: http://localhost:" + str_of_int(port) +
+          "/")
+    print("Press Ctrl+C to stop.")
+    while true {
+        reap_children()
+        fd = tcp_accept(srv)
+        if fd < 0 { continue }
+        pid = fork_process()
+        if pid == 0 {
+            tcp_close(srv)
+            pg_handle(g, fd, page)
+            tcp_close(fd)
+            exit(0)
+        }
+        tcp_close(fd)
+    }
+    return 0
+}

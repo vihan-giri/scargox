@@ -1,0 +1,8 @@
+# My first website in Scargox - just write pages, then start.
+name = "Vihan"
+page("/", "<h1>Hello from Scargox</h1><p>Welcome to " + name + "'s website.</p><p><a href='/about'>About</a> | <a href='/hello?name=Vihan'>Say hello</a></p>")
+page("/about", "<h1>About</h1><p>This website is made in Scargox, Vihan's own language.</p>")
+page("/hello", "<h1>Hello, {name|friend}!</h1><p>Change the name in the address: /hello?name=YourName</p>")
+api("/api", '{"ok": true, "language": "Scargox"}')
+not_found("<h1>404 - Page not found</h1><p><a href='/'>Go home</a></p>")
+start(8080)

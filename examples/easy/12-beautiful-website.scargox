@@ -1,0 +1,6 @@
+use the modern dark theme
+make a page at home with heading "Hello from Scargox" and text "Ye website sirf kuch lines me bani hai, par dikhti professional hai." and link to about saying "About me"
+make a page at about with heading "About me" and text "Main Vihan hoon, aur ye meri apni language Scargox hai."
+make a page at hello with heading "Hello friend" and name from address
+make an api at status with message "ok"
+start website on port 8080

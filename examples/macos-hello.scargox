@@ -1,0 +1,3 @@
+print("Hello from Scargox on macOS!")
+print("This Mach-O was written by Scargox itself - no C, no clang.")
+print("Answer:", 42)

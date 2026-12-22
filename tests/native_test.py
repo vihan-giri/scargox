@@ -12,7 +12,7 @@ deleted), so this gate must not use a C build as its oracle:
   the hardcoded EXPECTED values below. Those values were
   captured 2026-12-21 from the refreshed native-default
   stage3 and verified byte-identical against the Python
-  C-backend oracle (cargox.py) for all 45 programs before
+  C-backend oracle (scargox.py) for all 45 programs before
   being hardcoded, so they pin C-parity behaviour without
   needing C at gate time. dense_prims output is 9,357 chars
   of HTML, so it is pinned by length + sha256 instead of a
@@ -27,9 +27,9 @@ deleted), so this gate must not use a C build as its oracle:
   counted too. The summary prints fallback-success vs
   fallback-friendly-error vs invalid-rejected counts
   explicitly. Invalid programs must never build either way.
-- CARGOX_TEST_PYTHON=1 (optional, clearly labelled): while
-  cargox.py still exists, additionally build each in-subset
-  program with cargox.py's C backend and require identical
+- SCARGOX_TEST_PYTHON=1 (optional, clearly labelled): while
+  scargox.py still exists, additionally build each in-subset
+  program with scargox.py's C backend and require identical
   stdout/stderr/exit to the native run -- parity proof
   before deletion. Without it, those comparisons are counted
   as SKIP with the reason, never silently dropped. The
@@ -45,41 +45,41 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STAGE3 = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-    ROOT, "selfhost", "cargox-stage3")
-PY_PATH = os.path.join(ROOT, "cargox.py")
-USE_PY = os.environ.get("CARGOX_TEST_PYTHON", "").strip().lower() \
+    ROOT, "selfhost", "scargox-stage3")
+PY_PATH = os.path.join(ROOT, "scargox.py")
+USE_PY = os.environ.get("SCARGOX_TEST_PYTHON", "").strip().lower() \
     not in ("", "0", "false", "no")
 if USE_PY and not os.path.exists(PY_PATH):
-    print("FAIL: CARGOX_TEST_PYTHON=1 needs cargox.py, but "
+    print("FAIL: SCARGOX_TEST_PYTHON=1 needs scargox.py, but "
           f"{PY_PATH} is absent. Unset it to run the default "
           "gate (hardcoded EXPECTED values, no C oracle).")
     sys.exit(2)
 # Optional Python C-backend oracle, only under
-# CARGOX_TEST_PYTHON=1. Default mode never builds via C.
+# SCARGOX_TEST_PYTHON=1. Default mode never builds via C.
 PY_ORACLE = [sys.executable, PY_PATH]
 
 # deterministic example programs expected to run natively
 EXAMPLES = [
-    "examples/hello.cargox",
-    "examples/fibonacci.cargox",
-    "examples/arrays.cargox",
-    "examples/strings_math.cargox",
-    "examples/table.cargox",
-    "examples/game_score.cargox",
-    "examples/easy/01-hello.cargox",
-    "examples/easy/02-variables.cargox",
-    "examples/easy/03-if.cargox",
-    "examples/easy/04-loops.cargox",
-    "examples/easy/05-list.cargox",
-    "examples/easy/06-function.cargox",
-    "examples/easy/10-english.cargox",
+    "examples/hello.scargox",
+    "examples/fibonacci.scargox",
+    "examples/arrays.scargox",
+    "examples/strings_math.scargox",
+    "examples/table.scargox",
+    "examples/game_score.scargox",
+    "examples/easy/01-hello.scargox",
+    "examples/easy/02-variables.scargox",
+    "examples/easy/03-if.scargox",
+    "examples/easy/04-loops.scargox",
+    "examples/easy/05-list.scargox",
+    "examples/easy/06-function.scargox",
+    "examples/easy/10-english.scargox",
 ]
 
 SNIPPETS = {
     "arith": "print(1+2*3, (1+2)*3, 10-4-3, 2*3%4, -5, 1<<10)\n",
     "floats": "print(87.6, 3.14159, 1.0, 1000000.5, 0.00001234)\n"
               "print(7.0/2, 1.5+2.25, sqrt(2.0))\n",
-    "strings": 's="Cargox"\nprint(upper(s), lower(s), len(s), s[0])\n'
+    "strings": 's="Scargox"\nprint(upper(s), lower(s), len(s), s[0])\n'
                'print(replace("a-b-c","-","+"), count("banana","an"))\n'
                'print(substr(s,3,3), index_of(s,"go"))\n',
     "loops": "t=0\nfor i in 1 to 100 { t+=i }\nprint(t)\n"
@@ -148,7 +148,7 @@ SNIPPETS = {
                  "print(add10(1,2,3,4,5,6,7,8,9,10))\n",
     "float_mod": "print(5.5 % 2.0, -5.5 % 2.0, 5.5 % 0.0)\n"
                  "x=7.5\nx%=2.0\nprint(x)\n",
-    "file_system": 'p="/tmp/cargox-native-test-file.txt"\n'
+    "file_system": 'p="/tmp/scargox-native-test-file.txt"\n'
                    'print(save(p,"hello"), read(p), file_size(p), '
                    'is_dir("/tmp"), count_words("a b  c"))\n'
                    'print(append_file(p," world"), read(p))\n'
@@ -159,7 +159,7 @@ SNIPPETS = {
     # node; rt_list_dir passed the getdents64 name pointer
     # (entry+19, odd) to rt_strlen, so list_dir/libs
     # segfaulted or OOMed on any non-empty directory.
-    "list_dir": 'd="/tmp/cargox-native-list-dir"\n'
+    "list_dir": 'd="/tmp/scargox-native-list-dir"\n'
                 'make_dir(d)\n'
                 'save(d+"/alpha.txt","a")\n'
                 'save(d+"/beta.txt","b")\n'
@@ -167,15 +167,15 @@ SNIPPETS = {
                 'print(str_contains(names,"alpha.txt"), '
                 'str_contains(names,"beta.txt"), '
                 'count(names,".txt"))\n'
-                'print(list_dir("/tmp/cargox-no-such-dir-xyz")'
+                'print(list_dir("/tmp/scargox-no-such-dir-xyz")'
                 '=="")\n',
-    "pack_zip": 'src="/tmp/cargox-native-pack-src.cargox"\n'
-                'packed="/tmp/cargox-native-pack.cargoxz"\n'
-                'out="/tmp/cargox-native-pack-out.cargox"\n'
+    "pack_zip": 'src="/tmp/scargox-native-pack-src.scargox"\n'
+                'packed="/tmp/scargox-native-pack.scargoxz"\n'
+                'out="/tmp/scargox-native-pack-out.scargox"\n'
                 'save(src,"print(42)\\n")\n'
                 'print(pack_file(src,packed), '
                 'unpack_file(packed,out), read(out))\n',
-    "llm": 'text="vihan cargox banata hai. cargox tez hai. "\n'
+    "llm": 'text="vihan scargox banata hai. scargox tez hai. "\n'
            'model=llm(text+text+text+text)\n'
            'print(llm_params(model) > 1000)\n'
            'loss=train(model, 60)\n'
@@ -191,7 +191,7 @@ SNIPPETS = {
     # (captured from, and verified against, the C build).
     "arg_env_oob": 'print("["+arg(9)+"]", "["+arg(0-1)+"]", '
                    '"["+arg(1000000)+"]", argc(), arg(0)!="")\n'
-                   'print("["+env("CARGOX_NO_SUCH_VAR_XYZ")+"]", '
+                   'print("["+env("SCARGOX_NO_SUCH_VAR_XYZ")+"]", '
                    '"["+env("")+"]")\n',
     "nan_compare": 'n=parse_float("nan")\n'
                    'print(n, n==n, n!=n, n<1.0, n>1.0, n<=1.0, '
@@ -240,7 +240,7 @@ SNIPPETS = {
         'print(wait_children(), sh[0]+sh[1], cpu_count()>=1)\n'
         'arr=array_new(); array_resize(arr,2)\n'
         'array_set_int(arr,0,6618611909121); array_set_int(arr,1,13241552537607)\n'
-        'p="/tmp/cargox-native-packed.bin"\n'
+        'p="/tmp/scargox-native-packed.bin"\n'
         'print(write_file(p,"xyz"), write_packed_bytes_at(p,arr,12,3), file_size(p), byte_at(read(p),3), byte_at(read(p),14))\n'
         'fb2=zeros(18)\n'
         'for i in 0..18 { fb2[i]=167854110 }\n'
@@ -306,29 +306,29 @@ SNIPPETS = {
 # EXAMPLES/SNIPPETS program. Captured 2026-12-21 from the
 # refreshed native-default stage3 (4,057,272B) and verified
 # byte-identical against the Python C-backend oracle
-# (cargox.py) for all 45 programs before hardcoding; this
+# (scargox.py) for all 45 programs before hardcoding; this
 # is what replaces the old stage3-default-build C oracle,
 # which stopped being a C build when native became the
 # default. If behaviour intentionally changes, update the
 # value here in the same change and say why -- do not
 # regenerate blindly from a possibly-broken compiler.
 EXPECTED = {
-    'examples/hello.cargox': (0, 'Hello from Cargox!\nVihan\nx is big\n21\n', ''),
-    'examples/fibonacci.cargox': (0, '0\n1\n1\n2\n3\n5\n8\n13\n21\n34\n55\n89\n144\n233\n377\n', ''),
-    'examples/arrays.cargox': (0, 'count: 5\ntotal: 438\naverage: 87.6\nbest: 95\n3.14159\ntrue\n12\n', ''),
-    'examples/strings_math.cargox': (0, 'Hello, world!\nlength: 13\ncontains world: true\npow(2, 10) = 1024\nmin/max: 3 7\nfloor/ceil: 3 4\nnumber to string: score=950\nstring to number: 50\nrandom 1..100: 67\nsum: 499999500000\ntook at least 0 ms: true\n', ''),
-    'examples/table.cargox': (0, '7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n7 x 5 = 35\n7 x 6 = 42\n7 x 7 = 49\n7 x 8 = 56\n7 x 9 = 63\n7 x 10 = 70\nsum of odd numbers 1..100 =\n2500\n', ''),
-    'examples/game_score.cargox': (0, 'round 1 score 15 level 1\nround 2 score 45 level 1\nround 3 score 90 level 1\nround 4 score 150 level 2\nround 5 score 225 level 2\nround 6 score 315 level 3\nround 7 score 420 level 3\nround 8 score 540 level 4\nround 9 score 675 level 4\nround 10 score 825 level 4\nYou win!\n', ''),
-    'examples/easy/01-hello.cargox': (0, 'Hello, world!\nMy name is Vihan\nCargox is easy\n', ''),
-    'examples/easy/02-variables.cargox': (0, 'Name: Vihan\nAge: 23\nScore: 95\nNew score: 100\nPrice: 99.5\n', ''),
-    'examples/easy/03-if.cargox': (0, 'Grade B\nAdult\n', ''),
-    'examples/easy/04-loops.cargox': (0, 'Table of 7:\n7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n7 x 5 = 35\n7 x 6 = 42\n7 x 7 = 49\n7 x 8 = 56\n7 x 9 = 63\n7 x 10 = 70\nSum 1 to 100: 5050\nPractice makes perfect\nPractice makes perfect\nPractice makes perfect\n', ''),
-    'examples/easy/05-list.cargox': (0, 'Total students: 5\nFirst score: 85\nTotal marks: 438\nBest score: 95\nHello Aman\nHello Riya\nHello Kabir\n', ''),
-    'examples/easy/06-function.cargox': (0, '30\nHello, Vihan!\nSquare of 9: 81\nSquare of 12: 144\n', ''),
-    'examples/easy/10-english.cargox': (0, 'Score is 95\nExcellent Vihan\nCargox is easy\nCargox is easy\nCargox is easy\nTotal is 55\nDouble is 42\n', ''),
+    'examples/hello.scargox': (0, 'Hello from Scargox!\nVihan\nx is big\n21\n', ''),
+    'examples/fibonacci.scargox': (0, '0\n1\n1\n2\n3\n5\n8\n13\n21\n34\n55\n89\n144\n233\n377\n', ''),
+    'examples/arrays.scargox': (0, 'count: 5\ntotal: 438\naverage: 87.6\nbest: 95\n3.14159\ntrue\n12\n', ''),
+    'examples/strings_math.scargox': (0, 'Hello, world!\nlength: 13\ncontains world: true\npow(2, 10) = 1024\nmin/max: 3 7\nfloor/ceil: 3 4\nnumber to string: score=950\nstring to number: 50\nrandom 1..100: 67\nsum: 499999500000\ntook at least 0 ms: true\n', ''),
+    'examples/table.scargox': (0, '7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n7 x 5 = 35\n7 x 6 = 42\n7 x 7 = 49\n7 x 8 = 56\n7 x 9 = 63\n7 x 10 = 70\nsum of odd numbers 1..100 =\n2500\n', ''),
+    'examples/game_score.scargox': (0, 'round 1 score 15 level 1\nround 2 score 45 level 1\nround 3 score 90 level 1\nround 4 score 150 level 2\nround 5 score 225 level 2\nround 6 score 315 level 3\nround 7 score 420 level 3\nround 8 score 540 level 4\nround 9 score 675 level 4\nround 10 score 825 level 4\nYou win!\n', ''),
+    'examples/easy/01-hello.scargox': (0, 'Hello, world!\nMy name is Vihan\nScargox is easy\n', ''),
+    'examples/easy/02-variables.scargox': (0, 'Name: Vihan\nAge: 23\nScore: 95\nNew score: 100\nPrice: 99.5\n', ''),
+    'examples/easy/03-if.scargox': (0, 'Grade B\nAdult\n', ''),
+    'examples/easy/04-loops.scargox': (0, 'Table of 7:\n7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n7 x 5 = 35\n7 x 6 = 42\n7 x 7 = 49\n7 x 8 = 56\n7 x 9 = 63\n7 x 10 = 70\nSum 1 to 100: 5050\nPractice makes perfect\nPractice makes perfect\nPractice makes perfect\n', ''),
+    'examples/easy/05-list.scargox': (0, 'Total students: 5\nFirst score: 85\nTotal marks: 438\nBest score: 95\nHello Aman\nHello Riya\nHello Kabir\n', ''),
+    'examples/easy/06-function.scargox': (0, '30\nHello, Vihan!\nSquare of 9: 81\nSquare of 12: 144\n', ''),
+    'examples/easy/10-english.scargox': (0, 'Score is 95\nExcellent Vihan\nScargox is easy\nScargox is easy\nScargox is easy\nTotal is 55\nDouble is 42\n', ''),
     'arith': (0, '7 9 3 2 -5 1024\n', ''),
     'floats': (0, '87.6 3.14159 1 1000000.5 1.234e-05\n3.5 3.75 1.4142135623731\n', ''),
-    'strings': (0, 'CARGOX cargox 6 67\na+b+c 2\ngox 3\n', ''),
+    'strings': (0, 'SCARGOX scargox 6 67\na+b+c 2\ngox 3\n', ''),
     'loops': (0, '5050\n5\nrrr\n', ''),
     'fn': (0, '6765\n81\n', ''),
     'arrays': (0, '10 99 30 3\n10\n99\n30\n', ''),
@@ -366,7 +366,7 @@ EXPECTED = {
 # dense_prims stdout is 9,357 chars of HTML: pin every byte
 # by (exit, stdout length, sha256(stdout), stderr) instead
 # of a 9KB literal. Captured + oracle-verified as above;
-# CARGOX_TEST_PYTHON=1 mode also diffs the literal output.
+# SCARGOX_TEST_PYTHON=1 mode also diffs the literal output.
 EXPECTED_SHA256 = {
     'dense_prims': (0, 9357,
                     '72fbb3f89c1bbeb282ed84c717f883bbe75ebfbe9bf8df91852cc6194de072d4', ''),
@@ -390,7 +390,7 @@ EXPECTED_SHA256 = {
 #   covers every other validated construct probed: dict/JSON/
 #   records/tensors/LLM/web/game/https/sqlite/tcp/fork/...),
 #   and the C fallback then leaked a raw cc error. Fixed in
-#   validate.cargox: bitwise/shift ops (& | ^ << >> ~, &= forms)
+#   validate.scargox: bitwise/shift ops (& | ^ << >> ~, &= forms)
 #   on a known decimal operand are a friendly program error
 #   ('as i64' suggested), so this is now "invalid" like
 #   unknown_var -- --native fallback must keep the friendly
@@ -438,19 +438,19 @@ def main():
     global invalid_rejected
     if USE_PY:
         print("Mode: hardcoded EXPECTED gate + optional Python "
-              "C-backend oracle (CARGOX_TEST_PYTHON=1): "
+              "C-backend oracle (SCARGOX_TEST_PYTHON=1): "
               + " ".join(PY_ORACLE))
     else:
         print("Mode: hardcoded EXPECTED gate, no C oracle "
-              "(set CARGOX_TEST_PYTHON=1 for the optional "
+              "(set SCARGOX_TEST_PYTHON=1 for the optional "
               "Python C-backend parity comparisons)")
-    tmp = tempfile.mkdtemp(prefix="cargox-native-test-")
-    env = dict(os.environ, CARGOX_NO_CACHE="1")
+    tmp = tempfile.mkdtemp(prefix="scargox-native-test-")
+    env = dict(os.environ, SCARGOX_NO_CACHE="1")
     programs = {}
     for rel in EXAMPLES:
         programs[rel] = os.path.join(ROOT, rel)
     for name, code in SNIPPETS.items():
-        path = os.path.join(tmp, name + ".cargox")
+        path = os.path.join(tmp, name + ".scargox")
         with open(path, "w") as f:
             f.write(code)
         programs[name] = path
@@ -514,7 +514,7 @@ def main():
                  "second native build failed (see FAIL above)")
         if USE_PY:
             # Optional, labelled: Python C-backend parity proof
-            # while cargox.py exists. Never the default gate.
+            # while scargox.py exists. Never the default gate.
             cbin = os.path.join(tmp, "c-bin")
             if os.path.exists(cbin):
                 os.remove(cbin)
@@ -533,11 +533,11 @@ def main():
                      "python-oracle build failed (see FAIL above)")
         else:
             skip(name + " python-oracle",
-                 "CARGOX_TEST_PYTHON not set; hardcoded "
+                 "SCARGOX_TEST_PYTHON not set; hardcoded "
                  "EXPECTED is the gate")
 
     for name, (code, kind, expected_run) in FALLBACK.items():
-        path = os.path.join(tmp, "fb-" + name + ".cargox")
+        path = os.path.join(tmp, "fb-" + name + ".scargox")
         with open(path, "w") as f:
             f.write(code)
         nat = os.path.join(tmp, "fb-bin")
@@ -597,7 +597,7 @@ def main():
     # shifted the string away from the page end and masked it.
     # So launch with a MINIMAL environment (inheriting the
     # test runner's big env can mask it) and sweep env sizes.
-    game_src = os.path.join(tmp, "game.cargox")
+    game_src = os.path.join(tmp, "game.scargox")
     with open(game_src, "w") as f:
         f.write('game("Coin World")\ntrees(24)\ncoins(12)\n'
                 'houses(5)\nplay()\n')
@@ -618,9 +618,9 @@ def main():
         bad = []
         for n in range(128):
             shot = os.path.join(tmp, "s" * n + ".ppm")
-            genv = {"CARGOX_GAME_FRAMES": "1",
-                    "CARGOX_GAME_W": "320", "CARGOX_GAME_H": "240",
-                    "CARGOX_GAME_SHOT": shot}
+            genv = {"SCARGOX_GAME_FRAMES": "1",
+                    "SCARGOX_GAME_W": "320", "SCARGOX_GAME_H": "240",
+                    "SCARGOX_GAME_SHOT": shot}
             grc, gout, gerr = run(["./game-nat"], env=genv,
                                   timeout=30, cwd=tmp)
             ppm_ok = False
@@ -638,7 +638,7 @@ def main():
 
     # Same bug class, minimal: len()/concat/compare on an env()
     # value whose size sweeps it across the top-of-stack page.
-    env_src = os.path.join(tmp, "envstr.cargox")
+    env_src = os.path.join(tmp, "envstr.scargox")
     with open(env_src, "w") as f:
         f.write('print(len(env("PAD")), len("saved: " + env("PAD")),'
                 ' env("PAD") == "")\n')
@@ -663,7 +663,7 @@ def main():
     # cannot be diffed against the C build, so assert the
     # properties instead: positive, monotonic, and a 120ms
     # sleep really advances the clock by about that much.
-    time_src = os.path.join(tmp, "time_ms.cargox")
+    time_src = os.path.join(tmp, "time_ms.scargox")
     with open(time_src, "w") as f:
         f.write("t0=time_ms()\nsleep_ms(120)\nt1=time_ms()\n"
                 "print(t0>0, t1-t0>=120, t1-t0<5000)\n")
@@ -680,7 +680,7 @@ def main():
     # cc-absent proof: PATH with no cc/gcc/clang at all
     empty_bin = os.path.join(tmp, "empty-bin")
     os.makedirs(empty_bin, exist_ok=True)
-    hello = os.path.join(tmp, "hello.cargox")
+    hello = os.path.join(tmp, "hello.scargox")
     with open(hello, "w") as f:
         f.write('print("no cc needed", 6*7)\n')
     nat = os.path.join(tmp, "hello-nat")
@@ -767,7 +767,7 @@ def main():
         except subprocess.TimeoutExpired:
             server.kill()
 
-    dense = os.path.join(tmp, "dense.cargox")
+    dense = os.path.join(tmp, "dense.scargox")
     with open(dense, "w") as f:
         f.write('brand("FitTrack Pro")\ntheme("modern dark")\n'
                 'page("/", cards("Strength|Barbells."))\n'
@@ -785,7 +785,7 @@ def main():
                         "--native-only"], env=env)
     check("check --native-only dense (native port 2026-12-21)",
           rc == 0, f"rc={rc} err={err[:200]!r}")
-    unknown = os.path.join(tmp, "unknown.cargox")
+    unknown = os.path.join(tmp, "unknown.scargox")
     with open(unknown, "w") as f:
         f.write("score = 95\nprint(scroe)\n")
     rc1, out1, err1 = run([STAGE3, "check", unknown, "--json"],
@@ -835,7 +835,7 @@ def main():
             return exc.code, exc.read().decode()
 
     dense_port = free_port()
-    dense_src = os.path.join(tmp, "dense-site.cargox")
+    dense_src = os.path.join(tmp, "dense-site.scargox")
     with open(dense_src, "w") as f:
         f.write(
             'brand("FitTrack Pro")\n'
@@ -969,9 +969,9 @@ def main():
                     proc.kill()
 
     site_port = free_port()
-    site_src = os.path.join(tmp, "two-line.cargox")
+    site_src = os.path.join(tmp, "two-line.scargox")
     with open(site_src, "w") as f:
-        f.write('website("Cargox", "Code without limits")\n'
+        f.write('website("Scargox", "Code without limits")\n'
                 f'start({site_port})\n')
     site_bin = os.path.join(tmp, "two-line-nat")
     rc, out, err = run([STAGE3, "build", site_src, "-o",
@@ -984,7 +984,7 @@ def main():
             proc = serve(site_bin, site_port, tmp)
             code, home = fetch(site_port, "/")
             check("2-line website native serves home",
-                  code == 200 and "Cargox" in home
+                  code == 200 and "Scargox" in home
                   and "<nav>" in home,
                   f"code={code} len={len(home)}")
         except Exception as exc:

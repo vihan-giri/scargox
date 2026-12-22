@@ -8,7 +8,7 @@ They do NOT prove the EXE runs on real Windows or the Mach-O
 runs on a real Mac -- that stays explicitly unverified until
 real hardware runs them (see RUST-SCOREBOARD.md).
 
-Compiler under test: $CARGOX_COMPILER or selfhost/cargox-stage3.
+Compiler under test: $SCARGOX_COMPILER or selfhost/scargox-stage3.
 """
 import os
 import struct
@@ -17,8 +17,8 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-COMPILER = os.environ.get("CARGOX_COMPILER") or os.path.join(
-    ROOT, "selfhost", "cargox-stage3")
+COMPILER = os.environ.get("SCARGOX_COMPILER") or os.path.join(
+    ROOT, "selfhost", "scargox-stage3")
 PASS = 0
 FAIL = 0
 
@@ -98,11 +98,11 @@ def parse_pe(data):
 
 
 def main():
-    tmp = tempfile.mkdtemp(prefix="cargox-winmac-")
+    tmp = tempfile.mkdtemp(prefix="scargox-winmac-")
 
     # W1 console hello
     out = os.path.join(tmp, "hello.exe")
-    r = build(os.path.join(ROOT, "examples/windows-hello.cargox"),
+    r = build(os.path.join(ROOT, "examples/windows-hello.scargox"),
               out, "--windows")
     check("console build rc", r.returncode == 0, r.stderr)
     data = open(out, "rb").read()
@@ -117,20 +117,20 @@ def main():
           ["SetConsoleOutputCP", "GetStdHandle", "WriteFile",
            "ExitProcess"], str(pe["imports"]))
     check("console text CRLF in image",
-          b"Hello from Cargox on Windows!\r\n" in data
+          b"Hello from Scargox on Windows!\r\n" in data
           and b"Answer: 42\r\n" in data)
     check("console EXE small", len(data) <= 4096, str(len(data)))
 
     # .exe suffix alone selects Windows
     out2 = os.path.join(tmp, "auto.exe")
-    r = build(os.path.join(ROOT, "examples/windows-hello.cargox"),
+    r = build(os.path.join(ROOT, "examples/windows-hello.scargox"),
               out2)
     check(".exe auto-route", r.returncode == 0
           and open(out2, "rb").read()[:2] == b"MZ", r.stderr)
 
     # W2 GUI app (15-line DSL)
     out = os.path.join(tmp, "app.exe")
-    r = build(os.path.join(ROOT, "examples/windows-app.cargox"),
+    r = build(os.path.join(ROOT, "examples/windows-app.scargox"),
               out, "--windows")
     check("gui build rc", r.returncode == 0, r.stderr)
     data = open(out, "rb").read()
@@ -151,13 +151,13 @@ def main():
           bytes([0x48, 0x81, 0xEC, 0xA8]),
           data[pe["entry_off"]:pe["entry_off"] + 4].hex())
     check("gui UTF-16 title",
-          "Cargox Life".encode("utf-16-le") in data)
+          "Scargox Life".encode("utf-16-le") in data)
     check("gui UTF-16 button text",
           "Save on this computer".encode("utf-16-le") in data)
     check("gui EXE small", len(data) <= 16384, str(len(data)))
 
     # Hindi GUI text survives as UTF-16
-    src = os.path.join(tmp, "hindi.cargox")
+    src = os.path.join(tmp, "hindi.scargox")
     with open(src, "w", encoding="utf-8") as f:
         f.write('app("नमस्ते", "दुनिया")\n'
                 'tab("Home", "स्वागत")\n'
@@ -172,7 +172,7 @@ def main():
 
     # macOS Mach-O console
     out = os.path.join(tmp, "mac-hello")
-    r = build(os.path.join(ROOT, "examples/macos-hello.cargox"),
+    r = build(os.path.join(ROOT, "examples/macos-hello.scargox"),
               out, "--macos")
     check("macos build rc", r.returncode == 0, r.stderr)
     data = open(out, "rb").read()
@@ -201,7 +201,7 @@ def main():
     check("mach-o svc write syscall + text",
           struct.pack("<I", 0xD4001001) in data
           and struct.pack("<I", 0x52800090) in data
-          and b"Hello from Cargox on macOS!\n" in data)
+          and b"Hello from Scargox on macOS!\n" in data)
     # Ad-hoc code signature: LC_CODE_SIGNATURE SuperBlob with
     # one CodeDirectory; recompute every SHA-256 page hash.
     # (Apple Silicon kills unsigned/wrong-arch code: the old
@@ -248,7 +248,7 @@ def main():
 
     # Friendly subset / routing errors: rc=1, nothing built.
     def expect_err(name, source, flags, needle, outname="x.exe"):
-        src = os.path.join(tmp, name + ".cargox")
+        src = os.path.join(tmp, name + ".scargox")
         with open(src, "w", encoding="utf-8") as f:
             f.write(source)
         out = os.path.join(tmp, outname)
@@ -274,13 +274,13 @@ def main():
     # check + run routing
     r = subprocess.run(
         [COMPILER, "check",
-         os.path.join(ROOT, "examples/windows-app.cargox"),
+         os.path.join(ROOT, "examples/windows-app.scargox"),
          "--windows"], capture_output=True, text=True, timeout=60)
     check("check --windows", r.returncode == 0
           and "Windows subset" in r.stdout, r.stdout + r.stderr)
     r = subprocess.run(
         [COMPILER, "run",
-         os.path.join(ROOT, "examples/windows-hello.cargox"),
+         os.path.join(ROOT, "examples/windows-hello.scargox"),
          "--windows"], capture_output=True, text=True, timeout=60)
     check("run --windows friendly", r.returncode == 1
           and "cannot be run directly here" in r.stderr, r.stderr)
