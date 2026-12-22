@@ -446,12 +446,11 @@ make_app()
 
 **Proof:** the pure Cargox APK (no Java shell, NativeActivity driven by
 Cargox-generated native code) opens and runs on a real Redmi 9 — Home,
-Tasks and Settings tabs verified with screenshots on 2026-12-22. It also
-runs in an Android emulator:
+Tasks and Settings tabs verified with screenshots on 2026-12-22.
 
-| Android emulator | App preview |
-|---|---|
-| ![Pure Cargox APK in Android emulator](docs/assets/android-emulator.svg) | ![Cargox Life app preview](docs/assets/android-app.svg) |
+| Cargox Life app preview |
+|---|
+| ![Cargox Life app preview](docs/assets/android-app.svg) |
 
 The app has no INTERNET permission requirement for its data: everything
 is stored on the phone. That is the no-cloud promise in practice.
@@ -986,9 +985,9 @@ More proof images:
 |---|---|
 | ![3D game](docs/assets/game.svg) | ![3D animation](docs/assets/3d-animation.svg) |
 
-| Android app (emulator) | Android app preview |
-|---|---|
-| ![Android emulator](docs/assets/android-emulator.svg) | ![Android app preview](docs/assets/android-app.svg) |
+| Android app preview |
+|---|
+| ![Android app preview](docs/assets/android-app.svg) |
 
 ---
 
