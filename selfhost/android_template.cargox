@@ -1,0 +1,255 @@
+// Android Kotlin app template, split verbatim from the old
+// templates.cargox (N4 deletion, 2026-12-21). This is the ONLY
+// template kept: the default APK build stays Kotlin+SDK until
+// the native APK is tested on Vihan's Redmi 9. The Kotlin
+// import lines below are chunk-split on purpose: plain
+// `import ...` lines at line start would be eaten by
+// expand_imports, so do not "clean them up" into the
+// triple-quoted block.
+
+fn tpl_android_kotlin() -> str {
+    return """
+package com.cargox.app
+
+""" + "import android.app.Activity\n" + "import android.content.Context\n" + "import android.graphics.Color\n" + "import android.graphics.Paint\n" + "import android.graphics.Typeface\n" + "import android.graphics.drawable.GradientDrawable\n" + "import android.os.Bundle\n" + "import android.view.Gravity\n" + "import android.view.View\n" + """import android.widget.*
+
+data class RowData(val kind: String, val title: String, val sub: String)
+data class TabData(val title: String, val heading: String, val rows: List<RowData>)
+
+class MainActivity : Activity() {
+    private val appName = __APP_NAME__
+    private val tagline = __TAGLINE__
+    private val tabs = __TABS__
+    private lateinit var content: FrameLayout
+    private lateinit var navRow: LinearLayout
+    private var selected = 0
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun glass(radius: Int = 28, alpha: Int = 34): GradientDrawable {
+        val d = GradientDrawable()
+        d.cornerRadius = dp(radius).toFloat()
+        d.setColor(Color.argb(alpha, 255, 255, 255))
+        d.setStroke(dp(1), Color.argb(110, 255, 255, 255))
+        return d
+    }
+    private fun text(s: String, size: Float, color: Int, bold: Boolean = false): TextView {
+        val t = TextView(this)
+        t.text = s; t.textSize = size; t.setTextColor(color)
+        t.typeface = if (bold) Typeface.create(\"sans-serif\", Typeface.BOLD)
+                     else Typeface.create(\"sans-serif\", Typeface.NORMAL)
+        return t
+    }
+    private fun card(): LinearLayout {
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        c.background = glass()
+        c.setPadding(dp(20), dp(18), dp(20), dp(18))
+        val lp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT)
+        lp.setMargins(0, 0, 0, dp(14))
+        c.layoutParams = lp
+        return c
+    }
+    private fun prefs() = getSharedPreferences(\"cargox\", Context.MODE_PRIVATE)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = FrameLayout(this)
+        val bg = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor(\"#0B1026\"),
+                       Color.parseColor(\"#123B4F\"),
+                       Color.parseColor(\"#3B1D5A\")))
+        root.background = bg
+        // soft colour glows behind the frosted glass
+        fun glow(color: String, size: Int, x: Int, y: Int) {
+            val v = View(this)
+            val g = GradientDrawable()
+            g.shape = GradientDrawable.OVAL
+            g.gradientType = GradientDrawable.RADIAL_GRADIENT
+            val base = Color.parseColor(color)
+            g.colors = intArrayOf(
+                Color.argb(150, Color.red(base), Color.green(base),
+                           Color.blue(base)),
+                Color.argb(0, Color.red(base), Color.green(base),
+                           Color.blue(base)))
+            v.background = g
+            val lp = FrameLayout.LayoutParams(dp(size), dp(size))
+            lp.leftMargin = dp(x); lp.topMargin = dp(y)
+            v.layoutParams = lp
+            root.addView(v)
+        }
+        glow(\"#1E7A6B\", 340, -110, -90)
+        glow(\"#8A3B7A\", 300, 210, 180)
+        glow(\"#274B9F\", 280, -80, 520)
+
+        val column = LinearLayout(this)
+        column.orientation = LinearLayout.VERTICAL
+        column.setPadding(dp(22), dp(44), dp(22), dp(18))
+        val title = text(appName, 30f, Color.WHITE, true)
+        column.addView(title)
+        val sub = text(tagline, 15f, Color.parseColor(\"#C7D2E0\"))
+        sub.setPadding(0, dp(2), 0, dp(18))
+        column.addView(sub)
+        content = FrameLayout(this)
+        content.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        column.addView(content)
+        navRow = LinearLayout(this)
+        navRow.orientation = LinearLayout.HORIZONTAL
+        navRow.background = glass(26, 44)
+        navRow.setPadding(dp(8), dp(8), dp(8), dp(8))
+        column.addView(navRow)
+        root.addView(column)
+        setContentView(root)
+        showTab(0)
+    }
+
+    private fun showTab(index: Int) {
+        selected = index
+        val tab = tabs[index]
+        content.removeAllViews()
+        val scroll = ScrollView(this)
+        scroll.isVerticalScrollBarEnabled = false
+        val list = LinearLayout(this)
+        list.orientation = LinearLayout.VERTICAL
+        list.setPadding(0, dp(4), 0, dp(10))
+        val heading = text(tab.heading, 22f, Color.WHITE, true)
+        heading.setPadding(dp(4), 0, 0, dp(16))
+        list.addView(heading)
+        for (row in tab.rows) list.addView(buildRow(row))
+        val foot = text(\"Made with Cargox - data stays on this phone\",
+                        12f, Color.parseColor(\"#9FB0C3\"))
+        foot.gravity = Gravity.CENTER
+        foot.setPadding(0, dp(6), 0, dp(4))
+        list.addView(foot)
+        scroll.addView(list)
+        content.addView(scroll)
+        navRow.removeAllViews()
+        tabs.forEachIndexed { i, t ->
+            val b = text(t.title, 15f,
+                         if (i == selected) Color.WHITE
+                         else Color.parseColor(\"#C7D2E0\"), i == selected)
+            b.gravity = Gravity.CENTER
+            b.setPadding(0, dp(12), 0, dp(12))
+            if (i == selected) b.background = glass(20, 70)
+            b.layoutParams = LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            b.setOnClickListener { showTab(i) }
+            navRow.addView(b)
+        }
+    }
+
+    private fun buildRow(row: RowData): View {
+        val c = card()
+        when (row.kind) {
+            \"toggle\" -> {
+                val line = LinearLayout(this)
+                line.orientation = LinearLayout.HORIZONTAL
+                line.gravity = Gravity.CENTER_VERTICAL
+                val label = text(row.title, 17f, Color.WHITE, true)
+                label.layoutParams = LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                val sw = Switch(this)
+                sw.isChecked = prefs().getBoolean(\"toggle_\" + row.title,
+                                                  row.sub == \"true\")
+                sw.setOnCheckedChangeListener { _, on ->
+                    prefs().edit().putBoolean(\"toggle_\" + row.title, on).apply()
+                }
+                line.addView(label); line.addView(sw)
+                c.addView(line)
+            }
+            \"item\" -> {
+                val key = \"done_\" + row.title
+                var done = prefs().getBoolean(key, false)
+                val line = LinearLayout(this)
+                line.orientation = LinearLayout.HORIZONTAL
+                line.gravity = Gravity.CENTER_VERTICAL
+                val mark = text(if (done) \"\\u2713\" else \"\\u25CB\", 20f,
+                                Color.parseColor(\"#7EE0C3\"), true)
+                mark.setPadding(0, 0, dp(14), 0)
+                val texts = LinearLayout(this)
+                texts.orientation = LinearLayout.VERTICAL
+                val t1 = text(row.title, 17f, Color.WHITE, true)
+                val t2 = text(row.sub, 14f, Color.parseColor(\"#C7D2E0\"))
+                texts.addView(t1); texts.addView(t2)
+                line.addView(mark); line.addView(texts)
+                fun paint() {
+                    mark.text = if (done) \"\\u2713\" else \"\\u25CB\"
+                    t1.paintFlags = if (done)
+                        t1.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                    else t1.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+                    t1.alpha = if (done) 0.55f else 1f
+                }
+                paint()
+                c.setOnClickListener {
+                    done = !done
+                    prefs().edit().putBoolean(key, done).apply()
+                    paint()
+                }
+                c.addView(line)
+            }
+            \"form\" -> {
+                c.addView(text(row.title, 17f, Color.WHITE, true))
+                val input = EditText(this)
+                input.hint = row.sub
+                input.setText(prefs().getString(\"form_\" + row.title, \"\"))
+                input.setTextColor(Color.WHITE)
+                input.setHintTextColor(Color.parseColor(\"#9FB0C3\"))
+                input.background = glass(16, 26)
+                input.setPadding(dp(16), dp(12), dp(16), dp(12))
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT)
+                lp.setMargins(0, dp(12), 0, 0)
+                input.layoutParams = lp
+                input.setOnFocusChangeListener { _, has ->
+                    if (!has) prefs().edit()
+                        .putString(\"form_\" + row.title,
+                                   input.text.toString()).apply()
+                }
+                c.addView(input)
+            }
+            \"button\" -> {
+                val key = \"count_\" + row.title
+                var count = prefs().getInt(key, 0)
+                val b = text(\"\", 17f, Color.parseColor(\"#0B1026\"), true)
+                b.gravity = Gravity.CENTER
+                val pill = GradientDrawable()
+                pill.cornerRadius = dp(20).toFloat()
+                pill.setColor(Color.parseColor(\"#7EE0C3\"))
+                b.background = pill
+                b.setPadding(0, dp(16), 0, dp(16))
+                fun label() {
+                    b.text = if (count == 0) row.title
+                             else row.title + \"  (\" + count + \")\"
+                }
+                label()
+                b.setOnClickListener {
+                    count++
+                    prefs().edit().putInt(key, count).apply()
+                    label()
+                    Toast.makeText(this, \"Saved on this phone\",
+                                   Toast.LENGTH_SHORT).show()
+                }
+                c.addView(b)
+                if (row.sub.isNotEmpty()) {
+                    val s = text(row.sub, 13f, Color.parseColor(\"#C7D2E0\"))
+                    s.gravity = Gravity.CENTER
+                    s.setPadding(0, dp(10), 0, 0)
+                    c.addView(s)
+                }
+            }
+            else -> {
+                c.addView(text(row.title, 18f, Color.WHITE, true))
+                val s = text(row.sub, 15f, Color.parseColor(\"#C7D2E0\"))
+                s.setPadding(0, dp(4), 0, 0)
+                c.addView(s)
+            }
+        }
+        return c
+    }
+}
+"""
+}

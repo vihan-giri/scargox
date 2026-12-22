@@ -1,0 +1,106 @@
+// stats library: average, median, sort for whole-number lists
+fn numbers_from_text(text: str) -> i64 {
+    // numbers_from_text("10, 20, 30") -> a list for the other
+    // stats functions. Whole numbers only; other text is skipped.
+    values = array_new()
+    i = 0
+    while i < len(text) {
+        c = text[i]
+        starts = (c >= 48 && c <= 57) ||
+            (c == 45 && i + 1 < len(text) &&
+             text[i + 1] >= 48 && text[i + 1] <= 57)
+        if starts {
+            direction = 1
+            if c == 45 { direction = 0 - 1; i = i + 1 }
+            number = 0
+            while i < len(text) && text[i] >= 48 && text[i] <= 57 {
+                number = number * 10 + (text[i] - 48)
+                i = i + 1
+            }
+            array_push_int(values, direction * number)
+        } else {
+            i = i + 1
+        }
+    }
+    return values
+}
+fn numbers_text(values: i64) -> str {
+    out = ""
+    for i in 0..array_len(values) {
+        if i > 0 { out = out + ", " }
+        out = out + str_of_int(array_get_int(values, i))
+    }
+    return out
+}
+fn sum_numbers(values: i64) -> i64 {
+    total = 0
+    for i in 0..array_len(values) {
+        total = total + array_get_int(values, i)
+    }
+    return total
+}
+fn average(values: i64) -> f64 {
+    if array_len(values) == 0 { return 0 }
+    return sum_numbers(values) * 1.0 / array_len(values)
+}
+fn smallest(values: i64) -> i64 {
+    if array_len(values) == 0 { return 0 }
+    best = array_get_int(values, 0)
+    for i in 1..array_len(values) {
+        if array_get_int(values, i) < best {
+            best = array_get_int(values, i)
+        }
+    }
+    return best
+}
+fn largest(values: i64) -> i64 {
+    if array_len(values) == 0 { return 0 }
+    best = array_get_int(values, 0)
+    for i in 1..array_len(values) {
+        if array_get_int(values, i) > best {
+            best = array_get_int(values, i)
+        }
+    }
+    return best
+}
+fn sort_numbers(values: i64) -> i64 {
+    // sorts the list itself, smallest first; returns the list
+    n = array_len(values)
+    for i in 0..n {
+        for j in 0..n - 1 - i {
+            if array_get_int(values, j) > array_get_int(values, j + 1) {
+                temp = array_get_int(values, j)
+                array_set_int(values, j, array_get_int(values, j + 1))
+                array_set_int(values, j + 1, temp)
+            }
+        }
+    }
+    return values
+}
+fn median(values: i64) -> f64 {
+    // middle value; the original list order is kept
+    n = array_len(values)
+    if n == 0 { return 0 }
+    copy = array_new()
+    for i in 0..n { array_push_int(copy, array_get_int(values, i)) }
+    sort_numbers(copy)
+    if n % 2 == 1 { return array_get_int(copy, n / 2) * 1.0 }
+    return (array_get_int(copy, n / 2 - 1) +
+        array_get_int(copy, n / 2)) / 2.0
+}
+fn number_range(values: i64) -> i64 {
+    if array_len(values) == 0 { return 0 }
+    return largest(values) - smallest(values)
+}
+fn std_dev(values: i64) -> f64 {
+    // standard deviation: how spread out the numbers are
+    n = array_len(values)
+    if n == 0 { return 0 }
+    mean = average(values)
+    total = 0.0
+    for i in 0..n {
+        diff = array_get_int(values, i) - mean
+        total = total + diff * diff
+    }
+    return sqrt(total / n)
+}

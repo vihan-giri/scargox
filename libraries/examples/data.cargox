@@ -1,0 +1,9 @@
+import "data"
+stack = new_stack()
+stack_push(stack, 10)
+stack_push(stack, 20)
+print("pop:", stack_pop(stack), "peek:", stack_peek(stack))
+bag = new_set()
+set_add(bag, "apple")
+set_add(bag, "apple")
+print("set size:", set_size(bag))

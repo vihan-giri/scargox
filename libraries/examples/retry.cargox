@@ -1,0 +1,5 @@
+import "retry"
+print(backoff_ms(1, 100, 1000), backoff_ms(3, 100, 1000), backoff_ms(9, 100, 1000))
+print(should_retry(503), should_retry(404), retry_after_ms("5"))
+limiter = new_rate_limiter(2, 60000)
+print(rate_allow(limiter, 1000), rate_allow(limiter, 2000), rate_allow(limiter, 3000))

@@ -1,0 +1,20 @@
+// Lesson 5: List — bahut saari values ek naam me.
+scores = [85, 92, 78, 95, 88]
+print("Total students:", len(scores))
+print("First score:", scores[0])
+
+total = 0
+best = scores[0]
+for score in scores {
+    total = total + score
+    if score > best {
+        best = score
+    }
+}
+print("Total marks:", total)
+print("Best score:", best)
+
+friends = ["Aman", "Riya", "Kabir"]
+for friend in friends {
+    print("Hello", friend)
+}

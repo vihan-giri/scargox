@@ -1,0 +1,5 @@
+import "config"
+settings = "name = My App\nport = 8080\ndebug = yes\n[db]\nhost = localhost\n"
+print(config_value(settings, "name"), config_number(settings, "port"))
+print(config_flag(settings, "debug"), config_section_value(settings, "db", "host"))
+print(config_keys(settings))

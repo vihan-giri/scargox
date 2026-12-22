@@ -1,0 +1,2 @@
+import "math"
+print(clamp(150, 0, 100), gcd(12, 18), factorial(5))

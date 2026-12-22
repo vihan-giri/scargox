@@ -1,0 +1,4 @@
+import "shapes"
+print(circle_area(7), triangle_area_sides(3, 4, 5))
+print(polygon_area("0,0;10,0;10,10;0,10"))
+print(point_in_circle(3, 4, 0, 0, 5))

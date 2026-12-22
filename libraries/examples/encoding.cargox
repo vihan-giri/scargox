@@ -1,0 +1,4 @@
+import "encoding"
+print(caesar_encode("hello", 3), rot13("hello"))
+print(morse_encode("sos"), morse_decode("... --- ..."))
+print(binary_text(13), roman_numeral(2026))

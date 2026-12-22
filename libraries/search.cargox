@@ -1,0 +1,118 @@
+// search library: find, count, merge and rank whole-number lists
+// Lists are the array handles stats/data use (numbers_from_text
+// in stats makes one). Sorting here is insertion sort: simple
+// and fine for the small lists beginner programs use.
+fn linear_search(values: i64, target: i64) -> i64 {
+    // first index of target, or -1 when it is not there
+    for i in 0..array_len(values) {
+        if array_get_int(values, i) == target { return i }
+    }
+    return 0 - 1
+}
+fn binary_search(values: i64, target: i64) -> i64 {
+    // index of target in a list sorted smallest-first, or -1.
+    // The list must already be sorted (stats sort_numbers).
+    lo = 0
+    hi = array_len(values) - 1
+    while lo <= hi {
+        mid = (lo + hi) / 2
+        found = array_get_int(values, mid)
+        if found == target { return mid }
+        if found < target { lo = mid + 1 } else { hi = mid - 1 }
+    }
+    return 0 - 1
+}
+fn contains_value(values: i64, target: i64) -> bool {
+    return linear_search(values, target) >= 0
+}
+fn count_value(values: i64, target: i64) -> i64 {
+    total = 0
+    for i in 0..array_len(values) {
+        if array_get_int(values, i) == target {
+            total = total + 1
+        }
+    }
+    return total
+}
+fn sort_descending(values: i64) -> i64 {
+    // sorts the list itself, biggest first; returns the list
+    n = array_len(values)
+    for i in 1..n {
+        item = array_get_int(values, i)
+        j = i - 1
+        while j >= 0 && array_get_int(values, j) < item {
+            array_set_int(values, j + 1,
+                          array_get_int(values, j))
+            j = j - 1
+        }
+        array_set_int(values, j + 1, item)
+    }
+    return values
+}
+fn reverse_numbers(values: i64) -> i64 {
+    // reverses the list itself; returns the list
+    n = array_len(values)
+    for i in 0..n / 2 {
+        temp = array_get_int(values, i)
+        array_set_int(values, i, array_get_int(values, n - 1 - i))
+        array_set_int(values, n - 1 - i, temp)
+    }
+    return values
+}
+fn unique_numbers(values: i64) -> i64 {
+    // new list with each value once, first-seen order kept;
+    // the original list is not changed
+    out = array_new()
+    for i in 0..array_len(values) {
+        item = array_get_int(values, i)
+        if linear_search(out, item) < 0 {
+            array_push_int(out, item)
+        }
+    }
+    return out
+}
+fn merge_sorted(first: i64, second: i64) -> i64 {
+    // new list merging two smallest-first lists into one
+    // smallest-first list; originals are not changed
+    out = array_new()
+    i = 0
+    j = 0
+    while i < array_len(first) && j < array_len(second) {
+        if array_get_int(first, i) <= array_get_int(second, j) {
+            array_push_int(out, array_get_int(first, i))
+            i = i + 1
+        } else {
+            array_push_int(out, array_get_int(second, j))
+            j = j + 1
+        }
+    }
+    while i < array_len(first) {
+        array_push_int(out, array_get_int(first, i))
+        i = i + 1
+    }
+    while j < array_len(second) {
+        array_push_int(out, array_get_int(second, j))
+        j = j + 1
+    }
+    return out
+}
+fn kth_smallest(values: i64, kth: i64) -> i64 {
+    // kth = 1 is the smallest, 2 the next, and so on.
+    // 0 when kth is outside 1..length; list order is kept.
+    n = array_len(values)
+    if kth < 1 || kth > n { return 0 }
+    copy = array_new()
+    for i in 0..n {
+        array_push_int(copy, array_get_int(values, i))
+    }
+    for i in 1..n {
+        item = array_get_int(copy, i)
+        j = i - 1
+        while j >= 0 && array_get_int(copy, j) > item {
+            array_set_int(copy, j + 1, array_get_int(copy, j))
+            j = j - 1
+        }
+        array_set_int(copy, j + 1, item)
+    }
+    return array_get_int(copy, kth - 1)
+}

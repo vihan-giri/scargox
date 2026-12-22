@@ -1,0 +1,206 @@
+// encoding library: Caesar/ROT13, Morse, binary, Roman numerals
+// Fun encodings for games and puzzles, not security: anyone
+// can decode these. For real fingerprints use crypto sha256.
+fn caesar_encode(text: str, shift: i64) -> str {
+    // shift every letter forward by shift places (wraps
+    // z -> a); other characters stay as they are
+    step = ((shift % 26) + 26) % 26
+    out = ""
+    for i in 0..len(text) {
+        c = text[i]
+        if c >= 97 && c <= 122 {
+            out = out + chr(97 + (c - 97 + step) % 26)
+        } elif c >= 65 && c <= 90 {
+            out = out + chr(65 + (c - 65 + step) % 26)
+        } else {
+            out = out + chr(c)
+        }
+    }
+    return out
+}
+fn caesar_decode(text: str, shift: i64) -> str {
+    return caesar_encode(text, 0 - shift)
+}
+fn rot13(text: str) -> str {
+    // Caesar shift 13: applying it twice gives the original
+    return caesar_encode(text, 13)
+}
+fn morse_encode(text: str) -> str {
+    // letters/digits to Morse, letters separated by one
+    // space, words by " / "; unknown characters are skipped
+    codes = dict()
+    letters = "abcdefghijklmnopqrstuvwxyz0123456789"
+    table = ".- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----."
+    start = 0
+    for i in 0..len(letters) {
+        stop = index_of(substr(table, start, len(table)), " ")
+        if stop < 0 {
+            set_key(codes, substr(letters, i, 1), start)
+        } else {
+            set_key(codes, substr(letters, i, 1), start)
+            start = start + stop + 1
+        }
+    }
+    out = ""
+    lowered = lower(text)
+    for i in 0..len(lowered) {
+        c = lowered[i]
+        if c == 32 {
+            if out != "" && !ends_with(out, "/") {
+                out = out + " /"
+            }
+        } elif has_key(codes, chr(c)) {
+            pos = get_num(codes, chr(c)) as i64
+            stop = index_of(substr(table, pos, len(table)), " ")
+            code = substr(table, pos, len(table))
+            if stop >= 0 { code = substr(table, pos, stop) }
+            if out != "" { out = out + " " }
+            out = out + code
+        }
+    }
+    return trim(out)
+}
+fn morse_decode(code_text: str) -> str {
+    // Morse back to lowercase text; " / " becomes a space,
+    // unknown codes are skipped
+    letters = "abcdefghijklmnopqrstuvwxyz0123456789"
+    table = ".- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----."
+    out = ""
+    i = 0
+    while i < len(code_text) {
+        while i < len(code_text) && code_text[i] == 32 {
+            i = i + 1
+        }
+        if i >= len(code_text) { break }
+        j = i
+        while j < len(code_text) && code_text[j] != 32 {
+            j = j + 1
+        }
+        token = substr(code_text, i, j - i)
+        i = j
+        if token == "/" {
+            out = out + " "
+        } else {
+            start = 0
+            for k in 0..len(letters) {
+                stop = index_of(substr(table, start,
+                                       len(table)), " ")
+                code = substr(table, start, len(table))
+                if stop >= 0 {
+                    code = substr(table, start, stop)
+                }
+                if code == token {
+                    out = out + substr(letters, k, 1)
+                }
+                if stop < 0 { break }
+                start = start + stop + 1
+            }
+        }
+    }
+    return trim(out)
+}
+fn binary_text(number: i64) -> str {
+    // 13 -> "1101", 0 -> "0", negatives get a leading "-"
+    if number == 0 { return "0" }
+    sign_text = ""
+    value = number
+    if value < 0 {
+        sign_text = "-"
+        value = 0 - value
+    }
+    out = ""
+    while value > 0 {
+        out = str_of_int(value % 2) + out
+        value = value / 2
+    }
+    return sign_text + out
+}
+fn from_binary(text: str) -> i64 {
+    // "1101" -> 13; stops at the first non-binary character,
+    // a leading "-" makes it negative, junk gives 0
+    s = trim(text)
+    sign_value = 1
+    i = 0
+    if starts_with(s, "-") {
+        sign_value = 0 - 1
+        i = 1
+    }
+    value = 0
+    seen = 0
+    while i < len(s) && (s[i] == 48 || s[i] == 49) {
+        value = value * 2 + (s[i] - 48)
+        seen = seen + 1
+        i = i + 1
+    }
+    if seen == 0 { return 0 }
+    return sign_value * value
+}
+fn roman_numeral(number: i64) -> str {
+    // 2026 -> "MMXXVI"; only 1..3999, anything else gives ""
+    if number < 1 || number > 3999 { return "" }
+    values = roman_values()
+    symbols = "M CM D CD C XC L XL X IX V IV I"
+    out = ""
+    left = number
+    start = 0
+    for i in 0..13 {
+        stop = index_of(substr(symbols, start, len(symbols)),
+                        " ")
+        symbol = substr(symbols, start, len(symbols))
+        if stop >= 0 { symbol = substr(symbols, start, stop) }
+        while left >= array_get_int(values, i) {
+            out = out + symbol
+            left = left - array_get_int(values, i)
+        }
+        if stop < 0 { break }
+        start = start + stop + 1
+    }
+    return out
+}
+fn roman_values() -> i64 {
+    values = array_new()
+    array_push_int(values, 1000)
+    array_push_int(values, 900)
+    array_push_int(values, 500)
+    array_push_int(values, 400)
+    array_push_int(values, 100)
+    array_push_int(values, 90)
+    array_push_int(values, 50)
+    array_push_int(values, 40)
+    array_push_int(values, 10)
+    array_push_int(values, 9)
+    array_push_int(values, 5)
+    array_push_int(values, 4)
+    array_push_int(values, 1)
+    return values
+}
+fn from_roman(text: str) -> i64 {
+    // "MMXXVI" -> 2026; invalid characters give 0.
+    // Accepts the standard subtractive forms roman_numeral
+    // makes; loose forms like "IIII" also add up.
+    s = upper(trim(text))
+    if s == "" { return 0 }
+    total = 0
+    for i in 0..len(s) {
+        value = roman_digit(s[i])
+        if value == 0 { return 0 }
+        next_value = 0
+        if i + 1 < len(s) { next_value = roman_digit(s[i + 1]) }
+        if value < next_value {
+            total = total - value
+        } else {
+            total = total + value
+        }
+    }
+    return total
+}
+fn roman_digit(code: i64) -> i64 {
+    if code == 73 { return 1 }
+    if code == 86 { return 5 }
+    if code == 88 { return 10 }
+    if code == 76 { return 50 }
+    if code == 67 { return 100 }
+    if code == 68 { return 500 }
+    if code == 77 { return 1000 }
+    return 0
+}

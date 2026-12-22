@@ -1,0 +1,49 @@
+// Test harness: parse an Android app source, dump name/tagline/
+// tabs Kotlin + manifest. Stubs cli helpers so it builds before
+// compiler integration.
+import "common"
+import "lexer"
+import "parser"
+import "android_template"
+
+fn shell_quote(s: str) -> str {
+    return "'" + replace(s, "'", "'\\''") + "'"
+}
+fn path_abs(p: str) -> str { return p }
+fn path_dirname(p: str) -> str {
+    i = len(p) - 1
+    while i >= 0 && p[i] != 47 { i = i - 1 }
+    if i < 0 { return "" }
+    return substr(p, 0, i)
+}
+fn expand_imports(g: dict, src: str, base_dir: str,
+                  self_path: str) -> str {
+    return src
+}
+
+import "android"
+
+fn main() -> i64 {
+    g = dict()
+    gsets(g, "err_msg", "")
+    src = read(arg(1))
+    if parse_android_app(g, src) < 0 {
+        print_err("ERROR line=" + str_of_int(gi(g, "err_line")) +
+                  " msg=" + gstr(g, "err_msg") +
+                  " hint=" + gstr(g, "err_hint"))
+        return 1
+    }
+    if argc() > 2 {
+        if build_android_app(g, arg(1), arg(2)) < 0 {
+            print_err("BUILD ERROR " + gstr(g, "err_msg") + " | " + gstr(g, "err_hint"))
+            return 1
+        }
+        print("built apk")
+        return 0
+    }
+    print("name=" + gstr(g, "app_name"))
+    print("tagline=" + gstr(g, "app_tagline"))
+    print(android_tabs_kt(g))
+    write(android_manifest(gstr(g, "app_name")))
+    return 0
+}

@@ -1,0 +1,2 @@
+import "csv"
+print(csv_field("Vihan,95,Delhi", 0), csv_number("Vihan,95,Delhi", 1))

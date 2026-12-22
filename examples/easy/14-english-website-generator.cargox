@@ -1,0 +1,7 @@
+make a website for "Test Bakery" with tagline "Fresh bread — baked every morning"
+feature("Sourdough", "Slow-fermented loaves, baked at dawn")
+feature("Cakes", "Custom cakes for every occasion")
+theme("clean light")
+page("/about", "<h1>Our custom story</h1><p>Family run since 1998.</p>")
+page("/special", "<h1>Today's special</h1><p>Cardamom buns.</p>")
+start website on port 8080

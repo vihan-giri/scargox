@@ -1,0 +1,142 @@
+// graph library: places and connections, shortest hop counts
+// Places are numbers 0..count-1. A graph is one list handle:
+// slot 0 holds the place count, then a count x count table
+// of 0/1 connections. Good for maps, friends, game levels.
+fn new_graph(place_count: i64) -> i64 {
+    if place_count < 0 { place_count = 0 }
+    graph = array_new()
+    array_push_int(graph, place_count)
+    for i in 0..place_count * place_count {
+        array_push_int(graph, 0)
+    }
+    return graph
+}
+fn graph_places(graph: i64) -> i64 {
+    if array_len(graph) == 0 { return 0 }
+    return array_get_int(graph, 0)
+}
+fn graph_add_edge(graph: i64, from_place: i64,
+                   to_place: i64) -> bool {
+    // two-way connection; false when a place is out of range
+    places = graph_places(graph)
+    if from_place < 0 || from_place >= places ||
+            to_place < 0 || to_place >= places {
+        return false
+    }
+    array_set_int(graph, 1 + from_place * places + to_place, 1)
+    array_set_int(graph, 1 + to_place * places + from_place, 1)
+    return true
+}
+fn graph_add_oneway(graph: i64, from_place: i64,
+                     to_place: i64) -> bool {
+    // one-way connection (from -> to only)
+    places = graph_places(graph)
+    if from_place < 0 || from_place >= places ||
+            to_place < 0 || to_place >= places {
+        return false
+    }
+    array_set_int(graph, 1 + from_place * places + to_place, 1)
+    return true
+}
+fn graph_has_edge(graph: i64, from_place: i64,
+                   to_place: i64) -> bool {
+    places = graph_places(graph)
+    if from_place < 0 || from_place >= places ||
+            to_place < 0 || to_place >= places {
+        return false
+    }
+    return array_get_int(graph,
+                         1 + from_place * places + to_place) == 1
+}
+fn graph_degree(graph: i64, place: i64) -> i64 {
+    // how many places this place connects to (outgoing)
+    places = graph_places(graph)
+    if place < 0 || place >= places { return 0 }
+    total = 0
+    for i in 0..places {
+        if graph_has_edge(graph, place, i) {
+            total = total + 1
+        }
+    }
+    return total
+}
+fn graph_neighbors(graph: i64, place: i64) -> str {
+    // "1, 3, 4" style list of connected places, "" if none
+    places = graph_places(graph)
+    out = ""
+    for i in 0..places {
+        if graph_has_edge(graph, place, i) {
+            if out != "" { out = out + ", " }
+            out = out + str_of_int(i)
+        }
+    }
+    return out
+}
+fn graph_distance(graph: i64, from_place: i64,
+                   to_place: i64) -> i64 {
+    // fewest hops from one place to another (breadth-first),
+    // 0 for the same place, -1 when there is no path
+    places = graph_places(graph)
+    if from_place < 0 || from_place >= places ||
+            to_place < 0 || to_place >= places {
+        return 0 - 1
+    }
+    if from_place == to_place { return 0 }
+    seen = array_new()
+    dist = array_new()
+    for i in 0..places {
+        array_push_int(seen, 0)
+        array_push_int(dist, 0)
+    }
+    queue = array_new()
+    array_push_int(queue, from_place)
+    array_set_int(seen, from_place, 1)
+    head = 0
+    while head < array_len(queue) {
+        place = array_get_int(queue, head)
+        head = head + 1
+        for i in 0..places {
+            if graph_has_edge(graph, place, i) &&
+                    array_get_int(seen, i) == 0 {
+                array_set_int(seen, i, 1)
+                array_set_int(dist, i,
+                              array_get_int(dist, place) + 1)
+                if i == to_place {
+                    return array_get_int(dist, i)
+                }
+                array_push_int(queue, i)
+            }
+        }
+    }
+    return 0 - 1
+}
+fn graph_connected(graph: i64) -> bool {
+    // true when every place can reach every other place
+    // following connection direction from place 0 and back:
+    // checked as reachability both ways from place 0, which
+    // for two-way graphs is plain connectedness
+    places = graph_places(graph)
+    if places <= 1 { return true }
+    for i in 1..places {
+        if graph_distance(graph, 0, i) < 0 { return false }
+        if graph_distance(graph, i, 0) < 0 { return false }
+    }
+    return true
+}
+fn graph_edge_count(graph: i64) -> i64 {
+    // number of connections; a two-way edge counts once,
+    // a self-loop counts once
+    places = graph_places(graph)
+    total = 0
+    for i in 0..places {
+        for j in 0..places {
+            if graph_has_edge(graph, i, j) {
+                if i == j || !graph_has_edge(graph, j, i) ||
+                        i < j {
+                    total = total + 1
+                }
+            }
+        }
+    }
+    return total
+}

@@ -1,0 +1,2 @@
+import "json"
+print(json_number("{\"score\": 95}", "score"))

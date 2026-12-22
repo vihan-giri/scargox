@@ -1,0 +1,5 @@
+set total to 0
+for each argument
+    add number of argument to total
+end
+print total

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cargox Playground</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       background:#0f1220;color:#eef0ff}
+  header{display:flex;align-items:center;gap:.8rem;padding:.9rem 4vw;
+         background:#171c38;border-bottom:1px solid #2a3060;flex-wrap:wrap}
+  header h1{font-size:1.25rem;margin:0;margin-right:auto}
+  header h1 span{background:linear-gradient(90deg,#8ea2ff,#ff9ad5);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  button{background:linear-gradient(90deg,#5b7cff,#b45bff);color:#fff;border:0;
+    padding:.65rem 1.3rem;border-radius:999px;font-weight:700;font-size:1rem;
+    cursor:pointer}
+  button.ghost{background:#232952}
+  main{max-width:900px;margin:0 auto;padding:1rem 4vw 3rem}
+  .editor{position:relative;border:1px solid #2a3060;border-radius:14px;
+    background:#0b0e1c;overflow:hidden}
+  .editor pre,.editor textarea{margin:0;padding:1rem;font:15px/1.55
+    ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;
+    word-break:break-word}
+  .editor pre{position:absolute;inset:0;color:transparent;pointer-events:none;
+    overflow:hidden}
+  .editor pre mark{background:rgba(255,70,90,.28);color:transparent;
+    border-bottom:3px wavy #ff465a;border-radius:3px}
+  .editor textarea{position:relative;width:100%;min-height:300px;border:0;
+    resize:vertical;background:transparent;color:#eef0ff;outline:none;
+    caret-color:#8ea2ff}
+  #output{background:#0b0e1c;border:1px solid #2a3060;border-radius:14px;
+    padding:1rem;min-height:90px;white-space:pre-wrap;
+    font:15px/1.55 ui-monospace,Menlo,Consolas,monospace}
+  #error{display:none;background:#2a1220;border:1px solid #ff465a;
+    border-radius:14px;padding:1rem;margin-top:1rem}
+  #error .sol{color:#ffb3c0}
+  .row{display:flex;gap:.6rem;flex-wrap:wrap;margin:.8rem 0}
+  select{background:#232952;color:#fff;border:0;border-radius:999px;
+    padding:.6rem 1rem;font-size:.95rem}
+  p.hint{color:#aeb6ff;font-size:.92rem}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>Cargox</span> Playground</h1>
+  <button class="ghost" id="mic" title="Speak code words">🎤 Speak</button>
+  <button id="run">▶ Run</button>
+</header>
+<main>
+  <div class="row">
+    <select id="example">
+      <option value="english">Plain English</option>
+      <option value="easy">Easy</option>
+      <option value="compact">Compact (agents)</option>
+      <option value="website">Website (7 lines)</option>
+      <option value="game">3D Game (5 lines)</option>
+    </select>
+  </div>
+  <div class="editor">
+    <pre id="backdrop" aria-hidden="true"></pre>
+    <textarea id="code" spellcheck="false" autocapitalize="off"></textarea>
+  </div>
+  <div id="error">
+    <strong id="errmsg"></strong>
+    <p class="sol" id="errsol"></p>
+    <button id="fix" style="display:none">Apply fix</button>
+  </div>
+  <h3>Output</h3>
+  <div id="output">Press Run ▶</div>
+  <p class="hint">Speak button: bolke code likho — aapke shabd hi code bante
+  hain, symbols apne aap lagte hain (deterministic, AI nahi banata).
+  Mic needs Chrome/Edge with Web Speech API; dusre browser me type karo
+  ya <code>cargox voice "..."</code> use karo.</p>
+</main>
+<script>
+const EXAMPLES = {
+english: `set name to "Vihan"
+set score to 95
+print "Score is" and score
+if score is greater than 90 then
+    print "Excellent" and name
+otherwise
+    print "Keep trying" and name
+end
+repeat 3 times
+    print "Cargox is easy"
+end`,
+easy: `name = "Vihan"
+score = 95
+print("Hello", name)
+for i in 1 to 5 {
+    print("Round", i)
+}`,
+compact: `w=fill32(1000000,0.5)
+print(sum(w))`,
+website: `theme("modern dark")
+page("/", "<h1>Hello Cargox</h1><p>Visits: {visits}</p>")
+page("/about", "<h1>About</h1><p>Made in Cargox.</p>")
+api("/api", '{"ok": true}')
+start(8080)`,
+game: `make a game called "Coin World"
+add 24 trees
+add 12 coins
+add 5 houses
+start the game`};
+const codeEl = document.getElementById('code');
+const outEl = document.getElementById('output');
+const errBox = document.getElementById('error');
+const backdrop = document.getElementById('backdrop');
+let lastFix = null;
+codeEl.value = EXAMPLES.english;
+document.getElementById('example').onchange = e => {
+  codeEl.value = EXAMPLES[e.target.value]; clearError();
+};
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function clearError(){ errBox.style.display='none'; backdrop.innerHTML=''; }
+function showError(d){
+  errBox.style.display='block';
+  document.getElementById('errmsg').textContent =
+    'Oops! ' + d.error + (d.line ? '  (line ' + d.line + ')' : '');
+  document.getElementById('errsol').textContent =
+    d.solution ? 'Solution: ' + d.solution : '';
+  lastFix = d.fix || null;
+  document.getElementById('fix').style.display = lastFix ? '' : 'none';
+  // underline exact spot + jump cursor/scroll to the error line
+  if (d.line) {
+    const lines = codeEl.value.split('\n');
+    const col = (d.column || 1) - 1, span = Math.max(1, d.span || 1);
+    let html = '';
+    lines.forEach((ln, i) => {
+      if (i === d.line - 1) {
+        html += esc(ln.slice(0, col)) + '<mark>' +
+                esc(ln.slice(col, col + span) || ' ') + '</mark>' +
+                esc(ln.slice(col + span)) + '\n';
+      } else html += esc(ln) + '\n';
+    });
+    backdrop.innerHTML = html;
+    let pos = 0;
+    for (let i = 0; i < d.line - 1; i++) pos += lines[i].length + 1;
+    codeEl.focus();
+    codeEl.setSelectionRange(pos + col, pos + col + span);
+    codeEl.scrollTop = Math.max(0, (d.line - 3) * 23);
+    backdrop.scrollTop = codeEl.scrollTop;
+  }
+}
+codeEl.onscroll = () => { backdrop.scrollTop = codeEl.scrollTop; };
+document.getElementById('fix').onclick = () => {
+  if (!lastFix) return;
+  const lines = codeEl.value.split('\n');
+  if (lastFix.kind === 'rename' && lastFix.line) {
+    lines[lastFix.line - 1] =
+      lines[lastFix.line - 1].replace(lastFix.from, lastFix.to);
+    codeEl.value = lines.join('\n');
+  } else if (lastFix.kind === 'append') {
+    codeEl.value = codeEl.value.replace(/\s*$/, '') + '\n' + lastFix.text + '\n';
+  } else if (lastFix.kind === 'append_to_line' && lastFix.line) {
+    lines[lastFix.line - 1] += lastFix.text;
+    codeEl.value = lines.join('\n');
+  }
+  clearError();
+  document.getElementById('run').click();
+};
+document.getElementById('run').onclick = async () => {
+  clearError();
+  outEl.textContent = 'Running...';
+  try {
+    const r = await fetch('/run', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({code: codeEl.value})});
+    const d = await r.json();
+    if (d.output !== undefined) {
+      outEl.textContent = d.output || '(no output)';
+      if (!d.ok && d.error) showError({error:d.error, solution:''});
+    } else {
+      outEl.textContent = '(no output)';
+      showError(d);
+    }
+  } catch (e) { outEl.textContent = 'Server error: ' + e; }
+};
+// voice dictation: Web Speech API -> deterministic converter on server
+const micBtn = document.getElementById('mic');
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { micBtn.textContent = '🎤 Speak (Chrome only)'; }
+micBtn.onclick = () => {
+  if (!SR) { alert('Mic dictation needs Chrome/Edge (Web Speech API).'); return; }
+  const rec = new SR();
+  rec.lang = 'en-IN';
+  micBtn.textContent = '🔴 Listening...';
+  rec.onresult = async ev => {
+    const text = ev.results[0][0].transcript;
+    const r = await fetch('/voice', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text})});
+    const d = await r.json();
+    if (d.code) codeEl.value = d.code;
+    micBtn.textContent = '🎤 Speak';
+  };
+  rec.onerror = () => { micBtn.textContent = '🎤 Speak'; };
+  rec.start();
+};
+</script>
+</body>
+</html>

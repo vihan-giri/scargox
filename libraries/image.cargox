@@ -1,0 +1,123 @@
+// image library: make and edit PPM pictures (P3 text format)
+fn ppm_pixels(text: str) -> i64 {
+    // numbers inside a P3 PPM: width, height, max, then red_value,green_value,blue_value...
+    // empty list if the text is not a P3 PPM
+    pixels = array_new()
+    start = index_of(text, "P3")
+    if start < 0 || start > 8 { return pixels }
+    i = start + 2
+    while i < len(text) {
+        c = text[i]
+        if c == 35 {
+            while i < len(text) && text[i] != 10 { i = i + 1 }
+        } elif c >= 48 && c <= 57 {
+            number = 0
+            while i < len(text) && text[i] >= 48 && text[i] <= 57 {
+                number = number * 10 + (text[i] - 48)
+                i = i + 1
+            }
+            array_push_int(pixels, number)
+        } else {
+            i = i + 1
+        }
+    }
+    return pixels
+}
+fn ppm_size(text: str) -> str {
+    // "64x32", or "" if not a valid PPM
+    pixels = ppm_pixels(text)
+    if array_len(pixels) < 3 { return "" }
+    width = array_get_int(pixels, 0)
+    height = array_get_int(pixels, 1)
+    if width < 1 || height < 1 { return "" }
+    if array_len(pixels) < 3 + width * height * 3 { return "" }
+    return str_of_int(width) + "x" + str_of_int(height)
+}
+fn solid_ppm(width: i64, height: i64, red: i64, green: i64, blue: i64) -> str {
+    // one-color picture as PPM text; "" if size is silly
+    if width < 1 || height < 1 || width * height > 100000 { return "" }
+    red_value = red
+    green_value = green
+    blue_value = blue
+    if red_value < 0 { red_value = 0 }
+    if red_value > 255 { red_value = 255 }
+    if green_value < 0 { green_value = 0 }
+    if green_value > 255 { green_value = 255 }
+    if blue_value < 0 { blue_value = 0 }
+    if blue_value > 255 { blue_value = 255 }
+    pixel = str_of_int(red_value) + " " + str_of_int(green_value) + " " + str_of_int(blue_value) + "\n"
+    out = "P3\n" + str_of_int(width) + " " + str_of_int(height) + "\n255\n"
+    for i in 0..width * height { out = out + pixel }
+    return out
+}
+fn gradient_ppm(width: i64, height: i64) -> str {
+    // red grows left-to-right, green top-to-bottom
+    if width < 1 || height < 1 || width * height > 100000 { return "" }
+    out = "P3\n" + str_of_int(width) + " " + str_of_int(height) + "\n255\n"
+    for row in 0..height {
+        for col in 0..width {
+            red_value = 0
+            green_value = 0
+            if width > 1 { red_value = col * 255 / (width - 1) }
+            if height > 1 { green_value = row * 255 / (height - 1) }
+            out = out + str_of_int(red_value) + " " + str_of_int(green_value) + " 128\n"
+        }
+    }
+    return out
+}
+fn checker_ppm(width: i64, height: i64, square: i64) -> str {
+    // black-and-white checkerboard, square = size of one square
+    if width < 1 || height < 1 || width * height > 100000 { return "" }
+    size = square
+    if size < 1 { size = 1 }
+    out = "P3\n" + str_of_int(width) + " " + str_of_int(height) + "\n255\n"
+    for row in 0..height {
+        for col in 0..width {
+            if (col / size + row / size) % 2 == 0 {
+                out = out + "255 255 255\n"
+            } else {
+                out = out + "0 0 0\n"
+            }
+        }
+    }
+    return out
+}
+fn grayscale_ppm(text: str) -> str {
+    // same picture in black and white; "" if invalid
+    pixels = ppm_pixels(text)
+    if array_len(pixels) < 3 { return "" }
+    width = array_get_int(pixels, 0)
+    height = array_get_int(pixels, 1)
+    max_value = array_get_int(pixels, 2)
+    if width < 1 || height < 1 || max_value < 1 { return "" }
+    if array_len(pixels) < 3 + width * height * 3 { return "" }
+    out = "P3\n" + str_of_int(width) + " " + str_of_int(height) + "\n255\n"
+    for i in 0..width * height {
+        red_value = array_get_int(pixels, 3 + i * 3) * 255 / max_value
+        green_value = array_get_int(pixels, 4 + i * 3) * 255 / max_value
+        blue_value = array_get_int(pixels, 5 + i * 3) * 255 / max_value
+        gray = (299 * red_value + 587 * green_value + 114 * blue_value) / 1000
+        out = out + str_of_int(gray) + " " + str_of_int(gray) + " " +
+            str_of_int(gray) + "\n"
+    }
+    return out
+}
+fn invert_ppm(text: str) -> str {
+    // negative of the picture; "" if invalid
+    pixels = ppm_pixels(text)
+    if array_len(pixels) < 3 { return "" }
+    width = array_get_int(pixels, 0)
+    height = array_get_int(pixels, 1)
+    max_value = array_get_int(pixels, 2)
+    if width < 1 || height < 1 || max_value < 1 { return "" }
+    if array_len(pixels) < 3 + width * height * 3 { return "" }
+    out = "P3\n" + str_of_int(width) + " " + str_of_int(height) + "\n255\n"
+    for i in 0..width * height {
+        red_value = 255 - array_get_int(pixels, 3 + i * 3) * 255 / max_value
+        green_value = 255 - array_get_int(pixels, 4 + i * 3) * 255 / max_value
+        blue_value = 255 - array_get_int(pixels, 5 + i * 3) * 255 / max_value
+        out = out + str_of_int(red_value) + " " + str_of_int(green_value) + " " +
+            str_of_int(blue_value) + "\n"
+    }
+    return out
+}

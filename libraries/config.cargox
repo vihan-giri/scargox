@@ -1,0 +1,144 @@
+// config library: simple key=value settings text (INI/TOML-lite)
+// Lines look like  name = value  with optional [section]
+// headings and # or ; comments. Values are plain text;
+// quotes around a value are removed. This is a small
+// subset: no arrays, no nested tables, no escapes.
+fn config_clean_value(raw: str) -> str {
+    value = trim(raw)
+    if len(value) >= 2 &&
+            ((starts_with(value, "\"") &&
+              ends_with(value, "\"")) ||
+             (starts_with(value, "'") &&
+              ends_with(value, "'"))) {
+        value = substr(value, 1, len(value) - 2)
+    }
+    return value
+}
+fn config_value(text: str, key: str) -> str {
+    // value of key at the top level (before any [section]),
+    // "" when missing. Use config_has to tell missing from
+    // an empty value.
+    return config_section_value(text, "", key)
+}
+fn config_section_value(text: str, section: str,
+                        key: str) -> str {
+    current = ""
+    i = 0
+    while i < len(text) {
+        j = index_of(substr(text, i, len(text)), "\n")
+        line = substr(text, i, len(text))
+        if j >= 0 { line = substr(text, i, j) }
+        i = i + len(line) + 1
+        line = trim(line)
+        if starts_with(line, "[") && ends_with(line, "]") {
+            current = trim(substr(line, 1, len(line) - 2))
+        } elif line != "" && !starts_with(line, "#") &&
+                !starts_with(line, ";") && current == section {
+            eq = index_of(line, "=")
+            if eq > 0 && trim(substr(line, 0, eq)) == key {
+                return config_clean_value(
+                    substr(line, eq + 1, len(line)))
+            }
+        }
+        if j < 0 { break }
+    }
+    return ""
+}
+fn config_has(text: str, key: str) -> bool {
+    // true when the top-level key exists, even if empty
+    current = ""
+    i = 0
+    while i < len(text) {
+        j = index_of(substr(text, i, len(text)), "\n")
+        line = substr(text, i, len(text))
+        if j >= 0 { line = substr(text, i, j) }
+        i = i + len(line) + 1
+        line = trim(line)
+        if starts_with(line, "[") && ends_with(line, "]") {
+            current = trim(substr(line, 1, len(line) - 2))
+        } elif line != "" && !starts_with(line, "#") &&
+                !starts_with(line, ";") && current == "" {
+            eq = index_of(line, "=")
+            if eq > 0 && trim(substr(line, 0, eq)) == key {
+                return true
+            }
+        }
+        if j < 0 { break }
+    }
+    return false
+}
+fn config_number(text: str, key: str) -> f64 {
+    // top-level value as a number, 0 when missing/not numeric
+    return parse_float(config_value(text, key))
+}
+fn config_flag(text: str, key: str) -> bool {
+    // true for true/yes/on/1 (any case), false otherwise
+    value = lower(config_value(text, key))
+    return value == "true" || value == "yes" ||
+        value == "on" || value == "1"
+}
+fn config_keys(text: str) -> str {
+    // top-level keys as "name, port, debug" in file order
+    out = ""
+    current = ""
+    i = 0
+    while i < len(text) {
+        j = index_of(substr(text, i, len(text)), "\n")
+        line = substr(text, i, len(text))
+        if j >= 0 { line = substr(text, i, j) }
+        i = i + len(line) + 1
+        line = trim(line)
+        if starts_with(line, "[") && ends_with(line, "]") {
+            current = trim(substr(line, 1, len(line) - 2))
+        } elif line != "" && !starts_with(line, "#") &&
+                !starts_with(line, ";") && current == "" {
+            eq = index_of(line, "=")
+            if eq > 0 {
+                if out != "" { out = out + ", " }
+                out = out + trim(substr(line, 0, eq))
+            }
+        }
+        if j < 0 { break }
+    }
+    return out
+}
+fn config_set(text: str, key: str, value: str) -> str {
+    // new settings text with top-level key set to value:
+    // replaces the existing line, or adds it at the top
+    // level (before the first [section]). Other lines,
+    // comments and sections are kept as they were.
+    out = ""
+    current = ""
+    done = false
+    i = 0
+    while i < len(text) {
+        j = index_of(substr(text, i, len(text)), "\n")
+        raw_line = substr(text, i, len(text))
+        if j >= 0 { raw_line = substr(text, i, j) }
+        i = i + len(raw_line) + 1
+        line = trim(raw_line)
+        if starts_with(line, "[") && ends_with(line, "]") {
+            if !done && current == "" {
+                out = out + key + " = " + value + "\n"
+                done = true
+            }
+            current = trim(substr(line, 1, len(line) - 2))
+            out = out + raw_line + "\n"
+        } elif !done && current == "" && line != "" &&
+                !starts_with(line, "#") &&
+                !starts_with(line, ";") &&
+                index_of(line, "=") > 0 &&
+                trim(substr(line, 0, index_of(line, "="))) ==
+                    key {
+            out = out + key + " = " + value + "\n"
+            done = true
+        } else {
+            out = out + raw_line + "\n"
+        }
+        if j < 0 { break }
+    }
+    if !done {
+        out = out + key + " = " + value + "\n"
+    }
+    return out
+}

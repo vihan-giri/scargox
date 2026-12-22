@@ -1,0 +1,6 @@
+// files library: read/write helpers
+fn read_text(path: str) -> str { return read(path) }
+fn write_text(path: str, text: str) -> bool { return save(path, text) }
+fn append_text(path: str, text: str) -> bool { return save(path, read(path) + text) }
+fn file_lines(path: str) -> i64 { return count(read(path), "\n") + 1 }
+fn file_words(path: str) -> i64 { return count_words(read(path)) }

@@ -1,0 +1,3 @@
+print("Hello from Cargox on Windows!")
+print("This EXE was written by Cargox itself - no C, no MinGW.")
+print("Answer:", 42)

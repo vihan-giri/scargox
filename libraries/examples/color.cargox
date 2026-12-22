@@ -1,0 +1,3 @@
+import "color"
+print(rgb_to_hex(255, 136, 0), hex_to_rgb("#ff8800"))
+print(lighten_hex("#336699", 50), hsl_to_hex(32, 100, 50))

@@ -1,0 +1,129 @@
+// color library: hex/rgb/hsl conversion, mix, lighten, darken
+fn hex_number(text: str) -> i64 {
+    // "#ff8800" or "ff8800" or "#f80" -> number, -1 if invalid
+    s = lower(trim(text))
+    if starts_with(s, "#") { s = substr(s, 1, len(s)) }
+    if len(s) == 3 {
+        s = substr(s, 0, 1) + substr(s, 0, 1) + substr(s, 1, 1) +
+            substr(s, 1, 1) + substr(s, 2, 1) + substr(s, 2, 1)
+    }
+    if len(s) != 6 { return 0 - 1 }
+    hex = "0123456789abcdef"
+    value = 0
+    for i in 0..6 {
+        digit = index_of(hex, substr(s, i, 1))
+        if digit < 0 { return 0 - 1 }
+        value = value * 16 + digit
+    }
+    return value
+}
+fn rgb_to_hex(red: i64, green: i64, blue: i64) -> str {
+    // rgb_to_hex(255, 136, 0) -> "#ff8800"; values clamped 0-255
+    hex = "0123456789abcdef"
+    out = "#"
+    channels = dict()
+    set_key(channels, "0", red)
+    set_key(channels, "1", green)
+    set_key(channels, "2", blue)
+    for i in 0..3 {
+        v = get_num(channels, str_of_int(i)) as i64
+        if v < 0 { v = 0 }
+        if v > 255 { v = 255 }
+        out = out + substr(hex, v / 16, 1) + substr(hex, v % 16, 1)
+    }
+    return out
+}
+fn hex_to_rgb(text: str) -> str {
+    // "#ff8800" -> "255,136,0"; "" if invalid
+    value = hex_number(text)
+    if value < 0 { return "" }
+    return str_of_int((value >> 16) & 255) + "," +
+        str_of_int((value >> 8) & 255) + "," +
+        str_of_int(value & 255)
+}
+fn hex_red(text: str) -> i64 {
+    value = hex_number(text)
+    if value < 0 { return 0 - 1 }
+    return (value >> 16) & 255
+}
+fn hex_green(text: str) -> i64 {
+    value = hex_number(text)
+    if value < 0 { return 0 - 1 }
+    return (value >> 8) & 255
+}
+fn hex_blue(text: str) -> i64 {
+    value = hex_number(text)
+    if value < 0 { return 0 - 1 }
+    return value & 255
+}
+fn mix_hex(first: str, second: str, amount) -> str {
+    // amount 0 = first color, 1 = second, 0.5 = halfway
+    if hex_number(first) < 0 || hex_number(second) < 0 { return "" }
+    t = amount * 1.0
+    if t < 0 { t = 0 }
+    if t > 1 { t = 1 }
+    r = floor(hex_red(first) * (1.0 - t) + hex_red(second) * t + 0.5) as i64
+    g = floor(hex_green(first) * (1.0 - t) + hex_green(second) * t + 0.5) as i64
+    b = floor(hex_blue(first) * (1.0 - t) + hex_blue(second) * t + 0.5) as i64
+    return rgb_to_hex(r, g, b)
+}
+fn lighten_hex(text: str, percent) -> str {
+    return mix_hex(text, "#ffffff", percent / 100.0)
+}
+fn darken_hex(text: str, percent) -> str {
+    return mix_hex(text, "#000000", percent / 100.0)
+}
+fn is_dark_hex(text: str) -> bool {
+    // true if white text will read better on this color
+    if hex_number(text) < 0 { return false }
+    light = (299 * hex_red(text) + 587 * hex_green(text) +
+        114 * hex_blue(text)) / 1000
+    return light < 128
+}
+fn hsl_to_hex(hue, saturation, lightness) -> str {
+    // hue 0-360, saturation/lightness 0-100 (percent)
+    hue_value = hue * 1.0
+    while hue_value < 0 { hue_value = hue_value + 360.0 }
+    while hue_value >= 360.0 { hue_value = hue_value - 360.0 }
+    sat = saturation / 100.0
+    lightness_value = lightness / 100.0
+    if sat < 0 { sat = 0 }
+    if sat > 1 { sat = 1 }
+    if lightness_value < 0 { lightness_value = 0 }
+    if lightness_value > 1 { lightness_value = 1 }
+    chroma = (1.0 - abs(2.0 * lightness_value - 1.0)) * sat
+    x = chroma * (1.0 - abs(((hue_value / 60.0) % 2.0) - 1.0))
+    offset = lightness_value - chroma / 2.0
+    red_part = 0.0
+    green_part = 0.0
+    blue_part = 0.0
+    if hue_value < 60.0 { red_part = chroma; green_part = x }
+    elif hue_value < 120.0 { red_part = x; green_part = chroma }
+    elif hue_value < 180.0 { green_part = chroma; blue_part = x }
+    elif hue_value < 240.0 { green_part = x; blue_part = chroma }
+    elif hue_value < 300.0 { red_part = x; blue_part = chroma }
+    else { red_part = chroma; blue_part = x }
+    return rgb_to_hex(floor((red_part + offset) * 255.0 + 0.5) as i64,
+        floor((green_part + offset) * 255.0 + 0.5) as i64,
+        floor((blue_part + offset) * 255.0 + 0.5) as i64)
+}
+fn rgb_to_hsl(red: i64, green: i64, blue: i64) -> str {
+    // rgb_to_hsl(255, 136, 0) -> "32,100,50" (hue,sat%,light%)
+    red_part = red / 255.0
+    green_part = green / 255.0
+    blue_part = blue / 255.0
+    high = max(max(red_part, green_part), blue_part)
+    low = min(min(red_part, green_part), blue_part)
+    lightness_value = (high + low) / 2.0
+    if high == low { return "0,0," + str_of_int(floor(lightness_value * 100.0 + 0.5) as i64) }
+    diff = high - low
+    sat = diff / (1.0 - abs(2.0 * lightness_value - 1.0))
+    hue_value = 0.0
+    if high == red_part { hue_value = 60.0 * (((green_part - blue_part) / diff) % 6.0) }
+    elif high == green_part { hue_value = 60.0 * ((blue_part - red_part) / diff + 2.0) }
+    else { hue_value = 60.0 * ((red_part - green_part) / diff + 4.0) }
+    if hue_value < 0 { hue_value = hue_value + 360.0 }
+    return str_of_int(floor(hue_value + 0.5) as i64) + "," +
+        str_of_int(floor(sat * 100.0 + 0.5) as i64) + "," +
+        str_of_int(floor(lightness_value * 100.0 + 0.5) as i64)
+}

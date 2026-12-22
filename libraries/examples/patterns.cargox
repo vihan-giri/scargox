@@ -1,0 +1,3 @@
+import "patterns"
+print(match_pattern("photo.jpg", "*.jpg"), find_pattern("order 1234 done", "[0-9][0-9][0-9][0-9]"))
+print(replace_pattern("a1 b2 c3", "[0-9]", "#"))

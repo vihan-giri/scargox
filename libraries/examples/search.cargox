@@ -1,0 +1,10 @@
+import "search"
+marks = array_new()
+array_push_int(marks, 85)
+array_push_int(marks, 92)
+array_push_int(marks, 78)
+array_push_int(marks, 92)
+print("92 at", linear_search(marks, 92), "count", count_value(marks, 92))
+print("2nd smallest", kth_smallest(marks, 2))
+sort_descending(marks)
+print("biggest", array_get_int(marks, 0), "smallest", array_get_int(marks, 3))

@@ -1,0 +1,17 @@
+import "common"
+import "lexer"
+g = dict()
+gsets(g, "src", read(arg(1)))
+gsets(g, "err_msg", "")
+r = lex(g)
+if r < 0 {
+    print("ERROR", gi(g, "err_line"), gstr(g, "err_msg"))
+    exit(1)
+}
+i = 0
+while i < gi(g, "ntok") {
+    v = replace(replace(replace(tok_val(g, i), "\\", "\\\\"), "\n", "\\n"), "\t", "\\t")
+    v = replace(v, "\r", "\\r")
+    print(kind_name(tok_kind(g, i)), tok_line(g, i), tok_col(g, i), v)
+    i = i + 1
+}

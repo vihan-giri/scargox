@@ -1,0 +1,4 @@
+// testing library: tiny assertions for your programs
+fn expect_eq(actual, expected, name: str) -> bool { if actual == expected { print("PASS", name); return true } print("FAIL", name, "got", actual, "want", expected); return false }
+fn expect_true(value: bool, name: str) -> bool { if value { print("PASS", name); return true } print("FAIL", name); return false }
+fn expect_text(actual: str, expected: str, name: str) -> bool { if actual == expected { print("PASS", name); return true } print("FAIL", name, "got", actual, "want", expected); return false }

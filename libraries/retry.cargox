@@ -1,0 +1,84 @@
+// retry library: backoff timing and simple rate limiting
+// Pure timing maths plus a fixed-window limiter you feed
+// the current time (time_ms()) into, so it is easy to test.
+fn backoff_ms(attempt: i64, base_ms: i64, cap_ms: i64) -> i64 {
+    // wait before retry number `attempt` (1 = first retry):
+    // base, 2*base, 4*base, ... never above cap
+    if attempt < 1 { attempt = 1 }
+    if base_ms < 0 { base_ms = 0 }
+    wait = base_ms
+    for i in 1..attempt {
+        wait = wait * 2
+        if cap_ms > 0 && wait >= cap_ms { return cap_ms }
+        if wait > 86400000 { return 86400000 }
+    }
+    if cap_ms > 0 && wait > cap_ms { return cap_ms }
+    return wait
+}
+fn backoff_total_ms(retries: i64, base_ms: i64,
+                    cap_ms: i64) -> i64 {
+    // total waiting time across `retries` retries
+    total = 0
+    for attempt in 1 to retries {
+        total = total + backoff_ms(attempt, base_ms, cap_ms)
+    }
+    return total
+}
+fn should_retry(status_code: i64) -> bool {
+    // HTTP statuses worth retrying: 408 timeout, 429 too
+    // many requests, and 5xx server errors
+    return status_code == 408 || status_code == 429 ||
+        (status_code >= 500 && status_code <= 599)
+}
+fn retry_after_ms(header_value: str) -> i64 {
+    // Retry-After header seconds -> milliseconds;
+    // -1 when the value is not a plain number of seconds
+    s = trim(header_value)
+    if s == "" { return 0 - 1 }
+    for i in 0..len(s) {
+        if s[i] < 48 || s[i] > 57 { return 0 - 1 }
+    }
+    return parse_int(s) * 1000
+}
+fn new_rate_limiter(limit: i64, window_ms: i64) -> dict {
+    // allow `limit` actions per fixed window of window_ms
+    limiter = dict()
+    set_key(limiter, "limit", limit)
+    set_key(limiter, "window", window_ms)
+    set_key(limiter, "count", 0)
+    set_key(limiter, "start", 0 - 1)
+    return limiter
+}
+fn rate_allow(limiter: dict, now_ms: i64) -> bool {
+    // true (and counts the action) when under the limit in
+    // the current window; a new window starts at the first
+    // action after the old one ends
+    limit = get_num(limiter, "limit") as i64
+    window = get_num(limiter, "window") as i64
+    start = get_num(limiter, "start") as i64
+    count = get_num(limiter, "count") as i64
+    if window < 1 { window = 1 }
+    if start < 0 || now_ms - start >= window {
+        set_key(limiter, "start", now_ms)
+        set_key(limiter, "count", 1)
+        return limit >= 1
+    }
+    if count >= limit { return false }
+    set_key(limiter, "count", count + 1)
+    return true
+}
+fn rate_remaining(limiter: dict, now_ms: i64) -> i64 {
+    // actions left in the current window (full limit when
+    // the window has already ended)
+    limit = get_num(limiter, "limit") as i64
+    window = get_num(limiter, "window") as i64
+    start = get_num(limiter, "start") as i64
+    count = get_num(limiter, "count") as i64
+    if window < 1 { window = 1 }
+    if start < 0 || now_ms - start >= window {
+        return limit
+    }
+    left = limit - count
+    if left < 0 { return 0 }
+    return left
+}

@@ -1,0 +1,4 @@
+import "stats"
+marks = numbers_from_text("85, 92, 78, 92")
+print("average", average(marks), "median", median(marks))
+print("sorted", numbers_text(sort_numbers(marks)))

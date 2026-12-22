@@ -1,0 +1,4 @@
+import "urls"
+print(url_encode("hello world & friends"))
+print(query_value("https://example.in/?name=Vihan&x=1", "name"))
+print(escape_html("<b>hi</b>"))

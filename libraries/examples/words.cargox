@@ -1,0 +1,4 @@
+import "words"
+print(is_palindrome("Race car"), is_anagram("listen", "silent"))
+print(edit_distance("kitten", "sitting"), common_prefix("flower", "flow"))
+print(most_common_word("the cat and the dog"))

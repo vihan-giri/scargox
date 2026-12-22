@@ -1,0 +1,5 @@
+game("Coin World")
+trees(24)
+coins(12)
+houses(5)
+play()

@@ -1,0 +1,298 @@
+// Cargox lexer, written in Cargox. Faithful port of lex() in
+// cargox.py: same tokens, same error messages, same line/column.
+// Input: g["src"]. Output: tokens in g (see common.cargox).
+// Returns token count, or -1 with err_* set in g.
+
+fn lex_err_char(c: i64) -> str {
+    // Python repr of a single character, close enough for messages
+    if c == 39 { return "\"'\"" }
+    return "'" + chr(c) + "'"
+}
+
+fn int_too_big(text: str) -> bool {
+    // text is decimal digits; compare against i64 max as text
+    t = text
+    while len(t) > 1 && byte_at(t, 0) == 48 { t = substr(t, 1, len(t) - 1) }
+    if len(t) != 19 { return len(t) > 19 }
+    return t > "9223372036854775807"
+}
+
+fn based_int_value(text: str, base: i64, g: dict, line: i64) -> str {
+    // Convert 0x/0b/0o literal digits to a decimal string.
+    // Returns "" and sets err on a bad digit or overflow.
+    value = 0.0
+    i = 0
+    while i < len(text) {
+        c = byte_at(text, i)
+        d = 0 - 1
+        if is_digit(c) { d = c - 48 }
+        if c >= 97 && c <= 102 { d = c - 87 }
+        if c >= 65 && c <= 70 { d = c - 55 }
+        if d < 0 || d >= base {
+            set_err(g, "bad number '" + text + "'", line, "")
+            return ""
+        }
+        value = value * (base as f64) + (d as f64)
+        if value > 9223372036854775807.0 {
+            set_err(g, "integer literal " + text +
+                    " is too big for i64", line, "")
+            return ""
+        }
+        i = i + 1
+    }
+    return str_of_int(value as i64)
+}
+
+fn col_at(g: dict, src: str, line_start: i64, i: i64) -> i64 {
+    // Column in characters (like Python), not bytes: UTF-8
+    // continuation bytes (128..191) do not start a new character.
+    // Cached: tokens arrive in order, so resume from the last
+    // position on this line instead of rescanning the whole line
+    // for every token (quadratic on long lines).
+    col = 1
+    j = line_start
+    if gi(g, "col_ls") == line_start && gi(g, "col_i") <= i &&
+            gi(g, "col_i") >= line_start {
+        j = gi(g, "col_i")
+        col = gi(g, "col_v")
+    }
+    while j < i {
+        b = byte_at(src, j)
+        if b < 128 || b > 191 { col = col + 1 }
+        j = j + 1
+    }
+    gs(g, "col_ls", line_start)
+    gs(g, "col_i", i)
+    gs(g, "col_v", col)
+    return col
+}
+
+fn lex(g: dict) -> i64 {
+    src = gstr(g, "src")
+    n = len(src)
+    i = 0
+    line = 1
+    line_start = 0
+    gs(g, "ntok", 0)
+    tk_h = arr_h(g, "arr_tk")
+    tv_h = arr_h(g, "arr_tv")
+    tl_h = arr_h(g, "arr_tl")
+    tc_h = arr_h(g, "arr_tc")
+    array_clear(tk_h)
+    array_clear(tv_h)
+    array_clear(tl_h)
+    array_clear(tc_h)
+    ntok = 0
+    while i < n {
+        c = byte_at(src, i)
+        if c == 10 {
+            line = line + 1
+            i = i + 1
+            line_start = i
+            continue
+        }
+        if c == 32 || c == 9 || c == 13 {
+            i = i + 1
+            continue
+        }
+        // // comment or # comment
+        if (c == 47 && i + 1 < n && byte_at(src, i + 1) == 47) || c == 35 {
+            while i < n && byte_at(src, i) != 10 { i = i + 1 }
+            continue
+        }
+        if c == 47 && i + 1 < n && byte_at(src, i + 1) == 42 {
+            start = line
+            end = i + 2
+            while end + 1 < n &&
+                    !(byte_at(src, end) == 42 && byte_at(src, end + 1) == 47) {
+                end = end + 1
+            }
+            if end + 1 >= n {
+                return set_err(g, "unterminated /* comment", start, "")
+            }
+            j = i
+            while j < end {
+                if byte_at(src, j) == 10 { line = line + 1 }
+                j = j + 1
+            }
+            i = end + 2
+            continue
+        }
+        if c == 34 || c == 39 {
+            quote = c
+            triple = i + 2 < n && byte_at(src, i + 1) == quote &&
+                byte_at(src, i + 2) == quote
+            start_line = line
+            j = i + 1
+            if triple { j = i + 3 }
+            parts = array_new()
+            run = j
+            closed = false
+            while j < n {
+                if triple && j + 2 < n && byte_at(src, j) == quote &&
+                        byte_at(src, j + 1) == quote && byte_at(src, j + 2) == quote {
+                    closed = true
+                    break
+                }
+                if !triple && byte_at(src, j) == quote {
+                    closed = true
+                    break
+                }
+                if byte_at(src, j) == 92 && j + 1 < n {
+                    esc = byte_at(src, j + 1)
+                    ech = ""
+                    if esc == 110 { ech = "\n" }
+                    elif esc == 116 { ech = "\t" }
+                    elif esc == 114 { ech = "\r" }
+                    elif esc == 34 { ech = "\"" }
+                    elif esc == 39 { ech = "'" }
+                    elif esc == 92 { ech = "\\" }
+                    elif esc == 48 { ech = chr(0) }
+                    else {
+                        return set_err(g, "I don't understand '\\" +
+                            chr(esc) + "' inside text", line,
+                            "Use \\n for a new line, or remove the backslash.")
+                    }
+                    if j > run {
+                        array_push_str(parts,
+                                       slice(src, run, j - run))
+                    }
+                    array_push_str(parts, ech)
+                    j = j + 2
+                    run = j
+                } elif byte_at(src, j) == 10 {
+                    line = line + 1
+                    j = j + 1
+                    line_start = j
+                } else {
+                    j = j + 1
+                }
+            }
+            if j > run {
+                array_push_str(parts, slice(src, run, j - run))
+            }
+            buf = array_join(parts)
+            if closed {
+                if triple { j = j + 3 } else { j = j + 1 }
+            }
+            if !closed {
+                return set_err(g, "this text (string) never ends",
+                    start_line,
+                    "Add a closing " + chr(quote) +
+                    " at the end, like \"hello\".")
+            }
+            col = 1
+            if line == start_line { col = col_at(g, src, line_start, i) }
+            array_push_int(tk_h, 5); array_push_str(tv_h, buf); array_push_int(tl_h, start_line); array_push_int(tc_h, col); ntok = ntok + 1
+            i = j
+            continue
+        }
+        if is_digit(c) {
+            two = slice(src, i, 2)
+            if two == "0x" || two == "0X" || two == "0b" ||
+                    two == "0B" || two == "0o" || two == "0O" {
+                base = 16
+                if two == "0b" || two == "0B" { base = 2 }
+                if two == "0o" || two == "0O" { base = 8 }
+                j = i + 2
+                while j < n && (is_alnum(byte_at(src, j)) || byte_at(src, j) == 95) {
+                    j = j + 1
+                }
+                text = slice(src, i, j - i)
+                if index_of(text, "_") >= 0 {
+                    text = replace(text, "_", "")
+                }
+                digits = substr(text, 2, len(text) - 2)
+                value = based_int_value(digits, base, g, line)
+                if has_err(g) { return 0 - 1 }
+                array_push_int(tk_h, 3); array_push_str(tv_h, value); array_push_int(tl_h, line); array_push_int(tc_h, col_at(g, src, line_start, i)); ntok = ntok + 1
+                i = j
+                continue
+            }
+            j = i
+            while j < n && (is_digit(byte_at(src, j)) || byte_at(src, j) == 95) {
+                j = j + 1
+            }
+            is_float = false
+            if j + 1 < n && byte_at(src, j) == 46 && is_digit(byte_at(src, j + 1)) {
+                is_float = true
+                j = j + 1
+                while j < n && (is_digit(byte_at(src, j)) || byte_at(src, j) == 95) {
+                    j = j + 1
+                }
+            }
+            if j < n && (byte_at(src, j) == 101 || byte_at(src, j) == 69) && j + 1 < n &&
+                    (is_digit(byte_at(src, j + 1)) || byte_at(src, j + 1) == 43 ||
+                     byte_at(src, j + 1) == 45) {
+                is_float = true
+                j = j + 2
+                while j < n && is_digit(byte_at(src, j)) { j = j + 1 }
+            }
+            text = slice(src, i, j - i)
+            if index_of(text, "_") >= 0 {
+                text = replace(text, "_", "")
+            }
+            if !is_float && int_too_big(text) {
+                return set_err(g, "integer literal " + text +
+                               " is too big for i64", line, "")
+            }
+            kind = 3
+            if is_float { kind = 4 }
+            array_push_int(tk_h, kind); array_push_str(tv_h, text); array_push_int(tl_h, line); array_push_int(tc_h, col_at(g, src, line_start, i)); ntok = ntok + 1
+            i = j
+            continue
+        }
+        if is_alpha(c) || c == 95 {
+            j = i
+            while j < n && (is_alnum(byte_at(src, j)) || byte_at(src, j) == 95) {
+                j = j + 1
+            }
+            word = slice(src, i, j - i)
+            kind = 1
+            if is_keyword(word) { kind = 2 }
+            array_push_int(tk_h, kind); array_push_str(tv_h, word); array_push_int(tl_h, line); array_push_int(tc_h, col_at(g, src, line_start, i)); ntok = ntok + 1
+            i = j
+            continue
+        }
+        // multi-char operators, longest first (same order as Python)
+        c2 = 0
+        if i + 1 < n { c2 = byte_at(src, i + 1) }
+        c3 = 0
+        if i + 2 < n { c3 = byte_at(src, i + 2) }
+        matched = ""
+        if c == 46 && c2 == 46 && c3 == 61 { matched = "..=" }
+        elif c == 60 && c2 == 60 && c3 == 61 { matched = "<<=" }
+        elif c == 62 && c2 == 62 && c3 == 61 { matched = ">>=" }
+        elif c == 46 && c2 == 46 { matched = ".." }
+        elif c == 45 && c2 == 62 { matched = "->" }
+        elif c2 == 61 && (c == 61 || c == 33 || c == 60 || c == 62 ||
+                c == 43 || c == 45 || c == 42 || c == 47 || c == 37 ||
+                c == 94 || c == 38 || c == 124) {
+            matched = slice(src, i, 2)
+        }
+        elif c == 38 && c2 == 38 { matched = "&&" }
+        elif c == 124 && c2 == 124 { matched = "||" }
+        elif c == 60 && c2 == 60 { matched = "<<" }
+        elif c == 62 && c2 == 62 { matched = ">>" }
+        if matched != "" {
+            array_push_int(tk_h, 6); array_push_str(tv_h, matched); array_push_int(tl_h, line); array_push_int(tc_h, col_at(g, src, line_start, i)); ntok = ntok + 1
+            i = i + len(matched)
+            continue
+        }
+        if c == 40 || c == 41 || c == 123 || c == 125 || c == 91 ||
+                c == 93 || c == 59 || c == 44 || c == 46 || c == 58 ||
+                c == 61 || c == 60 || c == 62 || c == 43 || c == 45 ||
+                c == 42 || c == 47 || c == 37 || c == 33 || c == 38 ||
+                c == 124 || c == 94 || c == 126 {
+            array_push_int(tk_h, 6); array_push_str(tv_h, slice(src, i, 1)); array_push_int(tl_h, line); array_push_int(tc_h, col_at(g, src, line_start, i)); ntok = ntok + 1
+            i = i + 1
+            continue
+        }
+        return set_err(g, "I don't understand the character " +
+            lex_err_char(c) + " here", line,
+            "Check for a typing mistake on this line.")
+    }
+    array_push_int(tk_h, 0); array_push_str(tv_h, ""); array_push_int(tl_h, line); array_push_int(tc_h, col_at(g, src, line_start, i)); ntok = ntok + 1
+    gs(g, "ntok", ntok)
+    return ntok
+}

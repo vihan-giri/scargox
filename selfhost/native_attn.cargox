@@ -1,0 +1,498 @@
+// Native backend: causal multi-head self-attention runtime,
+// emitted as x86_64 machine code with the nb_*/nx_* encoders from
+// native.cargox / native2.cargox (imported before this file).
+// Semantics mirror cgx_vec_f32/f64_attention{,_grad} in
+// templates.cargox, with two safe extensions where C is UB /
+// capped: heads<=0 or dh<=0 returns instead of dividing by zero
+// (output vecs are still zeroed first, as in C), and the grad
+// dprobs row is heap-allocated with rt_alloc(T*8) instead of the
+// C template's fixed double dprobs[512] stack array. T<=0 in the
+// grad also returns after zeroing dq/dk/dv (no allocation).
+//
+// Vec layout {data,len,cap,kind}, kind 4=f32 8=f64. Args in
+// rdi,rsi,rdx,rcx,r8,r9, then stack args at [rsp] before the
+// call; after nx_frame (push r12-r15,rbx,rbp) stack arg7 is at
+// [rbp+56], arg8 [rbp+64], and so on. All routine state lives
+// in frame slots, so caller-saved regs (rax,rcx,rdx,rsi,rdi,
+// r8-r11) and xmm0/xmm1 are free temps across rt_exp/rt_memset/
+// rt_alloc calls. Frame is 31 slots (odd, keeps rsp 16-aligned
+// at calls). Shared slot map for both routines:
+//   1..8   vec ptrs (attention 1..5, grad 1..8)
+//   13 seqs  14 T  15 D  16 heads  17 dh  18 inv (f64 bits)
+//   19 s  20 h  21 i  22 j  23 d
+//   24 pbase (elem index of probs row i)  25 mx (f64 bits)
+//   26 sum / dot (f64 bits)  27 total (f64 bits)
+//   28 ds (f64 bits, grad)  29 dprobs ptr (grad)
+// Float precision follows the C types exactly: score/dout
+// products and out/dv accumulation are in element precision
+// (f32 mulss/addss for kind 4), while total/mx/sum/dot/dprobs/ds
+// are double, with element loads promoted to f64 and casts back
+// to the element type where C casts (probs stores, dq/dk adds).
+
+// emit: cmp slot a, slot b  (rax=a, rcx=b)
+fn nx_attn_cmp(g: dict, a: i64, b: i64) {
+    nb_load(g, 0, 5, nx_slot(a))
+    nb_load(g, 1, 5, nx_slot(b))
+    nb_cmp_rr(g, 0, 1)
+}
+
+fn nx_attn_inc(g: dict, slot: i64) {
+    nb_load(g, 0, 5, nx_slot(slot))
+    nb_inc(g, 0)
+    nb_store(g, 5, nx_slot(slot), 0)
+}
+
+fn nx_attn_zero_slot(g: dict, slot: i64) {
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 5, nx_slot(slot), 0)
+}
+
+// r8 = ((s*T + row)*D) + h*dh (+ d-slot value if dslot > 0)
+fn nx_attn_tok_r8(g: dict, row: i64, dslot: i64) {
+    nb_load(g, 8, 5, nx_slot(19))
+    nb_load(g, 0, 5, nx_slot(14))
+    nb_imul_rr(g, 8, 0)
+    nb_load(g, 0, 5, nx_slot(row))
+    nb_add_rr(g, 8, 0)
+    nb_load(g, 0, 5, nx_slot(15))
+    nb_imul_rr(g, 8, 0)
+    nb_load(g, 0, 5, nx_slot(20))
+    nb_load(g, 1, 5, nx_slot(17))
+    nb_imul_rr(g, 0, 1)
+    nb_add_rr(g, 8, 0)
+    if dslot > 0 {
+        nb_load(g, 0, 5, nx_slot(dslot))
+        nb_add_rr(g, 8, 0)
+    }
+}
+
+// r8 = pbase + j  (probs element index for row i, column j)
+fn nx_attn_p_r8(g: dict) {
+    nb_load(g, 8, 5, nx_slot(24))
+    nb_load(g, 0, 5, nx_slot(22))
+    nb_add_rr(g, 8, 0)
+}
+
+// pbase = ((s*heads + h)*T + i)*T
+fn nx_attn_pbase(g: dict) {
+    nb_load(g, 0, 5, nx_slot(19))
+    nb_load(g, 1, 5, nx_slot(16))
+    nb_imul_rr(g, 0, 1)
+    nb_load(g, 1, 5, nx_slot(20))
+    nb_add_rr(g, 0, 1)
+    nb_load(g, 1, 5, nx_slot(14))
+    nb_imul_rr(g, 0, 1)
+    nb_load(g, 1, 5, nx_slot(21))
+    nb_add_rr(g, 0, 1)
+    nb_load(g, 1, 5, nx_slot(14))
+    nb_imul_rr(g, 0, 1)
+    nb_store(g, 5, nx_slot(24), 0)
+}
+
+// xmm = vec[r8] in element precision (index must be in r8)
+fn nx_attn_load(g: dict, vec: i64, kind: i64, xmm: i64) {
+    nb_load(g, 9, 5, nx_slot(vec))
+    nb_load(g, 9, 9, 0)
+    nx_load_elem_xmm(g, xmm, 9, 8, kind)
+}
+
+// vec[r8] = xmm0 in element precision (index must be in r8)
+fn nx_attn_store0(g: dict, vec: i64, kind: i64) {
+    nb_load(g, 9, 5, nx_slot(vec))
+    nb_load(g, 9, 9, 0)
+    nx_store_elem_xmm(g, 9, 8, kind, 0)
+}
+
+// promote element-precision xmm0/xmm1 to f64 (kind 4 only)
+fn nx_attn_promote0(g: dict, kind: i64) {
+    if kind == 4 { nx_cvtss2sd(g) }
+}
+fn nx_attn_promote1(g: dict, kind: i64) {
+    if kind == 4 { nx_cvtss2sd_xmm1(g) }
+}
+
+// cast f64 xmm0 back to element precision (kind 4 only)
+fn nx_attn_demote0(g: dict, kind: i64) {
+    if kind == 4 { nx_cvtsd2ss(g) }
+}
+
+// xmm1 = f64 bits in slot
+fn nx_attn_f64_xmm1(g: dict, slot: i64) {
+    nb_load(g, 0, 5, nx_slot(slot))
+    nx_movq_xmm_reg(g, 1, 0)
+}
+
+// slot = f64 bits in xmm0
+fn nx_attn_xmm0_f64(g: dict, slot: i64) {
+    nb_movq_rax_xmm(g, 0)
+    nb_store(g, 5, nx_slot(slot), 0)
+}
+
+// slot += xmm0 (both f64); xmm0 ends as the new slot value
+fn nx_attn_add_f64(g: dict, slot: i64) {
+    nx_attn_f64_xmm1(g, slot)
+    nb_xmm_op(g, 88)
+    nx_attn_xmm0_f64(g, slot)
+}
+
+// zero vec[0..len) via rt_memset; len<=0 is a no-op (C loop
+// bound), which also avoids touching a null data ptr.
+fn nx_attn_zero_vec(g: dict, vec: i64, kind: i64, skip: str) {
+    nb_load(g, 0, 5, nx_slot(vec))
+    nb_load(g, 2, 0, 8)
+    nb_cmp_ri(g, 2, 0)
+    nb_jcc(g, 14, skip)
+    nb_imul_ri(g, 2, kind)
+    nb_load(g, 7, 5, nx_slot(vec))
+    nb_load(g, 7, 7, 0)
+    nb_xor_rr(g, 6, 6)
+    nb_call(g, "rt_memset")
+    nb_label(g, skip)
+}
+
+// dh = D/heads, inv = 1/sqrt(dh); jump to name+"_done" when
+// heads<=0 or dh<=0 instead of the C divide-by-zero / sqrt of
+// a non-positive value.
+fn nx_attn_setup(g: dict, name: str) {
+    nb_load(g, 0, 5, nx_slot(16))
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, name + "_done")
+    nb_load(g, 0, 5, nx_slot(15))
+    nb_load(g, 1, 5, nx_slot(16))
+    nb_cqo(g)
+    nb_idiv(g, 1)
+    nb_store(g, 5, nx_slot(17), 0)
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, name + "_done")
+    nb_cvtsi2sd(g)
+    nb_b(g, 242); nb_b(g, 15); nb_b(g, 81); nb_b(g, 192)
+    nb_movq_rax_xmm(g, 0)
+    nx_movq_xmm_reg(g, 1, 0)
+    nb_movsd_label(g, nt_flt(g, 1.0))
+    nb_xmm_op(g, 94)
+    nx_attn_xmm0_f64(g, 18)
+}
+
+// rt_vec32_attention / rt_vec64_attention
+// (out, q, k, v, probs, seqs, T, D, heads)
+fn nx_emit_vec_attention(g: dict, kind: i64) {
+    name = nx_vec_name(kind, "attention")
+    nb_label(g, name)
+    nx_frame(g, 31)
+    nb_store(g, 5, nx_slot(1), 7)
+    nb_store(g, 5, nx_slot(2), 6)
+    nb_store(g, 5, nx_slot(3), 2)
+    nb_store(g, 5, nx_slot(4), 1)
+    nb_store(g, 5, nx_slot(5), 8)
+    nb_store(g, 5, nx_slot(13), 9)
+    nb_load(g, 0, 5, 56)
+    nb_store(g, 5, nx_slot(14), 0)
+    nb_load(g, 0, 5, 64)
+    nb_store(g, 5, nx_slot(15), 0)
+    nb_load(g, 0, 5, 72)
+    nb_store(g, 5, nx_slot(16), 0)
+    nx_attn_zero_vec(g, 1, kind, name + "_zout")
+    nx_attn_setup(g, name)
+    nx_attn_zero_slot(g, 19)
+    nb_label(g, name + "_s")
+    nx_attn_cmp(g, 19, 13)
+    nb_jcc(g, 13, name + "_done")
+    nx_attn_zero_slot(g, 20)
+    nb_label(g, name + "_h")
+    nx_attn_cmp(g, 20, 16)
+    nb_jcc(g, 13, name + "_snext")
+    nx_attn_zero_slot(g, 21)
+    nb_label(g, name + "_i")
+    nx_attn_cmp(g, 21, 14)
+    nb_jcc(g, 13, name + "_hnext")
+    nx_attn_pbase(g)
+    // mx = -1e30
+    nb_movsd_label(g, nt_flt(g, 0.0 - 1e30))
+    nx_attn_xmm0_f64(g, 25)
+    nx_attn_zero_slot(g, 22)
+    nb_label(g, name + "_score_j")
+    nx_attn_cmp(g, 22, 21)
+    nb_jcc(g, 15, name + "_exp_init")
+    nx_attn_zero_slot(g, 27)
+    nx_attn_zero_slot(g, 23)
+    nb_label(g, name + "_score_d")
+    nx_attn_cmp(g, 23, 17)
+    nb_jcc(g, 13, name + "_score_store")
+    // total += q[s,i,h,d] * k[s,j,h,d]
+    nx_attn_tok_r8(g, 21, 23)
+    nx_attn_load(g, 2, kind, 0)
+    nx_attn_tok_r8(g, 22, 23)
+    nx_attn_load(g, 3, kind, 1)
+    nx_xmm_op2(g, nx_prefix(kind), 89, 0, 1)
+    nx_attn_promote0(g, kind)
+    nx_attn_add_f64(g, 27)
+    nx_attn_inc(g, 23)
+    nb_jmp(g, name + "_score_d")
+    nb_label(g, name + "_score_store")
+    // probs[i,j] = (elem)(total * inv); mx = max(mx, probs[i,j])
+    nb_load(g, 0, 5, nx_slot(27))
+    nb_movq_xmm_rax(g, 0)
+    nx_attn_f64_xmm1(g, 18)
+    nb_xmm_op(g, 89)
+    nx_attn_demote0(g, kind)
+    nx_attn_p_r8(g)
+    nx_attn_store0(g, 5, kind)
+    nx_attn_promote0(g, kind)
+    nx_attn_f64_xmm1(g, 25)
+    nb_comisd(g)
+    nb_jcc(g, 7, name + "_mx_update")
+    nb_jmp(g, name + "_score_next")
+    nb_label(g, name + "_mx_update")
+    nx_attn_xmm0_f64(g, 25)
+    nb_label(g, name + "_score_next")
+    nx_attn_inc(g, 22)
+    nb_jmp(g, name + "_score_j")
+    // sum = 0; for j in 0..T: probs[i,j] = j<=i ?
+    //   (elem)exp(probs[i,j] - mx) : 0, sum += probs[i,j]
+    nb_label(g, name + "_exp_init")
+    nx_attn_zero_slot(g, 26)
+    nx_attn_zero_slot(g, 22)
+    nb_label(g, name + "_exp_j")
+    nx_attn_cmp(g, 22, 14)
+    nb_jcc(g, 13, name + "_norm_init")
+    nx_attn_cmp(g, 22, 21)
+    nb_jcc(g, 15, name + "_exp_zero")
+    nx_attn_p_r8(g)
+    nx_attn_load(g, 5, kind, 0)
+    nx_attn_promote0(g, kind)
+    nx_attn_f64_xmm1(g, 25)
+    nb_xmm_op(g, 92)
+    nb_movq_rax_xmm(g, 0)
+    nb_mov_rr(g, 7, 0)
+    nb_call(g, "rt_exp")
+    nb_movq_xmm_rax(g, 0)
+    nx_attn_demote0(g, kind)
+    nx_attn_p_r8(g)
+    nx_attn_store0(g, 5, kind)
+    nx_attn_promote0(g, kind)
+    nx_attn_add_f64(g, 26)
+    nb_jmp(g, name + "_exp_next")
+    nb_label(g, name + "_exp_zero")
+    nb_xor_rr(g, 0, 0)
+    nb_movq_xmm_rax(g, 0)
+    nx_attn_p_r8(g)
+    nx_attn_store0(g, 5, kind)
+    nb_label(g, name + "_exp_next")
+    nx_attn_inc(g, 22)
+    nb_jmp(g, name + "_exp_j")
+    // for j<=i: probs[i,j] = (elem)(probs[i,j] / sum)
+    nb_label(g, name + "_norm_init")
+    nx_attn_zero_slot(g, 22)
+    nb_label(g, name + "_norm_j")
+    nx_attn_cmp(g, 22, 21)
+    nb_jcc(g, 15, name + "_out_init")
+    nx_attn_p_r8(g)
+    nx_attn_load(g, 5, kind, 0)
+    nx_attn_promote0(g, kind)
+    nx_attn_f64_xmm1(g, 26)
+    nb_xmm_op(g, 94)
+    nx_attn_demote0(g, kind)
+    nx_attn_p_r8(g)
+    nx_attn_store0(g, 5, kind)
+    nx_attn_inc(g, 22)
+    nb_jmp(g, name + "_norm_j")
+    // for j<=i, d<dh: out[s,i,h,d] += probs[i,j] * v[s,j,h,d]
+    nb_label(g, name + "_out_init")
+    nx_attn_zero_slot(g, 22)
+    nb_label(g, name + "_out_j")
+    nx_attn_cmp(g, 22, 21)
+    nb_jcc(g, 15, name + "_inext")
+    nx_attn_zero_slot(g, 23)
+    nb_label(g, name + "_out_d")
+    nx_attn_cmp(g, 23, 17)
+    nb_jcc(g, 13, name + "_out_jnext")
+    nx_attn_p_r8(g)
+    nx_attn_load(g, 5, kind, 0)
+    nx_attn_tok_r8(g, 22, 23)
+    nx_attn_load(g, 4, kind, 1)
+    nx_xmm_op2(g, nx_prefix(kind), 89, 0, 1)
+    nx_attn_tok_r8(g, 21, 23)
+    nx_attn_load(g, 1, kind, 1)
+    nx_xmm_op2(g, nx_prefix(kind), 88, 0, 1)
+    nx_attn_store0(g, 1, kind)
+    nx_attn_inc(g, 23)
+    nb_jmp(g, name + "_out_d")
+    nb_label(g, name + "_out_jnext")
+    nx_attn_inc(g, 22)
+    nb_jmp(g, name + "_out_j")
+    nb_label(g, name + "_inext")
+    nx_attn_inc(g, 21)
+    nb_jmp(g, name + "_i")
+    nb_label(g, name + "_hnext")
+    nx_attn_inc(g, 20)
+    nb_jmp(g, name + "_h")
+    nb_label(g, name + "_snext")
+    nx_attn_inc(g, 19)
+    nb_jmp(g, name + "_s")
+    nb_label(g, name + "_done")
+    nx_unframe(g)
+}
+
+// rt_vec32_attention_grad / rt_vec64_attention_grad
+// (dq, dk, dv, dout, probs, q, k, v, seqs, T, D, heads)
+fn nx_emit_vec_attention_grad(g: dict, kind: i64) {
+    name = nx_vec_name(kind, "attention_grad")
+    nb_label(g, name)
+    nx_frame(g, 31)
+    nb_store(g, 5, nx_slot(1), 7)
+    nb_store(g, 5, nx_slot(2), 6)
+    nb_store(g, 5, nx_slot(3), 2)
+    nb_store(g, 5, nx_slot(4), 1)
+    nb_store(g, 5, nx_slot(5), 8)
+    nb_store(g, 5, nx_slot(6), 9)
+    nb_load(g, 0, 5, 56)
+    nb_store(g, 5, nx_slot(7), 0)
+    nb_load(g, 0, 5, 64)
+    nb_store(g, 5, nx_slot(8), 0)
+    nb_load(g, 0, 5, 72)
+    nb_store(g, 5, nx_slot(13), 0)
+    nb_load(g, 0, 5, 80)
+    nb_store(g, 5, nx_slot(14), 0)
+    nb_load(g, 0, 5, 88)
+    nb_store(g, 5, nx_slot(15), 0)
+    nb_load(g, 0, 5, 96)
+    nb_store(g, 5, nx_slot(16), 0)
+    nx_attn_zero_vec(g, 1, kind, name + "_zdq")
+    nx_attn_zero_vec(g, 2, kind, name + "_zdk")
+    nx_attn_zero_vec(g, 3, kind, name + "_zdv")
+    nx_attn_setup(g, name)
+    // T<=0: nothing to do, and no dprobs allocation
+    nb_load(g, 0, 5, nx_slot(14))
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, name + "_done")
+    // dprobs = rt_alloc(T * 8)  (double row, any T)
+    nb_load(g, 7, 5, nx_slot(14))
+    nb_imul_ri(g, 7, 8)
+    nb_call(g, "rt_alloc")
+    nb_store(g, 5, nx_slot(29), 0)
+    nx_attn_zero_slot(g, 19)
+    nb_label(g, name + "_s")
+    nx_attn_cmp(g, 19, 13)
+    nb_jcc(g, 13, name + "_done")
+    nx_attn_zero_slot(g, 20)
+    nb_label(g, name + "_h")
+    nx_attn_cmp(g, 20, 16)
+    nb_jcc(g, 13, name + "_snext")
+    nx_attn_zero_slot(g, 21)
+    nb_label(g, name + "_i")
+    nx_attn_cmp(g, 21, 14)
+    nb_jcc(g, 13, name + "_hnext")
+    nx_attn_pbase(g)
+    nx_attn_zero_slot(g, 26)
+    nx_attn_zero_slot(g, 22)
+    nb_label(g, name + "_j1")
+    nx_attn_cmp(g, 22, 21)
+    nb_jcc(g, 15, name + "_j2_init")
+    nx_attn_zero_slot(g, 27)
+    nx_attn_zero_slot(g, 23)
+    nb_label(g, name + "_t_d")
+    nx_attn_cmp(g, 23, 17)
+    nb_jcc(g, 13, name + "_t_done")
+    // total += dout[s,i,h,d] * v[s,j,h,d]
+    nx_attn_tok_r8(g, 21, 23)
+    nx_attn_load(g, 4, kind, 0)
+    nx_attn_tok_r8(g, 22, 23)
+    nx_attn_load(g, 8, kind, 1)
+    nx_xmm_op2(g, nx_prefix(kind), 89, 0, 1)
+    nx_attn_promote0(g, kind)
+    nx_attn_add_f64(g, 27)
+    nx_attn_inc(g, 23)
+    nb_jmp(g, name + "_t_d")
+    nb_label(g, name + "_t_done")
+    // dprobs[j] = total; dot += probs[i,j] * total
+    nb_load(g, 8, 5, nx_slot(29))
+    nb_load(g, 1, 5, nx_slot(22))
+    nb_load(g, 0, 5, nx_slot(27))
+    nb_store_idx(g, 8, 1, 0)
+    nx_attn_p_r8(g)
+    nx_attn_load(g, 5, kind, 0)
+    nx_attn_promote0(g, kind)
+    nx_attn_f64_xmm1(g, 27)
+    nb_xmm_op(g, 89)
+    nx_attn_add_f64(g, 26)
+    // for d<dh: dv[s,j,h,d] += probs[i,j] * dout[s,i,h,d]
+    nx_attn_zero_slot(g, 23)
+    nb_label(g, name + "_dv_d")
+    nx_attn_cmp(g, 23, 17)
+    nb_jcc(g, 13, name + "_j1_next")
+    nx_attn_p_r8(g)
+    nx_attn_load(g, 5, kind, 0)
+    nx_attn_tok_r8(g, 21, 23)
+    nx_attn_load(g, 4, kind, 1)
+    nx_xmm_op2(g, nx_prefix(kind), 89, 0, 1)
+    nx_attn_tok_r8(g, 22, 23)
+    nx_attn_load(g, 3, kind, 1)
+    nx_xmm_op2(g, nx_prefix(kind), 88, 0, 1)
+    nx_attn_store0(g, 3, kind)
+    nx_attn_inc(g, 23)
+    nb_jmp(g, name + "_dv_d")
+    nb_label(g, name + "_j1_next")
+    nx_attn_inc(g, 22)
+    nb_jmp(g, name + "_j1")
+    // for j<=i: ds = probs[i,j] * (dprobs[j] - dot) * inv;
+    //   dq[s,i,h,d] += (elem)(ds * k[s,j,h,d])
+    //   dk[s,j,h,d] += (elem)(ds * q[s,i,h,d])
+    nb_label(g, name + "_j2_init")
+    nx_attn_zero_slot(g, 22)
+    nb_label(g, name + "_j2")
+    nx_attn_cmp(g, 22, 21)
+    nb_jcc(g, 15, name + "_inext")
+    nb_load(g, 0, 5, nx_slot(29))
+    nb_load(g, 1, 5, nx_slot(22))
+    nb_load_idx(g, 0, 0, 1)
+    nb_movq_xmm_rax(g, 0)
+    nx_attn_f64_xmm1(g, 26)
+    nb_xmm_op(g, 92)
+    nx_attn_p_r8(g)
+    nx_attn_load(g, 5, kind, 1)
+    nx_attn_promote1(g, kind)
+    nb_xmm_op(g, 89)
+    nx_attn_f64_xmm1(g, 18)
+    nb_xmm_op(g, 89)
+    nx_attn_xmm0_f64(g, 28)
+    nx_attn_zero_slot(g, 23)
+    nb_label(g, name + "_dq_d")
+    nx_attn_cmp(g, 23, 17)
+    nb_jcc(g, 13, name + "_j2_next")
+    nx_attn_tok_r8(g, 22, 23)
+    nx_attn_load(g, 7, kind, 0)
+    nx_attn_promote0(g, kind)
+    nx_attn_f64_xmm1(g, 28)
+    nb_xmm_op(g, 89)
+    nx_attn_demote0(g, kind)
+    nx_attn_tok_r8(g, 21, 23)
+    nx_attn_load(g, 1, kind, 1)
+    nx_xmm_op2(g, nx_prefix(kind), 88, 0, 1)
+    nx_attn_store0(g, 1, kind)
+    nx_attn_tok_r8(g, 21, 23)
+    nx_attn_load(g, 6, kind, 0)
+    nx_attn_promote0(g, kind)
+    nx_attn_f64_xmm1(g, 28)
+    nb_xmm_op(g, 89)
+    nx_attn_demote0(g, kind)
+    nx_attn_tok_r8(g, 22, 23)
+    nx_attn_load(g, 2, kind, 1)
+    nx_xmm_op2(g, nx_prefix(kind), 88, 0, 1)
+    nx_attn_store0(g, 2, kind)
+    nx_attn_inc(g, 23)
+    nb_jmp(g, name + "_dq_d")
+    nb_label(g, name + "_j2_next")
+    nx_attn_inc(g, 22)
+    nb_jmp(g, name + "_j2")
+    nb_label(g, name + "_inext")
+    nx_attn_inc(g, 21)
+    nb_jmp(g, name + "_i")
+    nb_label(g, name + "_hnext")
+    nx_attn_inc(g, 20)
+    nb_jmp(g, name + "_h")
+    nb_label(g, name + "_snext")
+    nx_attn_inc(g, 19)
+    nb_jmp(g, name + "_s")
+    nb_label(g, name + "_done")
+    nx_unframe(g)
+}

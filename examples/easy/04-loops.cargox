@@ -1,0 +1,15 @@
+// Lesson 4: Loops — ek kaam baar-baar.
+print("Table of 7:")
+for i in 1 to 10 {
+    print("7 x", i, "=", 7 * i)
+}
+
+total = 0
+for n in 1 to 100 {
+    total = total + n
+}
+print("Sum 1 to 100:", total)
+
+repeat 3 times {
+    print("Practice makes perfect")
+}

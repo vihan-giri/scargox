@@ -1,0 +1,6 @@
+// json library: parse JSON text into dict / read nested values
+fn json_get(text: str, path: str) -> str { return json_str(text, path) }
+fn json_number(text: str, path: str) -> f64 { return json_num(text, path) }
+fn json_has(text: str, path: str) -> bool { return len(json_str(text, path)) > 0 }
+fn json_pair(key: str, value: str) -> str { return "\"" + key + "\": \"" + value + "\"" }
+fn json_object(key: str, value: str) -> str { return "{" + json_pair(key, value) + "}" }

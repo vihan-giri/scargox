@@ -1,0 +1,5 @@
+theme("modern dark")
+page("/","<h1>Hello</h1><p>Welcome</p>")
+page("/about","<h1>About</h1><p>Me</p>")
+api("/api",'{"ok":true}')
+start(8080)

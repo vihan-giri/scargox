@@ -1,0 +1,3 @@
+import "random"
+seed_random(42)
+print(dice(6), coin_flip())

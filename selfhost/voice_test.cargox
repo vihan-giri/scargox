@@ -1,0 +1,3 @@
+import "common"
+import "voice"
+write(voice_to_code(arg(1)))

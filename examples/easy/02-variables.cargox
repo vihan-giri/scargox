@@ -1,0 +1,11 @@
+// Lesson 2: Variables — naam = value. Bas itna hi.
+name = "Vihan"
+age = 23
+score = 95
+print("Name:", name)
+print("Age:", age)
+print("Score: " + score)
+score = score + 5
+print("New score:", score)
+price = 99.5
+print("Price:", price)

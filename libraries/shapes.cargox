@@ -1,0 +1,70 @@
+// shapes library: area, perimeter and point tests for 2D shapes
+// Lengths can be whole or decimal numbers; results are f64.
+fn circle_area(radius) -> f64 {
+    if radius < 0 { radius = 0 - radius }
+    return 3.141592653589793 * radius * radius
+}
+fn circle_circumference(radius) -> f64 {
+    if radius < 0 { radius = 0 - radius }
+    return 2.0 * 3.141592653589793 * radius
+}
+fn rectangle_area(width, height) -> f64 {
+    return width * height * 1.0
+}
+fn rectangle_perimeter(width, height) -> f64 {
+    return 2.0 * (width + height)
+}
+fn triangle_area(base, height) -> f64 {
+    return base * height / 2.0
+}
+fn triangle_area_sides(a, b, c) -> f64 {
+    // Heron's formula from the three side lengths;
+    // 0 when the sides cannot make a triangle
+    if a <= 0 || b <= 0 || c <= 0 { return 0 }
+    if a + b <= c || a + c <= b || b + c <= a { return 0 }
+    s = (a + b + c) / 2.0
+    return sqrt(s * (s - a) * (s - b) * (s - c))
+}
+fn polygon_area(points: str) -> f64 {
+    // shoelace area of a polygon given as "x,y;x,y;x,y"
+    // (whole-number points); 0 for fewer than 3 points
+    xs = array_new()
+    ys = array_new()
+    i = 0
+    while i <= len(points) {
+        j = index_of(substr(points, i, len(points)), ";")
+        point = substr(points, i, len(points))
+        if j >= 0 { point = substr(points, i, j) }
+        point = trim(point)
+        if point != "" {
+            comma = index_of(point, ",")
+            if comma > 0 {
+                array_push_int(xs, parse_int(point))
+                array_push_int(ys, parse_int(
+                    substr(point, comma + 1, len(point))))
+            }
+        }
+        if j < 0 { break }
+        i = i + j + 1
+    }
+    n = array_len(xs)
+    if n < 3 { return 0 }
+    total = 0
+    for k in 0..n {
+        next_k = (k + 1) % n
+        total = total + array_get_int(xs, k) *
+            array_get_int(ys, next_k) -
+            array_get_int(xs, next_k) * array_get_int(ys, k)
+    }
+    if total < 0 { total = 0 - total }
+    return total / 2.0
+}
+fn point_in_circle(x, y, center_x, center_y, radius) -> bool {
+    dx = x - center_x
+    dy = y - center_y
+    return dx * dx + dy * dy <= radius * radius
+}
+fn point_in_rectangle(x, y, left, top, width, height) -> bool {
+    return x >= left && x <= left + width &&
+        y >= top && y <= top + height
+}

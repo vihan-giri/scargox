@@ -1,0 +1,4 @@
+import "markdown"
+print(md_heading("My Post", 1))
+print(md_list("apples; bananas; milk"))
+print(markdown_to_html("# Hi\n\nHello **world**\n\n- one\n- two"))

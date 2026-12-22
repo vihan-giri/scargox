@@ -1,0 +1,83 @@
+// data library: stack, queue, set, priority queue (whole numbers)
+fn new_stack() -> i64 {
+    // last in, first out: push 1,2,3 then pop gives 3,2,1
+    return array_new()
+}
+fn stack_push(stack: i64, item_value: i64) -> i64 {
+    array_push_int(stack, item_value)
+    return array_len(stack)
+}
+fn stack_pop(stack: i64) -> i64 {
+    // 0 if empty: check stack_size first if 0 is a real item_value
+    n = array_len(stack)
+    if n == 0 { return 0 }
+    item_value = array_get_int(stack, n - 1)
+    array_resize(stack, n - 1)
+    return item_value
+}
+fn stack_peek(stack: i64) -> i64 {
+    n = array_len(stack)
+    if n == 0 { return 0 }
+    return array_get_int(stack, n - 1)
+}
+fn stack_size(stack: i64) -> i64 { return array_len(stack) }
+fn new_queue() -> i64 {
+    // first in, first out: push 1,2,3 then pop gives 1,2,3
+    return array_new()
+}
+fn queue_push(queue: i64, item_value: i64) -> i64 {
+    array_push_int(queue, item_value)
+    return array_len(queue)
+}
+fn queue_pop(queue: i64) -> i64 {
+    n = array_len(queue)
+    if n == 0 { return 0 }
+    item_value = array_get_int(queue, 0)
+    for i in 0..n - 1 {
+        array_set_int(queue, i, array_get_int(queue, i + 1))
+    }
+    array_resize(queue, n - 1)
+    return item_value
+}
+fn queue_peek(queue: i64) -> i64 {
+    if array_len(queue) == 0 { return 0 }
+    return array_get_int(queue, 0)
+}
+fn queue_size(queue: i64) -> i64 { return array_len(queue) }
+fn new_set() -> dict {
+    // a set of words: each word is kept only once
+    return dict()
+}
+fn set_add(bag: dict, item: str) -> bool {
+    // true if the item was new, false if already in the set
+    if has_key(bag, item) { return false }
+    set_key(bag, item, 1)
+    return true
+}
+fn set_has(bag: dict, item: str) -> bool { return has_key(bag, item) }
+fn set_size(bag: dict) -> i64 { return len(bag) }
+fn new_priority_queue() -> i64 {
+    // smallest number always comes out first
+    return array_new()
+}
+fn pq_push(queue: i64, item_value: i64) -> i64 {
+    array_push_int(queue, item_value)
+    return array_len(queue)
+}
+fn pq_pop_min(queue: i64) -> i64 {
+    n = array_len(queue)
+    if n == 0 { return 0 }
+    best = 0
+    for i in 1..n {
+        if array_get_int(queue, i) < array_get_int(queue, best) {
+            best = i
+        }
+    }
+    item_value = array_get_int(queue, best)
+    for i in best..n - 1 {
+        array_set_int(queue, i, array_get_int(queue, i + 1))
+    }
+    array_resize(queue, n - 1)
+    return item_value
+}
+fn pq_size(queue: i64) -> i64 { return array_len(queue) }

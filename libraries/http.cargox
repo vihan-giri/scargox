@@ -1,0 +1,5 @@
+// http library: fetch web pages and APIs (HTTPS, cert verified)
+fn fetch(url: str) -> str { return https_get(url) }
+fn fetch_json_num(url: str, path: str) -> f64 { return json_num(https_get(url), path) }
+fn fetch_json_str(url: str, path: str) -> str { return json_str(https_get(url), path) }
+fn is_online(url: str) -> bool { return len(https_get(url)) > 0 }

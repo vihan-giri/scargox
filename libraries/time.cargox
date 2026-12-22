@@ -1,0 +1,6 @@
+// time library: timing helpers
+fn now_ms() -> i64 { return time_ms() }
+fn elapsed_ms(start) -> i64 { return time_ms() - start }
+fn seconds_to_ms(s) -> i64 { return s * 1000 }
+fn minutes_to_ms(m) -> i64 { return m * 60000 }
+fn format_seconds(total) -> str { m = total / 60; s = total % 60; return str_of_int(m) + ":" + str_of_int(s) }

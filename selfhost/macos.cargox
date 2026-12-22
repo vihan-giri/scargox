@@ -1,0 +1,528 @@
+// macOS target, written in Cargox: own Mach-O 64 writer +
+// arm64 code emitter + ad-hoc code signature. No C, no clang,
+// no codesign, no external linker. Console programs only
+// today: the same print-lines subset as Windows
+// (desk_parse_console in windows.cargox), emitted as raw
+// macOS write syscalls (x16=4, svc #0x80) from an LC_MAIN
+// entry point, returning the exit code to dyld.
+//
+// Why arm64 + signature (2026-12-21 real-Mac tests): the old
+// writer emitted unsigned x86_64. On a real macOS arm64
+// runner that binary was Killed: 9 with no stdout --
+// Apple Silicon requires native arm64 code with a valid
+// (at least ad-hoc) code signature; unsigned/wrong-arch
+// code is killed by the kernel before main. The first
+// arm64+signed rebuild was ALSO Killed: 9 on macOS 26
+// (run #3): it had no __PAGEZERO segment, no
+// LC_DYLD_INFO_ONLY / LC_SYMTAB / LC_DYSYMTAB /
+// LC_FUNCTION_STARTS, and its CodeDirectory hashed 16 KiB
+// pages (pageSize=14). Code-signing hash pages are 4 KiB
+// (pageSize=12) regardless of the 16 KiB VM page -- that is
+// what ld64/Apple codesign emit, verified against a local
+// ld64.lld reference binary. So this writer now mirrors
+// the ld64 layout: __PAGEZERO + __TEXT + __LINKEDIT
+// (function-starts, symtab/strtab, signature last),
+// LC_DYLD_INFO_ONLY, LC_SYMTAB, LC_DYSYMTAB,
+// LC_FUNCTION_STARTS, LC_DATA_IN_CODE, LC_BUILD_VERSION,
+// and an LC_CODE_SIGNATURE SuperBlob holding one
+// CodeDirectory (SHA-256 per 4 KiB page, CS_ADHOC |
+// CS_LINKER_SIGNED, codeLimit64=0, 88-byte CD header),
+// hashed and written by Cargox itself.
+//
+// Honest verification level: structure + signature hashes
+// are verified locally (tests/windows_macos_test.py parses
+// the Mach-O and recomputes every page hash). Running on a
+// real Mac is the gate -- until the retest passes, do not
+// claim "works on macOS". No GUI/AppKit stage yet.
+
+fn mac_align(v: i64, a: i64) -> i64 {
+    return ((v + a - 1) / a) * a
+}
+
+fn mac_p32(bytes: dict, pos: i64, v: i64) {
+    i = 0
+    while i < 4 {
+        b = (v >> (i * 8)) & 255
+        if b != 0 { set_key(bytes, str_of_int(pos + i), b) }
+        i = i + 1
+    }
+}
+
+fn mac_p64(bytes: dict, pos: i64, v: i64) {
+    i = 0
+    while i < 8 {
+        b = (v >> (i * 8)) & 255
+        if b != 0 { set_key(bytes, str_of_int(pos + i), b) }
+        i = i + 1
+    }
+}
+
+// Big-endian u32: code-signature blobs are big-endian even
+// though the Mach-O around them is little-endian.
+fn mac_b32(bytes: dict, pos: i64, v: i64) {
+    i = 0
+    while i < 4 {
+        b = (v >> ((3 - i) * 8)) & 255
+        if b != 0 { set_key(bytes, str_of_int(pos + i), b) }
+        i = i + 1
+    }
+}
+
+fn mac_b64(bytes: dict, pos: i64, v: i64) {
+    mac_b32(bytes, pos, (v >> 32) & 4294967295)
+    mac_b32(bytes, pos + 4, v & 4294967295)
+}
+
+fn mac_pstr(bytes: dict, pos: i64, s: str) {
+    i = 0
+    while i < len(s) {
+        b = byte_at(s, i)
+        if b != 0 { set_key(bytes, str_of_int(pos + i), b) }
+        i = i + 1
+    }
+}
+
+fn mac_byte(bytes: dict, pos: i64) -> i64 {
+    return get_num(bytes, str_of_int(pos)) as i64
+}
+
+fn mac_rotr(x: i64, n: i64) -> i64 {
+    return ((x & ((1 << n) - 1)) << (32 - n)) | (x >> n)
+}
+
+// SHA-256 of bytes[start .. start+len), 32 digest bytes
+// written into bytes at out_pos. Pure Cargox, so signing
+// needs no external tool.
+fn mac_sha256(bytes: dict, start: i64, len: i64, out_pos: i64) {
+    mask = 4294967295
+    k = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+        0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+        0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+        0xfc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+        0x6ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+        0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+        0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+        0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]
+    h = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+    w = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    padded = mac_align(len + 9, 64)
+    bitlen = len * 8
+    blk = 0
+    while blk < padded {
+        t = 0
+        while t < 16 {
+            v = 0
+            j = 0
+            while j < 4 {
+                idx = blk + t * 4 + j
+                b = 0
+                if idx < len {
+                    b = mac_byte(bytes, start + idx)
+                } elif idx == len {
+                    b = 128
+                } elif idx >= padded - 8 {
+                    b = (bitlen >> ((padded - 1 - idx) * 8)) & 255
+                }
+                v = (v << 8) | b
+                j = j + 1
+            }
+            w[t] = v
+            t = t + 1
+        }
+        while t < 64 {
+            x = w[t - 15]
+            s0 = mac_rotr(x, 7) ^ mac_rotr(x, 18) ^ (x >> 3)
+            y = w[t - 2]
+            s1 = mac_rotr(y, 17) ^ mac_rotr(y, 19) ^ (y >> 10)
+            w[t] = (w[t - 16] + s0 + w[t - 7] + s1) & mask
+            t = t + 1
+        }
+        a = h[0]
+        b = h[1]
+        c = h[2]
+        d = h[3]
+        e = h[4]
+        f = h[5]
+        gg = h[6]
+        hh = h[7]
+        t = 0
+        while t < 64 {
+            s1 = mac_rotr(e, 6) ^ mac_rotr(e, 11) ^ mac_rotr(e, 25)
+            ch = (e & f) ^ ((e ^ mask) & gg)
+            t1 = (hh + s1 + ch + k[t] + w[t]) & mask
+            s0 = mac_rotr(a, 2) ^ mac_rotr(a, 13) ^ mac_rotr(a, 22)
+            maj = (a & b) ^ (a & c) ^ (b & c)
+            t2 = (s0 + maj) & mask
+            hh = gg
+            gg = f
+            f = e
+            e = (d + t1) & mask
+            d = c
+            c = b
+            b = a
+            a = (t1 + t2) & mask
+            t = t + 1
+        }
+        h[0] = (h[0] + a) & mask
+        h[1] = (h[1] + b) & mask
+        h[2] = (h[2] + c) & mask
+        h[3] = (h[3] + d) & mask
+        h[4] = (h[4] + e) & mask
+        h[5] = (h[5] + f) & mask
+        h[6] = (h[6] + gg) & mask
+        h[7] = (h[7] + hh) & mask
+        blk = blk + 64
+    }
+    i = 0
+    while i < 8 {
+        mac_b32(bytes, out_pos + i * 4, h[i])
+        i = i + 1
+    }
+}
+
+// One arm64 instruction word into the code array.
+fn mac_insn(code: i64, word: i64) {
+    k = 0
+    while k < 4 {
+        array_push_int(code, (word >> (k * 8)) & 255)
+        k = k + 1
+    }
+}
+
+// Expanded source -> signed arm64 Mach-O at out_path.
+fn build_macos(g: dict, expanded: str, out_path: str) -> i64 {
+    if str_contains(expanded, "make_app") {
+        return set_err(g,
+            "the macOS backend does not support app windows " +
+            "yet", 0,
+            "Today --macos builds console print programs. " +
+            "The same app builds a Win32 window with " +
+            "--windows and an APK for Android. " +
+            "Nothing was built.")
+    }
+    if desk_parse_console(g, expanded, "macOS") < 0 {
+        return 0 - 1
+    }
+    array_clear(arr_h(g, "mac_code"))
+    array_clear(arr_h(g, "mac_strs"))
+    array_clear(arr_h(g, "mac_fpos"))
+    array_clear(arr_h(g, "mac_fstr"))
+    code = arr_h(g, "mac_code")
+    i = 0
+    while i < gi(g, "dk_nlines") {
+        text = gstr(g, "dk_text" + str_of_int(i))
+        strs = arr_h(g, "mac_strs")
+        si = 0 - 1
+        j = 0
+        while j < array_len(strs) {
+            if array_get_str(strs, j) == text { si = j }
+            j = j + 1
+        }
+        if si < 0 {
+            array_push_str(strs, text)
+            si = array_len(strs) - 1
+        }
+        // mov w0, #fd
+        fd = gi(g, "dk_fd" + str_of_int(i))
+        mac_insn(code, 0x52800000 | (fd << 5))
+        // adr x1, string (fixup below)
+        array_push_int(arr_h(g, "mac_fpos"), array_len(code))
+        array_push_int(arr_h(g, "mac_fstr"), si)
+        mac_insn(code, 0x10000001)
+        // mov w2, #len
+        mac_insn(code, 0x52800002 | (len(text) << 5))
+        // mov w16, #4 (write); svc #0x80
+        mac_insn(code, 0x52800090)
+        mac_insn(code, 0xD4001001)
+        i = i + 1
+    }
+    // mov w0, #exit_code ; ret (dyld exits with it)
+    mac_insn(code, 0x52800000 | (gi(g, "dk_exit") << 5))
+    mac_insn(code, 0xD65F03C0)
+    code_len = array_len(code)
+
+    // Layout: 16 KiB pages (Apple Silicon page size).
+    page = 16384
+    dylinker = "/usr/lib/dyld"
+    libsys = "/usr/lib/libSystem.B.dylib"
+    ident = "cargox-macos"
+    cmd_pagezero = 72
+    cmd_text = 72 + 160
+    cmd_linkedit = 72
+    cmd_dyldinfo = 48
+    cmd_symtab = 24
+    cmd_dysymtab = 80
+    cmd_dylinker = mac_align(12 + len(dylinker) + 1, 8)
+    cmd_uuid = 24
+    cmd_buildver = 24
+    cmd_main = 24
+    cmd_libsys = mac_align(24 + len(libsys) + 1, 8)
+    cmd_funcstarts = 16
+    cmd_dataincode = 16
+    cmd_codesig = 16
+    ncmds = 14
+    sizeofcmds = cmd_pagezero + cmd_text + cmd_linkedit +
+        cmd_dyldinfo + cmd_symtab + cmd_dysymtab +
+        cmd_dylinker + cmd_uuid + cmd_buildver + cmd_main +
+        cmd_libsys + cmd_funcstarts + cmd_dataincode +
+        cmd_codesig
+    header_len = 32 + sizeofcmds
+    code_off = mac_align(header_len, 16)
+    strs = arr_h(g, "mac_strs")
+    str_off = code_off + code_len
+    off = str_off
+    i = 0
+    while i < array_len(strs) {
+        gs(g, "mac_str_off" + str_of_int(i), off)
+        off = off + len(array_get_str(strs, i)) + 1
+        i = i + 1
+    }
+    text_filesize = mac_align(off, page)
+    // __LINKEDIT contents, ld64 order: function-starts,
+    // symtab, strtab, then the code signature last.
+    // codeLimit is everything before the signature.
+    func_off = text_filesize
+    sym_off = func_off + 8
+    nsyms = 2
+    strtab = " _main __mh_execute_header"
+    strtab_off = sym_off + nsyms * 16
+    sig_off = mac_align(strtab_off + len(strtab) + 1, 16)
+    // Code-signing hash pages are 4 KiB, NOT the 16 KiB VM
+    // page (pageSize=14 was Killed: 9 on real macOS 26).
+    hash_page = 4096
+    nslots = (sig_off + hash_page - 1) / hash_page
+    cd_header = 88
+    ident_off = cd_header
+    hash_off = mac_align(ident_off + len(ident) + 1, 8)
+    cd_len = hash_off + nslots * 32
+    sig_len = 24 + cd_len
+    total = sig_off + sig_len
+    linkedit_filesize = total - text_filesize
+    vmaddr = 0x100000000
+
+    bytes = dict()
+    // mach_header_64: arm64, MH_EXECUTE, PIE
+    mac_p32(bytes, 0, 0xFEEDFACF)
+    mac_p32(bytes, 4, 0x0100000C)
+    mac_p32(bytes, 8, 0)
+    mac_p32(bytes, 12, 2)
+    mac_p32(bytes, 16, ncmds)
+    mac_p32(bytes, 20, sizeofcmds)
+    mac_p32(bytes, 24, 0x200085)
+    p = 32
+    // LC_SEGMENT_64 __PAGEZERO (4 GiB unmapped; missing
+    // this was part of the Killed: 9 on real macOS 26)
+    mac_p32(bytes, p, 0x19)
+    mac_p32(bytes, p + 4, cmd_pagezero)
+    mac_pstr(bytes, p + 8, "__PAGEZERO")
+    mac_p64(bytes, p + 32, 4294967296)
+    p = p + cmd_pagezero
+    // LC_SEGMENT_64 __TEXT + __text + __cstring
+    mac_p32(bytes, p, 0x19)
+    mac_p32(bytes, p + 4, cmd_text)
+    mac_pstr(bytes, p + 8, "__TEXT")
+    mac_p64(bytes, p + 24, vmaddr)
+    mac_p64(bytes, p + 32, text_filesize)
+    mac_p64(bytes, p + 40, 0)
+    mac_p64(bytes, p + 48, text_filesize)
+    mac_p32(bytes, p + 56, 5)
+    mac_p32(bytes, p + 60, 5)
+    mac_p32(bytes, p + 64, 2)
+    sec = p + 72
+    mac_pstr(bytes, sec, "__text")
+    mac_pstr(bytes, sec + 16, "__TEXT")
+    mac_p64(bytes, sec + 32, vmaddr + code_off)
+    mac_p64(bytes, sec + 40, code_len)
+    mac_p32(bytes, sec + 48, code_off)
+    mac_p32(bytes, sec + 52, 4)
+    mac_p32(bytes, sec + 64, 0x80000400)
+    sec = sec + 80
+    mac_pstr(bytes, sec, "__cstring")
+    mac_pstr(bytes, sec + 16, "__TEXT")
+    mac_p64(bytes, sec + 32, vmaddr + str_off)
+    mac_p64(bytes, sec + 40, off - str_off)
+    mac_p32(bytes, sec + 48, str_off)
+    mac_p32(bytes, sec + 64, 2)
+    p = p + cmd_text
+    // LC_SEGMENT_64 __LINKEDIT (holds the code signature)
+    mac_p32(bytes, p, 0x19)
+    mac_p32(bytes, p + 4, cmd_linkedit)
+    mac_pstr(bytes, p + 8, "__LINKEDIT")
+    mac_p64(bytes, p + 24, vmaddr + text_filesize)
+    mac_p64(bytes, p + 32, linkedit_filesize)
+    mac_p64(bytes, p + 40, text_filesize)
+    mac_p64(bytes, p + 48, linkedit_filesize)
+    mac_p32(bytes, p + 56, 1)
+    mac_p32(bytes, p + 60, 1)
+    p = p + cmd_linkedit
+    // LC_DYLD_INFO_ONLY (empty tables; dyld expects it)
+    mac_p32(bytes, p, 0x80000022)
+    mac_p32(bytes, p + 4, cmd_dyldinfo)
+    p = p + cmd_dyldinfo
+    // LC_SYMTAB
+    mac_p32(bytes, p, 0x02)
+    mac_p32(bytes, p + 4, cmd_symtab)
+    mac_p32(bytes, p + 8, sym_off)
+    mac_p32(bytes, p + 12, nsyms)
+    mac_p32(bytes, p + 16, strtab_off)
+    mac_p32(bytes, p + 20, len(strtab) + 1)
+    p = p + cmd_symtab
+    // LC_DYSYMTAB: 0 local, 2 extdef, 0 undef
+    mac_p32(bytes, p, 0x0B)
+    mac_p32(bytes, p + 4, cmd_dysymtab)
+    mac_p32(bytes, p + 20, nsyms)
+    mac_p32(bytes, p + 24, nsyms)
+    p = p + cmd_dysymtab
+    // LC_LOAD_DYLINKER
+    mac_p32(bytes, p, 0x0E)
+    mac_p32(bytes, p + 4, cmd_dylinker)
+    mac_p32(bytes, p + 8, 12)
+    mac_pstr(bytes, p + 12, dylinker)
+    p = p + cmd_dylinker
+    // LC_UUID (fixed, deterministic)
+    mac_p32(bytes, p, 0x1B)
+    mac_p32(bytes, p + 4, cmd_uuid)
+    mac_pstr(bytes, p + 8, "CargoxMacArm6401")
+    p = p + cmd_uuid
+    // LC_BUILD_VERSION: platform macOS, min 11.0 (arm64 era)
+    mac_p32(bytes, p, 0x32)
+    mac_p32(bytes, p + 4, cmd_buildver)
+    mac_p32(bytes, p + 8, 1)
+    mac_p32(bytes, p + 12, 0x000B0000)
+    mac_p32(bytes, p + 16, 0x000B0000)
+    p = p + cmd_buildver
+    // LC_MAIN
+    mac_p32(bytes, p, 0x80000028)
+    mac_p32(bytes, p + 4, cmd_main)
+    mac_p64(bytes, p + 8, code_off)
+    p = p + cmd_main
+    // LC_LOAD_DYLIB libSystem
+    mac_p32(bytes, p, 0x0C)
+    mac_p32(bytes, p + 4, cmd_libsys)
+    mac_p32(bytes, p + 8, 24)
+    mac_p32(bytes, p + 12, 2)
+    mac_p32(bytes, p + 16, 0x00010000)
+    mac_p32(bytes, p + 20, 0x00010000)
+    mac_pstr(bytes, p + 24, libsys)
+    p = p + cmd_libsys
+    // LC_FUNCTION_STARTS + LC_DATA_IN_CODE (empty)
+    mac_p32(bytes, p, 0x26)
+    mac_p32(bytes, p + 4, cmd_funcstarts)
+    mac_p32(bytes, p + 8, func_off)
+    mac_p32(bytes, p + 12, 8)
+    p = p + cmd_funcstarts
+    mac_p32(bytes, p, 0x29)
+    mac_p32(bytes, p + 4, cmd_dataincode)
+    mac_p32(bytes, p + 8, func_off)
+    p = p + cmd_dataincode
+    // LC_CODE_SIGNATURE
+    mac_p32(bytes, p, 0x1D)
+    mac_p32(bytes, p + 4, cmd_codesig)
+    mac_p32(bytes, p + 8, sig_off)
+    mac_p32(bytes, p + 12, sig_len)
+    p = p + cmd_codesig
+
+    // Code, adr fixups, strings.
+    i = 0
+    while i < code_len {
+        b = array_get_int(code, i)
+        if b != 0 {
+            set_key(bytes, str_of_int(code_off + i), b)
+        }
+        i = i + 1
+    }
+    fpos = arr_h(g, "mac_fpos")
+    fstr = arr_h(g, "mac_fstr")
+    i = 0
+    while i < array_len(fpos) {
+        pos = array_get_int(fpos, i)
+        target = gi(g, "mac_str_off" +
+                    str_of_int(array_get_int(fstr, i)))
+        imm = target - (code_off + pos)
+        word = 0x10000001 | ((imm & 3) << 29) |
+            (((imm >> 2) & 0x7FFFF) << 5)
+        mac_p32(bytes, code_off + pos, word)
+        i = i + 1
+    }
+    i = 0
+    while i < array_len(strs) {
+        mac_pstr(bytes, gi(g, "mac_str_off" + str_of_int(i)),
+                 array_get_str(strs, i))
+        i = i + 1
+    }
+
+    // __LINKEDIT data: function-starts (uleb128 entry
+    // offset, 0-terminated), symtab (_main +
+    // __mh_execute_header, both external defined), strtab.
+    v = code_off
+    fp = func_off
+    while v >= 128 {
+        set_key(bytes, str_of_int(fp), (v & 127) | 128)
+        v = v >> 7
+        fp = fp + 1
+    }
+    if v != 0 { set_key(bytes, str_of_int(fp), v) }
+    // nlist_64 _main: strx=1, N_SECT|N_EXT, sect=1
+    mac_p32(bytes, sym_off, 1)
+    mac_p32(bytes, sym_off + 4, 0x010F)
+    mac_p64(bytes, sym_off + 8, vmaddr + code_off)
+    // nlist_64 __mh_execute_header: strx=7, desc=16
+    mac_p32(bytes, sym_off + 16, 7)
+    mac_p32(bytes, sym_off + 20, 0x10010F)
+    mac_p64(bytes, sym_off + 24, vmaddr)
+    mac_pstr(bytes, strtab_off + 1, "_main")
+    mac_pstr(bytes, strtab_off + 7, "__mh_execute_header")
+
+    // Ad-hoc signature: SuperBlob + one CodeDirectory.
+    // All fields big-endian.
+    mac_b32(bytes, sig_off, 0xFADE0CC0)
+    mac_b32(bytes, sig_off + 4, sig_len)
+    mac_b32(bytes, sig_off + 8, 1)
+    mac_b32(bytes, sig_off + 12, 0)
+    mac_b32(bytes, sig_off + 16, 24)
+    cd = sig_off + 24
+    mac_b32(bytes, cd, 0xFADE0C02)
+    mac_b32(bytes, cd + 4, cd_len)
+    mac_b32(bytes, cd + 8, 0x00020400)
+    mac_b32(bytes, cd + 12, 0x00020002)
+    mac_b32(bytes, cd + 16, hash_off)
+    mac_b32(bytes, cd + 20, ident_off)
+    mac_b32(bytes, cd + 24, 0)
+    mac_b32(bytes, cd + 28, nslots)
+    mac_b32(bytes, cd + 32, sig_off)
+    // hashSize=32, hashType=SHA-256(2), platform=0,
+    // pageSize=2^12 (4 KiB hash pages, ld64/Apple style;
+    // 2^14 here was Killed: 9 on real macOS 26).
+    // codeLimit64 stays 0 (only for >4 GiB images).
+    mac_b32(bytes, cd + 36, 0x2002000C)
+    mac_b64(bytes, cd + 64, 0)
+    mac_b64(bytes, cd + 72, text_filesize)
+    mac_b64(bytes, cd + 80, 1)
+    mac_pstr(bytes, cd + ident_off, ident)
+    i = 0
+    while i < nslots {
+        start = i * hash_page
+        plen = hash_page
+        if start + plen > sig_off { plen = sig_off - start }
+        mac_sha256(bytes, start, plen, cd + hash_off + i * 32)
+        i = i + 1
+    }
+
+    if !write_bytes(out_path, bytes, total) {
+        return set_err(g,
+            "cannot write the macOS program to " + out_path, 0,
+            "Check the folder exists and is writable, then " +
+            "build again.")
+    }
+    make_executable(out_path)
+    return 0
+}

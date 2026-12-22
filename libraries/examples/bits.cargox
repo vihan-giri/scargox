@@ -1,0 +1,3 @@
+import "bits"
+print(bit_count(13), is_power_of_two(16), next_power_of_two(100))
+print(bit_set(8, 0), bit_toggle(9, 3), bit_mask(4))

@@ -1,0 +1,4 @@
+import "image"
+pic = gradient_ppm(64, 32)
+print("gradient picture:", ppm_size(pic))
+print("gray version:", ppm_size(grayscale_ppm(pic)))

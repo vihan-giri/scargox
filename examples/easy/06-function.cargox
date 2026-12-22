@@ -1,0 +1,17 @@
+// Lesson 6: Function — apna chhota helper banao.
+fn add(a, b) {
+    return a + b
+}
+
+fn greet(name) {
+    return "Hello, " + name + "!"
+}
+
+fn square(n) {
+    n * n
+}
+
+print(add(10, 20))
+print(greet("Vihan"))
+print("Square of 9:", square(9))
+print("Square of 12:", square(12))

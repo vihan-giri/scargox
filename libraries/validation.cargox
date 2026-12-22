@@ -1,0 +1,124 @@
+// validation library: check email, Indian phone, URL, PIN, password
+fn is_email(text: str) -> bool {
+    s = trim(text)
+    if len(s) < 5 || count(s, "@") != 1 { return false }
+    if str_contains(s, " ") || str_contains(s, "..") { return false }
+    at = index_of(s, "@")
+    if at < 1 || at >= len(s) - 3 { return false }
+    domain = substr(s, at + 1, len(s))
+    dot = index_of(domain, ".")
+    if dot < 1 || dot >= len(domain) - 2 { return false }
+    for i in 0..len(s) {
+        c = s[i]
+        ok = (c >= 97 && c <= 122) || (c >= 65 && c <= 90) ||
+            (c >= 48 && c <= 57) || c == 64 || c == 46 || c == 95 ||
+            c == 45 || c == 43 || c == 37
+        if !ok { return false }
+    }
+    first_char = s[0]
+    last_char = s[len(s) - 1]
+    if first_char == 46 || last_char == 46 { return false }
+    return true
+}
+fn is_indian_phone(text: str) -> bool {
+    // 10 digits starting 6-9, optional +91 / 91 / 0 prefix,
+    // spaces and dashes ignored
+    digits = ""
+    for i in 0..len(text) {
+        c = text[i]
+        if c >= 48 && c <= 57 { digits = digits + chr(c) }
+        elif c != 32 && c != 45 && c != 43 { return false }
+    }
+    if len(digits) == 12 && starts_with(digits, "91") {
+        digits = substr(digits, 2, 10)
+    }
+    if len(digits) == 11 && starts_with(digits, "0") {
+        digits = substr(digits, 1, 10)
+    }
+    if len(digits) != 10 { return false }
+    first_digit = digits[0]
+    return first_digit >= 54 && first_digit <= 57
+}
+fn is_url(text: str) -> bool {
+    s = trim(text)
+    if str_contains(s, " ") { return false }
+    rest = ""
+    if starts_with(s, "https://") { rest = substr(s, 8, len(s)) }
+    elif starts_with(s, "http://") { rest = substr(s, 7, len(s)) }
+    else { return false }
+    if len(rest) < 4 { return false }
+    host = rest
+    slash = index_of(rest, "/")
+    if slash >= 0 { host = substr(rest, 0, slash) }
+    if host == "localhost" { return true }
+    dot = index_of(host, ".")
+    return dot >= 1 && dot < len(host) - 1
+}
+fn is_pin_code(text: str) -> bool {
+    // Indian PIN code: 6 digits, first not zero
+    s = trim(text)
+    if len(s) != 6 || s[0] == 48 { return false }
+    for i in 0..6 {
+        if s[i] < 48 || s[i] > 57 { return false }
+    }
+    return true
+}
+fn password_strength(text: str) -> i64 {
+    // 0-5: length 8+, length 12+, mixed case, digit, symbol
+    score = 0
+    if len(text) >= 8 { score = score + 1 }
+    if len(text) >= 12 { score = score + 1 }
+    has_lower = false
+    has_upper = false
+    has_digit = false
+    has_symbol = false
+    for i in 0..len(text) {
+        c = text[i]
+        if c >= 97 && c <= 122 { has_lower = true }
+        elif c >= 65 && c <= 90 { has_upper = true }
+        elif c >= 48 && c <= 57 { has_digit = true }
+        else { has_symbol = true }
+    }
+    if has_lower && has_upper { score = score + 1 }
+    if has_digit { score = score + 1 }
+    if has_symbol { score = score + 1 }
+    return score
+}
+fn password_label(text: str) -> str {
+    score = password_strength(text)
+    if score <= 1 { return "Weak" }
+    if score == 2 { return "Fair" }
+    if score == 3 { return "Good" }
+    if score == 4 { return "Strong" }
+    return "Very strong"
+}
+fn is_number_text(text: str) -> bool {
+    // optional leading -, digits, at most one dot, digit needed
+    s = trim(text)
+    if len(s) == 0 { return false }
+    dots = 0
+    digit_count = 0
+    for i in 0..len(s) {
+        c = s[i]
+        if c >= 48 && c <= 57 { digit_count = digit_count + 1 }
+        elif c == 46 { dots = dots + 1 }
+        elif c == 45 && i == 0 { }
+        else { return false }
+    }
+    return digit_count >= 1 && dots <= 1
+}
+fn is_name_text(text: str) -> bool {
+    // letters, spaces, dots and apostrophes; at least one letter
+    s = trim(text)
+    if len(s) == 0 { return false }
+    letters = 0
+    for i in 0..len(s) {
+        c = s[i]
+        if (c >= 97 && c <= 122) || (c >= 65 && c <= 90) {
+            letters = letters + 1
+        } elif c != 32 && c != 46 && c != 39 && c != 45 {
+            return false
+        }
+    }
+    return letters >= 1
+}

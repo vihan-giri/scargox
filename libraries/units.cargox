@@ -1,0 +1,41 @@
+// units library: km/miles, temperature, weight, bytes, duration
+fn km_to_miles(km) -> f64 { return km * 0.621371 }
+fn miles_to_km(miles) -> f64 { return miles * 1.609344 }
+fn celsius_to_fahrenheit(celsius) -> f64 { return celsius * 9.0 / 5.0 + 32.0 }
+fn fahrenheit_to_celsius(fahrenheit) -> f64 { return (fahrenheit - 32.0) * 5.0 / 9.0 }
+fn kg_to_pounds(kg) -> f64 { return kg * 2.20462 }
+fn pounds_to_kg(pounds) -> f64 { return pounds / 2.20462 }
+fn bytes_text(count) -> str {
+    // 1536 -> "1.5 KB", 500 -> "500 B"
+    byte_value = count * 1.0
+    if byte_value < 0 { byte_value = 0 }
+    if byte_value < 1024 { return str_of_int(floor(byte_value) as i64) + " B" }
+    if byte_value < 1048576 {
+        return str_of_float(floor(byte_value / 102.4 + 0.5) / 10.0) + " KB"
+    }
+    if byte_value < 1073741824 {
+        return str_of_float(floor(byte_value / 104857.6 + 0.5) / 10.0) + " MB"
+    }
+    return str_of_float(floor(byte_value / 107374182.4 + 0.5) / 10.0) + " GB"
+}
+fn duration_text(total_seconds) -> str {
+    // 3903 -> "1h 5m 3s", 65 -> "1m 5s", 9 -> "9s"
+    total_secs = floor(total_seconds * 1.0) as i64
+    if total_secs < 0 { total_secs = 0 }
+    hours = total_secs / 3600
+    minutes = (total_secs % 3600) / 60
+    seconds_left = total_secs % 60
+    if hours > 0 {
+        return str_of_int(hours) + "h " + str_of_int(minutes) + "m " +
+            str_of_int(seconds_left) + "s"
+    }
+    if minutes > 0 { return str_of_int(minutes) + "m " + str_of_int(seconds_left) + "s" }
+    return str_of_int(seconds_left) + "s"
+}
+fn height_text(cm) -> str {
+    // 170 -> "5 ft 7 in"
+    inches = floor(cm / 2.54 + 0.5) as i64
+    if inches < 0 { inches = 0 }
+    return str_of_int(inches / 12) + " ft " +
+        str_of_int(inches % 12) + " in"
+}

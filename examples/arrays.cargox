@@ -1,0 +1,20 @@
+fn main() {
+    let scores = [85, 92, 78, 95, 88];
+    let mut total = 0;
+    let mut best = scores[0];
+    for i in 0..len(scores) {
+        total += scores[i];
+        if scores[i] > best {
+            best = scores[i];
+        }
+    }
+    println("count:", len(scores));
+    println("total:", total);
+    println("average:", total as f64 / len(scores) as f64);
+    println("best:", best);
+    let pi: f64 = 3.14159;
+    let ready: bool = true;
+    println(pi);
+    println(ready);
+    println(sqrt(144.0));
+}

@@ -1,0 +1,4 @@
+import "finance"
+print(simple_interest(10000, 10, 2), compound_amount(10000, 10, 2))
+print(emi_amount(100000, 12, 12))
+print(break_even_units(10000, 500, 300), rule72_years(12))

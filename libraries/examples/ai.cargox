@@ -1,0 +1,4 @@
+import "ai"
+model = make_llm("cargox tez hai. cargox asaan hai. vihan cargox banata hai. ")
+print(teach(model, 50))
+print(ask_llm(model, "cargox "))

@@ -1,0 +1,26 @@
+// Small game logic: score + level system (no input needed)
+fn level_for(score: i64) -> i64 {
+    if score >= 1000 {
+        return 5;
+    } else if score >= 500 {
+        return 4;
+    } else if score >= 250 {
+        return 3;
+    } else if score >= 100 {
+        return 2;
+    }
+    return 1;
+}
+
+fn main() {
+    let mut score = 0;
+    for round in 1..=10 {
+        score += round * 15;
+        println("round", round, "score", score, "level", level_for(score));
+    }
+    if level_for(score) >= 4 {
+        println("You win!");
+    } else {
+        println("Keep playing");
+    }
+}

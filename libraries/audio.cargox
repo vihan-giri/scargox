@@ -1,0 +1,178 @@
+// audio library: WAV tones and melodies (22050 Hz, 16-bit mono)
+fn sine_wave(angle) -> f64 {
+    // sine of an angle in radians (for making sound waves)
+    x = angle * 1.0
+    while x > 3.14159265358979 { x = x - 6.28318530717959 }
+    while x < 0 - 3.14159265358979 { x = x + 6.28318530717959 }
+    term = x
+    series = x
+    n = 1
+    while n <= 7 {
+        term = 0 - term * x * x / ((2 * n) * (2 * n + 1))
+        series = series + term
+        n = n + 1
+    }
+    return series
+}
+fn note_frequency(name: str) -> f64 {
+    // "A4" -> 440, "C#5", "Bb3"; 0 if not a note ("R" = rest)
+    s = trim(name)
+    if len(s) == 0 { return 0 }
+    letter = upper(substr(s, 0, 1))
+    semitone = 0 - 1
+    if letter == "C" { semitone = 0 }
+    if letter == "D" { semitone = 2 }
+    if letter == "E" { semitone = 4 }
+    if letter == "F" { semitone = 5 }
+    if letter == "G" { semitone = 7 }
+    if letter == "A" { semitone = 9 }
+    if letter == "B" { semitone = 11 }
+    if semitone < 0 { return 0 }
+    pos = 1
+    if pos < len(s) && s[pos] == 35 { semitone = semitone + 1; pos = pos + 1 }
+    if pos < len(s) && s[pos] == 98 { semitone = semitone - 1; pos = pos + 1 }
+    octave = 4
+    if pos < len(s) {
+        if s[pos] < 48 || s[pos] > 57 { return 0 }
+        octave = s[pos] - 48
+        pos = pos + 1
+    }
+    if pos != len(s) { return 0 }
+    midi = (octave + 1) * 12 + semitone
+    return 440.0 * pow(2.0, (midi - 69) / 12.0)
+}
+fn melody_seconds(notes: str) -> f64 {
+    // "C4 E4:2 G4" -> seconds (one beat = 0.35s, :2 = two beats)
+    total_beats = 0.0
+    token = ""
+    for i in 0..len(notes) + 1 {
+        if i == len(notes) || notes[i] == 32 {
+            if len(token) > 0 {
+                colon = index_of(token, ":")
+                note_name = token
+                beats = 1.0
+                if colon >= 0 {
+                    note_name = substr(token, 0, colon)
+                    beats = parse_float(substr(token, colon + 1, len(token)))
+                    if beats <= 0 { beats = 1.0 }
+                }
+                if note_frequency(note_name) > 0 || upper(note_name) == "R" {
+                    total_beats = total_beats + beats
+                }
+                token = ""
+            }
+        } else {
+            token = token + chr(notes[i])
+        }
+    }
+    return total_beats * 0.35
+}
+fn save_wav(path: str, samples: i64) -> bool {
+    // write whole-number samples (-32767..32767) as a WAV file
+    sample_count = array_len(samples)
+    if sample_count == 0 { return false }
+    data_size = sample_count * 2
+    bytes = dict()
+    header = "RIFF"
+    for i in 0..4 { set_key(bytes, str_of_int(i), header[i]) }
+    riff_size = 36 + data_size
+    for i in 0..4 {
+        set_key(bytes, str_of_int(4 + i), (riff_size >> (i * 8)) & 255)
+    }
+    header = "WAVEfmt "
+    for i in 0..8 { set_key(bytes, str_of_int(8 + i), header[i]) }
+    set_key(bytes, "16", 16)
+    set_key(bytes, "17", 0)
+    set_key(bytes, "18", 0)
+    set_key(bytes, "19", 0)
+    set_key(bytes, "20", 1)
+    set_key(bytes, "21", 0)
+    set_key(bytes, "22", 1)
+    set_key(bytes, "23", 0)
+    sample_rate = 22050
+    for i in 0..4 {
+        set_key(bytes, str_of_int(24 + i), (sample_rate >> (i * 8)) & 255)
+    }
+    byte_rate = 44100
+    for i in 0..4 {
+        set_key(bytes, str_of_int(28 + i), (byte_rate >> (i * 8)) & 255)
+    }
+    set_key(bytes, "32", 2)
+    set_key(bytes, "33", 0)
+    set_key(bytes, "34", 16)
+    set_key(bytes, "35", 0)
+    header = "data"
+    for i in 0..4 { set_key(bytes, str_of_int(36 + i), header[i]) }
+    for i in 0..4 {
+        set_key(bytes, str_of_int(40 + i), (data_size >> (i * 8)) & 255)
+    }
+    for i in 0..sample_count {
+        sample = array_get_int(samples, i)
+        if sample < 0 - 32767 { sample = 0 - 32767 }
+        if sample > 32767 { sample = 32767 }
+        if sample < 0 { sample = sample + 65536 }
+        set_key(bytes, str_of_int(44 + i * 2), sample & 255)
+        set_key(bytes, str_of_int(45 + i * 2), (sample >> 8) & 255)
+    }
+    return write_bytes(path, bytes, 44 + data_size)
+}
+fn save_tone(path: str, frequency, seconds) -> bool {
+    // one pure tone; false if frequency/seconds are out of range
+    if frequency < 20 || frequency > 10000 { return false }
+    if seconds < 0.05 || seconds > 10 { return false }
+    sample_count = floor(seconds * 22050.0) as i64
+    samples = array_new()
+    for i in 0..sample_count {
+        envelope = 1.0
+        if i < 220 { envelope = i / 220.0 }
+        if sample_count - i < 220 {
+            envelope = (sample_count - i) / 220.0
+        }
+        wave = sine_wave(6.28318530717959 * frequency * i / 22050.0)
+        array_push_int(samples, floor(12000.0 * envelope * wave) as i64)
+    }
+    return save_wav(path, samples)
+}
+fn save_melody(path: str, notes: str) -> bool {
+    // save_melody("song.wav", "C4 E4 G4:2 R C5") - R is a rest
+    samples = array_new()
+    token = ""
+    for i in 0..len(notes) + 1 {
+        if i == len(notes) || notes[i] == 32 {
+            if len(token) > 0 {
+                colon = index_of(token, ":")
+                note_name = token
+                beats = 1.0
+                if colon >= 0 {
+                    note_name = substr(token, 0, colon)
+                    beats = parse_float(substr(token, colon + 1, len(token)))
+                    if beats <= 0 { beats = 1.0 }
+                    if beats > 16 { beats = 16.0 }
+                }
+                frequency = note_frequency(note_name)
+                if frequency > 0 || upper(note_name) == "R" {
+                    note_samples = floor(beats * 0.35 * 22050.0) as i64
+                    for j in 0..note_samples {
+                        envelope = 1.0
+                        if j < 220 { envelope = j / 220.0 }
+                        if note_samples - j < 220 {
+                            envelope = (note_samples - j) / 220.0
+                        }
+                        wave = sine_wave(
+                            6.28318530717959 * frequency * j / 22050.0)
+                        array_push_int(samples,
+                            floor(12000.0 * envelope * wave) as i64)
+                    }
+                }
+                token = ""
+            }
+        } else {
+            token = token + chr(notes[i])
+        }
+    }
+    if array_len(samples) == 0 { return false }
+    return save_wav(path, samples)
+}
+fn save_beep(path: str) -> bool {
+    return save_tone(path, 880, 0.2)
+}

@@ -1,0 +1,4 @@
+import "i18n"
+print(number_words(1234))
+print(ordinal_text(1), ordinal_text(23), western_format(1234567))
+print(hindi_digits("2026"), time_ago_text(3600))

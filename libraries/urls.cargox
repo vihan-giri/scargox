@@ -1,0 +1,121 @@
+// urls library: URL encode/decode, query values, HTML escape
+fn url_encode(text: str) -> str {
+    // "a b&c" -> "a%20b%26c" (UTF-8 bytes encoded one by one)
+    hex = "0123456789ABCDEF"
+    out = ""
+    for i in 0..len(text) {
+        c = text[i]
+        safe = (c >= 97 && c <= 122) || (c >= 65 && c <= 90) ||
+            (c >= 48 && c <= 57) || c == 45 || c == 95 || c == 46 ||
+            c == 126
+        if safe { out = out + chr(c) }
+        else {
+            out = out + "%" + substr(hex, c / 16, 1) +
+                substr(hex, c % 16, 1)
+        }
+    }
+    return out
+}
+fn url_decode(text: str) -> str {
+    // "a%20b+c" -> "a b c"; bad % sequences are left as they are
+    hex = "0123456789abcdef"
+    out = ""
+    i = 0
+    while i < len(text) {
+        c = text[i]
+        if c == 37 && i + 2 < len(text) {
+            hi = index_of(hex, lower(substr(text, i + 1, 1)))
+            lo = index_of(hex, lower(substr(text, i + 2, 1)))
+            if hi >= 0 && lo >= 0 {
+                out = out + chr(hi * 16 + lo)
+                i = i + 3
+            } else {
+                out = out + chr(c)
+                i = i + 1
+            }
+        } elif c == 43 {
+            out = out + " "
+            i = i + 1
+        } else {
+            out = out + chr(c)
+            i = i + 1
+        }
+    }
+    return out
+}
+fn query_value(url: str, key: str) -> str {
+    // query_value("site.in/?name=Vihan&x=1", "name") -> "Vihan"
+    q = index_of(url, "?")
+    if q < 0 { return "" }
+    rest = substr(url, q + 1, len(url))
+    hash = index_of(rest, "#")
+    if hash >= 0 { rest = substr(rest, 0, hash) }
+    pair = ""
+    for i in 0..len(rest) + 1 {
+        if i == len(rest) || rest[i] == 38 {
+            eq = index_of(pair, "=")
+            if eq > 0 && substr(pair, 0, eq) == key {
+                return url_decode(substr(pair, eq + 1, len(pair)))
+            }
+            pair = ""
+        } else {
+            pair = pair + chr(rest[i])
+        }
+    }
+    return ""
+}
+fn url_host(url: str) -> str {
+    // "https://example.in:8080/page" -> "example.in"
+    rest = url
+    scheme = index_of(url, "://")
+    if scheme >= 0 { rest = substr(url, scheme + 3, len(url)) }
+    end = len(rest)
+    for i in 0..len(rest) {
+        c = rest[i]
+        if (c == 47 || c == 63 || c == 35 || c == 58) && i < end {
+            end = i
+        }
+    }
+    return substr(rest, 0, end)
+}
+fn url_path(url: str) -> str {
+    // "https://example.in/about?x=1" -> "/about"; "/" if none
+    rest = url
+    scheme = index_of(url, "://")
+    if scheme >= 0 { rest = substr(url, scheme + 3, len(url)) }
+    slash = index_of(rest, "/")
+    if slash < 0 { return "/" }
+    path = substr(rest, slash, len(rest))
+    q = index_of(path, "?")
+    if q >= 0 { path = substr(path, 0, q) }
+    hash = index_of(path, "#")
+    if hash >= 0 { path = substr(path, 0, hash) }
+    if path == "" { return "/" }
+    return path
+}
+fn escape_html(text: str) -> str {
+    // make text safe to put inside a web page
+    out = ""
+    for i in 0..len(text) {
+        c = text[i]
+        if c == 38 { out = out + "&amp;" }
+        elif c == 60 { out = out + "&lt;" }
+        elif c == 62 { out = out + "&gt;" }
+        elif c == 34 { out = out + "&quot;" }
+        elif c == 39 { out = out + "&#39;" }
+        else { out = out + chr(c) }
+    }
+    return out
+}
+fn strip_tags(html: str) -> str {
+    // "<p>Hello <b>world</b></p>" -> "Hello world"
+    out = ""
+    inside = false
+    for i in 0..len(html) {
+        c = html[i]
+        if c == 60 { inside = true }
+        elif c == 62 { inside = false }
+        elif !inside { out = out + chr(c) }
+    }
+    return out
+}

@@ -1,0 +1,7 @@
+import "graph"
+city = new_graph(4)
+graph_add_edge(city, 0, 1)
+graph_add_edge(city, 1, 2)
+graph_add_edge(city, 2, 3)
+print("hops 0 to 3:", graph_distance(city, 0, 3))
+print("neighbours of 1:", graph_neighbors(city, 1))

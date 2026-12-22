@@ -1,0 +1,6 @@
+// ai library: LLM in few lines (built-in transformer)
+fn make_llm(text: str) -> llm { return llm(text) }
+fn teach(model: llm, steps) -> f64 { return train(model, steps) }
+fn ask_llm(model: llm, prompt: str) -> str { return generate(model, prompt) }
+fn model_loss(model: llm) -> f64 { return llm_loss(model) }
+fn model_size(model: llm) -> i64 { return llm_params(model) }

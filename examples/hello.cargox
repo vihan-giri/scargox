@@ -1,0 +1,13 @@
+// Cargox hello
+fn main() {
+    let name: str = "Vihan";
+    let x = 10;
+    println("Hello from Cargox!");
+    println(name);
+    if x > 5 {
+        println("x is big");
+    } else {
+        println("x is small");
+    }
+    println(x * 2 + 1);
+}

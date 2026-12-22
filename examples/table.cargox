@@ -1,0 +1,22 @@
+// Multiplication table + while + break/continue
+fn main() {
+    let n = 7;
+    for i in 1..=10 {
+        println(n, "x", i, "=", n * i);
+    }
+    let mut total = 0;
+    let mut i = 1;
+    while true {
+        if i > 100 {
+            break;
+        }
+        if i % 2 == 0 {
+            i += 1;
+            continue;
+        }
+        total += i;
+        i += 1;
+    }
+    println("sum of odd numbers 1..100 =");
+    println(total);
+}

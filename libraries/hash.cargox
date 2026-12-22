@@ -1,0 +1,63 @@
+// hash library: fast fingerprints (FNV-1a, djb2, CRC32, Adler-32)
+// For checksums, buckets and change detection, not passwords
+// or security. Results are unsigned 32-bit values in an i64.
+fn fnv1a_hash(text: str) -> i64 {
+    hash_value = 2166136261
+    for i in 0..len(text) {
+        hash_value = ((hash_value ^ text[i]) * 16777619) &
+            4294967295
+    }
+    return hash_value
+}
+fn djb2_hash(text: str) -> i64 {
+    hash_value = 5381
+    for i in 0..len(text) {
+        hash_value = (hash_value * 33 + text[i]) & 4294967295
+    }
+    return hash_value
+}
+fn crc32_hash(text: str) -> i64 {
+    // standard CRC-32 (IEEE, reflected): crc32 of
+    // "123456789" is 3421780262 (0xCBF43926)
+    crc = 4294967295
+    for i in 0..len(text) {
+        crc = crc ^ text[i]
+        for bit in 0..8 {
+            if crc & 1 == 1 {
+                crc = (crc >> 1) ^ 3988292384
+            } else {
+                crc = crc >> 1
+            }
+        }
+    }
+    return crc ^ 4294967295
+}
+fn adler32_hash(text: str) -> i64 {
+    // Adler-32: adler32 of "Wikipedia" is 300286872
+    a = 1
+    b = 0
+    for i in 0..len(text) {
+        a = (a + text[i]) % 65521
+        b = (b + a) % 65521
+    }
+    return b * 65536 + a
+}
+fn hash_hex(text: str) -> str {
+    // CRC32 as 8 hex digits, like "cbf43926" - handy as a
+    // short fingerprint in file names and logs
+    value = crc32_hash(text)
+    digits = "0123456789abcdef"
+    out = ""
+    for i in 0..8 {
+        out = substr(digits, value & 15, 1) + out
+        value = value >> 4
+    }
+    return out
+}
+fn hash_bucket(text: str, buckets: i64) -> i64 {
+    // stable bucket 0..buckets-1 for sharding/cache keys;
+    // same text always lands in the same bucket. 0 when
+    // buckets is not positive.
+    if buckets < 1 { return 0 }
+    return fnv1a_hash(text) % buckets
+}

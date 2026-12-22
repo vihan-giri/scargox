@@ -1,0 +1,133 @@
+// text library: slug, truncate, initials, camel/snake case, plural
+fn slugify(text: str) -> str {
+    // "Hello World! 2026" -> "hello-world-2026"
+    s = lower(text)
+    out = ""
+    dash = true
+    for i in 0..len(s) {
+        c = s[i]
+        if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) {
+            out = out + chr(c)
+            dash = false
+        } elif !dash {
+            out = out + "-"
+            dash = true
+        }
+    }
+    if ends_with(out, "-") { out = substr(out, 0, len(out) - 1) }
+    return out
+}
+fn truncate_text(text: str, max_len: i64) -> str {
+    // shorten with "..." so the result is at most max_len long
+    if max_len < 0 { return "" }
+    if len(text) <= max_len { return text }
+    if max_len <= 3 { return substr(text, 0, max_len) }
+    return substr(text, 0, max_len - 3) + "..."
+}
+fn initials(name: str) -> str {
+    // "Vihan Giri" -> "VG"
+    out = ""
+    at_start = true
+    for i in 0..len(name) {
+        c = name[i]
+        if c == 32 { at_start = true }
+        elif at_start && ((c >= 97 && c <= 122) || (c >= 65 && c <= 90)) {
+            out = out + upper(chr(c))
+            at_start = false
+        }
+    }
+    return out
+}
+fn title_words(text: str) -> str {
+    // "hello   WORLD" -> "Hello World"
+    s = lower(trim(text))
+    out = ""
+    at_start = true
+    for i in 0..len(s) {
+        c = s[i]
+        if c == 32 {
+            if !at_start { out = out + " " }
+            at_start = true
+        } elif at_start {
+            out = out + upper(chr(c))
+            at_start = false
+        } else {
+            out = out + chr(c)
+        }
+    }
+    return trim(out)
+}
+fn camel_case(text: str) -> str {
+    // "hello world-x" -> "helloWorldX"
+    s = lower(text)
+    out = ""
+    at_start = false
+    for i in 0..len(s) {
+        c = s[i]
+        if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) {
+            if at_start && len(out) > 0 { out = out + upper(chr(c)) }
+            else { out = out + chr(c) }
+            at_start = false
+        } else {
+            at_start = true
+        }
+    }
+    return out
+}
+fn snake_case(text: str) -> str {
+    // "Hello World-x" -> "hello_world_x"
+    s = lower(text)
+    out = ""
+    gap = true
+    for i in 0..len(s) {
+        c = s[i]
+        if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) {
+            out = out + chr(c)
+            gap = false
+        } elif !gap {
+            out = out + "_"
+            gap = true
+        }
+    }
+    if ends_with(out, "_") { out = substr(out, 0, len(out) - 1) }
+    return out
+}
+fn count_sentences(text: str) -> i64 {
+    total = 0
+    for i in 0..len(text) {
+        c = text[i]
+        if c == 46 || c == 33 || c == 63 {
+            if i + 1 >= len(text) || text[i + 1] == 32 {
+                total = total + 1
+            }
+        }
+    }
+    if total == 0 && len(trim(text)) > 0 { return 1 }
+    return total
+}
+fn reading_minutes(text: str) -> i64 {
+    // about 200 words per minute, at least 1 for any text
+    words = count_words(text)
+    if words == 0 { return 0 }
+    minutes = (words + 199) / 200
+    if minutes < 1 { return 1 }
+    return minutes
+}
+fn pluralize(word: str, count: i64) -> str {
+    // pluralize("apple", 2) -> "2 apples", count 1 -> "1 apple"
+    if count == 1 { return "1 " + word }
+    plural_word = word
+    if ends_with(plural_word, "s") || ends_with(plural_word, "x") || ends_with(plural_word, "ch") ||
+        ends_with(plural_word, "sh") {
+        plural_word = plural_word + "es"
+    } elif ends_with(plural_word, "y") && len(plural_word) >= 2 {
+        before = plural_word[len(plural_word) - 2]
+        vowel = before == 97 || before == 101 || before == 105 ||
+            before == 111 || before == 117
+        if vowel { plural_word = plural_word + "s" }
+        else { plural_word = substr(plural_word, 0, len(plural_word) - 1) + "ies" }
+    } else {
+        plural_word = plural_word + "s"
+    }
+    return str_of_int(count) + " " + plural_word
+}

@@ -1,0 +1,3 @@
+import "geo"
+print("Delhi to Mumbai km:", distance_km(28.6139, 77.2090, 19.0760, 72.8777))
+print("bearing:", bearing_degrees(28.6139, 77.2090, 19.0760, 72.8777))

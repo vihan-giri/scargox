@@ -1,0 +1,6 @@
+w=fill32(1000000,0.5)
+g=fill32(1000000,0.001)
+m=zeros32(1000000)
+v=zeros32(1000000)
+adam(w,g,m,v,0.001,1)
+print(sum(w),dot(w,g))

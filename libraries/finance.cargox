@@ -1,0 +1,56 @@
+// finance library: interest, EMI, SIP and margin maths
+// Rates are yearly percents (12 means 12% a year). Results
+// are f64 rupees; round for display (math round2). These
+// are textbook formulas, not financial advice.
+fn simple_interest(principal, yearly_rate, years) -> f64 {
+    return principal * yearly_rate * years / 100.0
+}
+fn compound_amount(principal, yearly_rate, years) -> f64 {
+    // principal plus compound interest, compounded yearly
+    return principal * pow(1.0 + yearly_rate / 100.0, years)
+}
+fn emi_amount(principal, yearly_rate, months) -> f64 {
+    // monthly loan payment (EMI). 0% rate splits evenly.
+    if months < 1 { return 0 }
+    monthly = yearly_rate / 1200.0
+    if monthly == 0 { return principal * 1.0 / months }
+    growth = pow(1.0 + monthly, months)
+    return principal * monthly * growth / (growth - 1.0)
+}
+fn sip_future_value(monthly_amount, yearly_return,
+                    months) -> f64 {
+    // value of a monthly SIP at the end, assuming the
+    // return grows evenly every month
+    if months < 1 { return 0 }
+    monthly = yearly_return / 1200.0
+    if monthly == 0 { return monthly_amount * months * 1.0 }
+    growth = pow(1.0 + monthly, months)
+    return monthly_amount * ((growth - 1.0) / monthly) *
+        (1.0 + monthly)
+}
+fn roi_percent(gain, cost) -> f64 {
+    // return on investment as a percent; 0 when cost is 0
+    if cost == 0 { return 0 }
+    return gain * 100.0 / cost
+}
+fn profit_margin_percent(revenue, cost) -> f64 {
+    // (revenue - cost) as a percent of revenue
+    if revenue == 0 { return 0 }
+    return (revenue - cost) * 100.0 / revenue
+}
+fn break_even_units(fixed_cost, price, variable_cost) -> i64 {
+    // units to sell before profit starts; -1 when price
+    // does not cover the per-unit cost
+    margin = price - variable_cost
+    if margin <= 0 { return 0 - 1 }
+    units = fixed_cost * 1.0 / margin
+    whole = floor(units) as i64
+    if units > whole { whole = whole + 1 }
+    return whole
+}
+fn rule72_years(yearly_rate) -> f64 {
+    // rough years for money to double at this yearly rate;
+    // 0 when the rate is not positive
+    if yearly_rate <= 0 { return 0 }
+    return 72.0 / yearly_rate
+}

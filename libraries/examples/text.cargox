@@ -1,0 +1,3 @@
+import "text"
+print(slugify("Hello World! 2026"), initials("Vihan Giri"))
+print(camel_case("hello world"), pluralize("apple", 5))

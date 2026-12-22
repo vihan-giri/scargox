@@ -1,0 +1,2 @@
+import "testing"
+expect_eq(2 + 2, 4, "addition")

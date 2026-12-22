@@ -1,0 +1,155 @@
+// patterns library: simple text patterns (* ? [a-z] [!0-9] \escape)
+fn pattern_end(text: str, ti: i64, pat: str, pi: i64) -> i64 {
+    // longest end index if pat matches text starting at ti, else -1.
+    // * = any run, ? = one character, [abc]/[a-z]/[!a-z] = one
+    // character from a set, backslash makes the next character plain.
+    // Best for short texts: many * in a long text can be slow.
+    if pi >= len(pat) { return ti }
+    p = pat[pi]
+    if p == 42 {
+        next_pi = pi + 1
+        while next_pi < len(pat) && pat[next_pi] == 42 {
+            next_pi = next_pi + 1
+        }
+        k = len(text)
+        while k >= ti {
+            r = pattern_end(text, k, pat, next_pi)
+            if r >= 0 { return r }
+            k = k - 1
+        }
+        return 0 - 1
+    }
+    if ti >= len(text) { return 0 - 1 }
+    c = text[ti]
+    if p == 63 { return pattern_end(text, ti + 1, pat, pi + 1) }
+    if p == 92 {
+        if pi + 1 < len(pat) {
+            if c == pat[pi + 1] {
+                return pattern_end(text, ti + 1, pat, pi + 2)
+            }
+            return 0 - 1
+        }
+        if c == 92 { return pattern_end(text, ti + 1, pat, pi + 1) }
+        return 0 - 1
+    }
+    if p == 91 {
+        j = pi + 1
+        negate = false
+        if j < len(pat) && (pat[j] == 33 || pat[j] == 94) {
+            negate = true
+            j = j + 1
+        }
+        start = j
+        while j < len(pat) && pat[j] != 93 { j = j + 1 }
+        if j < len(pat) && j > start {
+            found = false
+            k = start
+            while k < j {
+                if k + 2 < j && pat[k + 1] == 45 {
+                    if c >= pat[k] && c <= pat[k + 2] { found = true }
+                    k = k + 3
+                } else {
+                    if c == pat[k] { found = true }
+                    k = k + 1
+                }
+            }
+            if found != negate {
+                return pattern_end(text, ti + 1, pat, j + 1)
+            }
+            return 0 - 1
+        }
+    }
+    if c == p { return pattern_end(text, ti + 1, pat, pi + 1) }
+    return 0 - 1
+}
+fn match_pattern(text: str, pat: str) -> bool {
+    // whole text must match: match_pattern("file.txt", "*.txt")
+    return pattern_end(text, 0, pat, 0) == len(text)
+}
+fn find_pattern(text: str, pat: str) -> i64 {
+    // first index where pat matches, or -1
+    if len(pat) == 0 { return 0 }
+    for start in 0..len(text) + 1 {
+        if pattern_end(text, start, pat, 0) >= 0 { return start }
+    }
+    return 0 - 1
+}
+fn has_pattern(text: str, pat: str) -> bool {
+    return find_pattern(text, pat) >= 0
+}
+fn count_pattern(text: str, pat: str) -> i64 {
+    // non-overlapping matches; empty pattern counts 0
+    if len(pat) == 0 { return 0 }
+    total = 0
+    pos = 0
+    while pos <= len(text) {
+        found_at = 0 - 1
+        found_end = 0 - 1
+        start = pos
+        while start <= len(text) && found_at < 0 {
+            e = pattern_end(text, start, pat, 0)
+            if e >= 0 { found_at = start; found_end = e }
+            start = start + 1
+        }
+        if found_at < 0 { return total }
+        total = total + 1
+        if found_end > found_at { pos = found_end }
+        else { pos = found_at + 1 }
+    }
+    return total
+}
+fn replace_pattern(text: str, pat: str, replacement: str) -> str {
+    // replace every non-overlapping match; empty pattern = unchanged
+    if len(pat) == 0 { return text }
+    out = ""
+    pos = 0
+    while pos <= len(text) {
+        found_at = 0 - 1
+        found_end = 0 - 1
+        start = pos
+        while start <= len(text) && found_at < 0 {
+            e = pattern_end(text, start, pat, 0)
+            if e >= 0 { found_at = start; found_end = e }
+            start = start + 1
+        }
+        if found_at < 0 {
+            return out + substr(text, pos, len(text))
+        }
+        out = out + substr(text, pos, found_at - pos) + replacement
+        if found_end > found_at { pos = found_end }
+        else {
+            if found_at < len(text) {
+                out = out + chr(text[found_at])
+            }
+            pos = found_at + 1
+        }
+    }
+    return out
+}
+fn is_digits(text: str) -> bool {
+    if len(text) == 0 { return false }
+    for i in 0..len(text) {
+        if text[i] < 48 || text[i] > 57 { return false }
+    }
+    return true
+}
+fn is_letters(text: str) -> bool {
+    if len(text) == 0 { return false }
+    for i in 0..len(text) {
+        c = text[i]
+        if !((c >= 97 && c <= 122) || (c >= 65 && c <= 90)) {
+            return false
+        }
+    }
+    return true
+}
+fn is_alphanumeric(text: str) -> bool {
+    if len(text) == 0 { return false }
+    for i in 0..len(text) {
+        c = text[i]
+        ok = (c >= 97 && c <= 122) || (c >= 65 && c <= 90) ||
+            (c >= 48 && c <= 57)
+        if !ok { return false }
+    }
+    return true
+}

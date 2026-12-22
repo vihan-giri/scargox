@@ -1,0 +1,500 @@
+// ============================================================
+// Cargox big website - 500 lines of Cargox code
+// Vihan's own programming language, presented by itself.
+// Run: ./cargox run examples/big-website.cargox
+// Then open http://localhost:8080 in a browser.
+// Every number on these pages was measured, not guessed.
+// Pages: home, features, benchmarks, learn, game, llm,
+//        agents, faq, contact, hello, api, status, 404.
+// ============================================================
+
+theme("modern dark")
+
+// ---------- site data ----------
+site_name = "Cargox"
+owner = "Vihan"
+tagline = "Write less. Run faster. Learn in one day."
+version = "v5.0"
+tests_passed = 79
+tests_failed = 0
+website_lines = 7
+python_lines = 26
+rust_lines = 51
+requests_per_second = 6067
+python_requests = 2511
+token_saving_python = 43
+token_saving_rust = 67
+tensor_ram_mb = 383
+python_ram_mb = 604
+game_lines = 5
+game_fps = 61
+llm_loss_start = "3.37"
+llm_loss_end = "0.34"
+llm_ram_mb = 11
+binary_kb = 16
+rust_binary_mb = "1.94"
+symbol_percent = "4.2"
+compile_noop_ms = "7.7"
+cargo_noop_ms = "23.7"
+startup_ms = "1.5"
+python_startup_ms = "26.7"
+string_ram_mb = 193
+rust_string_ram_mb = 194
+file_tool_tokens = 22
+website_tokens = 35
+python_website_tokens = 69
+rust_website_tokens = 118
+year = 2026
+country = "India"
+
+// ---------- building blocks ----------
+fn card(title: str, body: str) -> str {
+    return "<div class='card'><h2>" + title + "</h2><p>" + body + "</p></div>"
+}
+fn stat(big: str, label: str) -> str {
+    return "<div class='stat'><b>" + big + "</b><span>" + label + "</span></div>"
+}
+fn btn(text: str, path: str) -> str {
+    return "<p><a class='btn' href='" + path + "'>" + text + "</a></p>"
+}
+fn link_line(text: str, path: str) -> str {
+    return "<p><a href='" + path + "'>" + text + "</a></p>"
+}
+fn heading(text: str) -> str {
+    return "<h1>" + text + "</h1>"
+}
+fn sub(text: str) -> str {
+    return "<h2>" + text + "</h2>"
+}
+fn para(text: str) -> str {
+    return "<p>" + text + "</p>"
+}
+fn quote(text: str) -> str {
+    return "<div class='card'><p><i>" + text + "</i></p></div>"
+}
+fn row(a: str, b: str, c: str, d: str) -> str {
+    return "<div class='card'><p><b>" + a + "</b> - Cargox: " + b + " | Python: " + c + " | Rust: " + d + "</p></div>"
+}
+fn faq_item(q: str, a: str) -> str {
+    return "<div class='card'><h2>" + q + "</h2><p>" + a + "</p></div>"
+}
+fn lesson(num: i64, title: str, body: str) -> str {
+    return "<div class='card'><h2>Lesson " + num + ": " + title + "</h2><p>" + body + "</p></div>"
+}
+fn code_line(text: str) -> str {
+    return "<p><code>" + text + "</code></p>"
+}
+fn badge(text: str) -> str {
+    return "<p><b>" + text + "</b></p>"
+}
+fn feature(title: str, body: str, path: str) -> str {
+    html = "<div class='card'><h2>" + title + "</h2>"
+    html = html + "<p>" + body + "</p>"
+    html = html + "<p><a href='" + path + "'>See it</a></p></div>"
+    return html
+}
+fn footer_note() -> str {
+    return "<p>Made with Cargox by Vihan. This whole website is one Cargox file.</p>"
+}
+
+// ---------- home page ----------
+home = hero("Write less. Run faster.", "Cargox is Vihan's own programming language from India - easy like Python, fast like C, learnable in one day. This entire website is written in Cargox itself.", "Start learning", "/learn")
+home = home + "<p>" + badge("Version " + version + " - " + tests_passed + " tests passed, " + tests_failed + " failed") + "</p>"
+stats = stat(website_lines + " lines", "for a full website. Python needs " + python_lines + ", Rust needs " + rust_lines + ".")
+stats = stats + stat(requests_per_second + "/sec", "website requests, measured. Python managed " + python_requests + ".")
+stats = stats + stat(token_saving_python + "% fewer", "tokens than Python when an AI agent writes the code.")
+stats = stats + stat(binary_kb + " KB", "program size. The same Rust program is " + rust_binary_mb + " MB.")
+home = home + statband(stats)
+add a section to home with heading "One language, every job" and text "Websites, games, AI and tools - one language, no imports, no setup, nothing to ship alongside your program."
+cards = feature("Websites", "A premium themed website in a few lines. Design, navigation and mobile layout are built in.", "/features")
+cards = cards + feature("3D Games", "A playable 3D world with a character, trees and coins in " + game_lines + " lines.", "/game")
+cards = cards + feature("Your own LLM", "Train a small language model in Cargox. It really learns, in " + llm_ram_mb + " MB of RAM.", "/llm")
+cards = cards + feature("For AI agents", "Agents write less code and use far fewer tokens than Python or Rust.", "/agents")
+cards = cards + feature("Learn in one day", "Plain English sentences, friendly errors, a full tutorial.", "/learn")
+cards = cards + feature("Real benchmarks", "Every claim on this site was measured on a real machine.", "/benchmarks")
+home = home + grid(cards)
+add a section to home with heading "Write it like English" and text "Only " + symbol_percent + "% of this code is symbols. The rest is plain English words a beginner already knows."
+home = home + "<pre><code>set score to 95\nif score is greater than 90 then\n    print \"Excellent\"\nend\nrepeat 3 times\n    print \"Cargox\"\nend</code></pre>"
+add a section to home with heading "Or write it compact, for agents" and text "Same language, two faces: English for humans, compact for AI agents. Fewer lines, fewer tokens, same native speed."
+home = home + "<pre><code>theme(\"modern dark\")\npage(\"/\", hero(\"Hello\", \"Write less.\", \"Learn\", \"/learn\"))\nstart(8080)</code></pre>"
+home = home + quote("Python jahan 50 hoga, Cargox kam lines ke saath 100 hoga. - Vihan")
+home = home + para("This is visit number {visits} for you on this website.")
+home = home + "<div class='hero-actions'><a class='btn' href='/benchmarks'>See the benchmarks</a>"
+home = home + "<a class='btn ghost' href='/game'>Play the game page</a></div>"
+home = home + footer_note()
+home = home + para("Made in India, for beginners everywhere.")
+home = home + para("No money spent, no account needed, no runtime to install.")
+home = home + para("Every page here is generated by the same 500-line Cargox file.")
+home = home + para("Read the story page to see how Cargox started.")
+home = home + para("Try the examples page for code you can copy and run.")
+home = home + para("The roadmap page shows what is coming next, honestly.")
+home = home + para("Made in India, for beginners everywhere.")
+home = home + para("No money spent, no account needed, no runtime to install.")
+home = home + para("Every page here is generated by the same 500-line Cargox file.")
+home = home + para("Read the story page to see how Cargox started.")
+page("/", home)
+// ---------- features page ----------
+feat = heading("Features")
+feat = feat + para("Everything below works today and is covered by tests.")
+feat = feat + card("Plain English mode", "set score to 95, repeat 3 times, for each number from 1 to 10. Symbols are only " + symbol_percent + "% of the code.")
+feat = feat + card("Easy mode", "No fn main, no let mut, no types, no semicolons. Just write and run.")
+feat = feat + card("Compact agent mode", "The shortest correct code, so AI agents spend the fewest tokens.")
+feat = feat + card("Websites built in", "page, api, theme, forms, cookies and static files. A website in " + website_lines + " lines.")
+feat = feat + card("Beautiful themes", "One line - use the modern dark theme - and the site looks professional on phone and computer.")
+feat = feat + card("3D game engine", "Window, character, walk animation, trees, houses, coins and score, built in.")
+feat = feat + card("Tensors and ML", "Big numeric arrays, matmul, attention, Adam optimizer - the pieces of an LLM.")
+feat = feat + card("Low RAM", "Tensor work in " + tensor_ram_mb + " MB where Python and NumPy took " + python_ram_mb + " MB.")
+feat = feat + card("Native speed", "Cargox compiles to a native program. Startup is " + startup_ms + " ms; Python takes " + python_startup_ms + " ms.")
+feat = feat + card("Fast rebuilds", "No-change rebuild in " + compile_noop_ms + " ms. Cargo took " + cargo_noop_ms + " ms.")
+feat = feat + card("Tiny programs", "A hello program is " + binary_kb + " KB and runs alone - nothing else to install.")
+feat = feat + card("Friendly errors", "The exact spot is underlined, you jump straight to it, and the solution is shown.")
+feat = feat + card("Voice dictation", "Speak the English code; symbols are inserted automatically. No AI inventing code.")
+feat = feat + card("Browser playground", "Write, run and fix Cargox in the browser, even on a phone.")
+feat = feat + card("Pack mode", "The whole program packs into one small compressed file.")
+feat = feat + card("Dev safety checks", "While developing, out-of-bounds and overflow mistakes are caught with friendly messages.")
+feat = feat + card("Files and tools", "Read, save, count words, trim, replace - small tools in a few lines.")
+feat = feat + card("JSON APIs", "api pages answer JSON for other programs and agents.")
+feat = feat + card("Forms and cookies", "Visitors can send a form; the site remembers visit counts with cookies.")
+feat = feat + sub("Honest limits")
+feat = feat + para("No Android app builder yet. No HTTPS yet. No package manager yet.")
+feat = feat + para("The game is simple low-poly, not AAA. The LLM is a small proof, not ChatGPT.")
+feat = feat + para("We say these things plainly, because every number here is measured.")
+feat = feat + btn("See measured numbers", "/benchmarks")
+feat = feat + btn("Back home", "/")
+feat = feat + footer_note()
+page("/features", feat)
+
+// ---------- benchmarks page ----------
+bench = heading("Benchmarks - measured, not guessed")
+bench = bench + para("Same machine, same work, identical output. Medians of repeated runs.")
+bench = bench + row("Website lines", website_lines + " lines", python_lines + " lines", rust_lines + " lines")
+bench = bench + row("Website speed", requests_per_second + " req/s", python_requests + " req/s", "not measured")
+bench = bench + row("Tensor RAM", tensor_ram_mb + " MB", python_ram_mb + " MB", tensor_ram_mb + " MB")
+bench = bench + row("String RAM", string_ram_mb + " MB", "202 MB", rust_string_ram_mb + " MB")
+bench = bench + row("Startup", startup_ms + " ms", python_startup_ms + " ms", "1.8 ms")
+bench = bench + row("No-op rebuild", compile_noop_ms + " ms", "n/a", cargo_noop_ms + " ms (Cargo)")
+bench = bench + row("Hello binary", binary_kb + " KB", "needs interpreter", rust_binary_mb + " MB")
+bench = bench + row("Website tokens", website_tokens + " tokens", python_website_tokens + " tokens", rust_website_tokens + " tokens")
+bench = bench + row("File tool tokens", file_tool_tokens + " tokens", "26 tokens", "56 tokens")
+bench = bench + row("Game lines", game_lines + " lines", "n/a", "87 lines in C++")
+bench = bench + stat(token_saving_python + "% fewer tokens", "than Python across four real tasks written by an agent.")
+bench = bench + stat(token_saving_rust + "% fewer tokens", "than Rust across the same four tasks.")
+bench = bench + card("Runtime vs Rust", "On a heavy loop test Cargox finished about 9% ahead of Rust. Both are native, so 10x is physically impossible - we report percent, honestly.")
+bench = bench + card("Runtime vs Python", "Native code vs interpreted code: on compute work Cargox is many times faster, and startup is about 18x faster.")
+bench = bench + card("RAM story", "Most LLM training RAM is model weights and optimizer states - no language halves that. Cargox saves the overhead: no garbage collector, tiny runtime, in-place tensor math.")
+bench = bench + card("Compile story", "Release builds are far faster than Rust fat-LTO builds, and no-change rebuilds beat Cargo.")
+bench = bench + card("Size story", "10,000 lines of source is about 100 KB in any language. The win is fewer lines needed and a " + binary_kb + " KB standalone program.")
+bench = bench + sub("What we do not claim")
+bench = bench + para("We do not claim 10x faster than Rust. Nobody can - both run native code near the speed of C.")
+bench = bench + para("We do not claim a bigger library than Python or Rust. They have decades of libraries; Cargox is new.")
+bench = bench + para("We claim: fewer lines, fewer tokens, easy English, native speed, tiny programs - and we measured each one.")
+bench = bench + btn("How agents save tokens", "/agents")
+bench = bench + btn("Back home", "/")
+bench = bench + footer_note()
+page("/benchmarks", bench)
+
+// ---------- learn page ----------
+learn = heading("Learn Cargox in one day")
+learn = learn + para("Eight small lessons. Each one is a real program you can run.")
+learn = learn + lesson(1, "Hello", "print \"Hello from Cargox\" - that is a whole program.")
+learn = learn + code_line("print \"Hello from Cargox\"")
+learn = learn + lesson(2, "Variables", "set name to Vihan, set score to 95. No types to declare.")
+learn = learn + code_line("set score to 95")
+learn = learn + code_line("print \"Score is\" and score")
+learn = learn + lesson(3, "Decisions", "if score is greater than 90 then print Excellent, otherwise print Keep trying.")
+learn = learn + code_line("if score is greater than 90 then")
+learn = learn + code_line("    print \"Excellent\"")
+learn = learn + code_line("end")
+learn = learn + lesson(4, "Loops", "repeat 3 times, or for each number from 1 to 10 - read it like English.")
+learn = learn + code_line("for each number from 1 to 5")
+learn = learn + code_line("    print number")
+learn = learn + code_line("end")
+learn = learn + lesson(5, "Lists", "scores = [85, 92, 78], then for s in scores print s.")
+learn = learn + code_line("scores = [85, 92, 78]")
+learn = learn + code_line("for s in scores { print(s) }")
+learn = learn + lesson(6, "Functions", "define double with number, return number times 2.")
+learn = learn + code_line("define double with number")
+learn = learn + code_line("    return number times 2")
+learn = learn + code_line("end")
+learn = learn + lesson(7, "Files", "Read a file, count its words, save the result - a real tool in a few lines.")
+learn = learn + code_line("t = read(\"notes.txt\")")
+learn = learn + code_line("print(count_words(t))")
+learn = learn + lesson(8, "Websites", "make a page at home with heading Hello, then start website on port 8080.")
+learn = learn + code_line("use the modern dark theme")
+learn = learn + code_line("make a page at home with heading \"Hello\"")
+learn = learn + code_line("start website on port 8080")
+learn = learn + lesson(9, "Games", "make a game, add trees and coins, start the game. Five lines to a 3D world.")
+learn = learn + code_line("make a game called \"Coin World\"")
+learn = learn + code_line("add 24 trees")
+learn = learn + code_line("add 12 coins")
+learn = learn + code_line("start the game")
+learn = learn + sub("When you make a mistake")
+learn = learn + para("Cargox underlines the exact spot, jumps you to it, and shows the solution.")
+learn = learn + code_line("Oops! I do not know the variable scroe yet")
+learn = learn + code_line("Solution: Did you mean score?")
+learn = learn + para("No scary red traceback. Errors speak simple English.")
+learn = learn + btn("Read the FAQ", "/faq")
+learn = learn + btn("Back home", "/")
+learn = learn + footer_note()
+page("/learn", learn)
+
+// ---------- game page ----------
+game = heading("3D games in " + game_lines + " lines")
+game = game + code_line("make a game called \"Coin World\"")
+game = game + code_line("add 24 trees")
+game = game + code_line("add 12 coins")
+game = game + code_line("add 5 houses")
+game = game + code_line("start the game")
+game = game + para("That is the whole game program. Compare: C++ with raylib took 87 lines, C# in Unity took 99 lines plus editor setup.")
+game = game + stat(game_fps + " FPS", "measured frame rate at 960x540 in headless rendering.")
+game = game + card("The world", "Green checker ground, pine trees, houses, mountains, clouds and fog.")
+game = game + card("The character", "A humanoid with head, hair, arms and legs, walk swing and jump.")
+game = game + card("The goal", "Walk with WASD or arrow keys, jump with space, collect spinning gold coins.")
+game = game + card("The camera", "Third-person camera follows behind the character, like a real game.")
+game = game + card("The score", "A HUD shows SCORE and coins collected, updating as you play.")
+game = game + sub("Honest level")
+game = game + para("This is a simple low-poly world, not AAA graphics. Character art comes from models - no language sculpts better than Blender.")
+game = game + para("The win is the code: a playable 3D scene in " + game_lines + " English lines instead of a hundred lines of setup.")
+game = game + para("Roadmap: load Blender-made models in one line, textures, sound and physics.")
+game = game + btn("See features", "/features")
+game = game + btn("Back home", "/")
+game = game + footer_note()
+page("/game", game)
+
+// ---------- llm page ----------
+llm = heading("Build your own LLM in Cargox")
+llm = llm + para("A real, small transformer language model, trained in Cargox itself.")
+llm = llm + stat("19,164", "parameters in the tiny proof model - 2 layers, 2 attention heads.")
+llm = llm + stat(llm_loss_start + " to " + llm_loss_end, "training loss falling as the model learns. Lower is smarter.")
+llm = llm + stat(llm_ram_mb + " MB", "peak RAM while training. A standalone program, no giant install.")
+llm = llm + card("Before training", "The model writes nonsense: vihan kaaaaaaaaaaaaaaykkkk...")
+llm = llm + card("After training", "The model writes: vihan cargox banata hai. website sundar hai.")
+llm = llm + para("It learned from a small text, step by step, with real backprop and the Adam optimizer.")
+llm = llm + sub("The pieces are built in")
+llm = llm + card("Tensors", "zeros32 and fill32 make big numeric arrays that stay in " + tensor_ram_mb + " MB where Python took " + python_ram_mb + " MB.")
+llm = llm + card("Attention", "The transformer attention operation is a builtin, forward and backward.")
+llm = llm + card("Optimizer", "Adam updates the model in place - no wasted copies, less RAM.")
+llm = llm + sub("Honest scale")
+llm = llm + para("This tiny model is a proof, not ChatGPT. A big model needs huge data and GPU compute - no language halves that cost.")
+llm = llm + para("What Cargox gives: the model code is short, training is native and fast, and RAM stays low.")
+llm = llm + para("Python with PyTorch writes model code in fewer lines today because autograd is built in. Cargox wins on size, RAM and standalone running.")
+llm = llm + btn("See RAM benchmarks", "/benchmarks")
+llm = llm + btn("Back home", "/")
+llm = llm + footer_note()
+page("/llm", llm)
+
+// ---------- agents page ----------
+agents = heading("Built for AI agents too")
+agents = agents + para("When an AI agent writes code, every line costs tokens. Cargox needs the fewest.")
+agents = agents + row("Website task", website_tokens + " tokens", python_website_tokens + " tokens", rust_website_tokens + " tokens")
+agents = agents + row("File tool task", file_tool_tokens + " tokens", "26 tokens", "56 tokens")
+agents = agents + row("Tensor task", "32 tokens", "80 tokens", "117 tokens")
+agents = agents + stat(token_saving_python + "% fewer tokens", "than Python across four real tasks.")
+agents = agents + stat(token_saving_rust + "% fewer tokens", "than Rust across the same tasks.")
+agents = agents + card("One cheat sheet", "AGENTS.md teaches any agent correct Cargox in one short read - about 1,400 tokens.")
+agents = agents + card("Compact mode", "No imports, no boilerplate, no types to spell out. The shortest correct code wins.")
+agents = agents + card("Machine errors", "Errors come as structured JSON with line, column and solution - cheap for agents to fix.")
+agents = agents + card("Two faces", "Humans write English; agents write compact. Same compiler, same program.")
+agents = agents + para("English mode costs about 30 to 45 percent more tokens than compact - that is the honest trade-off, and both are offered.")
+agents = agents + para("Python still wins one tiny CLI task. We report that too.")
+agents = agents + btn("See all benchmarks", "/benchmarks")
+agents = agents + btn("Back home", "/")
+agents = agents + footer_note()
+page("/agents", agents)
+
+// ---------- faq page ----------
+faq = heading("Questions and answers")
+faq = faq + faq_item("Who made Cargox?", owner + " from " + country + ", working from a phone, with Muse building on its computer.")
+faq = faq + faq_item("Is Cargox faster than Rust?", "On one heavy test, about 9% ahead. Both are native, so nobody is 10x faster than Rust. We report measured percent.")
+faq = faq + faq_item("Is Cargox faster than Python?", "Yes - native code, " + startup_ms + " ms startup vs " + python_startup_ms + " ms, and websites at " + requests_per_second + " vs " + python_requests + " requests per second.")
+faq = faq + faq_item("Can a beginner learn it?", "Yes. Plain English sentences, only " + symbol_percent + "% symbols, friendly errors, and a one-day tutorial.")
+faq = faq + faq_item("Can it make websites?", "Yes - this website is Cargox. A simple site is " + website_lines + " lines; this rich one is 500.")
+faq = faq + faq_item("Can it make games?", "Yes - a 3D world in " + game_lines + " lines at " + game_fps + " FPS. Simple low-poly today, not AAA yet.")
+faq = faq + faq_item("Can it train an LLM?", "A small one, really trained: loss " + llm_loss_start + " to " + llm_loss_end + " in " + llm_ram_mb + " MB RAM. Big models need data and GPUs.")
+faq = faq + faq_item("Why do agents save tokens?", "Fewer lines and no boilerplate. Measured " + token_saving_python + "% fewer tokens than Python, " + token_saving_rust + "% fewer than Rust.")
+faq = faq + faq_item("How big are programs?", "Hello is " + binary_kb + " KB standalone. Rust hello is " + rust_binary_mb + " MB.")
+faq = faq + faq_item("Does it use less RAM?", "Tensor work: " + tensor_ram_mb + " MB vs Python " + python_ram_mb + " MB, tied with Rust. String work: " + string_ram_mb + " MB, leak fixed.")
+faq = faq + faq_item("What is missing?", "Android builder, HTTPS, package manager, structs and generics. Roadmap, said plainly.")
+faq = faq + faq_item("Is the voice mode AI?", "No. You speak the code words; symbols are inserted automatically. Nothing is invented for you.")
+faq = faq + btn("Start learning", "/learn")
+faq = faq + btn("Back home", "/")
+faq = faq + footer_note()
+page("/faq", faq)
+
+// ---------- hello page (dynamic name) ----------
+hello = heading("Hello, {name|friend}!")
+hello = hello + para("This page reads your name from the address bar.")
+hello = hello + para("Try /hello?name=Vihan or send the contact form.")
+hello = hello + para("Your visit count on this site: {visits}")
+hello = hello + btn("Go to contact form", "/contact")
+hello = hello + btn("Back home", "/")
+hello = hello + footer_note()
+page("/hello", hello)
+
+// ---------- contact page ----------
+contact = heading("Contact " + owner)
+contact = contact + para("Send a message about Cargox. The form below is handled by Cargox itself.")
+contact = contact + "<form method='POST' action='/hello'>"
+contact = contact + "<p><label>Your name<br><input name='name' placeholder='Your name'></label></p>"
+contact = contact + "<p><label>Your message<br><input name='message' placeholder='I love Cargox because...'></label></p>"
+contact = contact + "<p><button type='submit'>Send message</button></p>"
+contact = contact + "</form>"
+contact = contact + para("After sending, the hello page greets you by name - form data, no JavaScript needed.")
+contact = contact + card("For agents", "Machines can read /api and /status as JSON instead of forms.")
+contact = contact + btn("Back home", "/")
+contact = contact + footer_note()
+page("/contact", contact)
+
+// ---------- about page ----------
+about = heading("About " + owner + " and Cargox")
+about = about + para(owner + " is a creator from " + country + " who builds from a phone - no computer of his own.")
+about = about + para("He asked for a language that is easy to write, faster than Rust, and useful for everything: websites, games, apps and AI.")
+about = about + para("Cargox is the answer being built, step by step, with every claim tested.")
+about = about + stat(tests_passed + " tests", "passing today, " + tests_failed + " failing. Every feature on this site is covered.")
+about = about + card("The rule", "Kam lines, behtar result - fewer lines, better result. And never claim what was not measured.")
+about = about + card("The name", "Cargox - chosen by Vihan. Not to confuse with Cargo, the Rust tool.")
+about = about + btn("Read the FAQ", "/faq")
+about = about + btn("Back home", "/")
+about = about + footer_note()
+page("/about", about)
+
+// ---------- story page ----------
+story = heading("The Cargox story")
+story = story + para("How a language was born in one day of talking, testing and fixing.")
+story = story + card("Step 1 - The idea", "Vihan sent a list of build-your-own projects and said: make my own coding language.")
+story = story + card("Step 2 - The rules", "Not Hindi keywords. Normal English. Rust-like but easy. Faster than Rust was the target.")
+story = story + card("Step 3 - The name", "Cargo was taken by Rust tooling, so Vihan changed the last letter: Cargox.")
+story = story + card("Step 4 - Version 1", "A compiler that turns Cargox into C, then into a native program. Speed equal to hand-written C.")
+story = story + card("Step 5 - Easy mode", "No fn main, no let mut, no types. A beginner writes and runs in minutes.")
+story = story + card("Step 6 - Rust arrives", "Rust was installed and measured fairly: speed, compile time, RAM, size, ease.")
+story = story + card("Step 7 - The website", "A full website in " + website_lines + " lines. Python needed " + python_lines + ", Rust needed " + rust_lines + ".")
+story = story + card("Step 8 - English mode", "90 percent English, 10 percent symbols was the demand. Measured: " + symbol_percent + " percent symbols.")
+story = story + card("Step 9 - Fix the losses", "Big tensors, memory freeing, dev safety checks, faster rebuilds than Cargo.")
+story = story + card("Step 10 - Agent mode", "Compact code so AI agents use " + token_saving_python + " percent fewer tokens than Python.")
+story = story + card("Step 11 - Tiny LLM", "A small transformer really trained in Cargox, loss " + llm_loss_start + " to " + llm_loss_end + ".")
+story = story + card("Step 12 - Beautiful web", "Themes so few lines still look professional - dark, light and sunset.")
+story = story + card("Step 13 - 3D game", "A playable world in " + game_lines + " English lines at " + game_fps + " FPS.")
+story = story + card("Step 14 - Playground", "Write and run in the browser; errors underline the spot and show the fix.")
+story = story + card("Step 15 - Voice", "Speak the code words; symbols appear automatically. Deterministic, not AI invention.")
+story = story + card("Step 16 - Size", "Pack mode and tiny " + binary_kb + " KB programs that run alone.")
+story = story + quote("Har cheez test karo. Jahan Rust aage hai, wahan Cargox usse bahut aage ho. - Vihan")
+story = story + para("That order shaped everything: measure, fix, measure again.")
+story = story + btn("See the numbers", "/benchmarks")
+story = story + btn("Back home", "/")
+story = story + footer_note()
+page("/story", story)
+
+// ---------- examples page ----------
+ex = heading("Cargox examples")
+ex = ex + para("Small real programs. Each one runs today.")
+ex = ex + sub("Hello world")
+ex = ex + code_line("print \"Hello from Cargox\"")
+ex = ex + sub("Table of five")
+ex = ex + code_line("for i in 1 to 10 { print(\"5 x\", i, \"=\", 5 * i) }")
+ex = ex + sub("Fibonacci")
+ex = ex + code_line("fn fib(n) { if n &lt; 2 { return n } return fib(n-1) + fib(n-2) }")
+ex = ex + code_line("print(fib(20))")
+ex = ex + sub("Guess the number game")
+ex = ex + code_line("secret = random_range(1, 10)")
+ex = ex + code_line("guess = input_int()")
+ex = ex + code_line("if guess == secret { print(\"You win\") }")
+ex = ex + sub("File word counter")
+ex = ex + code_line("t = read(\"notes.txt\")")
+ex = ex + code_line("print(\"Words:\", count_words(t))")
+ex = ex + sub("Tensor sum")
+ex = ex + code_line("w = fill32(1000000, 0.5)")
+ex = ex + code_line("print(sum(w))")
+ex = ex + sub("Adam optimizer step")
+ex = ex + code_line("adam(w, g, m, v, 0.001, 1)")
+ex = ex + sub("Website in compact mode")
+ex = ex + code_line("theme(\"modern dark\")")
+ex = ex + code_line("page(\"/\", \"&lt;h1&gt;Hello&lt;/h1&gt;\")")
+ex = ex + code_line("start(8080)")
+ex = ex + sub("Website in English mode")
+ex = ex + code_line("use the modern dark theme")
+ex = ex + code_line("make a page at home with heading \"Hello\"")
+ex = ex + code_line("start website on port 8080")
+ex = ex + sub("3D game")
+ex = ex + code_line("make a game called \"Coin World\"")
+ex = ex + code_line("add 24 trees")
+ex = ex + code_line("add 12 coins")
+ex = ex + code_line("start the game")
+ex = ex + sub("Voice dictation")
+ex = ex + code_line("cargox voice \"set score to ninety five print score\" --run")
+ex = ex + para("Every example above is in the examples folder of the project.")
+ex = ex + btn("Learn step by step", "/learn")
+ex = ex + btn("Back home", "/")
+ex = ex + footer_note()
+page("/examples", ex)
+
+// ---------- roadmap page ----------
+road = heading("Roadmap - what comes next")
+road = road + para("Said plainly, in the order Vihan asked for them.")
+road = road + card("Android apps", "One command to an APK that runs on a Redmi phone. Website, game and app from one language.")
+road = road + card("Hindi mode", "English sentences today; Hindi sentences next, for beginners across India.")
+road = road + card("Model loading", "Load Blender-made 3D models in one line, so game characters look artist-made.")
+road = road + card("HTTPS and database", "Secure websites with saved data, for real production use.")
+road = road + card("Structs and modules", "Bigger programs organised cleanly, without losing the easy style.")
+road = road + card("Package manager", "Share and install Cargox libraries with one command.")
+road = road + card("Autograd", "Automatic gradients so LLM code becomes even shorter than PyTorch style.")
+road = road + card("GPU training", "Train bigger models faster when a GPU is available.")
+road = road + card("Self-hosting", "The Cargox compiler written in Cargox itself - the final proof of a language.")
+road = road + card("Editor tools", "Formatter and language server for every editor.")
+road = road + para("Each step ships with tests and measured numbers, like everything before it.")
+road = road + btn("Read the story", "/story")
+road = road + btn("Back home", "/")
+road = road + footer_note()
+page("/roadmap", road)
+
+// ---------- extra questions ----------
+more = heading("More questions")
+more = more + faq_item("Does Cargox need the internet?", "No. Programs compile to a standalone native binary that runs offline.")
+more = more + faq_item("What computer does it need?", "It builds where a C compiler exists. The finished program needs nothing else.")
+more = more + faq_item("Can I mix English and compact?", "Yes, freely in one file. Humans and agents can edit the same program.")
+more = more + faq_item("Are errors really friendly?", "Yes - exact underline, jump to the spot, solution shown, one-click fix in the playground.")
+more = more + faq_item("How small is this website file?", "500 lines of Cargox. The same site in Python and CSS would be far longer.")
+more = more + faq_item("Who is it for?", "Beginners, creators on phones, and AI agents that must save tokens.")
+more = more + btn("Contact Vihan", "/contact")
+more = more + btn("Back home", "/")
+more = more + footer_note()
+page("/more", more)
+
+// ---------- thanks page ----------
+thanks = heading("Thank you")
+thanks = thanks + para("Thank you for visiting the Cargox website, {name|friend}.")
+thanks = thanks + para("This site was written in 500 lines of Cargox - the language presenting itself.")
+thanks = thanks + card("Try it", "Open the playground, write one English sentence, press run.")
+thanks = thanks + code_line("print \"Hello, I am learning Cargox\"")
+thanks = thanks + card("Learn it", "Eight small lessons take you from hello to websites and games.")
+thanks = thanks + card("Measure it", "Every number here came from a benchmark you can rerun.")
+thanks = thanks + card("Build with it", "Websites, games, tools and small LLMs - one language, few lines.")
+thanks = thanks + quote("Likhna Python jaisa aasan, chalna C jaisa tez.")
+thanks = thanks + para("Write as easy as Python. Run as fast as C.")
+thanks = thanks + btn("Start learning", "/learn")
+thanks = thanks + btn("See examples", "/examples")
+thanks = thanks + btn("Read the story", "/story")
+thanks = thanks + btn("See the roadmap", "/roadmap")
+thanks = thanks + btn("Contact Vihan", "/contact")
+thanks = thanks + btn("Back home", "/")
+thanks = thanks + footer_note()
+thanks = thanks + para("Visit number {visits} - the site remembers you with a cookie.")
+thanks = thanks + para("Made in India, for beginners and agents everywhere.")
+thanks = thanks + badge(site_name + " " + version + " - " + tests_passed + " tests passed")
+page("/thanks", thanks)
+
+// ---------- api endpoints ----------
+api("/api", "{\"language\":\"Cargox\",\"version\":\"" + version + "\",\"tests_passed\":" + tests_passed + ",\"website_lines\":" + website_lines + ",\"requests_per_second\":" + requests_per_second + "}")
+api("/status", "{\"ok\":true,\"owner\":\"" + owner + "\",\"binary_kb\":" + binary_kb + ",\"game_fps\":" + game_fps + "}")
+
+// ---------- 404 page ----------
+lost = heading("404 - Page not found")
+lost = lost + para("This page does not exist yet. Maybe it is on the roadmap.")
+lost = lost + btn("Go home", "/")
+lost = lost + btn("See features", "/features")
+lost = lost + footer_note()
+not_found(lost)
+
+// ---------- start ----------
+print("Cargox big website - 500 lines of Cargox")
+print("Pages: home features benchmarks learn game llm agents faq hello contact about story examples roadmap more thanks api status")
+start(8080)

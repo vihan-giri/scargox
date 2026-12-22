@@ -1,0 +1,4 @@
+import "common"
+import "cli"
+import "tools"
+print(format_source(read(arg(1))))

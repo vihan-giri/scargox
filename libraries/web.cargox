@@ -1,0 +1,6 @@
+// web library: website shortcuts (generator is the default)
+fn site(name: str, tagline: str) { website(name, tagline) }
+fn launch(port) { start(port) }
+fn add_feature(title: str, desc: str) { feature(title, desc) }
+fn dark_theme() { theme("modern dark") }
+fn light_theme() { theme("clean light") }

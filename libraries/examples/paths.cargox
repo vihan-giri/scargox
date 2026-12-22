@@ -1,0 +1,3 @@
+import "paths"
+print(path_name("a/b/report.txt"), path_folder("a/b/report.txt"))
+print(path_extension("report.txt"), path_join_text("a/b", "c.txt"))

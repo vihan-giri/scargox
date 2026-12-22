@@ -1,0 +1,3066 @@
+// Native backend website runtime, written in Cargox.
+//
+// nx_web_runtime_source() returns Cargox source that the native
+// backend parses and merges into a program using website(),
+// feature(), theme(), page(), api(), not_found(),
+// static_files(), start(), hero(), section(), grid(),
+// statband() or one of the dense-custom primitives (brand,
+// cards, menu, pricing, gallery, quotes, faq, stats, table,
+// chart, steps, checklist, strip, searchbox, tabs, paginate,
+// form, cta, block, store). The embedded source defines
+// cgxrt_website, cgxrt_feature, cgxrt_theme, cgxrt_page,
+// cgxrt_api, cgxrt_not_found, cgxrt_static_files, cgxrt_start,
+// cgxrt_hero, cgxrt_section, cgxrt_grid, cgxrt_statband and a
+// cgxrt_<name> for every dense primitive, mirroring
+// helper_web in templates.cargox: generated multi-page site and
+// JSON APIs, three CSS themes, {key|fallback} / {visits} /
+// {cookie_x} placeholders with HTML/JSON escaping, query + POST
+// form params, visits cookie, /static/ files with traversal
+// guard, content types and RAM cache, and an HTTP/1.1 server
+// bound to all interfaces with keep-alive, pipelining, 5 s
+// socket timeouts, body limits, 405/413/503 handling and a
+// clone-thread worker pool (CPUs clamped 2..8, CARGOX_WORKERS
+// override) fed by a bounded 1024-connection queue.
+//
+// Backslashes in the embedded source are doubled below because
+// the lexer processes escapes inside triple-quoted text too.
+
+fn nx_web_runtime_needs(name: str) -> bool {
+    return name == "website" || name == "feature" ||
+        name == "theme" || name == "page" || name == "api" ||
+        name == "not_found" || name == "static_files" ||
+        name == "start" || name == "hero" ||
+        name == "section" || name == "grid" ||
+        name == "statband" ||
+        name == "brand" || name == "cards" ||
+        name == "menu" || name == "pricing" ||
+        name == "gallery" || name == "quotes" ||
+        name == "faq" || name == "stats" ||
+        name == "table" || name == "chart" ||
+        name == "steps" || name == "checklist" ||
+        name == "strip" || name == "searchbox" ||
+        name == "tabs" || name == "paginate" ||
+        name == "form" || name == "cta" ||
+        name == "block" || name == "store"
+}
+
+fn nx_web_runtime_source() -> str {
+    return """// Cargox website runtime, written in Cargox (native backend).
+// Mirrors helper_web in templates.cargox: generated site, themes,
+// placeholders, params, visits cookie, static files, HTTP/1.1
+// keep-alive server on all interfaces with a clone-thread worker
+// pool and a bounded 1024-fd queue (503 on overload).
+//
+// Threading: the native bump allocator and dict/array runtime are
+// not thread-safe, so every allocation or state-dict access after
+// workers start happens under one pipe-token mutex (a byte in a
+// pipe is the token: read takes it, write returns it; no atomic
+// builtin exists). Cached routes, header parsing and socket I/O
+// run lock-free in parallel from raw memory; only placeholder
+// rendering and static-cache misses take the mutex. The queue is
+// a ring buffer in raw memory plus a semaphore pipe (one byte per
+// queued connection). Workers are clone() threads with their own
+// 1 MiB stacks; the child branch is taken directly on the clone
+// return value before any frame slot is written, and the parent
+// waits for an ack byte before spawning the next worker, so the
+// shared parent frame is never raced.
+
+fn cgxrt_web_geti(k: str) -> i64 {
+    return get_num(__state(), "web_" + k) as i64
+}
+fn cgxrt_web_seti(k: str, v: i64) {
+    set_key(__state(), "web_" + k, v)
+}
+fn cgxrt_web_gets(k: str) -> str {
+    return get_str(__state(), "web_" + k)
+}
+fn cgxrt_web_sets(k: str, v: str) {
+    set_key(__state(), "web_" + k, v)
+}
+fn cgxrt_web_arr(k: str) -> i64 {
+    h = cgxrt_web_geti(k)
+    if h == 0 {
+        h = array_new()
+        cgxrt_web_seti(k, h)
+    }
+    return h
+}
+
+// ---- escaping (cgx_buf_add_escaped) ----
+fn cgxrt_web_esc_html(s: str) -> str {
+    out = replace(s, "&", "&amp;")
+    out = replace(out, "<", "&lt;")
+    out = replace(out, ">", "&gt;")
+    out = replace(out, "\\"", "&quot;")
+    out = replace(out, "'", "&#39;")
+    out = replace(out, "\\r", "&#13;")
+    out = replace(out, "\\n", "&#10;")
+    return out
+}
+fn cgxrt_web_esc_json(s: str) -> str {
+    out = replace(s, "\\\\", "\\\\\\\\")
+    out = replace(out, "\\"", "\\\\\\"")
+    out = replace(out, "\\n", "\\\\n")
+    out = replace(out, "\\r", "\\\\r")
+    out = replace(out, "\\t", "\\\\t")
+    return out
+}
+fn cgxrt_web_esc(s: str, json: i64) -> str {
+    if json != 0 { return cgxrt_web_esc_json(s) }
+    return cgxrt_web_esc_html(s)
+}
+
+// ---- routes / features storage (cgx_add_route and friends) ----
+fn cgxrt_web_add_route(path: str, body: str, typ: str) {
+    paths = cgxrt_web_arr("r_path")
+    i = 0
+    while i < array_len(paths) {
+        if array_get_str(paths, i) == path {
+            array_set_str(cgxrt_web_arr("r_body"), i, body)
+            array_set_str(cgxrt_web_arr("r_type"), i, typ)
+            return
+        }
+        i = i + 1
+    }
+    if array_len(paths) >= 128 { return }
+    array_push_str(paths, path)
+    array_push_str(cgxrt_web_arr("r_body"), body)
+    array_push_str(cgxrt_web_arr("r_type"), typ)
+    array_push_str(cgxrt_web_arr("r_cached"), "")
+    array_push_int(cgxrt_web_arr("r_hascache"), 0)
+}
+fn cgxrt_web_route_exists(path: str) -> i64 {
+    paths = cgxrt_web_arr("r_path")
+    i = 0
+    while i < array_len(paths) {
+        if array_get_str(paths, i) == path { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+fn cgxrt_website(name: str, tagline: str) {
+    cgxrt_web_sets("name", name)
+    cgxrt_web_sets("tagline", tagline)
+    cgxrt_web_seti("has_name", 1)
+    if cgxrt_web_geti("has_theme") == 0 {
+        cgxrt_web_sets("theme", "modern dark")
+        cgxrt_web_seti("has_theme", 1)
+    }
+}
+fn cgxrt_feature(title: str, desc: str) {
+    titles = cgxrt_web_arr("f_title")
+    if array_len(titles) >= 24 { return }
+    array_push_str(titles, title)
+    array_push_str(cgxrt_web_arr("f_desc"), desc)
+}
+fn cgxrt_theme(name: str) {
+    cgxrt_web_sets("theme", name)
+    cgxrt_web_seti("has_theme", 1)
+    cgxrt_web_seti("theme_user", 1)
+}
+fn cgxrt_page(path: str, body: str) {
+    cgxrt_web_add_route(path, body, "text/html; charset=utf-8")
+}
+fn cgxrt_api(path: str, body: str) {
+    cgxrt_web_add_route(path, body,
+                        "application/json; charset=utf-8")
+}
+fn cgxrt_not_found(body: str) {
+    cgxrt_web_sets("404_body", body)
+    cgxrt_web_seti("404_custom", 1)
+}
+fn cgxrt_static_files(dir: str) {
+    cgxrt_web_sets("static_dir", dir)
+    cgxrt_web_seti("has_static", 1)
+}
+fn cgxrt_hero(title: str, sub: str, btn: str, path: str) -> str {
+    eyebrow = "Cargox"
+    if cgxrt_web_geti("has_brand") != 0 {
+        eyebrow = cgxrt_web_gets("brand_name")
+    }
+    return "<section class='hero'><span class='eyebrow'>" +
+        cgxrt_web_esc_db(eyebrow) + "</span><h1>" +
+        cgxrt_web_esc_db(title) + "</h1><p class='lead'>" +
+        cgxrt_web_esc_db(sub) +
+        "</p><div class='hero-actions'><a class='btn' href='" +
+        cgxrt_web_esc_db(path) + "'>" + cgxrt_web_esc_db(btn) +
+        "</a></div></section>"
+}
+fn cgxrt_section(title: str, sub: str) -> str {
+    return "<section class='section'><div class='kicker'>Cargox" +
+        "</div><h2>" + title + "</h2><p class='lead'>" + sub +
+        "</p></section>"
+}
+fn cgxrt_grid(html: str) -> str {
+    return "<div class='grid'>" + html + "</div>"
+}
+fn cgxrt_statband(html: str) -> str {
+    return "<div class='stats'>" + html + "</div>"
+}
+
+// ---- dense custom primitives (cgx_cards and friends in the C
+// runtime): one line = 15-20 lines of Python/HTML/CSS/JS. Spec
+// mini-language: items separated by ';', fields by '|'. All text
+// is HTML-escaped with cgx_db_esc semantics (only & < > " '),
+// layout/CSS/JS/validation defaults are built in, options stay
+// in the spec. Splitting mirrors strtok_r exactly: delimiter
+// runs collapse (empty items/fields vanish), an item's leading
+// spaces are skipped, fields are space-trimmed on both ends and
+// capped at 8, and an item with no fields is skipped entirely.
+fn cgxrt_web_esc_db(s: str) -> str {
+    out = replace(s, "&", "&amp;")
+    out = replace(out, "<", "&lt;")
+    out = replace(out, ">", "&gt;")
+    out = replace(out, "\\"", "&quot;")
+    out = replace(out, "'", "&#39;")
+    return out
+}
+fn cgxrt_web_ltrim_sp(s: str) -> str {
+    a = 0
+    while a < len(s) && byte_at(s, a) == 32 { a = a + 1 }
+    return substr(s, a, len(s) - a)
+}
+fn cgxrt_web_trim_sp(s: str) -> str {
+    a = 0
+    while a < len(s) && byte_at(s, a) == 32 { a = a + 1 }
+    b = len(s)
+    while b > a && byte_at(s, b - 1) == 32 { b = b - 1 }
+    return substr(s, a, b - a)
+}
+// want-th strtok token of s split on byte sep ("" if none; a
+// token itself is never empty, though it may be all spaces)
+fn cgxrt_web_token(s: str, sep: i64, want: i64) -> str {
+    idx = 0
+    i = 0
+    n = len(s)
+    while i < n {
+        while i < n && byte_at(s, i) == sep { i = i + 1 }
+        if i >= n { return "" }
+        start = i
+        while i < n && byte_at(s, i) != sep { i = i + 1 }
+        if idx == want { return substr(s, start, i - start) }
+        idx = idx + 1
+    }
+    return ""
+}
+fn cgxrt_web_token_count(s: str, sep: i64) -> i64 {
+    idx = 0
+    i = 0
+    n = len(s)
+    while i < n {
+        while i < n && byte_at(s, i) == sep { i = i + 1 }
+        if i >= n { return idx }
+        while i < n && byte_at(s, i) != sep { i = i + 1 }
+        idx = idx + 1
+    }
+    return idx
+}
+fn cgxrt_web_item_nf(item: str) -> i64 {
+    nf = cgxrt_web_token_count(item, 124)
+    if nf > 8 { nf = 8 }
+    return nf
+}
+fn cgxrt_web_item_field(item: str, k: i64) -> str {
+    return cgxrt_web_trim_sp(cgxrt_web_token(item, 124, k))
+}
+// valid spec items (cgx_spec_each's callback sequence) as an
+// array of item strings, parsed in one pass
+fn cgxrt_web_spec_items(spec: str) -> i64 {
+    items = array_new()
+    i = 0
+    n = len(spec)
+    while i < n {
+        while i < n && byte_at(spec, i) == 59 { i = i + 1 }
+        if i < n {
+            start = i
+            while i < n && byte_at(spec, i) != 59 { i = i + 1 }
+            item = cgxrt_web_ltrim_sp(
+                substr(spec, start, i - start))
+            if item != "" && cgxrt_web_item_nf(item) > 0 {
+                array_push_str(items, item)
+            }
+        }
+    }
+    return items
+}
+fn cgxrt_cards(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    array_push_str(parts, "<div class='grid'>")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        nf = cgxrt_web_item_nf(item)
+        card = "<div class='card offer'><h3>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "</h3>"
+        if nf > 1 && cgxrt_web_item_field(item, 1) != "" {
+            card = card + "<p>" + cgxrt_web_esc_db(
+                cgxrt_web_item_field(item, 1)) + "</p>"
+        }
+        if nf > 2 && cgxrt_web_item_field(item, 2) != "" {
+            card = card + "<p class='price'>" +
+                cgxrt_web_esc_db(cgxrt_web_item_field(item, 2)) +
+                "</p>"
+        }
+        array_push_str(parts, card + "</div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_menu(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    array_push_str(parts, "<div class='menu-list'>")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        nf = cgxrt_web_item_nf(item)
+        row = "<div class='menu-row'><div><h3>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "</h3>"
+        if nf > 1 && cgxrt_web_item_field(item, 1) != "" {
+            row = row + "<p>" + cgxrt_web_esc_db(
+                cgxrt_web_item_field(item, 1)) + "</p>"
+        }
+        row = row + "</div>"
+        if nf > 2 && cgxrt_web_item_field(item, 2) != "" {
+            row = row + "<span class='price'>" +
+                cgxrt_web_esc_db(cgxrt_web_item_field(item, 2)) +
+                "</span>"
+        }
+        array_push_str(parts, row + "</div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_pricing(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    // C counts raw ';' + 1 for the highlighted middle tier
+    total = count(spec, ";") + 1
+    parts = array_new()
+    array_push_str(parts, "<div class='grid'>")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        nf = cgxrt_web_item_nf(item)
+        card = "<div class='card offer'>"
+        if total >= 3 && i == 1 {
+            card = "<div class='card offer' style='border:2px " +
+                "solid var(--accent)'>"
+        }
+        card = card + "<h3>" + cgxrt_web_esc_db(
+            cgxrt_web_item_field(item, 0)) +
+            "</h3><p class='price' style='font-size:1.6rem'>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 1)) +
+            "</p>"
+        if nf > 2 && cgxrt_web_item_field(item, 2) != "" {
+            feats = cgxrt_web_item_field(item, 2)
+            card = card +
+                "<ul style='padding-left:1.1rem;margin:.6rem 0'>"
+            k = 0
+            while k < cgxrt_web_token_count(feats, 44) {
+                card = card + "<li>" + cgxrt_web_esc_db(
+                    cgxrt_web_ltrim_sp(
+                        cgxrt_web_token(feats, 44, k))) + "</li>"
+                k = k + 1
+            }
+            card = card + "</ul>"
+        }
+        array_push_str(parts, card + "</div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_gallery(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    array_push_str(parts, "<div class='gallery'>")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        array_push_str(parts,
+            "<div class='tile' style='background:linear-" +
+            "gradient(140deg,var(--accent),color-mix(in srgb," +
+            "var(--accent) 45%,black));filter:hue-rotate(" +
+            str_of_int((i * 47) % 360) + "deg)'><span>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "</span></div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_quotes(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    array_push_str(parts, "<div class='grid'>")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        nf = cgxrt_web_item_nf(item)
+        card = "<div class='card quote'><p>&ldquo;" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "&rdquo;</p>"
+        if nf > 1 && cgxrt_web_item_field(item, 1) != "" {
+            card = card + "<p class='who'>" + cgxrt_web_esc_db(
+                cgxrt_web_item_field(item, 1)) + "</p>"
+        }
+        array_push_str(parts, card + "</div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_faq(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    array_push_str(parts, "<div class='faq'>")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        array_push_str(parts, "<details><summary>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "</summary><p>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 1)) +
+            "</p></details>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_stats(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    array_push_str(parts, "<div class='stats'>")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        array_push_str(parts, "<div class='stat'><b>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "</b><span>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 1)) +
+            "</span></div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_table(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        nf = cgxrt_web_item_nf(item)
+        row = "<tr>"
+        if i == 0 { row = "<table><tr>" }
+        k = 0
+        while k < nf {
+            if i == 0 {
+                row = row + "<th>" + cgxrt_web_esc_db(
+                    cgxrt_web_item_field(item, k)) + "</th>"
+            } else {
+                row = row + "<td>" + cgxrt_web_esc_db(
+                    cgxrt_web_item_field(item, k)) + "</td>"
+            }
+            k = k + 1
+        }
+        array_push_str(parts, row + "</tr>")
+        i = i + 1
+    }
+    array_push_str(parts, "</table>")
+    return array_join(parts)
+}
+fn cgxrt_chart(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    maxv = 0.0
+    i = 0
+    while i < array_len(items) {
+        v = parse_float(cgxrt_web_item_field(
+            array_get_str(items, i), 1))
+        if v > maxv { maxv = v }
+        i = i + 1
+    }
+    parts = array_new()
+    array_push_str(parts, "<div class='card'>")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        v = parse_float(cgxrt_web_item_field(item, 1))
+        pct = 0
+        if maxv > 0.0 { pct = (v * 100.0 / maxv) as i64 }
+        array_push_str(parts,
+            "<div style='display:flex;align-items:center;" +
+            "gap:.8rem;margin:.45rem 0'><span style='width:7rem;" +
+            "text-align:right;color:var(--muted)'>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "</span><div style='flex:1;background:var(--card);" +
+            "border-radius:6px'><div style='width:" +
+            str_of_int(pct) + "%;height:1.4rem;border-radius:6px;" +
+            "background:var(--accent)'></div></div><b>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 1)) +
+            "</b></div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_steps(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        nf = cgxrt_web_item_nf(item)
+        step = "<div style='display:flex;gap:1rem;margin:1rem 0'>" +
+            "<div style='flex:none;width:2.2rem;height:2.2rem;" +
+            "border-radius:50%;background:var(--accent);color:#fff;" +
+            "display:flex;align-items:center;justify-content:" +
+            "center;font-weight:700'>" + str_of_int(i + 1) +
+            "</div><div><h3 style='margin:.2rem 0'>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "</h3>"
+        if nf > 1 && cgxrt_web_item_field(item, 1) != "" {
+            step = step +
+                "<p style='margin:0;color:var(--muted)'>" +
+                cgxrt_web_esc_db(cgxrt_web_item_field(item, 1)) +
+                "</p>"
+        }
+        array_push_str(parts, step + "</div></div>")
+        i = i + 1
+    }
+    return array_join(parts)
+}
+fn cgxrt_checklist(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    array_push_str(parts, "<ul style='list-style:none;padding:0'>")
+    i = 0
+    while i < array_len(items) {
+        array_push_str(parts, "<li style='margin:.4rem 0'>" +
+            "&#10003; " + cgxrt_web_esc_db(cgxrt_web_item_field(
+                array_get_str(items, i), 0)) + "</li>")
+        i = i + 1
+    }
+    array_push_str(parts, "</ul>")
+    return array_join(parts)
+}
+fn cgxrt_strip(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    array_push_str(parts, "<div class='strip'>")
+    i = 0
+    while i < array_len(items) {
+        array_push_str(parts, "<span>" + cgxrt_web_esc_db(
+            cgxrt_web_item_field(array_get_str(items, i), 0)) +
+            "</span>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_searchbox(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    array_push_str(parts,
+        "<input type='search' class='finput' " +
+        "placeholder='Search...' oninput=\\"var q=this.value" +
+        ".toLowerCase();document.querySelectorAll" +
+        "('.cgx-search-item').forEach(function(e){e.style." +
+        "display=e.textContent.toLowerCase().includes(q)?" +
+        "'':'none'})\\">")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        nf = cgxrt_web_item_nf(item)
+        card = "<div class='card cgx-search-item' " +
+            "style='margin:.5rem 0'><h3 style='margin:.2rem 0'>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "</h3>"
+        if nf > 1 && cgxrt_web_item_field(item, 1) != "" {
+            card = card +
+                "<p style='margin:0;color:var(--muted)'>" +
+                cgxrt_web_esc_db(cgxrt_web_item_field(item, 1)) +
+                "</p>"
+        }
+        array_push_str(parts, card + "</div>")
+        i = i + 1
+    }
+    return array_join(parts)
+}
+fn cgxrt_tabs(spec: str) -> str {
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    array_push_str(parts,
+        "<div style='display:flex;gap:.6rem;flex-wrap:wrap'>")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        ghost = " ghost"
+        if i == 0 { ghost = "" }
+        array_push_str(parts, "<button class='btn" + ghost +
+            "' onclick=\\"document.querySelectorAll" +
+            "('.cgx-tab-panel').forEach(function(e){e.style." +
+            "display='none'});document.getElementById('cgx-tab-" +
+            str_of_int(i) + "').style.display='block'\\">" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "</button>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        disp = "none"
+        if i == 0 { disp = "block" }
+        array_push_str(parts,
+            "<div class='cgx-tab-panel card' id='cgx-tab-" +
+            str_of_int(i) + "' style='display:" + disp +
+            ";margin-top:1rem'><p>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 1)) +
+            "</p></div>")
+        i = i + 1
+    }
+    return array_join(parts)
+}
+fn cgxrt_paginate(spec: str, per: i64) -> str {
+    if per <= 0 { per = 5 }
+    items = cgxrt_web_spec_items(spec)
+    parts = array_new()
+    i = 0
+    while i < array_len(items) {
+        item = array_get_str(items, i)
+        nf = cgxrt_web_item_nf(item)
+        disp = "none"
+        if i < per { disp = "block" }
+        card = "<div class='card cgx-page-item' data-page='" +
+            str_of_int(i / per) + "' style='margin:.5rem 0;" +
+            "display:" + disp + "'><h3 style='margin:.2rem 0'>" +
+            cgxrt_web_esc_db(cgxrt_web_item_field(item, 0)) +
+            "</h3>"
+        if nf > 1 && cgxrt_web_item_field(item, 1) != "" {
+            card = card +
+                "<p style='margin:0;color:var(--muted)'>" +
+                cgxrt_web_esc_db(cgxrt_web_item_field(item, 1)) +
+                "</p>"
+        }
+        array_push_str(parts, card + "</div>")
+        i = i + 1
+    }
+    array_push_str(parts,
+        "<div style='display:flex;gap:.6rem;margin-top:1rem'>" +
+        "<button class='btn ghost' onclick=\\"window.cgxPage=" +
+        "Math.max(0,(window.cgxPage||0)-1);document." +
+        "querySelectorAll('.cgx-page-item').forEach(function(e)" +
+        "{e.style.display=e.dataset.page==window.cgxPage?" +
+        "'block':'none'})\\">Prev</button>" +
+        "<button class='btn' onclick=\\"window.cgxPage=" +
+        "(window.cgxPage||0)+1;var any=false;document." +
+        "querySelectorAll('.cgx-page-item').forEach(function(e)" +
+        "{if(e.dataset.page==window.cgxPage)any=true});" +
+        "if(!any)window.cgxPage--;document.querySelectorAll" +
+        "('.cgx-page-item').forEach(function(e){e.style." +
+        "display=e.dataset.page==window.cgxPage?'block':'none'})" +
+        "\\">Next</button></div>")
+    return array_join(parts)
+}
+// form(action, "Name:text, Email:email, Message:textarea,
+// Plan:select:Basic|Pro"): labels, HTML5 validation and styling
+// in one line. Pair with store(action, file, thanks_html).
+fn cgxrt_form(action: str, spec: str) -> str {
+    parts = array_new()
+    array_push_str(parts,
+        "<div class='card' style='max-width:640px'>" +
+        "<form method='post' action='" +
+        cgxrt_web_esc_db(action) + "'>")
+    t = 0
+    while t < cgxrt_web_token_count(spec, 44) {
+        item = cgxrt_web_ltrim_sp(cgxrt_web_token(spec, 44, t))
+        t = t + 1
+        if item != "" {
+            colon = index_of(item, ":")
+            label = item
+            typ = "text"
+            options = ""
+            has_options = 0
+            if colon >= 0 {
+                label = substr(item, 0, colon)
+                rest = substr(item, colon + 1,
+                              len(item) - colon - 1)
+                colon2 = index_of(rest, ":")
+                if colon2 >= 0 {
+                    typ = substr(rest, 0, colon2)
+                    options = substr(rest, colon2 + 1,
+                                     len(rest) - colon2 - 1)
+                    has_options = 1
+                } else {
+                    typ = rest
+                }
+            }
+            if len(label) > 127 { label = substr(label, 0, 127) }
+            if len(typ) > 63 { typ = substr(typ, 0, 63) }
+            name_parts = array_new()
+            k = 0
+            while k < len(label) {
+                c = byte_at(label, k)
+                if c >= 65 && c <= 90 { c = c + 32 }
+                if c == 32 || c == 45 { c = 95 }
+                array_push_str(name_parts, chr(c))
+                k = k + 1
+            }
+            fname = array_join(name_parts)
+            array_push_str(parts, "<label class='flabel'>" +
+                cgxrt_web_esc_db(label) + "</label>")
+            if typ == "textarea" {
+                array_push_str(parts, "<textarea name='" +
+                    cgxrt_web_esc_db(fname) +
+                    "' rows='4' required class='finput' " +
+                    "placeholder='" + cgxrt_web_esc_db(label) +
+                    "'></textarea>")
+            } elif typ == "select" && has_options != 0 {
+                sel = "<select name='" +
+                    cgxrt_web_esc_db(fname) +
+                    "' class='finput'>"
+                o = 0
+                while o < cgxrt_web_token_count(options, 124) {
+                    sel = sel + "<option>" + cgxrt_web_esc_db(
+                        cgxrt_web_ltrim_sp(
+                            cgxrt_web_token(options, 124, o))) +
+                        "</option>"
+                    o = o + 1
+                }
+                array_push_str(parts, sel + "</select>")
+            } else {
+                array_push_str(parts, "<input type='" +
+                    cgxrt_web_esc_db(typ) + "' name='" +
+                    cgxrt_web_esc_db(fname) +
+                    "' required class='finput' placeholder='" +
+                    cgxrt_web_esc_db(label) + "'>")
+            }
+        }
+    }
+    array_push_str(parts,
+        "<button class='btn' type='submit' " +
+        "style='width:100%'>Send</button></form></div>")
+    return array_join(parts)
+}
+fn cgxrt_cta(title: str, sub: str, btn: str,
+              path: str) -> str {
+    return "<section class='section'><div class='card cta'><h2>" +
+        cgxrt_web_esc_db(title) + "</h2><p>" +
+        cgxrt_web_esc_db(sub) +
+        "</p><div class='hero-actions' " +
+        "style='justify-content:center'><a class='btn' href='" +
+        cgxrt_web_esc_db(path) + "'>" + cgxrt_web_esc_db(btn) +
+        "</a></div></div></section>"
+}
+fn cgxrt_block(kicker: str, title: str, body: str) -> str {
+    return "<section class='section'><div class='kicker'>" +
+        cgxrt_web_esc_db(kicker) + "</div><h2>" +
+        cgxrt_web_esc_db(title) + "</h2>" + body + "</section>"
+}
+// brand(name): nav/footer/hero brand for custom sites (no
+// generator); website()'s name still wins in the wrap, as in C
+fn cgxrt_brand(name: str) {
+    cgxrt_web_sets("brand_name", name)
+    cgxrt_web_seti("has_brand", 1)
+}
+// store(path, file, thanks_html): form submissions appended to
+// a local file (tab-separated), thanks page served with {field}
+// placeholders. Self-hosted storage, no cloud. One store, last
+// call wins, exactly like the C runtime's globals; the request
+// handler checks it before static files and routes.
+fn cgxrt_store(path: str, file: str, thanks: str) {
+    cgxrt_web_sets("store_path", path)
+    cgxrt_web_sets("store_file", file)
+    cgxrt_web_sets("store_thanks", thanks)
+    cgxrt_web_seti("has_store", 1)
+}
+fn cgxrt_web_404_body() -> str {
+    if cgxrt_web_geti("404_custom") != 0 ||
+            cgxrt_web_geti("404_generated") != 0 {
+        return cgxrt_web_gets("404_body")
+    }
+    return "<h1>404 - Page not found</h1>" +
+        "<p>Sorry, this page does not exist.</p>"
+}
+
+// ---- themes (cgx_theme_css): three prefixes, one shared body ----
+fn cgxrt_web_css_shared() -> str {
+    return "*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Inter,syst" +
+        "em-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);co" +
+        "lor:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased}nav{position:sticky;t" +
+        "op:0;z-index:10;display:flex;align-items:center;gap:2rem;padding:.9rem max(1.25rem,6vw);" +
+        "background:var(--nav);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}n" +
+        "av .brand{color:var(--text);font-weight:700;font-size:1.05rem;letter-spacing:-.02em;text" +
+        "-decoration:none;white-space:nowrap;display:flex;align-items:center;gap:.55rem}nav .bran" +
+        "d::before{content:'';width:.62rem;height:.62rem;border-radius:3px;background:var(--accen" +
+        "t)}nav .links{display:flex;gap:1.35rem;align-items:center;overflow-x:auto;scrollbar-widt" +
+        "h:none;margin-left:auto;padding:.15rem 0}nav .links::-webkit-scrollbar{display:none}nav " +
+        ".links a{color:var(--muted);text-decoration:none;font-size:.92rem;font-weight:500;white-" +
+        "space:nowrap}nav .links a:hover{color:var(--text)}main{max-width:1080px;margin:0 auto;pa" +
+        "dding:0 max(1.25rem,6vw) 5rem}h1{font-size:clamp(2.4rem,6vw,4rem);line-height:1.05;lette" +
+        "r-spacing:-.035em;font-weight:750;margin:.35em 0 .45em;color:var(--text)}h2{font-size:cl" +
+        "amp(1.5rem,3vw,2rem);letter-spacing:-.025em;line-height:1.15;margin:0 0 .5em}h3{font-siz" +
+        "e:1.05rem;letter-spacing:-.01em;margin:0 0 .4em}p{color:var(--muted);font-size:1.02rem;m" +
+        "argin:.6em 0;max-width:46rem}a{color:var(--accent);text-decoration:none}a:hover{text-dec" +
+        "oration:underline}.hero{padding:5.5rem 0 3.5rem;text-align:left}.eyebrow{display:inline-" +
+        "block;font-size:.78rem;font-weight:650;letter-spacing:.14em;text-transform:uppercase;col" +
+        "or:var(--accent);border:1px solid var(--border);border-radius:999px;padding:.32rem .8rem" +
+        ";background:var(--card)}.hero .lead,.lead{font-size:1.28rem;line-height:1.55;color:var(-" +
+        "-muted);max-width:40rem}.hero-actions{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:2" +
+        "rem}button,.btn{display:inline-block;background:var(--btn);color:var(--btn-text);border:" +
+        "1px solid var(--btn);padding:.72rem 1.45rem;border-radius:10px;font-size:.98rem;font-wei" +
+        "ght:600;cursor:pointer;text-decoration:none;transition:transform .15s ease,opacity .15s " +
+        "ease}.btn:hover{opacity:.88;text-decoration:none;transform:translateY(-1px)}.btn.ghost{b" +
+        "ackground:transparent;color:var(--text);border-color:var(--border)}.section{margin-top:4" +
+        ".5rem}.kicker{font-size:.78rem;font-weight:650;letter-spacing:.14em;text-transform:upper" +
+        "case;color:var(--accent);margin-bottom:.7rem}.stats{display:grid;grid-template-columns:r" +
+        "epeat(auto-fit,minmax(180px,1fr));gap:1rem;margin:2.5rem 0}.stat{border:1px solid var(--" +
+        "border);border-radius:16px;padding:1.4rem;background:var(--card)}.stat b{display:block;f" +
+        "ont-size:2rem;letter-spacing:-.03em;line-height:1.1;color:var(--text)}.stat span{color:v" +
+        "ar(--muted);font-size:.92rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,mi" +
+        "nmax(250px,1fr));gap:1rem;margin:1.6rem 0}.card{border:1px solid var(--border);border-ra" +
+        "dius:16px;padding:1.5rem;background:var(--card);transition:border-color .15s ease,transf" +
+        "orm .15s ease}.card:hover{border-color:var(--border-strong);transform:translateY(-2px)}." +
+        "card h2{font-size:1.12rem}.card p{font-size:.97rem}code{font-family:ui-monospace,'SF Mon" +
+        "o',Menlo,Consolas,monospace;font-size:.92em;background:var(--code);border:1px solid var(" +
+        "--border);border-radius:6px;padding:.12em .4em}pre{background:var(--code);border:1px sol" +
+        "id var(--border);border-radius:14px;padding:1.2rem;overflow-x:auto}pre code{background:n" +
+        "one;border:0;padding:0}input,textarea,select{padding:.72rem 1rem;border-radius:10px;bord" +
+        "er:1px solid var(--border);background:var(--input);color:var(--text);font-size:1rem;font" +
+        "-family:inherit}input:focus{outline:2px solid var(--accent);outline-offset:1px}table{wid" +
+        "th:100%;border-collapse:collapse;margin:1.4rem 0;font-size:.96rem}th,td{text-align:left;" +
+        "padding:.75rem .9rem;border-bottom:1px solid var(--border)}th{color:var(--muted);font-we" +
+        "ight:600;font-size:.85rem;text-transform:uppercase;letter-spacing:.06em}footer{border-to" +
+        "p:1px solid var(--border);padding:2.4rem max(1.25rem,6vw);color:var(--muted);font-size:." +
+        "9rem;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}img{max-width:10" +
+        "0%;border-radius:16px}@media(max-width:640px){.hero{padding:3.2rem 0 2.2rem}nav{gap:1rem" +
+        "}main{padding-bottom:3.5rem}.section{margin-top:3rem}}"
+}
+fn cgxrt_web_css() -> str {
+    if cgxrt_web_geti("has_theme") == 0 { return "" }
+    name = cgxrt_web_gets("theme")
+    if index_of(name, "dark") >= 0 {
+        return ":root{color-scheme:dark;--bg:#07080c;" +
+            "--nav:rgba(7,8,12,.82);--text:#f4f6f8;--muted:#9aa3b2" +
+            ";--border:rgba(255,255,255,.09);" +
+            "--border-strong:rgba(255,255,255,.22);" +
+            "--card:rgba(255,255,255,.03);--accent:#7aa2ff;" +
+            "--btn:#f4f6f8;--btn-text:#07080c;--code:#101218;" +
+            "--input:#0d0f16}" +
+            "body{background:radial-gradient(900px 480px at 50% " +
+            "-120px,rgba(88,120,255,.13),transparent 65%)," +
+            "var(--bg)}" + cgxrt_web_css_shared()
+    }
+    if index_of(name, "sunset") >= 0 {
+        return ":root{color-scheme:light;--bg:#fffaf4;" +
+            "--nav:rgba(255,250,244,.85);--text:#2b1a12;" +
+            "--muted:#7a5c4d;--border:#f0ddcd;" +
+            "--border-strong:#dfbda0;--card:#ffffff;" +
+            "--accent:#c2410c;--btn:#2b1a12;--btn-text:#fff7ed;" +
+            "--code:#fdf0e2;--input:#ffffff}" +
+            "body{background:radial-gradient(900px 480px at 50% " +
+            "-120px,rgba(249,115,22,.14),transparent 65%)," +
+            "var(--bg)}" +
+            ".card,.stat{box-shadow:0 1px 2px rgba(43,26,18,.04)," +
+            "0 12px 32px -18px rgba(43,26,18,.2)}" +
+            cgxrt_web_css_shared()
+    }
+    return ":root{color-scheme:light;--bg:#fbfbfc;" +
+        "--nav:rgba(251,251,252,.85);--text:#101318;" +
+        "--muted:#5b6472;--border:#e6e8ee;" +
+        "--border-strong:#c9cedb;--card:#ffffff;" +
+        "--accent:#3157d6;--btn:#101318;--btn-text:#ffffff;" +
+        "--code:#f1f3f7;--input:#ffffff}" +
+        ".card,.stat{box-shadow:0 1px 2px rgba(16,19,24,.04)," +
+        "0 12px 32px -18px rgba(16,19,24,.18)}" +
+        cgxrt_web_css_shared()
+}
+
+// dense-primitive styles (cgx_dense_css), always added after
+// the theme CSS and before any generated site CSS, as in C
+fn cgxrt_web_dense_css() -> str {
+    return ".strip{display:flex;gap:.6rem;flex-wrap:wrap;" +
+        "margin:1.4rem 0}" +
+        ".strip span{border:1px solid var(--border-strong);" +
+        "border-radius:999px;padding:.32rem .85rem;" +
+        "font-size:.85rem;color:var(--muted)}" +
+        ".menu-list{display:grid;gap:0;max-width:820px}" +
+        ".menu-row{display:flex;justify-content:space-between;" +
+        "gap:2rem;padding:1.1rem 0;border-bottom:1px dashed " +
+        "var(--border-strong)}" +
+        ".menu-row h3{margin:0 0 .25rem}" +
+        ".menu-row p{margin:0;color:var(--muted)}" +
+        ".price{font-weight:700;color:var(--accent);" +
+        "white-space:nowrap;font-size:1.05rem}" +
+        ".offer .price{margin:.8rem 0 0}" +
+        ".gallery{display:grid;grid-template-columns:" +
+        "repeat(auto-fit,minmax(200px,1fr));gap:1rem}" +
+        ".tile{min-height:170px;border-radius:18px;display:flex;" +
+        "align-items:flex-end;padding:1rem;color:#fff;" +
+        "font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.45)}" +
+        ".quote p{font-size:1.05rem}.quote .who{" +
+        "color:var(--accent);font-weight:600;font-size:.9rem}" +
+        ".faq details{border:1px solid var(--border);" +
+        "border-radius:14px;padding:1rem 1.2rem;margin:.6rem 0;" +
+        "background:var(--card)}" +
+        ".faq summary{cursor:pointer;font-weight:600}" +
+        ".cta{text-align:center;padding:2.6rem 1.5rem}" +
+        ".cta p{margin-left:auto;margin-right:auto}" +
+        ".flabel{display:block;font-weight:600;" +
+        "margin-bottom:.35rem}" +
+        ".finput{width:100%;margin-bottom:1.1rem}" +
+        "table{width:100%;border-collapse:collapse;margin:1rem 0}" +
+        "th,td{text-align:left;padding:.7rem .9rem;" +
+        "border-bottom:1px solid var(--border)}" +
+        "th{color:var(--muted);font-size:.85rem;" +
+        "text-transform:uppercase;letter-spacing:.06em}"
+}
+
+// ---- theme wrap (cgx_wrap_theme) ----
+fn cgxrt_web_wrap(body: str) -> str {
+    css = cgxrt_web_css()
+    if css == "" || index_of(body, "<html") >= 0 ||
+            index_of(body, "<!DOCTYPE") >= 0 ||
+            index_of(body, "<!doctype") >= 0 {
+        return body
+    }
+    brand = "Cargox"
+    if cgxrt_web_geti("has_brand") != 0 {
+        brand = cgxrt_web_gets("brand_name")
+    }
+    if cgxrt_web_geti("has_name") != 0 {
+        brand = cgxrt_web_gets("name")
+    }
+    parts = array_new()
+    array_push_str(parts,
+        "<!DOCTYPE html><html lang=\\"en\\"><head>" +
+        "<meta charset=\\"utf-8\\">" +
+        "<meta name=\\"viewport\\" " +
+        "content=\\"width=device-width, initial-scale=1\\">" +
+        "<title>")
+    array_push_str(parts, cgxrt_web_esc_html(brand))
+    if cgxrt_web_geti("has_name") == 0 &&
+            cgxrt_web_geti("has_brand") == 0 {
+        array_push_str(parts, " Website")
+    }
+    array_push_str(parts, "</title><style>")
+    array_push_str(parts, css)
+    array_push_str(parts, cgxrt_web_dense_css())
+    array_push_str(parts, cgxrt_web_gets("site_css"))
+    array_push_str(parts,
+        "</style></head><body><nav>" +
+        "<a class=\\"brand\\" href=\\"/\\">")
+    array_push_str(parts, cgxrt_web_esc_html(brand))
+    array_push_str(parts, "</a><div class=\\"links\\">")
+    paths = cgxrt_web_arr("r_path")
+    types = cgxrt_web_arr("r_type")
+    i = 0
+    while i < array_len(paths) {
+        if index_of(array_get_str(types, i), "html") >= 0 {
+            path = array_get_str(paths, i)
+            if path != "/thanks" && path != "/api-docs" &&
+                    !(cgxrt_web_geti("has_name") != 0 &&
+                      cgxrt_web_geti("cat") == 0 &&
+                      path == "/about") {
+                label = "Home"
+                if len(path) > 1 && byte_at(path, 0) == 47 {
+                    label = substr(path, 1, len(path) - 1)
+                }
+                first = byte_at(label, 0)
+                if first >= 97 && first <= 122 {
+                    first = first - 32
+                }
+                link = "<a href=\\"" + path + "\\">" + chr(first) +
+                    substr(label, 1, len(label) - 1) + "</a>"
+                if len(link) > 511 {
+                    link = substr(link, 0, 511)
+                }
+                array_push_str(parts, link)
+            }
+        }
+        i = i + 1
+    }
+    array_push_str(parts, "</div></nav><main>")
+    array_push_str(parts, body)
+    array_push_str(parts, "</main><footer><span>")
+    array_push_str(parts, cgxrt_web_esc_html(brand))
+    array_push_str(parts,
+        "</span><span>Made with Cargox &mdash; " +
+        "write less, run faster.</span></footer>" +
+        "</body></html>")
+    return array_join(parts)
+}
+
+// ---- URL decoding (cgx_hex / cgx_url_decode) ----
+fn cgxrt_web_hex(c: i64) -> i64 {
+    if c >= 48 && c <= 57 { return c - 48 }
+    if c >= 97 && c <= 102 { return c - 87 }
+    if c >= 65 && c <= 70 { return c - 55 }
+    return 0 - 1
+}
+// Decode src into a string, at most max_out bytes. A decoded NUL
+// ends the result, matching the C runtime's C-string handling.
+fn cgxrt_web_url_decode(src: str, plus_space: i64,
+                        max_out: i64) -> str {
+    parts = array_new()
+    n = len(src)
+    i = 0
+    out_len = 0
+    while i < n && out_len < max_out {
+        c = byte_at(src, i)
+        adv = 1
+        if c == 37 && i + 2 < n &&
+                cgxrt_web_hex(byte_at(src, i + 1)) >= 0 &&
+                cgxrt_web_hex(byte_at(src, i + 2)) >= 0 {
+            c = cgxrt_web_hex(byte_at(src, i + 1)) * 16 +
+                cgxrt_web_hex(byte_at(src, i + 2))
+            adv = 3
+        } elif c == 43 && plus_space != 0 {
+            c = 32
+        }
+        if c == 0 { return array_join(parts) }
+        array_push_str(parts, chr(c))
+        out_len = out_len + 1
+        i = i + adv
+    }
+    return array_join(parts)
+}
+
+// ---- params (cgx_parse_params): query first, POST body wins ----
+// params is a fresh dict; keys stored as-is and also appended to
+// the keys array in first-seen order (store() writes them in
+// that order, like the C param slots; a repeated key keeps its
+// slot and only its value is overwritten). Returns the new count.
+fn cgxrt_web_parse_params(params: dict, keys: i64, count: i64,
+                          s: str) -> i64 {
+    n = len(s)
+    i = 0
+    while i < n && count < 32 {
+        start = i
+        while i < n && byte_at(s, i) != 38 { i = i + 1 }
+        pair_len = i - start
+        if pair_len > 0 {
+            eq = 0 - 1
+            j = 0
+            while j < pair_len {
+                if byte_at(s, start + j) == 61 && eq < 0 {
+                    eq = j
+                }
+                j = j + 1
+            }
+            key_len = pair_len
+            if eq >= 0 { key_len = eq }
+            key = cgxrt_web_url_decode(
+                substr(s, start, key_len), 1, 63)
+            if !has_key(params, key) {
+                count = count + 1
+                array_push_str(keys, key)
+            }
+            if eq >= 0 {
+                set_key(params, key, cgxrt_web_url_decode(
+                    substr(s, start + eq + 1,
+                           pair_len - key_len - 1), 1, 1023))
+            } else {
+                set_key(params, key, "")
+            }
+        }
+        i = i + 1
+    }
+    return count
+}
+
+// ---- cookies (cgx_cookie_value) ----
+// Returns the value, or chr(0)-prefixed marker via found flag in
+// a two-call pattern: cgxrt_web_cookie_has + cgxrt_web_cookie.
+fn cgxrt_web_cookie_pos(raw: str, name: str) -> i64 {
+    n = len(raw)
+    nl = len(name)
+    p = 0
+    while p < n {
+        while p < n && byte_at(raw, p) == 32 { p = p + 1 }
+        if substr(raw, p, nl) == name &&
+                byte_at(raw, p + nl) == 61 {
+            return p + nl + 1
+        }
+        semi = index_of(substr(raw, p, n - p), ";")
+        if semi < 0 { return 0 - 1 }
+        p = p + semi + 1
+    }
+    return 0 - 1
+}
+fn cgxrt_web_cookie(raw: str, name: str) -> str {
+    pos = cgxrt_web_cookie_pos(raw, name)
+    if pos < 0 { return "" }
+    rest = substr(raw, pos, len(raw) - pos)
+    semi = index_of(rest, ";")
+    vlen = len(rest)
+    if semi >= 0 { vlen = semi }
+    if vlen > 511 { vlen = 511 }
+    return substr(rest, 0, vlen)
+}
+fn cgxrt_web_atol(s: str) -> i64 {
+    n = len(s)
+    i = 0
+    while i < n && (byte_at(s, i) == 32 || byte_at(s, i) == 9 ||
+            byte_at(s, i) == 10 || byte_at(s, i) == 11 ||
+            byte_at(s, i) == 12 || byte_at(s, i) == 13) {
+        i = i + 1
+    }
+    sign = 1
+    if i < n && byte_at(s, i) == 45 {
+        sign = 0 - 1
+        i = i + 1
+    } elif i < n && byte_at(s, i) == 43 {
+        i = i + 1
+    }
+    v = 0
+    while i < n && byte_at(s, i) >= 48 && byte_at(s, i) <= 57 {
+        if v < 400000000000000000 {
+            v = v * 10 + byte_at(s, i) - 48
+        }
+        i = i + 1
+    }
+    return sign * v
+}
+
+// ---- placeholders (cgx_has_placeholder / cgx_render) ----
+fn cgxrt_web_key_char(c: i64) -> i64 {
+    if c >= 97 && c <= 122 { return 1 }
+    if c >= 65 && c <= 90 { return 1 }
+    if c >= 48 && c <= 57 { return 1 }
+    if c == 95 { return 1 }
+    return 0
+}
+fn cgxrt_web_has_placeholder(body: str) -> i64 {
+    n = len(body)
+    i = 0
+    while i < n {
+        if byte_at(body, i) == 123 {
+            close = index_of(substr(body, i, n - i), "}")
+            if close > 1 && close < 128 {
+                valid = 1
+                j = i + 1
+                while j < i + close {
+                    if byte_at(body, j) == 124 { j = i + close }
+                    elif cgxrt_web_key_char(byte_at(body, j)) == 0 {
+                        valid = 0
+                        j = j + 1
+                    } else {
+                        j = j + 1
+                    }
+                }
+                if valid != 0 { return 1 }
+            }
+        }
+        i = i + 1
+    }
+    return 0
+}
+fn cgxrt_web_render(body: str, json: i64, params: dict,
+                    cookie_raw: str, visits: i64) -> str {
+    parts = array_new()
+    n = len(body)
+    i = 0
+    chunk = 0
+    while i < n {
+        if byte_at(body, i) == 123 {
+            close = index_of(substr(body, i, n - i), "}")
+            if close > 1 && close < 128 {
+                inside = substr(body, i + 1, close - 1)
+                bar = index_of(inside, "|")
+                key = inside
+                fallback = ""
+                if bar >= 0 {
+                    key = substr(inside, 0, bar)
+                    fallback = substr(inside, bar + 1,
+                                      len(inside) - bar - 1)
+                }
+                valid = 1
+                if len(key) == 0 { valid = 0 }
+                j = 0
+                while j < len(key) {
+                    if cgxrt_web_key_char(byte_at(key, j)) == 0 {
+                        valid = 0
+                    }
+                    j = j + 1
+                }
+                if valid != 0 {
+                    if i > chunk {
+                        array_push_str(parts,
+                            substr(body, chunk, i - chunk))
+                    }
+                    found = 1
+                    value = ""
+                    if key == "visits" {
+                        value = str_of_int(visits)
+                    } elif starts_with(key, "cookie_") {
+                        cname = substr(key, 7, len(key) - 7)
+                        if cgxrt_web_cookie_pos(cookie_raw,
+                                                cname) < 0 {
+                            found = 0
+                        } else {
+                            value = cgxrt_web_cookie(cookie_raw,
+                                                     cname)
+                        }
+                    } elif has_key(params, key) {
+                        value = get_str(params, key)
+                    } else {
+                        found = 0
+                    }
+                    if found == 0 { value = fallback }
+                    array_push_str(parts,
+                                   cgxrt_web_esc(value, json))
+                    i = i + close + 1
+                    chunk = i
+                } else {
+                    i = i + 1
+                }
+            } else {
+                i = i + 1
+            }
+        } else {
+            i = i + 1
+        }
+    }
+    if n > chunk {
+        array_push_str(parts, substr(body, chunk, n - chunk))
+    }
+    return array_join(parts)
+}
+
+// ---- purpose-built site composition (mirrors cgx_generate_site
+// in the C runtime): website(name, tagline) infers the purpose
+// from name + tagline and composes palette, typography, layout,
+// pages and sections for that purpose. Not one fixed template:
+// a restaurant gets /menu + /book, a clinic /services + /book,
+// a gym /plans + /trial, software /features + /pricing. Same
+// input = same site (deterministic web_seed); different purpose or
+// name = a visibly different site. feature() replaces the
+// generated offerings, theme() replaces the palette, page()
+// replaces any generated page.
+fn cgxrt_web_field(s: str, idx: i64, sep: str) -> str {
+    rest = s
+    i = 0
+    while i < idx {
+        p = index_of(rest, sep)
+        if p < 0 { return "" }
+        rest = substr(rest, p + 1, len(rest) - p - 1)
+        i = i + 1
+    }
+    p = index_of(rest, sep)
+    if p < 0 { return rest }
+    return substr(rest, 0, p)
+}
+fn cgxrt_web_cat_meta(cat: i64) -> str {
+    if cat == 0 { return "restaurant|Kitchen & Table|/menu|Menu|/book|Book a table|Book a table|Georgia,'Times New Roman',serif|restaurant cafe café bakery food kitchen dining pizza burger biryani dhaba eatery bistro chef menu taste delicious fresh bread coffee" }
+    if cat == 1 { return "clinic|Care & Clinic|/services|Services|/book|Book a visit|Book a visit|Inter,system-ui,sans-serif|clinic doctor health dental hospital care medical wellness therapy physio ayurveda skin hair transplant" }
+    if cat == 2 { return "gym|Train Hard|/plans|Plans|/trial|Free trial|Start free trial|'Arial Narrow',Inter,system-ui,sans-serif|gym fitness workout training muscle strength yoga crossfit trainer bodybuilding health club" }
+    if cat == 3 { return "salon|Beauty & Care|/services|Services|/book|Book now|Book an appointment|'Playfair Display',Georgia,serif|salon beauty spa hair makeup nails grooming parlour parlour bridal skincare" }
+    if cat == 4 { return "shop|Shop the Collection|/shop|Shop|/collections|Collections|Browse the shop|Inter,system-ui,sans-serif|shop store boutique fashion clothing jewellery shoes electronics gadgets mart retail collection buy" }
+    if cat == 5 { return "portfolio|Selected Work|/work|Work|/about|About|See the work|Georgia,'Times New Roman',serif|portfolio photographer designer artist illustrator filmmaker writer creator studio works photography" }
+    if cat == 6 { return "saas|Software, Simplified|/features|Features|/pricing|Pricing|Explore features|Inter,system-ui,sans-serif|software app platform saas code coding developer language tool ai data cloud api dashboard automation tech startup" }
+    if cat == 7 { return "school|Learn & Grow|/courses|Courses|/admissions|Admissions|Explore courses|Inter,system-ui,sans-serif|school academy institute coaching classes education learn students course tuition college university kids" }
+    if cat == 8 { return "realestate|Homes & Spaces|/listings|Listings|/visit|Book a visit|View listings|'Playfair Display',Georgia,serif|real estate property homes flats apartments plots villas builders housing rent buy home interiors" }
+    if cat == 9 { return "hotel|Stay & Unwind|/rooms|Rooms|/book|Book a stay|Book your stay|'Playfair Display',Georgia,serif|hotel resort stay rooms travel holiday vacation lodge suites hospitality getaway" }
+    if cat == 10 { return "generic|Welcome|/features|Features|/about|About|Explore|Inter,system-ui,sans-serif|" }
+    return "generic|Welcome|/features|Features|/about|About|Explore|Inter,system-ui,sans-serif|"
+}
+fn cgxrt_web_cat_items(cat: i64) -> str {
+    if cat == 0 { return "Wood-fired specials~Slow-cooked signature dishes, finished over open flame.~₹349;Handmade breads~Baked through the day, never held overnight.~₹99;Garden salads~Crisp greens, house dressing, toasted seeds.~₹199;Slow curries~Ground spices, patient simmering, deep flavour.~₹299;Fresh desserts~Small-batch sweets made every morning.~₹149;Craft beverages~Cold brews, coolers and seasonal shakes.~₹129" }
+    if cat == 1 { return "General consultation~Unhurried first visits with a full health review.~₹500;Preventive screening~Annual checks that catch problems early.~₹1,499;Specialist care~Experienced specialists under one roof.~₹800;Diagnostics~Same-day reports for most tests.~₹399;Therapy & rehab~Guided recovery plans, step by step.~₹700;Tele-consult~Video visits from home, prescriptions included.~₹400" }
+    if cat == 2 { return "Strength training~Barbells, racks and coaching for every level.~₹1,499/mo;HIIT & conditioning~Short, intense sessions that torch calories.~₹1,199/mo;Yoga & mobility~Flexibility, balance and breath work daily.~₹999/mo;Personal training~One-on-one programming and nutrition.~₹4,999/mo;Weight-loss program~12-week guided transformation with check-ins.~₹2,999/mo;Recovery zone~Steam, stretching and physio support.~Included" }
+    if cat == 3 { return "Haircut & styling~Consultation-first cuts that suit your face.~₹599;Colour & balayage~Dimensional colour with bond care included.~₹2,499;Signature facial~Deep cleanse, massage and glow finish.~₹1,299;Bridal makeup~Trials, draping and day-of touch-up kit.~₹9,999;Manicure & pedicure~Soak, shape, polish — pure unwind.~₹799;Keratin & smoothening~Frizz-free shine that lasts months.~₹3,999" }
+    if cat == 4 { return "New arrivals~This week's fresh drops, limited runs.~From ₹999;Bestsellers~The pieces everyone keeps coming back for.~From ₹799;Festive edit~Celebration-ready styles and gifts.~From ₹1,499;Everyday essentials~Quality basics that earn their place.~From ₹499;Limited edition~Small batches, numbered, never restocked.~From ₹2,999;Gift cards~Let them choose — delivered instantly.~From ₹500" }
+    if cat == 5 { return "Editorial series~Magazine stories shot over three seasons.~2025;Brand campaigns~Visual identities for launches that sold out.~2025;Portraits~Honest faces, natural light, no retouching theatre.~2024;Weddings~Quiet documentation of loud, happy days.~2024;Travel journals~Slow journeys, printed as limited books.~2023;Personal work~Experiments that keep the eye honest.~Ongoing" }
+    if cat == 6 { return "Simple by design~No setup, no boilerplate, no configuration files. Write what you mean and it works.~;Fast by default~Native speed with a tiny footprint, so pages load instantly and stay responsive.~;Beautiful out of the box~Premium typography, spacing and layout are built in, so every page looks finished.~;Made for beginners~Plain words, friendly errors and sensible defaults. Learn it in a day, build with it for years.~;APIs included~JSON endpoints live right next to your pages. No separate backend to wire up.~;One file, whole site~Pages, design, forms and data in a single small program you can share anywhere.~" }
+    if cat == 7 { return "Foundation program~Strong basics in maths, science and language.~₹18,000/yr;Board exam batch~Focused revision, mock tests, mentor reviews.~₹24,000/yr;Coding for kids~Games and apps built by students themselves.~₹12,000/yr;Spoken English~Confidence-first speaking practice daily.~₹9,000/yr;Olympiad training~Advanced problem-solving for curious minds.~₹15,000/yr;Art & music~Weekly studios with working artists.~₹8,000/yr" }
+    if cat == 8 { return "Skyline Residences~3 BHK corner homes with wraparound decks.~₹1.45 Cr;Garden Villas~Private gardens, double-height living.~₹2.8 Cr;Lakeview Apartments~Wake up to water, walk to everything.~₹96 L;Heritage Row Houses~Restored charm, modern bones.~₹1.9 Cr;Studio Suites~Smart first homes near the tech corridor.~₹42 L;Penthouse Collection~Terraces, skyline, silence above it all.~₹4.5 Cr" }
+    if cat == 9 { return "Deluxe King~Garden-facing, rain shower, deep armchairs.~₹4,999/night;Family Suite~Two rooms, kids stay and eat free.~₹7,999/night;Pool Villa~Private plunge pool and deck breakfast.~₹12,999/night;Heritage Room~Four-poster beds in the old wing.~₹6,499/night;Business Room~Fast wifi, quiet floor, early breakfast.~₹3,999/night;Honeymoon Suite~Terrace, soaking tub, sunset view.~₹9,999/night" }
+    if cat == 10 { return "Quality first~Careful work, honest materials, no shortcuts.~;Made to last~Built for years of daily use, not seasons.~;Fair pricing~Clear prices, no hidden charges, ever.~;Friendly support~Real people who answer and follow through.~;Fast turnaround~Most requests handled within a day.~;Local & trusted~Known in the neighbourhood, rated by regulars.~" }
+    return "Quality first~Careful work, honest materials, no shortcuts.~;Made to last~Built for years of daily use, not seasons.~;Fair pricing~Clear prices, no hidden charges, ever.~;Friendly support~Real people who answer and follow through.~;Fast turnaround~Most requests handled within a day.~;Local & trusted~Known in the neighbourhood, rated by regulars.~"
+}
+fn cgxrt_web_cat_quotes(cat: i64) -> str {
+    if cat == 0 { return "The kind of place you plan your week around.~Priya S.;Every plate tastes like someone cared.~Rohan M.;Booked for two, stayed for dessert twice.~Ananya K." }
+    if cat == 1 { return "They explained everything before treating anything.~Meera J.;Clean, calm, and my reports came the same day.~Arjun P.;Finally a clinic that runs on time.~Sana R." }
+    if cat == 2 { return "Down 9 kg in four months, and I actually enjoy it.~Vikram T.;Coaches watch your form like hawks.~Neha D.;Best equipped gym in the area, zero waiting.~Karan S." }
+    if cat == 3 { return "Walked out feeling like a new person.~Ishita R.;They listened first, cut second. Rare.~Divya N.;My bridal look lasted twelve hours.~Farah M." }
+    if cat == 4 { return "Quality is honestly better than brands twice the price.~Aditi V.;Ordered Monday, wearing it Wednesday.~Rahul B.;Returns were painless, exchanged in a day.~Kavya L." }
+    if cat == 5 { return "The rare creative who delivers early and better.~Editor, City Magazine;Our campaign outperformed every previous launch.~CMO, Retail Brand;Calm on set, ruthless about quality.~Producer" }
+    if cat == 6 { return "We shipped in a weekend what took a quarter before.~CTO, Fintech Startup;The first tool our whole team actually enjoys.~Lead Developer;Support answers like humans, fast.~Indie Maker" }
+    if cat == 7 { return "My daughter runs to class. That says everything.~Parent, Grade 6;Marks up, stress down. Rare combination.~Parent, Grade 10;Teachers know every child by name.~Parent, Grade 3" }
+    if cat == 8 { return "Transparent pricing, zero surprises at registration.~Homeowner, Skyline;They found us a home in three weekends.~First-time buyers;The handover was flawless, snag-free.~Investor" }
+    if cat == 9 { return "The staff remembered our names and our tea order.~Guest, Anniversary Trip;Best sleep I've had in a year.~Guest, Business Stay;Kids cried at checkout. So did we, a little.~Guest, Family Week" }
+    if cat == 10 { return "Reliable, honest, and genuinely good at what they do.~Regular Customer;Recommended them to everyone I know.~Happy Client;The quality speaks for itself.~Repeat Buyer" }
+    return "Reliable, honest, and genuinely good at what they do.~Regular Customer;Recommended them to everyone I know.~Happy Client;The quality speaks for itself.~Repeat Buyer"
+}
+fn cgxrt_web_cat_faq(cat: i64) -> str {
+    if cat == 0 { return "Do you take walk-ins?~Yes, but weekends fill fast — booking ahead is safer.;Is there a kids menu?~Yes, smaller portions of most favourites.;Do you cater events?~We cater gatherings from 20 to 300 guests." }
+    if cat == 1 { return "Do I need an appointment?~Walk-ins are welcome; appointments skip the wait.;Are reports available online?~Yes, most reports arrive on your phone the same day.;Do you accept insurance?~We work with all major insurers and cashless plans." }
+    if cat == 2 { return "Is there a joining fee?~No joining fee on annual plans this month.;Can I pause my membership?~Yes, pause up to 30 days a year free.;Do you offer diet plans?~Every plan includes a starter nutrition guide." }
+    if cat == 3 { return "Should I book ahead?~Weekends book out — reserve 2 days ahead.;Do you use ammonia-free colour?~Yes, our colour line is ammonia-free.;Is a consultation free?~Always. Come in, chat, then decide." }
+    if cat == 4 { return "How fast is delivery?~2–4 days across India, free above ₹999.;What is the return policy?~15-day easy returns, no questions asked.;Do you offer COD?~Yes, cash on delivery is available." }
+    if cat == 5 { return "Are you available for commissions?~Yes, booking 2–3 months ahead.;Do you travel for work?~Worldwide, with a small footprint.;What are your rates?~Project-based; write in for a quote." }
+    if cat == 6 { return "Is there a free plan?~Yes — free for personal projects, forever.;Can I self-host?~Yes, one small binary, your data stays yours.;Do you offer support?~Real humans, same-day replies on paid plans." }
+    if cat == 7 { return "What is the batch size?~Maximum 20 students per class.;Is there a trial class?~Yes, one free week for every course.;Do you offer scholarships?~Merit and need-based scholarships each term." }
+    if cat == 8 { return "Are site visits free?~Yes, with a dedicated advisor, no pressure.;Do you help with home loans?~We partner with 12 banks for best rates.;Is pricing negotiable?~Listed prices are final and all-inclusive." }
+    if cat == 9 { return "What time is check-in?~2 PM check-in, 11 AM checkout, flexible on request.;Is breakfast included?~Yes, a full spread is included in every rate.;Is parking free?~Free secure parking for all guests." }
+    if cat == 10 { return "How do I get started?~Send a message or visit — we reply the same day.;What are your hours?~Open seven days, 9 AM to 9 PM.;Do you offer guarantees?~Yes, satisfaction guaranteed or we make it right." }
+    return "How do I get started?~Send a message or visit — we reply the same day.;What are your hours?~Open seven days, 9 AM to 9 PM.;Do you offer guarantees?~Yes, satisfaction guaranteed or we make it right."
+}
+fn cgxrt_web_cat_stats(cat: i64) -> str {
+    if cat == 0 { return "12+~years at the table;40+~dishes on the menu;4.9~guest rating;7~days a week" }
+    if cat == 1 { return "15+~years of care;50k+~patients treated;4.9~patient rating;24×7~emergency line" }
+    if cat == 2 { return "5k+~members strong;40+~weekly classes;12~certified coaches;5am–11pm~open daily" }
+    if cat == 3 { return "10+~years of craft;20k+~happy clients;4.9~client rating;15~expert stylists" }
+    if cat == 4 { return "1L+~orders shipped;4.8~customer rating;15-day~easy returns;2–4 day~delivery" }
+    if cat == 5 { return "9~years of practice;120+~projects shipped;14~awards & features;6~countries worked" }
+    if cat == 6 { return "2~lines to a website;17k~requests / second;0~setup or config;1~small file" }
+    if cat == 7 { return "18~years teaching;6k+~students taught;20~max batch size;96%~board success" }
+    if cat == 8 { return "25~years in the city;4k+~families housed;98%~on-time handovers;12~bank partners" }
+    if cat == 9 { return "4.9~guest rating;120~rooms & villas;24×7~front desk;3~restaurants" }
+    if cat == 10 { return "10+~years serving;5k+~happy customers;4.9~average rating;7~days a week" }
+    return "10+~years serving;5k+~happy customers;4.9~average rating;7~days a week"
+}
+fn cgxrt_web_cat_gallery(cat: i64) -> str {
+    if cat == 0 { return "From the oven;The dining room;Morning prep;Chef's counter" }
+    if cat == 1 { return "Reception;Consult rooms;Diagnostics lab;Recovery lounge" }
+    if cat == 2 { return "Strength floor;Cardio deck;Yoga studio;Recovery zone" }
+    if cat == 3 { return "Styling floor;Colour bar;Spa room;Bridal suite" }
+    if cat == 4 { return "New in;The studio;Festive edit;Behind the seams" }
+    if cat == 5 { return "Editorial;Campaigns;Portraits;Travel" }
+    if cat == 6 { return "Dashboard;Editor;Analytics;Mobile" }
+    if cat == 7 { return "Classrooms;Science lab;Library;Playground" }
+    if cat == 8 { return "Skyline Residences;Garden Villas;Lakeview;Penthouse" }
+    if cat == 9 { return "The lobby;Pool deck;Garden wing;Sunset terrace" }
+    if cat == 10 { return "Our space;The team;Recent work;Details" }
+    return "Our space;The team;Recent work;Details"
+}
+fn cgxrt_web_cat_strip(cat: i64) -> str {
+    if cat == 0 { return "Wood-fired;Baked daily;Local produce;Family run" }
+    if cat == 1 { return "Same-day reports;Experienced doctors;Cashless insurance;Sterile & calm" }
+    if cat == 2 { return "No joining fee;Certified coaches;Steam & recovery;Free trial" }
+    if cat == 3 { return "Ammonia-free colour;Bridal experts;Free consultation;Premium products" }
+    if cat == 4 { return "Free shipping ₹999+;Easy returns;COD available;Quality checked" }
+    if cat == 5 { return "Editorial;Campaigns;Portraits;Prints available" }
+    if cat == 6 { return "No setup;Self-hostable;APIs included;Free to start" }
+    if cat == 7 { return "Small batches;Free trial week;Mentor reviews;Scholarships" }
+    if cat == 8 { return "RERA registered;All-inclusive pricing;Loan assistance;Site visits daily" }
+    if cat == 9 { return "Breakfast included;Free parking;Pool & spa;Late checkout" }
+    if cat == 10 { return "Quality first;Fair pricing;Local & trusted;Open 7 days" }
+    return "Quality first;Fair pricing;Local & trusted;Open 7 days"
+}
+fn cgxrt_web_cat_pal(cat: i64) -> str {
+    if cat == 0 { return "#171009~#f7ead9~#c9ab8a~#e08a3c~rgba(255,220,180,.05)~#e08a3c~#1d1206;#0e1512~#eef5ee~#a7bfa9~#7fb069~rgba(200,255,210,.05)~#7fb069~#0c1a0e;#fdf6ec~#2b1a12~#8a6a52~#b3541e~rgba(120,60,20,.05)~#b3541e~#fff8f0" }
+    if cat == 1 { return "#f4f8f7~#12312e~#5d7a76~#0e7c6b~rgba(14,124,107,.05)~#0e7c6b~#ffffff;#eef4fb~#14263d~#61788f~#2563eb~rgba(37,99,235,.05)~#2563eb~#ffffff;#0b1716~#e8f4f1~#93b3ac~#2dd4bf~rgba(45,212,191,.06)~#2dd4bf~#06231f" }
+    if cat == 2 { return "#0a0a0b~#f5f5f4~#a3a3a3~#f97316~rgba(255,255,255,.04)~#f97316~#180a00;#101408~#f2f7e8~#a9b98d~#a3e635~rgba(163,230,53,.06)~#a3e635~#16210a;#0d1117~#e6edf3~#8b98a5~#38bdf8~rgba(56,189,248,.06)~#38bdf8~#04121d" }
+    if cat == 3 { return "#fbf5f2~#33231f~#977a6e~#b76e79~rgba(183,110,121,.07)~#b76e79~#fff7f5;#171114~#f6ecec~#b99aa0~#e8b4b8~rgba(232,180,184,.06)~#e8b4b8~#2a1518;#f5f2ea~#2e2a20~#8a8064~#a98a3c~rgba(169,138,60,.07)~#a98a3c~#fffdf4" }
+    if cat == 4 { return "#fafafa~#171717~#737373~#111111~rgba(0,0,0,.04)~#111111~#ffffff;#fff7ed~#431407~#9a6a4a~#ea580c~rgba(234,88,12,.06)~#ea580c~#ffffff;#0f1420~#e8ecf4~#93a0b8~#facc15~rgba(250,204,21,.06)~#facc15~#1c1602" }
+    if cat == 5 { return "#111110~#f2f0ea~#a8a49a~#d6c48f~rgba(214,196,143,.06)~#f2f0ea~#111110;#f7f5f0~#1c1a16~#7c7668~#8c6a2f~rgba(140,106,47,.06)~#1c1a16~#f7f5f0;#0e1318~#e9eef2~#93a5b1~#7dd3fc~rgba(125,211,252,.06)~#e9eef2~#0e1318" }
+    if cat == 6 { return "#07080c~#f4f6f8~#9aa3b2~#7aa2ff~rgba(255,255,255,.03)~#f4f6f8~#07080c;#0a1210~#ecf5f1~#93ada2~#34d399~rgba(52,211,153,.06)~#ecf5f1~#0a1210;#fbfbfc~#101318~#5c6470~#2456d6~rgba(16,19,24,.04)~#101318~#ffffff" }
+    if cat == 7 { return "#fffaf0~#292018~#857460~#d97706~rgba(217,119,6,.06)~#d97706~#ffffff;#eef6ff~#16283f~#5f7a99~#2563eb~rgba(37,99,235,.06)~#2563eb~#ffffff;#101812~#edf4ec~#9db3a0~#4ade80~rgba(74,222,128,.06)~#4ade80~#0a1a0e" }
+    if cat == 8 { return "#141210~#f3eee6~#b3a892~#c9a227~rgba(201,162,39,.06)~#c9a227~#1d1806;#f6f4ef~#211d16~#7d7462~#7a5c1e~rgba(122,92,30,.06)~#211d16~#f6f4ef;#0d1512~#eaf2ec~#9db8a8~#5fb878~rgba(95,184,120,.06)~#5fb878~#08150c" }
+    if cat == 9 { return "#12100d~#f4efe6~#b5a98f~#c9a227~rgba(201,162,39,.06)~#c9a227~#1d1806;#f3f7f5~#1d2b26~#6d857a~#2f7d5c~rgba(47,125,92,.06)~#2f7d5c~#ffffff;#0d1622~#eaf1f8~#96a9bd~#5ea8d3~rgba(94,168,211,.07)~#5ea8d3~#06121d" }
+    if cat == 10 { return "#0b0d10~#f2f4f6~#9aa4ae~#8ab4ff~rgba(255,255,255,.04)~#f2f4f6~#0b0d10;#fbfbfc~#14171c~#626b76~#2456d6~rgba(20,23,28,.04)~#14171c~#ffffff;#101410~#eef3ee~#9db3a0~#4ade80~rgba(74,222,128,.06)~#eef3ee~#101410" }
+    return "#0b0d10~#f2f4f6~#9aa4ae~#8ab4ff~rgba(255,255,255,.04)~#f2f4f6~#0b0d10;#fbfbfc~#14171c~#626b76~#2456d6~rgba(20,23,28,.04)~#14171c~#ffffff;#101410~#eef3ee~#9db3a0~#4ade80~rgba(74,222,128,.06)~#eef3ee~#101410"
+}
+
+fn cgxrt_web_meta(cat: i64, idx: i64) -> str {
+    return cgxrt_web_field(cgxrt_web_cat_meta(cat), idx, "|")
+}
+fn cgxrt_web_lower(s: str) -> str {
+    parts = array_new()
+    i = 0
+    while i < len(s) {
+        b = byte_at(s, i)
+        if b >= 65 && b <= 90 { b = b + 32 }
+        array_push_str(parts, chr(b))
+        i = i + 1
+    }
+    return array_join(parts)
+}
+fn cgxrt_web_has_word(hay: str, word: str) -> i64 {
+    start = 0
+    while start < len(hay) {
+        p = index_of(substr(hay, start, len(hay) - start), word)
+        if p < 0 { return 0 }
+        p = p + start
+        before_ok = 1
+        if p > 0 {
+            b = byte_at(hay, p - 1)
+            if (b >= 97 && b <= 122) || (b >= 48 && b <= 57) {
+                before_ok = 0
+            }
+        }
+        after_ok = 1
+        q = p + len(word)
+        if q < len(hay) {
+            b = byte_at(hay, q)
+            if (b >= 97 && b <= 122) || (b >= 48 && b <= 57) {
+                after_ok = 0
+            }
+        }
+        if before_ok == 1 && after_ok == 1 { return 1 }
+        start = p + 1
+    }
+    return 0
+}
+fn cgxrt_web_infer(name: str, tag: str) {
+    hay = cgxrt_web_lower(name + " " + tag)
+    best = 10
+    best_score = 0
+    c = 0
+    while c < 10 {
+        kw = cgxrt_web_meta(c, 8)
+        score = 0
+        i = 0
+        while cgxrt_web_field(kw, i, " ") != "" {
+            if cgxrt_web_has_word(hay,
+                    cgxrt_web_field(kw, i, " ")) == 1 {
+                score = score + 1
+            }
+            i = i + 1
+        }
+        if score > best_score {
+            best_score = score
+            best = c
+        }
+        c = c + 1
+    }
+    cgxrt_web_seti("cat", best)
+    web_seed = 7
+    both = name + tag
+    i = 0
+    while i < len(both) {
+        web_seed = (web_seed * 31 + byte_at(both, i)) % 1000003
+        i = i + 1
+    }
+    cgxrt_web_seti("seed", web_seed)
+}
+fn cgxrt_web_pick(n: i64) -> i64 {
+    web_seed = cgxrt_web_geti("seed")
+    web_seed = (web_seed * 1103515245 + 12345) % 2147483648
+    cgxrt_web_seti("seed", web_seed)
+    return (web_seed / 65536) % n
+}
+fn cgxrt_web_cat() -> i64 {
+    return cgxrt_web_geti("cat")
+}
+fn cgxrt_web_feat_total() -> i64 {
+    c = array_len(cgxrt_web_arr("f_title"))
+    if c != 0 { return c }
+    return 6
+}
+fn cgxrt_web_offering(i: i64, part: i64) -> str {
+    if array_len(cgxrt_web_arr("f_title")) != 0 {
+        if part == 0 {
+            return array_get_str(cgxrt_web_arr("f_title"), i)
+        }
+        if part == 1 {
+            return array_get_str(cgxrt_web_arr("f_desc"), i)
+        }
+        return ""
+    }
+    rec = cgxrt_web_field(cgxrt_web_cat_items(cgxrt_web_cat()),
+                          i, ";")
+    return cgxrt_web_field(rec, part, "~")
+}
+fn cgxrt_web_feat_title(i: i64) -> str {
+    return cgxrt_web_offering(i, 0)
+}
+fn cgxrt_web_feat_desc(i: i64) -> str {
+    return cgxrt_web_offering(i, 1)
+}
+fn cgxrt_web_offerings(limit: i64) -> str {
+    total = cgxrt_web_feat_total()
+    if limit > 0 && total > limit { total = limit }
+    parts = array_new()
+    if cgxrt_web_cat() == 0 &&
+            array_len(cgxrt_web_arr("f_title")) == 0 {
+        array_push_str(parts, "<div class='menu-list'>")
+        i = 0
+        while i < total {
+            array_push_str(parts,
+                "<div class='menu-row'><div><h3>" +
+                cgxrt_web_esc_html(cgxrt_web_offering(i, 0)) +
+                "</h3><p>" +
+                cgxrt_web_esc_html(cgxrt_web_offering(i, 1)) +
+                "</p></div><span class='price'>" +
+                cgxrt_web_esc_html(cgxrt_web_offering(i, 2)) +
+                "</span></div>")
+            i = i + 1
+        }
+        array_push_str(parts, "</div>")
+        return array_join(parts)
+    }
+    array_push_str(parts, "<div class='grid'>")
+    i = 0
+    while i < total {
+        web_card = "<div class='card offer'><h3>" +
+            cgxrt_web_esc_html(cgxrt_web_offering(i, 0)) +
+            "</h3><p>" +
+            cgxrt_web_esc_html(cgxrt_web_offering(i, 1)) + "</p>"
+        if cgxrt_web_offering(i, 2) != "" {
+            web_card = web_card + "<p class='price'>" +
+                cgxrt_web_esc_html(cgxrt_web_offering(i, 2)) +
+                "</p>"
+        }
+        array_push_str(parts, web_card + "</div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_web_feature_cards() -> str {
+    return cgxrt_web_offerings(0)
+}
+fn cgxrt_web_section_head(kicker: str, title: str) -> str {
+    return "<section class='section'><div class='kicker'>" +
+        cgxrt_web_esc_html(kicker) + "</div><h2>" +
+        cgxrt_web_esc_html(title) + "</h2></section>"
+}
+fn cgxrt_web_sec_strip() -> str {
+    parts = array_new()
+    array_push_str(parts, "<div class='strip'>")
+    i = 0
+    while i < 4 {
+        array_push_str(parts, "<span>" + cgxrt_web_esc_html(
+            cgxrt_web_field(
+                cgxrt_web_cat_strip(cgxrt_web_cat()), i, ";")) +
+            "</span>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_web_sec_stats() -> str {
+    parts = array_new()
+    array_push_str(parts, "<div class='stats'>")
+    i = 0
+    while i < 4 {
+        rec = cgxrt_web_field(
+            cgxrt_web_cat_stats(cgxrt_web_cat()), i, ";")
+        array_push_str(parts,
+            "<div class='stat'><b>" + cgxrt_web_esc_html(
+                cgxrt_web_field(rec, 0, "~")) +
+            "</b><span>" + cgxrt_web_esc_html(
+                cgxrt_web_field(rec, 1, "~")) + "</span></div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_web_sec_gallery(accent: str) -> str {
+    parts = array_new()
+    array_push_str(parts,
+        cgxrt_web_section_head("Gallery", "A look inside"))
+    array_push_str(parts, "<div class='gallery'>")
+    i = 0
+    while i < 4 {
+        hue = "0"
+        if i == 1 { hue = "28" }
+        if i == 2 { hue = "-24" }
+        if i == 3 { hue = "52" }
+        array_push_str(parts,
+            "<div class='tile' style='background:linear-" +
+            "gradient(140deg," + accent + ",color-mix(in srgb," +
+            accent + " 45%,black)" +
+            ");filter:hue-rotate(" + hue + "deg)'><span>" +
+            cgxrt_web_esc_html(cgxrt_web_field(
+                cgxrt_web_cat_gallery(cgxrt_web_cat()), i, ";")) +
+            "</span></div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_web_sec_quotes() -> str {
+    parts = array_new()
+    array_push_str(parts,
+        cgxrt_web_section_head("Kind words", "What people say"))
+    array_push_str(parts, "<div class='grid'>")
+    i = 0
+    while i < 3 {
+        rec = cgxrt_web_field(
+            cgxrt_web_cat_quotes(cgxrt_web_cat()), i, ";")
+        array_push_str(parts,
+            "<div class='card quote'><p>&ldquo;" +
+            cgxrt_web_esc_html(cgxrt_web_field(rec, 0, "~")) +
+            "&rdquo;</p><p class='who'>" +
+            cgxrt_web_esc_html(cgxrt_web_field(rec, 1, "~")) +
+            "</p></div>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_web_sec_faq() -> str {
+    parts = array_new()
+    array_push_str(parts,
+        cgxrt_web_section_head("Questions", "Good to know"))
+    array_push_str(parts, "<div class='faq'>")
+    i = 0
+    while i < 3 {
+        rec = cgxrt_web_field(
+            cgxrt_web_cat_faq(cgxrt_web_cat()), i, ";")
+        array_push_str(parts,
+            "<details><summary>" +
+            cgxrt_web_esc_html(cgxrt_web_field(rec, 0, "~")) +
+            "</summary><p>" +
+            cgxrt_web_esc_html(cgxrt_web_field(rec, 1, "~")) +
+            "</p></details>")
+        i = i + 1
+    }
+    array_push_str(parts, "</div>")
+    return array_join(parts)
+}
+fn cgxrt_web_sec_cta(name: str) -> str {
+    cat = cgxrt_web_cat()
+    return "<section class='section'><div class='card cta'>" +
+        "<h2>" + cgxrt_web_esc_html(cgxrt_web_meta(cat, 6)) +
+        "</h2><p>Visit " + cgxrt_web_esc_html(name) +
+        " or send a message — we reply the same day.</p>" +
+        "<div class='hero-actions' " +
+        "style='justify-content:center'><a class='btn' href='" +
+        cgxrt_web_meta(cat, 4) + "'>" +
+        cgxrt_web_esc_html(cgxrt_web_meta(cat, 5)) +
+        "</a><a class='btn ghost' href='/contact'>Contact</a>" +
+        "</div></div></section>"
+}
+fn cgxrt_web_booking_form(what: str) -> str {
+    return "<div class='card' style='max-width:640px'>" +
+        "<form method='get' action='/thanks'>" +
+        "<label class='flabel'>Your name</label>" +
+        "<input type='text' name='name' required " +
+        "placeholder='Your name' class='finput'>" +
+        "<label class='flabel'>Phone or email</label>" +
+        "<input type='text' name='contact' required " +
+        "placeholder='How we reach you' class='finput'>" +
+        "<label class='flabel'>Preferred date</label>" +
+        "<input type='date' name='date' class='finput'>" +
+        "<label class='flabel'>Preferred time</label>" +
+        "<input type='time' name='time' class='finput'>" +
+        "<label class='flabel'>" + cgxrt_web_esc_html(what) +
+        "</label><textarea name='message' rows='3' " +
+        "class='finput' placeholder='Anything we should " +
+        "know?'></textarea>" +
+        "<button class='btn' type='submit' " +
+        "style='width:100%'>Confirm booking</button>" +
+        "</form></div>"
+}
+fn cgxrt_web_page_head(kicker: str, title: str,
+                       lead: str) -> str {
+    return "<section class='hero' style='padding-bottom:1rem'>" +
+        "<span class='eyebrow'>" + cgxrt_web_esc_html(kicker) +
+        "</span><h1>" + cgxrt_web_esc_html(title) +
+        "</h1><p class='lead'>" + cgxrt_web_esc_html(lead) +
+        "</p></section>"
+}
+fn cgxrt_web_gen_page(path: str, body: str) {
+    if cgxrt_web_route_exists(path) == 0 {
+        cgxrt_page(path, body)
+    }
+}
+fn cgxrt_web_gen_api(path: str, body: str) {
+    if cgxrt_web_route_exists(path) == 0 {
+        cgxrt_api(path, body)
+    }
+}
+fn cgxrt_web_trunc(s: str, max_len: i64) -> str {
+    if len(s) > max_len { return substr(s, 0, max_len) }
+    return s
+}
+fn cgxrt_web_generate_site() {
+    if cgxrt_web_geti("has_name") == 0 { return }
+    name = cgxrt_web_gets("name")
+    tag = cgxrt_web_gets("tagline")
+    ename = cgxrt_web_esc_html(name)
+    web_home = ""
+    web_page = ""
+    docs = ""
+    cgxrt_web_infer(name, tag)
+    cat = cgxrt_web_cat()
+    variant = cgxrt_web_pick(3)
+    hero_style = cgxrt_web_pick(3)
+    web_order = cgxrt_web_pick(4)
+    radius = 6 + cgxrt_web_pick(4) * 6
+    pal = cgxrt_web_field(cgxrt_web_cat_pal(cat), variant, ";")
+    accent = cgxrt_web_field(pal, 3, "~")
+    primary = cgxrt_web_meta(cat, 2)
+    primary_label = cgxrt_web_meta(cat, 3)
+    secondary = cgxrt_web_meta(cat, 4)
+    secondary_label = cgxrt_web_meta(cat, 5)
+    cgxrt_web_sets("primary", primary)
+    cgxrt_web_sets("secondary", secondary)
+    if cgxrt_web_geti("theme_user") == 0 {
+        r = str_of_int(radius)
+        css = ":root{--bg:" + cgxrt_web_field(pal, 0, "~") +
+            ";--text:" + cgxrt_web_field(pal, 1, "~") +
+            ";--muted:" + cgxrt_web_field(pal, 2, "~") +
+            ";--accent:" + accent +
+            ";--card:" + cgxrt_web_field(pal, 4, "~") +
+            ";--btn:" + cgxrt_web_field(pal, 5, "~") +
+            ";--btn-text:" + cgxrt_web_field(pal, 6, "~") +
+            ";--nav:" + cgxrt_web_field(pal, 0, "~") +
+            ";--border:color-mix(in srgb,var(--text) 14%," +
+            "transparent);--border-strong:color-mix(in srgb," +
+            "var(--text) 30%,transparent);--code:var(--card);" +
+            "--input:var(--card)}body{background:var(--bg)}" +
+            "h1,h2{font-family:" + cgxrt_web_meta(cat, 7) +
+            ";letter-spacing:-.01em}.card{border-radius:" + r +
+            "px}.btn{border-radius:" + r + "px}" +
+            ".strip{display:flex;gap:.6rem;flex-wrap:wrap;" +
+            "margin:1.4rem 0}.strip span{border:1px solid " +
+            "var(--border-strong);border-radius:999px;" +
+            "padding:.32rem .85rem;font-size:.85rem;" +
+            "color:var(--muted)}" +
+            ".menu-list{display:grid;gap:0;max-width:820px}" +
+            ".menu-row{display:flex;justify-content:" +
+            "space-between;gap:2rem;padding:1.1rem 0;" +
+            "border-bottom:1px dashed var(--border-strong)}" +
+            ".menu-row h3{margin:0 0 .25rem}" +
+            ".menu-row p{margin:0;color:var(--muted)}" +
+            ".price{font-weight:700;color:var(--accent);" +
+            "white-space:nowrap;font-size:1.05rem}" +
+            ".offer .price{margin:.8rem 0 0}" +
+            ".gallery{display:grid;grid-template-columns:" +
+            "repeat(auto-fit,minmax(200px,1fr));gap:1rem}" +
+            ".tile{min-height:170px;border-radius:" + r +
+            "px;display:flex;align-items:flex-end;padding:1rem;" +
+            "color:#fff;font-weight:600;text-shadow:0 1px 8px " +
+            "rgba(0,0,0,.45)}" +
+            ".quote p{font-size:1.05rem}.quote .who{color:" +
+            "var(--accent);font-weight:600;font-size:.9rem}" +
+            ".faq details{border:1px solid var(--border);" +
+            "border-radius:" + r + "px;padding:1rem 1.2rem;" +
+            "margin:.6rem 0;background:var(--card)}" +
+            ".faq summary{cursor:pointer;font-weight:600}" +
+            ".cta{text-align:center;padding:2.6rem 1.5rem}" +
+            ".cta p{margin-left:auto;margin-right:auto}" +
+            ".flabel{display:block;font-weight:600;" +
+            "margin-bottom:.35rem}" +
+            ".finput{width:100%;margin-bottom:1.1rem}" +
+            ".hero-split{display:grid;grid-template-columns:" +
+            "1.4fr 1fr;gap:2.5rem;align-items:center}" +
+            ".hero-panel{border:1px solid var(--border);" +
+            "border-radius:" + r + "px;padding:1.6rem;" +
+            "background:var(--card)}" +
+            "@media(max-width:760px){.hero-split{" +
+            "grid-template-columns:1fr}}"
+        cgxrt_web_sets("site_css", css)
+    }
+    // headline / lead split: em dash, then en dash, then ": "
+    split = index_of(tag, " — ")
+    sep_len = 5
+    if split < 0 { split = index_of(tag, " – ") }
+    if split < 0 {
+        split = index_of(tag, ": ")
+        sep_len = 2
+    }
+    headline = ""
+    lead = ""
+    if split > 0 {
+        headline = cgxrt_web_trunc(substr(tag, 0, split), 511)
+        rest = substr(tag, split + sep_len,
+                      len(tag) - split - sep_len)
+        lead = rest
+        if len(rest) > 0 {
+            last = byte_at(rest, len(rest) - 1)
+            if last != 46 && last != 33 && last != 63 {
+                lead = rest + "."
+            }
+        }
+        lead = cgxrt_web_trunc(lead, 1023)
+        if len(lead) > 0 && byte_at(lead, 0) >= 97 &&
+                byte_at(lead, 0) <= 122 {
+            lead = chr(byte_at(lead, 0) - 32) +
+                substr(lead, 1, len(lead) - 1)
+        }
+    } elif len(tag) > 0 {
+        headline = cgxrt_web_trunc(tag, 511)
+        if cat == 6 {
+            lead = "Welcome to " + name +
+                ". Explore the features, see pricing, or " +
+                "read the API docs."
+        } else {
+            lead = "Welcome to " + name +
+                ". Everything you need is here — browse, " +
+                "book, or get in touch."
+        }
+        lead = cgxrt_web_trunc(lead, 1023)
+    } else {
+        headline = cgxrt_web_trunc(name, 511)
+        lead = cgxrt_web_trunc("Welcome to " + name + ".", 1023)
+    }
+    eheadline = cgxrt_web_esc_html(headline)
+    elead = cgxrt_web_esc_html(lead)
+    eyebrow = cgxrt_web_esc_html(cgxrt_web_meta(cat, 1))
+    // home
+    if hero_style == 2 {
+        web_home = "<section class='hero hero-split'><div>" +
+            "<span class='eyebrow'>" + eyebrow + "</span><h1>" +
+            eheadline + "</h1><p class='lead'>" + elead +
+            "</p><div class='hero-actions'><a class='btn' " +
+            "href='" + primary + "'>" +
+            cgxrt_web_esc_html(primary_label) +
+            "</a><a class='btn ghost' href='" + secondary +
+            "'>" + cgxrt_web_esc_html(secondary_label) +
+            "</a></div></div><div class='hero-panel'>" +
+            "<div class='kicker'>" + ename + "</div>"
+        i = 0
+        while i < 3 {
+            rec = cgxrt_web_field(cgxrt_web_cat_stats(cat), i, ";")
+            web_home = web_home + "<p><b>" + cgxrt_web_esc_html(
+                cgxrt_web_field(rec, 0, "~")) + "</b> " +
+                cgxrt_web_esc_html(cgxrt_web_field(rec, 1, "~")) +
+                "</p>"
+            i = i + 1
+        }
+        web_home = web_home + "</div></section>"
+    } else {
+        if hero_style == 1 {
+            web_home = "<section class='hero' " +
+                "style='text-align:center'>" +
+                "<span class='eyebrow'>" + eyebrow + "</span><h1>" +
+                eheadline + "</h1><p class='lead' " +
+                "style='margin-left:auto;margin-right:auto'>" +
+                elead + "</p><div class='hero-actions' " +
+                "style='justify-content:center'>"
+        } else {
+            web_home = "<section class='hero'>" +
+                "<span class='eyebrow'>" + eyebrow + "</span><h1>" +
+                eheadline + "</h1><p class='lead'>" + elead +
+                "</p><div class='hero-actions'>"
+        }
+        web_home = web_home + "<a class='btn' href='" + primary + "'>" +
+            cgxrt_web_esc_html(primary_label) +
+            "</a><a class='btn ghost' href='" + secondary +
+            "'>" + cgxrt_web_esc_html(secondary_label) +
+            "</a></div></section>"
+    }
+    web_home = web_home + cgxrt_web_sec_strip()
+    if cat == 6 || cat == 10 {
+        web_home = web_home +
+            "<div class='card' style='display:flex;" +
+            "justify-content:space-between;gap:1rem;" +
+            "flex-wrap:wrap;align-items:center'>" +
+            "<div><h3 style='margin:0'>Hello, " +
+            "{name|friend}.</h3>" +
+            "<p style='margin:.25rem 0 0'>Good to see you " +
+            "here. Add <code>?name=YourName</code> to the " +
+            "address and this greeting becomes yours.</p></div>" +
+            "<div style='text-align:right'>" +
+            "<b style='font-size:1.6rem'>{visits}</b>" +
+            "<p style='margin:0;font-size:.85rem'>visits</p>" +
+            "</div></div>"
+    }
+    web_pat = "ogqs"
+    if web_order == 1 { web_pat = "gqof" }
+    if web_order == 2 { web_pat = "soqg" }
+    if web_order == 3 { web_pat = "qogf" }
+    s = 0
+    while s < len(web_pat) {
+        web_ch = substr(web_pat, s, 1)
+        if web_ch == "o" {
+            web_home = web_home + cgxrt_web_section_head(primary_label,
+                primary_label + " at " + name)
+            if cat == 0 {
+                web_home = web_home + cgxrt_web_offerings(6)
+            } else {
+                web_home = web_home + cgxrt_web_offerings(3)
+            }
+            web_home = web_home + "<p><a href='" + primary +
+                "'>See all " + cgxrt_web_esc_html(primary_label) +
+                " &rarr;</a></p>"
+        }
+        if web_ch == "g" { web_home = web_home + cgxrt_web_sec_gallery(accent) }
+        if web_ch == "q" { web_home = web_home + cgxrt_web_sec_quotes() }
+        if web_ch == "s" { web_home = web_home + cgxrt_web_sec_stats() }
+        if web_ch == "f" { web_home = web_home + cgxrt_web_sec_faq() }
+        s = s + 1
+    }
+    web_home = web_home + cgxrt_web_sec_cta(name)
+    cgxrt_web_gen_page("/", web_home)
+    // primary page
+    web_page = cgxrt_web_page_head(name, primary_label,
+        "Everything " + name + " offers, in one place.")
+    web_page = web_page + cgxrt_web_offerings(0)
+    if cat == 6 {
+        web_page = web_page +
+            "<section class='section'><div class='kicker'>" +
+            "How it works</div><h2>This whole site is two " +
+            "lines</h2><p class='lead'>No framework, no build " +
+            "step, no folder of files. One call composes every " +
+            "page you are looking at, for this site's purpose." +
+            "</p><pre><code>website(\\"" + ename + "\\", \\"" +
+            cgxrt_web_esc_html(tag) + "\\")\\nstart(8080)" +
+            "</code></pre><p>Want your own touch? Add a line " +
+            "or two before <code>start</code>:</p><pre><code>" +
+            "feature(\\"Fast\\", \\"Native speed, tiny binary\\")\\n" +
+            "theme(\\"clean light\\")\\n" +
+            "page(\\"/special\\", \\"&lt;h1&gt;My own page" +
+            "&lt;/h1&gt;\\")</code></pre></section>"
+    }
+    web_page = web_page + cgxrt_web_sec_faq() + cgxrt_web_sec_cta(name)
+    cgxrt_web_gen_page(primary, web_page)
+    // secondary page
+    if secondary != "/about" {
+        web_page = cgxrt_web_page_head(name, secondary_label, lead)
+        if cat == 6 {
+            web_page = web_page + "<div class='grid'>" +
+                "<div class='card offer'><h3>Starter</h3>" +
+                "<p>For personal projects and trying things " +
+                "out.</p><p class='price'>Free</p></div>" +
+                "<div class='card offer'><h3>Pro</h3>" +
+                "<p>For teams shipping real products, with " +
+                "priority support.</p>" +
+                "<p class='price'>₹499/mo</p></div>" +
+                "<div class='card offer'><h3>Business</h3>" +
+                "<p>SSO, audit logs and a dedicated engineer." +
+                "</p><p class='price'>₹1,999/mo</p></div></div>"
+            web_page = web_page + cgxrt_web_sec_faq()
+        } elif cat == 4 {
+            web_page = web_page + cgxrt_web_sec_gallery(accent) +
+                cgxrt_web_offerings(3)
+        } else {
+            what = "Notes"
+            if cat == 0 { what = "Table for how many?" }
+            if cat == 1 { what = "What brings you in?" }
+            if cat == 2 { what = "Your fitness goal" }
+            if cat == 3 { what = "Service you want" }
+            if cat == 7 { what = "Course you are interested in" }
+            if cat == 8 { what = "Home you want to visit" }
+            if cat == 9 { what = "Room preference" }
+            web_page = web_page + cgxrt_web_booking_form(what) +
+                cgxrt_web_sec_quotes()
+        }
+        cgxrt_web_gen_page(secondary, web_page)
+    }
+    // about (story for a restaurant)
+    about_title = "About " + name
+    if cat == 0 { about_title = "Our story" }
+    web_page = cgxrt_web_page_head(name, about_title, lead)
+    tag_or_lead = tag
+    if len(tag) == 0 { tag_or_lead = lead }
+    web_page = web_page + "<div class='card'><h3>" + ename + "</h3><p>" +
+        cgxrt_web_esc_html(tag_or_lead) + "</p><p>We started " +
+        ename + " with a simple promise: do the work properly, " +
+        "charge fairly, and treat every customer like a " +
+        "regular from day one. That promise still runs the " +
+        "place.</p></div>"
+    web_page = web_page + cgxrt_web_sec_stats() + cgxrt_web_sec_quotes() +
+        cgxrt_web_sec_cta(name)
+    if cat == 0 {
+        cgxrt_web_gen_page("/story", web_page)
+        cgxrt_web_gen_page("/about",
+            "<section class='hero'><span class='eyebrow'>" +
+            ename + "</span><h1>About " + ename +
+            "</h1><p class='lead'>" + elead +
+            "</p><div class='hero-actions'>" +
+            "<a class='btn' href='/story'>Our story</a>" +
+            "<a class='btn ghost' href='/menu'>Menu</a>" +
+            "</div></section>")
+    } else {
+        cgxrt_web_gen_page("/about", web_page)
+    }
+    // contact + thanks
+    web_page = cgxrt_web_page_head(name, "Contact",
+        "Questions or feedback? Send a message and we will " +
+        "get back to you the same day.")
+    web_page = web_page +
+        "<div class='card' style='max-width:640px'>" +
+        "<form method='get' action='/thanks'>" +
+        "<label class='flabel'>Your name</label>" +
+        "<input type='text' name='name' required " +
+        "placeholder='Your name' class='finput'>" +
+        "<label class='flabel'>Your email</label>" +
+        "<input type='email' name='email' required " +
+        "placeholder='you@example.com' class='finput'>" +
+        "<label class='flabel'>Message</label>" +
+        "<textarea name='message' rows='5' required " +
+        "placeholder='How can we help?' class='finput'>" +
+        "</textarea><button class='btn' type='submit' " +
+        "style='width:100%'>Send message</button>" +
+        "</form></div>"
+    cgxrt_web_gen_page("/contact", web_page)
+    cgxrt_web_gen_page("/thanks",
+        "<section class='hero' style='text-align:center'>" +
+        "<span class='eyebrow'>" + ename +
+        "</span><h1>Thank you, {name|friend}.</h1>" +
+        "<p class='lead' style='margin-left:auto;" +
+        "margin-right:auto'>Your message is on its way. " +
+        "We will reply soon.</p><div class='hero-actions' " +
+        "style='justify-content:center'>" +
+        "<a class='btn' href='/'>Back to home</a>" +
+        "<a class='btn ghost' href='" + primary + "'>" +
+        cgxrt_web_esc_html(primary_label) + "</a></div></section>")
+    // API docs + JSON APIs
+    purpose = cgxrt_web_meta(cat, 0)
+    docs = cgxrt_web_page_head(name, "API",
+        "Simple JSON endpoints, built in. Call them from any " +
+        "app, script or page.")
+    docs = docs +
+        "<table><tr><th>Endpoint</th><th>What it returns</th>" +
+        "<th></th></tr>" +
+        "<tr><td><code>GET /api</code></td><td>Health check" +
+        "</td><td><a href='/api'>Try it</a></td></tr>" +
+        "<tr><td><code>GET /api/info</code></td><td>Name, " +
+        "tagline and purpose</td><td>" +
+        "<a href='/api/info'>Try it</a></td></tr>" +
+        "<tr><td><code>GET /api/features</code></td><td>" +
+        cgxrt_web_esc_html(primary_label) +
+        " list</td><td><a href='/api/features'>Try it</a>" +
+        "</td></tr>" +
+        "<tr><td><code>GET /api/status</code></td><td>Server " +
+        "status</td><td><a href='/api/status'>Try it</a></td>" +
+        "</tr></table>"
+    docs = docs + "<div class='card'><h3>Example</h3>" +
+        "<pre><code>GET /api/info\\n\\n{\\"name\\": \\"" + ename +
+        "\\", \\"tagline\\": \\"" + cgxrt_web_esc_html(tag) +
+        "\\", \\"purpose\\": \\"" + purpose + "\\"}</code></pre></div>"
+    cgxrt_web_gen_page("/docs", docs)
+    cgxrt_web_gen_page("/api-docs", docs)
+    jname = cgxrt_web_esc_json(name)
+    jtag = cgxrt_web_esc_json(tag)
+    cgxrt_web_gen_api("/api",
+        "{\\"ok\\": true, \\"name\\": \\"" + jname +
+        "\\", \\"tagline\\": \\"" + jtag + "\\", \\"purpose\\": \\"" +
+        purpose + "\\"}")
+    cgxrt_web_gen_api("/api/info",
+        "{\\"name\\": \\"" + jname + "\\", \\"tagline\\": \\"" + jtag +
+        "\\", \\"purpose\\": \\"" + purpose + "\\", \\"pages\\": " +
+        "[\\"/\\", \\"" + primary + "\\", \\"" + secondary +
+        "\\", \\"/contact\\", \\"/docs\\"]}")
+    fparts = array_new()
+    array_push_str(fparts, "{\\"features\\": [")
+    i = 0
+    while i < cgxrt_web_feat_total() {
+        if i > 0 { array_push_str(fparts, ", ") }
+        array_push_str(fparts, "\\"" +
+            cgxrt_web_esc_json(cgxrt_web_feat_title(i)) + "\\"")
+        i = i + 1
+    }
+    array_push_str(fparts, "]}")
+    cgxrt_web_gen_api("/api/features", array_join(fparts))
+    cgxrt_web_gen_api("/api/offerings", array_join(fparts))
+    cgxrt_web_gen_api("/api/status",
+        "{\\"status\\": \\"online\\", \\"name\\": \\"" + jname + "\\"}")
+    if cgxrt_web_geti("404_custom") == 0 {
+        cgxrt_web_sets("404_body",
+            "<section class='hero' style='text-align:center'>" +
+            "<span class='eyebrow'>404</span>" +
+            "<h1>This page wandered off.</h1>" +
+            "<p class='lead' style='margin-left:auto;" +
+            "margin-right:auto'>The page you are looking for " +
+            "does not exist, but plenty of good ones do.</p>" +
+            "<div class='hero-actions' " +
+            "style='justify-content:center'>" +
+            "<a class='btn' href='/'>Go home</a>" +
+            "<a class='btn ghost' href='" + primary + "'>" +
+            cgxrt_web_esc_html(primary_label) +
+            "</a></div></section>")
+        cgxrt_web_seti("404_generated", 1)
+    }
+    cgxrt_web_sort_routes()
+}
+fn cgxrt_web_route_priority(path: str, typ: str) -> i64 {
+    if index_of(typ, "json") >= 0 { return 200 }
+    if path == "/" { return 0 }
+    if path == cgxrt_web_gets("primary") { return 1 }
+    if path == cgxrt_web_gets("secondary") { return 2 }
+    if path == "/story" { return 3 }
+    if path == "/about" { return 3 }
+    if path == "/contact" { return 4 }
+    if path == "/docs" { return 5 }
+    if path == "/thanks" { return 6 }
+    if path == "/api-docs" { return 7 }
+    return 100
+}
+fn cgxrt_web_sort_routes() {
+    paths = cgxrt_web_arr("r_path")
+    bodies = cgxrt_web_arr("r_body")
+    types = cgxrt_web_arr("r_type")
+    cacheds = cgxrt_web_arr("r_cached")
+    hascs = cgxrt_web_arr("r_hascache")
+    i = 1
+    while i < array_len(paths) {
+        tpath = array_get_str(paths, i)
+        tbody = array_get_str(bodies, i)
+        ttype = array_get_str(types, i)
+        tcached = array_get_str(cacheds, i)
+        thasc = array_get_int(hascs, i)
+        tp = cgxrt_web_route_priority(tpath, ttype)
+        j = i - 1
+        while j >= 0 &&
+                cgxrt_web_route_priority(
+                    array_get_str(paths, j),
+                    array_get_str(types, j)) > tp {
+            array_set_str(paths, j + 1, array_get_str(paths, j))
+            array_set_str(bodies, j + 1,
+                          array_get_str(bodies, j))
+            array_set_str(types, j + 1, array_get_str(types, j))
+            array_set_str(cacheds, j + 1,
+                          array_get_str(cacheds, j))
+            array_set_int(hascs, j + 1,
+                          array_get_int(hascs, j))
+            j = j - 1
+        }
+        array_set_str(paths, j + 1, tpath)
+        array_set_str(bodies, j + 1, tbody)
+        array_set_str(types, j + 1, ttype)
+        array_set_str(cacheds, j + 1, tcached)
+        array_set_int(hascs, j + 1, thasc)
+        i = i + 1
+    }
+}
+
+// ---- page cache (cgx_prepare_cache) ----
+fn cgxrt_web_prepare_cache() {
+    paths = cgxrt_web_arr("r_path")
+    bodies = cgxrt_web_arr("r_body")
+    types = cgxrt_web_arr("r_type")
+    i = 0
+    while i < array_len(paths) {
+        body = array_get_str(bodies, i)
+        if cgxrt_web_has_placeholder(body) == 0 {
+            json = 0
+            if index_of(array_get_str(types, i), "json") >= 0 {
+                json = 1
+            }
+            rendered = cgxrt_web_render(body, json, dict(),
+                                        "", 0)
+            if json == 0 {
+                rendered = cgxrt_web_wrap(rendered)
+            }
+            array_set_str(cgxrt_web_arr("r_cached"), i, rendered)
+            array_set_int(cgxrt_web_arr("r_hascache"), i, 1)
+        }
+        i = i + 1
+    }
+    if cgxrt_web_has_placeholder(cgxrt_web_404_body()) == 0 {
+        rendered404 = cgxrt_web_wrap(cgxrt_web_render(
+            cgxrt_web_404_body(), 0, dict(), "", 0))
+        cgxrt_web_sets("404_cached", rendered404)
+        cgxrt_web_seti("404_hascache", 1)
+    }
+}
+
+// ---- raw memory / syscall helpers ----
+// ctrl block layout (byte offsets):
+//   0 mutex_r   8 mutex_w   16 sem_r   24 sem_w
+//   32 ack_r    40 ack_w    48 q_head  56 q_tail  64 q_count
+//   72 next_idx 80 listen_fd 88 spawn_tid
+//   96 resp503_ptr 104 resp503_len
+//   112 routes_ptr 120 route_count
+//   128 nf_cached_ptr 136 nf_cached_len
+//   144 nf_body_ptr 152 nf_body_len
+//   160 has_static 168 static_dir_ptr 176 static_dir_len
+//   184 token byte scratch
+//   192 queue ring (1024 x i64) .. 8384
+//   8384 per-worker buffer pointers (64 x i64) .. 8896
+//   8896 store_path_ptr 8904 store_file_ptr
+//   8912 store_thanks_ptr 8920 has_store
+fn cgxrt_web_sys(num: i64, a1: i64, a2: i64, a3: i64) -> i64 {
+    return __syscall6(num, a1, a2, a3, 0, 0, 0)
+}
+fn cgxrt_web_write_all(fd: i64, ptr: i64, n: i64) {
+    sent = 0
+    while sent < n {
+        w = cgxrt_web_sys(1, fd, ptr + sent, n - sent)
+        if w <= 0 { return }
+        sent = sent + w
+    }
+}
+fn cgxrt_web_lock(ctrl: i64) {
+    while true {
+        r = cgxrt_web_sys(0, __mem64(ctrl, 0), ctrl + 184, 1)
+        if r == 1 { return }
+        if r != 0 - 4 { return }
+    }
+}
+fn cgxrt_web_unlock(ctrl: i64) {
+    while true {
+        r = cgxrt_web_sys(1, __mem64(ctrl, 8), ctrl + 184, 1)
+        if r == 1 { return }
+        if r != 0 - 4 { return }
+    }
+}
+// find needle (string) in buf[start..end), case-insensitive if ci
+fn cgxrt_web_mem_find(buf: i64, start: i64, end: i64,
+                      needle: str, ci: i64) -> i64 {
+    nl = len(needle)
+    i = start
+    while i + nl <= end {
+        j = 0
+        ok = 1
+        while j < nl {
+            a = __mem8(buf, i + j)
+            b = byte_at(needle, j)
+            if ci != 0 {
+                if a >= 65 && a <= 90 { a = a + 32 }
+                if b >= 65 && b <= 90 { b = b + 32 }
+            }
+            if a != b { ok = 0 }
+            j = j + 1
+        }
+        if ok != 0 { return i }
+        i = i + 1
+    }
+    return 0 - 1
+}
+fn cgxrt_web_mem_eq(buf: i64, start: i64, n: i64,
+                    s: str) -> i64 {
+    if len(s) != n { return 0 }
+    i = 0
+    while i < n {
+        if __mem8(buf, start + i) != byte_at(s, i) { return 0 }
+        i = i + 1
+    }
+    return 1
+}
+// atol over raw bytes starting at pos (bounded by end)
+fn cgxrt_web_mem_atol(buf: i64, pos: i64, end: i64) -> i64 {
+    i = pos
+    while i < end && (__mem8(buf, i) == 32 ||
+            __mem8(buf, i) == 9 || __mem8(buf, i) == 10 ||
+            __mem8(buf, i) == 11 || __mem8(buf, i) == 12 ||
+            __mem8(buf, i) == 13) {
+        i = i + 1
+    }
+    sign = 1
+    if i < end && __mem8(buf, i) == 45 {
+        sign = 0 - 1
+        i = i + 1
+    } elif i < end && __mem8(buf, i) == 43 {
+        i = i + 1
+    }
+    v = 0
+    while i < end && __mem8(buf, i) >= 48 &&
+            __mem8(buf, i) <= 57 {
+        if v < 400000000000000000 {
+            v = v * 10 + __mem8(buf, i) - 48
+        }
+        i = i + 1
+    }
+    return sign * v
+}
+// append bytes to out buffer at pos, return new pos
+fn cgxrt_web_out_mem(out: i64, pos: i64, ptr: i64,
+                     n: i64) -> i64 {
+    i = 0
+    while i < n {
+        __mem_set8(out, pos + i, __mem8(ptr, i))
+        i = i + 1
+    }
+    return pos + n
+}
+fn cgxrt_web_out_str(out: i64, pos: i64, s: str) -> i64 {
+    return cgxrt_web_out_mem(out, pos, __ptr(s), len(s))
+}
+fn cgxrt_web_out_int(out: i64, pos: i64, v: i64) -> i64 {
+    if v == 0 {
+        __mem_set8(out, pos, 48)
+        return pos + 1
+    }
+    neg = 0
+    x = v
+    if x < 0 {
+        neg = 1
+        x = 0 - x
+    }
+    digits = 0
+    t = x
+    while t > 0 {
+        digits = digits + 1
+        t = t / 10
+    }
+    start = pos
+    if neg != 0 {
+        __mem_set8(out, pos, 45)
+        pos = pos + 1
+    }
+    i = digits - 1
+    while i >= 0 {
+        __mem_set8(out, pos + i, 48 + x % 10)
+        x = x / 10
+        i = i - 1
+    }
+    return start + neg + digits
+}
+// Build the exact cgx_respond header into out, return its length.
+fn cgxrt_web_header(out: i64, status: i64, type_ptr: i64,
+                    type_len: i64, body_len: i64, visits: i64,
+                    keep_alive: i64, extra: str) -> i64 {
+    pos = cgxrt_web_out_str(out, 0, "HTTP/1.1 ")
+    if status == 200 {
+        pos = cgxrt_web_out_str(out, pos, "200 OK")
+    } elif status == 404 {
+        pos = cgxrt_web_out_str(out, pos, "404 Not Found")
+    } elif status == 405 {
+        pos = cgxrt_web_out_str(out, pos,
+                                "405 Method Not Allowed")
+    } elif status == 413 {
+        pos = cgxrt_web_out_str(out, pos,
+                                "413 Payload Too Large")
+    } elif status == 503 {
+        pos = cgxrt_web_out_str(out, pos,
+                                "503 Service Unavailable")
+    } else {
+        pos = cgxrt_web_out_str(out, pos, "400 Bad Request")
+    }
+    pos = cgxrt_web_out_str(out, pos, "\\r\\nContent-Type: ")
+    pos = cgxrt_web_out_mem(out, pos, type_ptr, type_len)
+    pos = cgxrt_web_out_str(out, pos, "\\r\\nContent-Length: ")
+    pos = cgxrt_web_out_int(out, pos, body_len)
+    pos = cgxrt_web_out_str(out, pos,
+        "\\r\\nSet-Cookie: cgx_visits=")
+    pos = cgxrt_web_out_int(out, pos, visits)
+    pos = cgxrt_web_out_str(out, pos,
+        "; Path=/; Max-Age=31536000\\r\\n")
+    pos = cgxrt_web_out_str(out, pos, extra)
+    pos = cgxrt_web_out_str(out, pos, "Connection: ")
+    if keep_alive != 0 {
+        pos = cgxrt_web_out_str(out, pos, "keep-alive")
+    } else {
+        pos = cgxrt_web_out_str(out, pos, "close")
+    }
+    pos = cgxrt_web_out_str(out, pos, "\\r\\n\\r\\n")
+    return pos
+}
+fn cgxrt_web_respond(fd: i64, out: i64, status: i64,
+                     type_ptr: i64, type_len: i64,
+                     body_ptr: i64, body_len: i64,
+                     visits: i64, keep_alive: i64,
+                     head_only: i64, extra: str) {
+    hlen = cgxrt_web_header(out, status, type_ptr, type_len,
+                            body_len, visits, keep_alive, extra)
+    cgxrt_web_write_all(fd, out, hlen)
+    if head_only == 0 && body_len > 0 {
+        cgxrt_web_write_all(fd, body_ptr, body_len)
+    }
+}
+fn cgxrt_web_respond_str(fd: i64, out: i64, status: i64,
+                         typ: str, body: str, visits: i64,
+                         keep_alive: i64, head_only: i64,
+                         extra: str) {
+    cgxrt_web_respond(fd, out, status, __ptr(typ), len(typ),
+                      __ptr(body), len(body), visits,
+                      keep_alive, head_only, extra)
+}
+
+// ---- static files (called with the mutex held) ----
+// name is the decoded path after /static/. On a hit, result
+// ptr/len/type_ptr/type_len are stored at scratch+3200.. and 1
+// is returned; on any miss/guard failure 0 (fall through to 404).
+fn cgxrt_web_static_type(name: str) -> str {
+    dot = 0 - 1
+    i = 0
+    while i < len(name) {
+        if byte_at(name, i) == 46 { dot = i }
+        i = i + 1
+    }
+    ext = ""
+    if dot >= 0 { ext = substr(name, dot, len(name) - dot) }
+    if ext == ".css" { return "text/css" }
+    if ext == ".js" { return "text/javascript" }
+    if ext == ".png" { return "image/png" }
+    if ext == ".jpg" || ext == ".jpeg" { return "image/jpeg" }
+    if ext == ".svg" { return "image/svg+xml" }
+    if ext == ".txt" { return "text/plain; charset=utf-8" }
+    if ext == ".html" { return "text/html; charset=utf-8" }
+    return "application/octet-stream"
+}
+fn cgxrt_web_static_hit(scratch: i64, name: str) -> i64 {
+    names = cgxrt_web_arr("s_name")
+    i = 0
+    while i < array_len(names) {
+        if array_get_str(names, i) == name {
+            __mem_set64(scratch, 3200,
+                array_get_int(cgxrt_web_arr("s_ptr"), i))
+            __mem_set64(scratch, 3208,
+                array_get_int(cgxrt_web_arr("s_len"), i))
+            typ = array_get_str(cgxrt_web_arr("s_type"), i)
+            __mem_set64(scratch, 3216, __ptr(typ))
+            __mem_set64(scratch, 3224, len(typ))
+            return 1
+        }
+        i = i + 1
+    }
+    if array_len(names) >= 64 { return 0 }
+    full = cgxrt_web_gets("static_dir") + "/" + name
+    if len(full) > 1023 { full = substr(full, 0, 1023) }
+    fd = cgxrt_web_sys(2, __ptr(full), 0, 0)
+    if fd < 0 { return 0 }
+    statbuf = __alloc(144)
+    sr = cgxrt_web_sys(5, fd, statbuf, 0)
+    if sr < 0 {
+        cgxrt_web_sys(3, fd, 0, 0)
+        return 0
+    }
+    mode = __mem32(statbuf, 24)
+    size = __mem64(statbuf, 48)
+    if (mode & 61440) != 32768 || size < 0 ||
+            size > 67108864 {
+        cgxrt_web_sys(3, fd, 0, 0)
+        return 0
+    }
+    alloc_size = size
+    if alloc_size < 1 { alloc_size = 1 }
+    data = __alloc(alloc_size)
+    got = 0
+    reading = 1
+    while reading != 0 && got < size {
+        r = cgxrt_web_sys(0, fd, data + got, size - got)
+        if r <= 0 { reading = 0 }
+        else { got = got + r }
+    }
+    cgxrt_web_sys(3, fd, 0, 0)
+    typ2 = cgxrt_web_static_type(name)
+    array_push_str(names, name)
+    array_push_int(cgxrt_web_arr("s_ptr"), data)
+    array_push_int(cgxrt_web_arr("s_len"), got)
+    array_push_str(cgxrt_web_arr("s_type"), typ2)
+    __mem_set64(scratch, 3200, data)
+    __mem_set64(scratch, 3208, got)
+    __mem_set64(scratch, 3216, __ptr(typ2))
+    __mem_set64(scratch, 3224, len(typ2))
+    return 1
+}
+
+// ---- request handling (cgx_handle_one / cgx_handle_client) ----
+// Per-worker buffer: 65536 request bytes + 4096 scratch.
+// Scratch: +0 visits, +16 timeval, +32 optval,
+// +40 decoded path (2048), +2088 header out (1024),
+// +3200 static result slots.
+fn cgxrt_web_is_ws(c: i64) -> i64 {
+    if c == 32 || c == 9 || c == 10 || c == 11 ||
+            c == 12 || c == 13 { return 1 }
+    return 0
+}
+fn cgxrt_web_decode_mem(buf: i64, start: i64, n: i64,
+                        dst: i64, max_out: i64) -> i64 {
+    i = 0
+    o = 0
+    while i < n && o < max_out {
+        c = __mem8(buf, start + i)
+        adv = 1
+        if c == 37 && i + 2 < n &&
+                cgxrt_web_hex(__mem8(buf, start + i + 1)) >= 0 &&
+                cgxrt_web_hex(__mem8(buf, start + i + 2)) >= 0 {
+            c = cgxrt_web_hex(__mem8(buf, start + i + 1)) * 16 +
+                cgxrt_web_hex(__mem8(buf, start + i + 2))
+            adv = 3
+        }
+        if c == 0 { return o }
+        __mem_set8(dst, o, c)
+        o = o + 1
+        i = i + adv
+    }
+    return o
+}
+// cookie value offset within buf[off..off+len), or -1
+fn cgxrt_web_mem_cookie(buf: i64, off: i64, n: i64,
+                        name: str) -> i64 {
+    nl = len(name)
+    p = off
+    end = off + n
+    while p < end {
+        while p < end && __mem8(buf, p) == 32 { p = p + 1 }
+        if p + nl < end &&
+                cgxrt_web_mem_eq(buf, p, nl, name) != 0 &&
+                __mem8(buf, p + nl) == 61 {
+            return p + nl + 1
+        }
+        semi = cgxrt_web_mem_find(buf, p, end, ";", 0)
+        if semi < 0 { return 0 - 1 }
+        p = semi + 1
+    }
+    return 0 - 1
+}
+fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
+                        used_in: i64) -> i64 {
+    scratch = buf + 65536
+    out = scratch + 2088
+    used = used_in
+    header_end = 0
+    while header_end == 0 {
+        if used > 0 {
+            e = cgxrt_web_mem_find(buf, 0, used,
+                                   "\\r\\n\\r\\n", 0)
+            if e >= 0 { header_end = e + 4 }
+        }
+        if header_end == 0 {
+            if used + 1 >= 65536 { return 0 }
+            nread = cgxrt_web_sys(0, fd, buf + used,
+                                  65536 - used - 1)
+            if nread <= 0 { return 0 }
+            used = used + nread
+        }
+    }
+    content_length = 0
+    keep_alive = 1
+    line = 0
+    while line < header_end {
+        nxt = cgxrt_web_mem_find(buf, line, header_end,
+                                 "\\r\\n", 0)
+        line_end = header_end
+        if nxt >= 0 { line_end = nxt }
+        if cgxrt_web_mem_find(buf, line, line_end,
+                "Content-Length:", 1) == line {
+            content_length = cgxrt_web_mem_atol(buf, line + 15,
+                                                line_end)
+        }
+        if cgxrt_web_mem_find(buf, line, line_end,
+                "Connection:", 1) == line &&
+                cgxrt_web_mem_find(buf, line, line_end,
+                                   "close", 1) >= 0 {
+            keep_alive = 0
+        }
+        if nxt < 0 { line = header_end }
+        else { line = nxt + 2 }
+    }
+    if cgxrt_web_mem_find(buf, 0, used, "HTTP/1.0", 0) >= 0 &&
+            cgxrt_web_mem_find(buf, 0, header_end,
+                               "keep-alive", 1) < 0 {
+        keep_alive = 0
+    }
+    if content_length < 0 || content_length > 1048576 {
+        cgxrt_web_respond_str(fd, out, 413,
+            "text/plain; charset=utf-8", "Request too large",
+            __mem64(scratch, 0), 0, 0, "")
+        return 0
+    }
+    while used < header_end + content_length {
+        if used + 1 >= 65536 { return 0 }
+        nread2 = cgxrt_web_sys(0, fd, buf + used,
+                               65536 - used - 1)
+        if nread2 <= 0 { return 0 }
+        used = used + nread2
+    }
+    consume = header_end + content_length
+    // sscanf("%15s %2047s") equivalent
+    p = 0
+    while p < used && cgxrt_web_is_ws(__mem8(buf, p)) != 0 {
+        p = p + 1
+    }
+    mstart = p
+    while p < used && cgxrt_web_is_ws(__mem8(buf, p)) == 0 &&
+            p - mstart < 15 {
+        p = p + 1
+    }
+    mend = p
+    while p < used && cgxrt_web_is_ws(__mem8(buf, p)) != 0 {
+        p = p + 1
+    }
+    tstart = p
+    while p < used && cgxrt_web_is_ws(__mem8(buf, p)) == 0 &&
+            p - tstart < 2047 {
+        p = p + 1
+    }
+    tend = p
+    if mend == mstart || tend == tstart { return 0 }
+    // C-string truncation at NUL inside method/target
+    mend2 = mend
+    i = mstart
+    while i < mend {
+        if __mem8(buf, i) == 0 && mend2 == mend { mend2 = i }
+        i = i + 1
+    }
+    tend2 = tend
+    i = tstart
+    while i < tend {
+        if __mem8(buf, i) == 0 && tend2 == tend { tend2 = i }
+        i = i + 1
+    }
+    is_get = cgxrt_web_mem_eq(buf, mstart, mend2 - mstart, "GET")
+    is_post = cgxrt_web_mem_eq(buf, mstart, mend2 - mstart,
+                               "POST")
+    head_only = cgxrt_web_mem_eq(buf, mstart, mend2 - mstart,
+                                 "HEAD")
+    if is_get == 0 && is_post == 0 && head_only == 0 {
+        cgxrt_web_respond_str(fd, out, 405,
+            "text/plain; charset=utf-8", "Method not allowed",
+            __mem64(scratch, 0), keep_alive, 0, "")
+    } else {
+        qpos = cgxrt_web_mem_find(buf, tstart, tend2, "?", 0)
+        raw_path_len = tend2 - tstart
+        if qpos >= 0 { raw_path_len = qpos - tstart }
+        if raw_path_len > 2047 { raw_path_len = 2047 }
+        path_len = cgxrt_web_decode_mem(buf, tstart,
+            raw_path_len, scratch + 40, 2047)
+        // Cookie header, last one wins
+        cookie_off = 0 - 1
+        cookie_len = 0
+        line = 0
+        while line < header_end {
+            nxt = cgxrt_web_mem_find(buf, line, header_end,
+                                     "\\r\\n", 0)
+            line_end = header_end
+            if nxt >= 0 { line_end = nxt }
+            if cgxrt_web_mem_find(buf, line, line_end,
+                    "Cookie:", 1) == line {
+                v = line + 7
+                while v < line_end && __mem8(buf, v) == 32 {
+                    v = v + 1
+                }
+                cookie_off = v
+                cookie_len = line_end - v
+                if cookie_len > 1023 { cookie_len = 1023 }
+            }
+            if nxt < 0 { line = header_end }
+            else { line = nxt + 2 }
+        }
+        visits = 1
+        if cookie_off >= 0 {
+            voff = cgxrt_web_mem_cookie(buf, cookie_off,
+                                        cookie_len, "cgx_visits")
+            if voff >= 0 {
+                vend = cgxrt_web_mem_find(buf, voff,
+                    cookie_off + cookie_len, ";", 0)
+                if vend < 0 { vend = cookie_off + cookie_len }
+                if vend - voff > 511 { vend = voff + 511 }
+                visits = cgxrt_web_mem_atol(buf, voff, vend) + 1
+            }
+        }
+        __mem_set64(scratch, 0, visits)
+        served = 0
+        // store(): append form submission to a local file
+        // (tab-separated, first-seen param order), serve the
+        // thanks page with {field} placeholders. Checked before
+        // static files and routes, for GET/POST/HEAD alike, and
+        // the thanks page is served even if the file cannot be
+        // opened -- all exactly as in the C runtime. The whole
+        // append+render runs under the mutex, which also
+        // serializes appends from concurrent workers.
+        if __mem64(ctrl, 8920) != 0 &&
+                cgxrt_web_mem_eq(scratch + 40, 0, path_len,
+                    __str(__mem64(ctrl, 8896))) != 0 {
+            cgxrt_web_lock(ctrl)
+            sparams = dict()
+            skeys = array_new()
+            scount = 0
+            if qpos >= 0 {
+                scount = cgxrt_web_parse_params(sparams, skeys,
+                    0, slice(__str(buf), qpos + 1,
+                             tend2 - qpos - 1))
+            }
+            if is_post != 0 && content_length > 0 {
+                scount = cgxrt_web_parse_params(sparams, skeys,
+                    scount, slice(__str(buf), header_end,
+                                  content_length))
+            }
+            line_parts = array_new()
+            ki = 0
+            while ki < array_len(skeys) {
+                pkey = array_get_str(skeys, ki)
+                array_push_str(line_parts, pkey + "=" +
+                    get_str(sparams, pkey) + "\\t")
+                ki = ki + 1
+            }
+            array_push_str(line_parts, "\\n")
+            append_file(__str(__mem64(ctrl, 8904)),
+                        array_join(line_parts))
+            scookie = ""
+            if cookie_off >= 0 {
+                scookie = slice(__str(buf), cookie_off,
+                                cookie_len)
+            }
+            srendered = cgxrt_web_wrap(cgxrt_web_render(
+                __str(__mem64(ctrl, 8912)), 0, sparams,
+                scookie, visits))
+            cgxrt_web_unlock(ctrl)
+            cgxrt_web_respond(fd, out, 200,
+                __ptr("text/html; charset=utf-8"), 24,
+                __ptr(srendered), len(srendered),
+                visits, keep_alive, head_only, "")
+            served = 1
+        }
+        // static files
+        if served == 0 && __mem64(ctrl, 160) != 0 &&
+                is_get != 0 &&
+                path_len >= 8 &&
+                cgxrt_web_mem_eq(scratch + 40, 0, 8,
+                                 "/static/") != 0 {
+            name_len = path_len - 8
+            guard = 1
+            if name_len <= 0 { guard = 0 }
+            if cgxrt_web_mem_find(scratch + 40, 8, path_len,
+                                  "..", 0) >= 0 { guard = 0 }
+            if cgxrt_web_mem_find(scratch + 40, 8, path_len,
+                                  "\\\\", 0) >= 0 { guard = 0 }
+            if name_len > 0 &&
+                    __mem8(scratch + 40, 8) == 47 { guard = 0 }
+            if guard != 0 {
+                cgxrt_web_lock(ctrl)
+                hit = cgxrt_web_static_hit(scratch,
+                    slice(__str(scratch + 40), 8, name_len))
+                cgxrt_web_unlock(ctrl)
+                if hit != 0 {
+                    cgxrt_web_respond(fd, out, 200,
+                        __mem64(scratch, 3216),
+                        __mem64(scratch, 3224),
+                        __mem64(scratch, 3200),
+                        __mem64(scratch, 3208),
+                        visits, keep_alive, 0,
+                        "Cache-Control: public, " +
+                        "max-age=3600\\r\\n")
+                    served = 1
+                }
+            }
+        }
+        if served == 0 {
+            routes = __mem64(ctrl, 112)
+            rcount = __mem64(ctrl, 120)
+            route_idx = 0 - 1
+            entry = 0
+            i = 0
+            while i < rcount {
+                entry = routes + i * 64
+                if __mem64(entry, 8) == path_len {
+                    same = 1
+                    j = 0
+                    while j < path_len {
+                        if __mem8(__mem64(entry, 0), j) !=
+                                __mem8(scratch + 40, j) {
+                            same = 0
+                        }
+                        j = j + 1
+                    }
+                    if same != 0 { route_idx = i }
+                }
+                i = i + 1
+            }
+            if route_idx >= 0 &&
+                    __mem64(routes + route_idx * 64, 48) != 0 {
+                entry = routes + route_idx * 64
+                cgxrt_web_respond(fd, out, 200,
+                    __mem64(entry, 32), __mem64(entry, 40),
+                    __mem64(entry, 48), __mem64(entry, 56),
+                    visits, keep_alive, head_only, "")
+            } elif route_idx < 0 &&
+                    __mem64(ctrl, 128) != 0 {
+                cgxrt_web_respond(fd, out, 404,
+                    __ptr("text/html; charset=utf-8"), 24,
+                    __mem64(ctrl, 128), __mem64(ctrl, 136),
+                    visits, keep_alive, head_only, "")
+            } else {
+                status = 404
+                body_ptr = __mem64(ctrl, 144)
+                type_ptr = __ptr("text/html; charset=utf-8")
+                type_len = 24
+                if route_idx >= 0 {
+                    entry = routes + route_idx * 64
+                    status = 200
+                    body_ptr = __mem64(entry, 16)
+                    type_ptr = __mem64(entry, 32)
+                    type_len = __mem64(entry, 40)
+                }
+                json = 0
+                if cgxrt_web_mem_find(type_ptr, 0, type_len,
+                                      "json", 0) >= 0 {
+                    json = 1
+                }
+                cgxrt_web_lock(ctrl)
+                params = dict()
+                pkeys = array_new()
+                pcount = 0
+                if qpos >= 0 {
+                    pcount = cgxrt_web_parse_params(params,
+                        pkeys, 0,
+                        slice(__str(buf), qpos + 1,
+                              tend2 - qpos - 1))
+                }
+                if is_post != 0 && content_length > 0 {
+                    pcount = cgxrt_web_parse_params(params,
+                        pkeys, pcount,
+                        slice(__str(buf), header_end,
+                              content_length))
+                }
+                cookie_raw = ""
+                if cookie_off >= 0 {
+                    cookie_raw = slice(__str(buf), cookie_off,
+                                       cookie_len)
+                }
+                rendered = cgxrt_web_render(__str(body_ptr),
+                    json, params, cookie_raw, visits)
+                if json == 0 {
+                    rendered = cgxrt_web_wrap(rendered)
+                }
+                cgxrt_web_unlock(ctrl)
+                cgxrt_web_respond(fd, out, status, type_ptr,
+                    type_len, __ptr(rendered), len(rendered),
+                    visits, keep_alive, head_only, "")
+            }
+        }
+    }
+    leftover = 0
+    if used > consume {
+        leftover = used - consume
+        i = 0
+        while i < leftover {
+            __mem_set8(buf, i, __mem8(buf, consume + i))
+            i = i + 1
+        }
+    }
+    return keep_alive * 65536 + leftover
+}
+fn cgxrt_web_handle_client(ctrl: i64, fd: i64, buf: i64) {
+    scratch = buf + 65536
+    __mem_set64(scratch, 0, 0)
+    __mem_set64(scratch, 16, 5)
+    __mem_set64(scratch, 24, 0)
+    __mem_set32(scratch, 32, 1)
+    __syscall6(54, fd, 1, 20, scratch + 16, 16, 0)
+    __syscall6(54, fd, 1, 21, scratch + 16, 16, 0)
+    __syscall6(54, fd, 6, 1, scratch + 32, 4, 0)
+    used = 0
+    while true {
+        r = cgxrt_web_handle_one(ctrl, fd, buf, used)
+        if r < 65536 { return }
+        used = r - 65536
+    }
+}
+fn cgxrt_web_worker(ctrl: i64, idx: i64) {
+    buf = __mem64(ctrl, 8384 + idx * 8)
+    while true {
+        // wait for a queued connection (semaphore pipe)
+        got = 0
+        while got == 0 {
+            r = cgxrt_web_sys(0, __mem64(ctrl, 16),
+                              ctrl + 184, 1)
+            if r == 1 { got = 1 }
+            elif r != 0 - 4 { sleep_ms(10) }
+        }
+        cgxrt_web_lock(ctrl)
+        head = __mem64(ctrl, 48)
+        fd = __mem64(ctrl, 192 + head * 8)
+        __mem_set64(ctrl, 48, (head + 1) % 1024)
+        __mem_set64(ctrl, 64, __mem64(ctrl, 64) - 1)
+        cgxrt_web_unlock(ctrl)
+        cgxrt_web_handle_client(ctrl, fd, buf)
+        cgxrt_web_sys(3, fd, 0, 0)
+    }
+}
+
+// ---- server start (cgx_start) ----
+fn cgxrt_web_zero(ptr: i64, n: i64) {
+    i = 0
+    while i < n {
+        __mem_set64(ptr, i, 0)
+        i = i + 8
+    }
+}
+fn cgxrt_web_perror_exit(errno: i64) {
+    msg = "Unknown error " + str_of_int(errno)
+    if errno == 1 { msg = "Operation not permitted" }
+    if errno == 12 { msg = "Cannot allocate memory" }
+    if errno == 13 { msg = "Permission denied" }
+    if errno == 22 { msg = "Invalid argument" }
+    if errno == 23 { msg = "Too many open files in system" }
+    if errno == 24 { msg = "Too many open files" }
+    if errno == 93 { msg = "Protocol not supported" }
+    if errno == 97 {
+        msg = "Address family not supported by protocol"
+    }
+    if errno == 98 { msg = "Address already in use" }
+    if errno == 99 { msg = "Cannot assign requested address" }
+    print_err("Cargox website: " + msg)
+    __syscall6(231, 1, 0, 0, 0, 0, 0)
+}
+fn cgxrt_web_make_pipe(ctrl: i64, off: i64) {
+    fds = __alloc(8)
+    r = cgxrt_web_sys(293, fds, 0, 0)
+    if r < 0 { cgxrt_web_perror_exit(0 - r) }
+    __mem_set64(ctrl, off, __mem32(fds, 0))
+    __mem_set64(ctrl, off + 8, __mem32(fds, 4))
+}
+fn cgxrt_start(port: i64) {
+    cgxrt_web_generate_site()
+    cgxrt_web_prepare_cache()
+    env_port = env("CARGOX_PORT")
+    if parse_int(env_port) > 0 { port = parse_int(env_port) }
+    // ignore SIGPIPE (rt_sigaction, handler = SIG_IGN = 1)
+    act = __alloc(64)
+    cgxrt_web_zero(act, 64)
+    __mem_set64(act, 0, 1)
+    __syscall6(13, 13, act, 0, 8, 0, 0)
+    // worker count: CPUs online clamped 2..8, env override
+    mask = __alloc(128)
+    cgxrt_web_zero(mask, 128)
+    cpus = 0
+    aff = __syscall6(204, 0, 128, mask, 0, 0, 0)
+    if aff > 0 {
+        nb = aff
+        if nb > 128 { nb = 128 }
+        i = 0
+        while i < nb {
+            byte = __mem8(mask, i)
+            bit = 0
+            while bit < 8 {
+                if ((byte >> bit) & 1) == 1 { cpus = cpus + 1 }
+                bit = bit + 1
+            }
+            i = i + 1
+        }
+    }
+    workers = cpus
+    if workers < 2 { workers = 2 }
+    if workers > 8 { workers = 8 }
+    env_workers = env("CARGOX_WORKERS")
+    if parse_int(env_workers) > 0 {
+        workers = parse_int(env_workers)
+        if workers > 64 { workers = 64 }
+    }
+    // control block, pipes, queue, route table
+    ctrl = __alloc(16384)
+    cgxrt_web_zero(ctrl, 16384)
+    cgxrt_web_make_pipe(ctrl, 0)
+    cgxrt_web_make_pipe(ctrl, 16)
+    cgxrt_web_make_pipe(ctrl, 32)
+    cgxrt_web_sys(1, __mem64(ctrl, 8), ctrl + 184, 1)
+    paths = cgxrt_web_arr("r_path")
+    rcount = array_len(paths)
+    routes = __alloc(64)
+    if rcount > 0 { routes = __alloc(rcount * 64) }
+    i = 0
+    while i < rcount {
+        entry = routes + i * 64
+        pth = array_get_str(paths, i)
+        bdy = array_get_str(cgxrt_web_arr("r_body"), i)
+        typ = array_get_str(cgxrt_web_arr("r_type"), i)
+        __mem_set64(entry, 0, __ptr(pth))
+        __mem_set64(entry, 8, len(pth))
+        __mem_set64(entry, 16, __ptr(bdy))
+        __mem_set64(entry, 24, len(bdy))
+        __mem_set64(entry, 32, __ptr(typ))
+        __mem_set64(entry, 40, len(typ))
+        if array_get_int(cgxrt_web_arr("r_hascache"), i) != 0 {
+            cch = array_get_str(cgxrt_web_arr("r_cached"), i)
+            __mem_set64(entry, 48, __ptr(cch))
+            __mem_set64(entry, 56, len(cch))
+        }
+        i = i + 1
+    }
+    __mem_set64(ctrl, 112, routes)
+    __mem_set64(ctrl, 120, rcount)
+    if cgxrt_web_geti("404_hascache") != 0 {
+        nf_cached = cgxrt_web_gets("404_cached")
+        __mem_set64(ctrl, 128, __ptr(nf_cached))
+        __mem_set64(ctrl, 136, len(nf_cached))
+    }
+    nf_body = cgxrt_web_404_body()
+    __mem_set64(ctrl, 144, __ptr(nf_body))
+    __mem_set64(ctrl, 152, len(nf_body))
+    __mem_set64(ctrl, 160, cgxrt_web_geti("has_static"))
+    if cgxrt_web_geti("has_static") != 0 {
+        sdir = cgxrt_web_gets("static_dir")
+        __mem_set64(ctrl, 168, __ptr(sdir))
+        __mem_set64(ctrl, 176, len(sdir))
+    }
+    __mem_set64(ctrl, 8920, cgxrt_web_geti("has_store"))
+    if cgxrt_web_geti("has_store") != 0 {
+        spath = cgxrt_web_gets("store_path")
+        sfile = cgxrt_web_gets("store_file")
+        sthanks = cgxrt_web_gets("store_thanks")
+        __mem_set64(ctrl, 8896, __ptr(spath))
+        __mem_set64(ctrl, 8904, __ptr(sfile))
+        __mem_set64(ctrl, 8912, __ptr(sthanks))
+    }
+    // prebuilt 503 response (visits = 0, Connection: close)
+    hdr_buf = __alloc(1024)
+    typ503 = "text/plain; charset=utf-8"
+    hlen = cgxrt_web_header(hdr_buf, 503, __ptr(typ503),
+                            len(typ503), 22, 0, 0, "")
+    resp503 = slice(__str(hdr_buf), 0, hlen) +
+        "Server busy, try again"
+    __mem_set64(ctrl, 96, __ptr(resp503))
+    __mem_set64(ctrl, 104, len(resp503))
+    // per-worker buffers, then clone the pool
+    i = 0
+    while i < workers {
+        __mem_set64(ctrl, 8384 + i * 8, __alloc(69632))
+        i = i + 1
+    }
+    i = 0
+    while i < workers {
+        stack = __alloc(1048576)
+        top = stack + 1048576
+        top = top - (top % 16)
+        __mem_set64(ctrl, 72, i)
+        __mem_set64(ctrl, 88, 0)
+        // CLONE_VM|FS|FILES|SIGHAND|THREAD|SYSVSEM|
+        // PARENT_SETTID = 1380096
+        if __syscall6(56, 1380096, top, ctrl + 88,
+                      0, 0, 0) == 0 {
+            idx = __mem64(ctrl, 72)
+            cgxrt_web_sys(1, __mem64(ctrl, 40), ctrl + 184, 1)
+            cgxrt_web_worker(ctrl, idx)
+            __syscall6(60, 0, 0, 0, 0, 0, 0)
+        }
+        if __mem64(ctrl, 88) != 0 {
+            acked = 0
+            while acked == 0 {
+                r = cgxrt_web_sys(0, __mem64(ctrl, 32),
+                                  ctrl + 184, 1)
+                if r == 1 || r != 0 - 4 { acked = 1 }
+            }
+        }
+        i = i + 1
+    }
+    // listening socket on all interfaces (INADDR_ANY)
+    server = cgxrt_web_sys(41, 2, 1, 0)
+    if server < 0 { cgxrt_web_perror_exit(0 - server) }
+    __mem_set64(ctrl, 80, server)
+    opt = __alloc(8)
+    __mem_set32(opt, 0, 1)
+    __syscall6(54, server, 1, 2, opt, 4, 0)
+    addr = __alloc(16)
+    cgxrt_web_zero(addr, 16)
+    p16 = port % 65536
+    if p16 < 0 { p16 = p16 + 65536 }
+    __mem_set8(addr, 0, 2)
+    __mem_set8(addr, 2, p16 / 256)
+    __mem_set8(addr, 3, p16 % 256)
+    if cgxrt_web_sys(49, server, addr, 16) < 0 {
+        print_err("Oops! Port " + str_of_int(port) +
+            " is already in use. Try another port, " +
+            "like start(8081).")
+        __syscall6(231, 1, 0, 0, 0, 0, 0)
+    }
+    lr = cgxrt_web_sys(50, server, 1024, 0)
+    if lr < 0 { cgxrt_web_perror_exit(0 - lr) }
+    print("Website running at http://localhost:" +
+          str_of_int(port) + "/")
+    print("Press Ctrl+C to stop.")
+    while true {
+        client = cgxrt_web_sys(43, server, 0, 0)
+        if client >= 0 {
+            cgxrt_web_lock(ctrl)
+            if __mem64(ctrl, 64) >= 1024 {
+                cgxrt_web_unlock(ctrl)
+                cgxrt_web_write_all(client, __mem64(ctrl, 96),
+                                    __mem64(ctrl, 104))
+                cgxrt_web_sys(3, client, 0, 0)
+            } else {
+                tail = __mem64(ctrl, 56)
+                __mem_set64(ctrl, 192 + tail * 8, client)
+                __mem_set64(ctrl, 56, (tail + 1) % 1024)
+                __mem_set64(ctrl, 64, __mem64(ctrl, 64) + 1)
+                cgxrt_web_unlock(ctrl)
+                sent = 0
+                while sent == 0 {
+                    r = cgxrt_web_sys(1, __mem64(ctrl, 24),
+                                      ctrl + 184, 1)
+                    if r == 1 || r != 0 - 4 { sent = 1 }
+                }
+            }
+        }
+    }
+}
+"""
+}

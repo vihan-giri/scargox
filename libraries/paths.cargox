@@ -1,0 +1,62 @@
+// paths library: split and join file paths as text
+// Text only (no disk access; files library does that).
+// Forward slashes; a trailing slash is ignored except root.
+fn path_name(path: str) -> str {
+    // "a/b/report.txt" -> "report.txt", "a/b/" -> "b"
+    s = path
+    while len(s) > 1 && ends_with(s, "/") {
+        s = substr(s, 0, len(s) - 1)
+    }
+    slash = path_last_slash(s)
+    if slash < 0 { return s }
+    return substr(s, slash + 1, len(s))
+}
+fn path_folder(path: str) -> str {
+    // "a/b/report.txt" -> "a/b", "report.txt" -> "",
+    // "/report.txt" -> "/"
+    s = path
+    while len(s) > 1 && ends_with(s, "/") {
+        s = substr(s, 0, len(s) - 1)
+    }
+    slash = path_last_slash(s)
+    if slash < 0 { return "" }
+    if slash == 0 { return "/" }
+    return substr(s, 0, slash)
+}
+fn path_extension(path: str) -> str {
+    // "report.txt" -> "txt", "archive.tar.gz" -> "gz",
+    // "README" and ".hidden" -> ""
+    name = path_name(path)
+    dot = 0 - 1
+    for i in 0..len(name) {
+        if name[i] == 46 { dot = i }
+    }
+    if dot <= 0 { return "" }
+    return substr(name, dot + 1, len(name))
+}
+fn path_without_extension(path: str) -> str {
+    // "a/report.txt" -> "a/report", "a/README" -> "a/README"
+    ext = path_extension(path)
+    if ext == "" { return path }
+    return substr(path, 0, len(path) - len(ext) - 1)
+}
+fn path_join_text(first: str, second: str) -> str {
+    // join with exactly one slash; an absolute second part
+    // (starting with /) replaces the first, like real joins
+    if second == "" { return first }
+    if starts_with(second, "/") { return second }
+    if first == "" { return second }
+    if ends_with(first, "/") { return first + second }
+    return first + "/" + second
+}
+fn path_is_absolute(path: str) -> bool {
+    return starts_with(path, "/")
+}
+fn path_last_slash(path: str) -> i64 {
+    // index of the last "/", or -1
+    found = 0 - 1
+    for i in 0..len(path) {
+        if path[i] == 47 { found = i }
+    }
+    return found
+}

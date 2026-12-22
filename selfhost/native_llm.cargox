@@ -1,0 +1,644 @@
+// Native backend LLM runtime, written in Cargox itself.
+// nx_llm_runtime_source() returns cgxrt_llm_* source that the
+// native backend compiles into user programs (llm/train/generate/
+// llm_loss/llm_params), so only Cargox is underneath, no C
+// template. Semantics mirror helper_llm in templates.cargox
+// (spec section 5): byte-level decoder transformer, defaults
+// D=48 T=24 H=4 L=2 (each dim <=0 defaults independently,
+// D%H!=0 forces H=1), F=2*D, B=16, no layernorm, per-model
+// xorshift64 RNG seeded 88172645463325252, Irwin-Hall init
+// (scale 0.25 matrices/embeddings, 0.05 biases) in the order
+// emb, pos, head, bhead, then per layer wq, wk, wv, wo, w1, b1,
+// w2, b2; training batch starts drawn from the same RNG stream,
+// lr<=0 -> 0.008, linear decay to ~lr/2 within each train call,
+// Adam step counter persists across calls, steps<=0 returns 0
+// and sets last_loss=0; generate is greedy argmax (ties to the
+// lowest vocab index), count<=0 -> 90, prompt bytes not in vocab
+// map to id 0, context left-padded with token 0.
+// Safe deviations only where the C template is UB: empty text
+// becomes a single space (V=1), and text with len<=T is repeated
+// (doubled) until len>T so training windows stay in bounds;
+// vocab and init RNG stream are unchanged by the repetition.
+// Model state lives in a dict: scalar dims/step/loss as numbers,
+// text/vocab as strings, every tensor as a vec pointer number
+// (retrieved with __dyn32). The 64-bit RNG state does not fit a
+// dict number (f64) exactly, so it lives in an __alloc cell whose
+// pointer is stored under "rngp"; right shifts are masked to
+// emulate the C uint64 logical shifts on signed i64.
+
+fn nx_llm_runtime_source() -> str {
+    return """
+// Built-in character transformer runtime, written in Cargox.
+// Only cgxrt_ functions, no top-level statements. Internal
+// native-only builtins used: __ptr, __dyn32, __alloc,
+// __mem64/__mem_set64. Model state is a dict (see native_llm).
+
+fn cgxrt_llm_rand(m: dict) -> i64 {
+    p = get_num(m, "rngp") as i64
+    s = __mem64(p, 0)
+    s = s ^ (s << 13)
+    s = s ^ ((s >> 7) & 144115188075855871)
+    s = s ^ (s << 17)
+    __mem_set64(p, 0, s)
+    return s
+}
+
+// (unsigned r) % span for span > 0, r held as signed i64 bits.
+fn cgxrt_llm_umod(r: i64, span: i64) -> i64 {
+    if r >= 0 { return r % span }
+    rem = r % span
+    if rem < 0 { rem = rem + span }
+    pow2 = 1 % span
+    i = 0
+    while i < 64 {
+        pow2 = (pow2 * 2) % span
+        i = i + 1
+    }
+    return (rem + pow2) % span
+}
+
+fn cgxrt_llm_lkey(l: i64, name: str) -> str {
+    return "l" + str_of_int(l) + "_" + name
+}
+
+// Create one parameter tensor under key, with zeroed grad and
+// Adam m/v twins under g_/m_/v_ + key. Init draws 4 uniforms
+// per element from the model RNG, in element order.
+fn cgxrt_llm_param(m: dict, key: str, n: i64, sc: f64) {
+    w = zeros32(n)
+    i = 0
+    while i < n {
+        total = 0.0
+        t = 0
+        while t < 4 {
+            total = total + (((cgxrt_llm_rand(m) >> 11) &
+                9007199254740991) as f64) / 9007199254740992.0
+            t = t + 1
+        }
+        w[i] = (total - 2.0) * sc
+        i = i + 1
+    }
+    set_key(m, key, __ptr(w))
+    g = zeros32(n)
+    set_key(m, "g_" + key, __ptr(g))
+    mm = zeros32(n)
+    set_key(m, "m_" + key, __ptr(mm))
+    vv = zeros32(n)
+    set_key(m, "v_" + key, __ptr(vv))
+}
+
+fn cgxrt_llm_buf(m: dict, key: str, n: i64) {
+    w = zeros32(n)
+    set_key(m, key, __ptr(w))
+}
+
+fn cgxrt_llm_new(text: str, D: i64, T: i64, H: i64,
+                 L: i64) -> dict {
+    if D <= 0 { D = 48 }
+    if T <= 0 { T = 24 }
+    if H <= 0 { H = 4 }
+    if L <= 0 { L = 2 }
+    F = 2 * D
+    B = 16
+    if D % H != 0 { H = 1 }
+    etext = text
+    if len(etext) == 0 { etext = " " }
+    while len(etext) <= T { etext = etext + etext }
+    text_len = len(etext)
+    vocab = ""
+    i = 0
+    while i < text_len {
+        c = byte_at(etext, i)
+        found = false
+        j = 0
+        while j < len(vocab) {
+            if byte_at(vocab, j) == c { found = true }
+            j = j + 1
+        }
+        if !found { vocab = vocab + chr(c) }
+        i = i + 1
+    }
+    V = len(vocab)
+    m = dict()
+    set_key(m, "V", V)
+    set_key(m, "D", D)
+    set_key(m, "T", T)
+    set_key(m, "H", H)
+    set_key(m, "L", L)
+    set_key(m, "F", F)
+    set_key(m, "B", B)
+    set_key(m, "text_len", text_len)
+    set_key(m, "text", etext)
+    set_key(m, "vocab", vocab)
+    set_key(m, "step", 0)
+    set_key(m, "last_loss", 0.0)
+    rngp = __alloc(8)
+    __mem_set64(rngp, 0, 88172645463325252)
+    set_key(m, "rngp", rngp)
+    ids = zeros32(text_len)
+    set_key(m, "ids", __ptr(ids))
+    i = 0
+    while i < text_len {
+        c = byte_at(etext, i)
+        id = 0
+        j = 0
+        while j < V {
+            if byte_at(vocab, j) == c { id = j }
+            j = j + 1
+        }
+        ids[i] = id as f32
+        i = i + 1
+    }
+    N = B * T
+    cgxrt_llm_param(m, "emb", V * D, 0.25)
+    cgxrt_llm_param(m, "pos", T * D, 0.25)
+    cgxrt_llm_param(m, "head", D * V, 0.25)
+    cgxrt_llm_param(m, "bhead", V, 0.05)
+    l = 0
+    while l < L {
+        cgxrt_llm_param(m, cgxrt_llm_lkey(l, "wq"), D * D, 0.25)
+        cgxrt_llm_param(m, cgxrt_llm_lkey(l, "wk"), D * D, 0.25)
+        cgxrt_llm_param(m, cgxrt_llm_lkey(l, "wv"), D * D, 0.25)
+        cgxrt_llm_param(m, cgxrt_llm_lkey(l, "wo"), D * D, 0.25)
+        cgxrt_llm_param(m, cgxrt_llm_lkey(l, "w1"), D * F, 0.25)
+        cgxrt_llm_param(m, cgxrt_llm_lkey(l, "b1"), F, 0.05)
+        cgxrt_llm_param(m, cgxrt_llm_lkey(l, "w2"), F * D, 0.25)
+        cgxrt_llm_param(m, cgxrt_llm_lkey(l, "b2"), D, 0.05)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "xin"), N * D)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "mid"), N * D)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "q"), N * D)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "k"), N * D)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "vv"), N * D)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "att"), N * D)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "ao"), N * D)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "pre"), N * F)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "hid"), N * F)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "mo"), N * D)
+        cgxrt_llm_buf(m, cgxrt_llm_lkey(l, "probs"), B * H * T * T)
+        l = l + 1
+    }
+    cgxrt_llm_buf(m, "xout", N * D)
+    cgxrt_llm_buf(m, "dx", N * D)
+    cgxrt_llm_buf(m, "dtmp", N * D)
+    cgxrt_llm_buf(m, "datt", N * D)
+    cgxrt_llm_buf(m, "dq", N * D)
+    cgxrt_llm_buf(m, "dk", N * D)
+    cgxrt_llm_buf(m, "dv", N * D)
+    cgxrt_llm_buf(m, "dhid", N * F)
+    cgxrt_llm_buf(m, "logits", N * V)
+    cgxrt_llm_buf(m, "dlogits", N * V)
+    cgxrt_llm_buf(m, "tokens", N)
+    cgxrt_llm_buf(m, "targets", N)
+    return m
+}
+
+fn cgxrt_llm_forward(m: dict, seqs: i64) {
+    D = get_num(m, "D") as i64
+    T = get_num(m, "T") as i64
+    H = get_num(m, "H") as i64
+    L = get_num(m, "L") as i64
+    F = get_num(m, "F") as i64
+    V = get_num(m, "V") as i64
+    N = seqs * T
+    emb = __dyn32(get_num(m, "emb") as i64)
+    pos = __dyn32(get_num(m, "pos") as i64)
+    head = __dyn32(get_num(m, "head") as i64)
+    bhead = __dyn32(get_num(m, "bhead") as i64)
+    tokens = __dyn32(get_num(m, "tokens") as i64)
+    xout = __dyn32(get_num(m, "xout") as i64)
+    logits = __dyn32(get_num(m, "logits") as i64)
+    xin = __dyn32(get_num(m, cgxrt_llm_lkey(0, "xin")) as i64)
+    mid = __dyn32(get_num(m, cgxrt_llm_lkey(0, "mid")) as i64)
+    q = __dyn32(get_num(m, cgxrt_llm_lkey(0, "q")) as i64)
+    k = __dyn32(get_num(m, cgxrt_llm_lkey(0, "k")) as i64)
+    vv = __dyn32(get_num(m, cgxrt_llm_lkey(0, "vv")) as i64)
+    att = __dyn32(get_num(m, cgxrt_llm_lkey(0, "att")) as i64)
+    ao = __dyn32(get_num(m, cgxrt_llm_lkey(0, "ao")) as i64)
+    pre = __dyn32(get_num(m, cgxrt_llm_lkey(0, "pre")) as i64)
+    hid = __dyn32(get_num(m, cgxrt_llm_lkey(0, "hid")) as i64)
+    mo = __dyn32(get_num(m, cgxrt_llm_lkey(0, "mo")) as i64)
+    probs = __dyn32(get_num(m, cgxrt_llm_lkey(0, "probs")) as i64)
+    wq = __dyn32(get_num(m, cgxrt_llm_lkey(0, "wq")) as i64)
+    wk = __dyn32(get_num(m, cgxrt_llm_lkey(0, "wk")) as i64)
+    wv = __dyn32(get_num(m, cgxrt_llm_lkey(0, "wv")) as i64)
+    wo = __dyn32(get_num(m, cgxrt_llm_lkey(0, "wo")) as i64)
+    w1 = __dyn32(get_num(m, cgxrt_llm_lkey(0, "w1")) as i64)
+    b1 = __dyn32(get_num(m, cgxrt_llm_lkey(0, "b1")) as i64)
+    w2 = __dyn32(get_num(m, cgxrt_llm_lkey(0, "w2")) as i64)
+    b2 = __dyn32(get_num(m, cgxrt_llm_lkey(0, "b2")) as i64)
+    outv = __dyn32(get_num(m, "xout") as i64)
+    embed(xin, emb, tokens, N, D)
+    b = 0
+    while b < seqs {
+        i = 0
+        while i < T {
+            j = 0
+            while j < D {
+                xin[(b * T + i) * D + j] =
+                    xin[(b * T + i) * D + j] + pos[i * D + j]
+                j = j + 1
+            }
+            i = i + 1
+        }
+        b = b + 1
+    }
+    l = 0
+    while l < L {
+        xin = __dyn32(get_num(m, cgxrt_llm_lkey(l, "xin")) as i64)
+        mid = __dyn32(get_num(m, cgxrt_llm_lkey(l, "mid")) as i64)
+        q = __dyn32(get_num(m, cgxrt_llm_lkey(l, "q")) as i64)
+        k = __dyn32(get_num(m, cgxrt_llm_lkey(l, "k")) as i64)
+        vv = __dyn32(get_num(m, cgxrt_llm_lkey(l, "vv")) as i64)
+        att = __dyn32(get_num(m, cgxrt_llm_lkey(l, "att")) as i64)
+        ao = __dyn32(get_num(m, cgxrt_llm_lkey(l, "ao")) as i64)
+        pre = __dyn32(get_num(m, cgxrt_llm_lkey(l, "pre")) as i64)
+        hid = __dyn32(get_num(m, cgxrt_llm_lkey(l, "hid")) as i64)
+        mo = __dyn32(get_num(m, cgxrt_llm_lkey(l, "mo")) as i64)
+        probs = __dyn32(get_num(m, cgxrt_llm_lkey(l, "probs")) as i64)
+        wq = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wq")) as i64)
+        wk = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wk")) as i64)
+        wv = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wv")) as i64)
+        wo = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wo")) as i64)
+        w1 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "w1")) as i64)
+        b1 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "b1")) as i64)
+        w2 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "w2")) as i64)
+        b2 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "b2")) as i64)
+        matmul(q, xin, wq, N, D, D)
+        matmul(k, xin, wk, N, D, D)
+        matmul(vv, xin, wv, N, D, D)
+        attention(att, q, k, vv, probs, seqs, T, D, H)
+        matmul(ao, att, wo, N, D, D)
+        copy_to(mid, xin)
+        add_to(mid, ao)
+        matmul(pre, mid, w1, N, D, F)
+        add_bias(pre, b1, N, F)
+        copy_to(hid, pre)
+        relu(hid)
+        matmul(mo, hid, w2, N, F, D)
+        add_bias(mo, b2, N, D)
+        if l + 1 < L {
+            outv = __dyn32(get_num(m,
+                cgxrt_llm_lkey(l + 1, "xin")) as i64)
+        } else {
+            outv = __dyn32(get_num(m, "xout") as i64)
+        }
+        copy_to(outv, mid)
+        add_to(outv, mo)
+        l = l + 1
+    }
+    matmul(logits, xout, head, N, D, V)
+    add_bias(logits, bhead, N, V)
+}
+
+fn cgxrt_llm_train(m: dict, steps: i64, lr: f64) -> f64 {
+    if lr <= 0.0 { lr = 0.008 }
+    D = get_num(m, "D") as i64
+    T = get_num(m, "T") as i64
+    H = get_num(m, "H") as i64
+    L = get_num(m, "L") as i64
+    F = get_num(m, "F") as i64
+    B = get_num(m, "B") as i64
+    V = get_num(m, "V") as i64
+    text_len = get_num(m, "text_len") as i64
+    N = B * T
+    emb = __dyn32(get_num(m, "emb") as i64)
+    pos = __dyn32(get_num(m, "pos") as i64)
+    head = __dyn32(get_num(m, "head") as i64)
+    bhead = __dyn32(get_num(m, "bhead") as i64)
+    g_emb = __dyn32(get_num(m, "g_emb") as i64)
+    g_pos = __dyn32(get_num(m, "g_pos") as i64)
+    g_head = __dyn32(get_num(m, "g_head") as i64)
+    g_bhead = __dyn32(get_num(m, "g_bhead") as i64)
+    m_emb = __dyn32(get_num(m, "m_emb") as i64)
+    m_pos = __dyn32(get_num(m, "m_pos") as i64)
+    m_head = __dyn32(get_num(m, "m_head") as i64)
+    m_bhead = __dyn32(get_num(m, "m_bhead") as i64)
+    v_emb = __dyn32(get_num(m, "v_emb") as i64)
+    v_pos = __dyn32(get_num(m, "v_pos") as i64)
+    v_head = __dyn32(get_num(m, "v_head") as i64)
+    v_bhead = __dyn32(get_num(m, "v_bhead") as i64)
+    ids = __dyn32(get_num(m, "ids") as i64)
+    tokens = __dyn32(get_num(m, "tokens") as i64)
+    targets = __dyn32(get_num(m, "targets") as i64)
+    xout = __dyn32(get_num(m, "xout") as i64)
+    dx = __dyn32(get_num(m, "dx") as i64)
+    dtmp = __dyn32(get_num(m, "dtmp") as i64)
+    datt = __dyn32(get_num(m, "datt") as i64)
+    dq = __dyn32(get_num(m, "dq") as i64)
+    dk = __dyn32(get_num(m, "dk") as i64)
+    dv = __dyn32(get_num(m, "dv") as i64)
+    dhid = __dyn32(get_num(m, "dhid") as i64)
+    logits = __dyn32(get_num(m, "logits") as i64)
+    dlogits = __dyn32(get_num(m, "dlogits") as i64)
+    xin = __dyn32(get_num(m, cgxrt_llm_lkey(0, "xin")) as i64)
+    mid = __dyn32(get_num(m, cgxrt_llm_lkey(0, "mid")) as i64)
+    q = __dyn32(get_num(m, cgxrt_llm_lkey(0, "q")) as i64)
+    k = __dyn32(get_num(m, cgxrt_llm_lkey(0, "k")) as i64)
+    vv = __dyn32(get_num(m, cgxrt_llm_lkey(0, "vv")) as i64)
+    att = __dyn32(get_num(m, cgxrt_llm_lkey(0, "att")) as i64)
+    pre = __dyn32(get_num(m, cgxrt_llm_lkey(0, "pre")) as i64)
+    hid = __dyn32(get_num(m, cgxrt_llm_lkey(0, "hid")) as i64)
+    probs = __dyn32(get_num(m, cgxrt_llm_lkey(0, "probs")) as i64)
+    wq = __dyn32(get_num(m, cgxrt_llm_lkey(0, "wq")) as i64)
+    wk = __dyn32(get_num(m, cgxrt_llm_lkey(0, "wk")) as i64)
+    wv = __dyn32(get_num(m, cgxrt_llm_lkey(0, "wv")) as i64)
+    wo = __dyn32(get_num(m, cgxrt_llm_lkey(0, "wo")) as i64)
+    w1 = __dyn32(get_num(m, cgxrt_llm_lkey(0, "w1")) as i64)
+    b1 = __dyn32(get_num(m, cgxrt_llm_lkey(0, "b1")) as i64)
+    w2 = __dyn32(get_num(m, cgxrt_llm_lkey(0, "w2")) as i64)
+    b2 = __dyn32(get_num(m, cgxrt_llm_lkey(0, "b2")) as i64)
+    g_wq = __dyn32(get_num(m, "g_" + cgxrt_llm_lkey(0, "wq")) as i64)
+    g_wk = __dyn32(get_num(m, "g_" + cgxrt_llm_lkey(0, "wk")) as i64)
+    g_wv = __dyn32(get_num(m, "g_" + cgxrt_llm_lkey(0, "wv")) as i64)
+    g_wo = __dyn32(get_num(m, "g_" + cgxrt_llm_lkey(0, "wo")) as i64)
+    g_w1 = __dyn32(get_num(m, "g_" + cgxrt_llm_lkey(0, "w1")) as i64)
+    g_b1 = __dyn32(get_num(m, "g_" + cgxrt_llm_lkey(0, "b1")) as i64)
+    g_w2 = __dyn32(get_num(m, "g_" + cgxrt_llm_lkey(0, "w2")) as i64)
+    g_b2 = __dyn32(get_num(m, "g_" + cgxrt_llm_lkey(0, "b2")) as i64)
+    m_wq = __dyn32(get_num(m, "m_" + cgxrt_llm_lkey(0, "wq")) as i64)
+    m_wk = __dyn32(get_num(m, "m_" + cgxrt_llm_lkey(0, "wk")) as i64)
+    m_wv = __dyn32(get_num(m, "m_" + cgxrt_llm_lkey(0, "wv")) as i64)
+    m_wo = __dyn32(get_num(m, "m_" + cgxrt_llm_lkey(0, "wo")) as i64)
+    m_w1 = __dyn32(get_num(m, "m_" + cgxrt_llm_lkey(0, "w1")) as i64)
+    m_b1 = __dyn32(get_num(m, "m_" + cgxrt_llm_lkey(0, "b1")) as i64)
+    m_w2 = __dyn32(get_num(m, "m_" + cgxrt_llm_lkey(0, "w2")) as i64)
+    m_b2 = __dyn32(get_num(m, "m_" + cgxrt_llm_lkey(0, "b2")) as i64)
+    v_wq = __dyn32(get_num(m, "v_" + cgxrt_llm_lkey(0, "wq")) as i64)
+    v_wk = __dyn32(get_num(m, "v_" + cgxrt_llm_lkey(0, "wk")) as i64)
+    v_wv = __dyn32(get_num(m, "v_" + cgxrt_llm_lkey(0, "wv")) as i64)
+    v_wo = __dyn32(get_num(m, "v_" + cgxrt_llm_lkey(0, "wo")) as i64)
+    v_w1 = __dyn32(get_num(m, "v_" + cgxrt_llm_lkey(0, "w1")) as i64)
+    v_b1 = __dyn32(get_num(m, "v_" + cgxrt_llm_lkey(0, "b1")) as i64)
+    v_w2 = __dyn32(get_num(m, "v_" + cgxrt_llm_lkey(0, "w2")) as i64)
+    v_b2 = __dyn32(get_num(m, "v_" + cgxrt_llm_lkey(0, "b2")) as i64)
+    loss = 0.0
+    astep = get_num(m, "step") as i64
+    s = 0
+    while s < steps {
+        astep = astep + 1
+        set_key(m, "step", astep)
+        b = 0
+        while b < B {
+            span = text_len - T - 1
+            start = 0
+            if span > 0 {
+                start = cgxrt_llm_umod(cgxrt_llm_rand(m), span)
+            }
+            i = 0
+            while i < T {
+                tokens[b * T + i] = ids[start + i]
+                targets[b * T + i] = ids[start + i + 1]
+                i = i + 1
+            }
+            b = b + 1
+        }
+        cgxrt_llm_forward(m, B)
+        copy_to(dlogits, logits)
+        softmax(dlogits, N, V)
+        loss = 0.0
+        i = 0
+        while i < N {
+            target = targets[i] as i64
+            p = dlogits[i * V + target] as f64
+            if p < 0.0000001 { p = 0.0000001 }
+            loss = loss - log(p)
+            dlogits[i * V + target] = dlogits[i * V + target] - 1.0
+            i = i + 1
+        }
+        loss = loss / (N as f64)
+        scale(dlogits, 1.0 / (N as f64))
+        matmul_at(g_head, xout, dlogits, D, N, V)
+        bias_grad(g_bhead, dlogits, N, V)
+        matmul_bt(dx, dlogits, head, N, V, D)
+        l = L - 1
+        while l >= 0 {
+            xin = __dyn32(get_num(m, cgxrt_llm_lkey(l, "xin")) as i64)
+            mid = __dyn32(get_num(m, cgxrt_llm_lkey(l, "mid")) as i64)
+            q = __dyn32(get_num(m, cgxrt_llm_lkey(l, "q")) as i64)
+            k = __dyn32(get_num(m, cgxrt_llm_lkey(l, "k")) as i64)
+            vv = __dyn32(get_num(m, cgxrt_llm_lkey(l, "vv")) as i64)
+            att = __dyn32(get_num(m, cgxrt_llm_lkey(l, "att")) as i64)
+            pre = __dyn32(get_num(m, cgxrt_llm_lkey(l, "pre")) as i64)
+            hid = __dyn32(get_num(m, cgxrt_llm_lkey(l, "hid")) as i64)
+            probs = __dyn32(get_num(m,
+                cgxrt_llm_lkey(l, "probs")) as i64)
+            wq = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wq")) as i64)
+            wk = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wk")) as i64)
+            wv = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wv")) as i64)
+            wo = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wo")) as i64)
+            w1 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "w1")) as i64)
+            b1 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "b1")) as i64)
+            w2 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "w2")) as i64)
+            b2 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "b2")) as i64)
+            g_wq = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "wq")) as i64)
+            g_wk = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "wk")) as i64)
+            g_wv = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "wv")) as i64)
+            g_wo = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "wo")) as i64)
+            g_w1 = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "w1")) as i64)
+            g_b1 = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "b1")) as i64)
+            g_w2 = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "w2")) as i64)
+            g_b2 = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "b2")) as i64)
+            matmul_at(g_w2, hid, dx, F, N, D)
+            bias_grad(g_b2, dx, N, D)
+            matmul_bt(dhid, dx, w2, N, D, F)
+            relu_grad(dhid, pre)
+            matmul_at(g_w1, mid, dhid, D, N, F)
+            bias_grad(g_b1, dhid, N, F)
+            matmul_bt(dtmp, dhid, w1, N, F, D)
+            add_to(dx, dtmp)
+            matmul_at(g_wo, att, dx, D, N, D)
+            matmul_bt(datt, dx, wo, N, D, D)
+            attention_grad(dq, dk, dv, datt, probs, q, k, vv,
+                           B, T, D, H)
+            matmul_at(g_wq, xin, dq, D, N, D)
+            matmul_at(g_wk, xin, dk, D, N, D)
+            matmul_at(g_wv, xin, dv, D, N, D)
+            matmul_bt(dtmp, dq, wq, N, D, D)
+            add_to(dx, dtmp)
+            matmul_bt(dtmp, dk, wk, N, D, D)
+            add_to(dx, dtmp)
+            matmul_bt(dtmp, dv, wv, N, D, D)
+            add_to(dx, dtmp)
+            l = l - 1
+        }
+        zero(g_emb)
+        embed_grad(g_emb, dx, tokens, N, D)
+        zero(g_pos)
+        b = 0
+        while b < B {
+            i = 0
+            while i < T {
+                j = 0
+                while j < D {
+                    g_pos[i * D + j] = g_pos[i * D + j] +
+                        dx[(b * T + i) * D + j]
+                    j = j + 1
+                }
+                i = i + 1
+            }
+            b = b + 1
+        }
+        cur_lr = lr * (0.5 + 0.5 *
+            (1.0 - (s as f64) / (steps as f64)))
+        adam(emb, g_emb, m_emb, v_emb, cur_lr, astep)
+        adam(pos, g_pos, m_pos, v_pos, cur_lr, astep)
+        adam(head, g_head, m_head, v_head, cur_lr, astep)
+        adam(bhead, g_bhead, m_bhead, v_bhead, cur_lr, astep)
+        l = 0
+        while l < L {
+            wq = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wq")) as i64)
+            wk = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wk")) as i64)
+            wv = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wv")) as i64)
+            wo = __dyn32(get_num(m, cgxrt_llm_lkey(l, "wo")) as i64)
+            w1 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "w1")) as i64)
+            b1 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "b1")) as i64)
+            w2 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "w2")) as i64)
+            b2 = __dyn32(get_num(m, cgxrt_llm_lkey(l, "b2")) as i64)
+            g_wq = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "wq")) as i64)
+            g_wk = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "wk")) as i64)
+            g_wv = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "wv")) as i64)
+            g_wo = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "wo")) as i64)
+            g_w1 = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "w1")) as i64)
+            g_b1 = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "b1")) as i64)
+            g_w2 = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "w2")) as i64)
+            g_b2 = __dyn32(get_num(m,
+                "g_" + cgxrt_llm_lkey(l, "b2")) as i64)
+            m_wq = __dyn32(get_num(m,
+                "m_" + cgxrt_llm_lkey(l, "wq")) as i64)
+            m_wk = __dyn32(get_num(m,
+                "m_" + cgxrt_llm_lkey(l, "wk")) as i64)
+            m_wv = __dyn32(get_num(m,
+                "m_" + cgxrt_llm_lkey(l, "wv")) as i64)
+            m_wo = __dyn32(get_num(m,
+                "m_" + cgxrt_llm_lkey(l, "wo")) as i64)
+            m_w1 = __dyn32(get_num(m,
+                "m_" + cgxrt_llm_lkey(l, "w1")) as i64)
+            m_b1 = __dyn32(get_num(m,
+                "m_" + cgxrt_llm_lkey(l, "b1")) as i64)
+            m_w2 = __dyn32(get_num(m,
+                "m_" + cgxrt_llm_lkey(l, "w2")) as i64)
+            m_b2 = __dyn32(get_num(m,
+                "m_" + cgxrt_llm_lkey(l, "b2")) as i64)
+            v_wq = __dyn32(get_num(m,
+                "v_" + cgxrt_llm_lkey(l, "wq")) as i64)
+            v_wk = __dyn32(get_num(m,
+                "v_" + cgxrt_llm_lkey(l, "wk")) as i64)
+            v_wv = __dyn32(get_num(m,
+                "v_" + cgxrt_llm_lkey(l, "wv")) as i64)
+            v_wo = __dyn32(get_num(m,
+                "v_" + cgxrt_llm_lkey(l, "wo")) as i64)
+            v_w1 = __dyn32(get_num(m,
+                "v_" + cgxrt_llm_lkey(l, "w1")) as i64)
+            v_b1 = __dyn32(get_num(m,
+                "v_" + cgxrt_llm_lkey(l, "b1")) as i64)
+            v_w2 = __dyn32(get_num(m,
+                "v_" + cgxrt_llm_lkey(l, "w2")) as i64)
+            v_b2 = __dyn32(get_num(m,
+                "v_" + cgxrt_llm_lkey(l, "b2")) as i64)
+            adam(wq, g_wq, m_wq, v_wq, cur_lr, astep)
+            adam(wk, g_wk, m_wk, v_wk, cur_lr, astep)
+            adam(wv, g_wv, m_wv, v_wv, cur_lr, astep)
+            adam(wo, g_wo, m_wo, v_wo, cur_lr, astep)
+            adam(w1, g_w1, m_w1, v_w1, cur_lr, astep)
+            adam(b1, g_b1, m_b1, v_b1, cur_lr, astep)
+            adam(w2, g_w2, m_w2, v_w2, cur_lr, astep)
+            adam(b2, g_b2, m_b2, v_b2, cur_lr, astep)
+            l = l + 1
+        }
+        s = s + 1
+    }
+    set_key(m, "last_loss", loss)
+    return loss
+}
+
+fn cgxrt_llm_generate(m: dict, prompt: str,
+                      count: i64) -> str {
+    if count <= 0 { count = 90 }
+    T = get_num(m, "T") as i64
+    V = get_num(m, "V") as i64
+    vocab = get_str(m, "vocab")
+    tokens = __dyn32(get_num(m, "tokens") as i64)
+    logits = __dyn32(get_num(m, "logits") as i64)
+    plen = len(prompt)
+    i = 0
+    while i < T {
+        tokens[i] = 0.0
+        i = i + 1
+    }
+    take = plen
+    if take > T { take = T }
+    i = 0
+    while i < take {
+        c = byte_at(prompt, i)
+        id = 0
+        j = 0
+        while j < V {
+            if byte_at(vocab, j) == c { id = j }
+            j = j + 1
+        }
+        tokens[T - take + i] = id as f32
+        i = i + 1
+    }
+    out = prompt
+    g = 0
+    while g < count {
+        cgxrt_llm_forward(m, 1)
+        best = 0
+        best_val = logits[(T - 1) * V]
+        j = 0
+        while j < V {
+            v = logits[(T - 1) * V + j]
+            if v > best_val {
+                best_val = v
+                best = j
+            }
+            j = j + 1
+        }
+        out = out + chr(byte_at(vocab, best))
+        i = 0
+        while i < T - 1 {
+            tokens[i] = tokens[i + 1]
+            i = i + 1
+        }
+        tokens[T - 1] = best as f32
+        g = g + 1
+    }
+    return out
+}
+
+fn cgxrt_llm_loss(m: dict) -> f64 {
+    return get_num(m, "last_loss")
+}
+
+fn cgxrt_llm_params(m: dict) -> i64 {
+    V = get_num(m, "V") as i64
+    D = get_num(m, "D") as i64
+    T = get_num(m, "T") as i64
+    L = get_num(m, "L") as i64
+    F = get_num(m, "F") as i64
+    per = 4 * D * D + 2 * D * F + F + D
+    return V * D + T * D + D * V + V + L * per
+}
+"""
+}
+
+fn nx_llm_runtime_needs(name: str) -> bool {
+    return name == "llm" || name == "train" ||
+        name == "generate" || name == "llm_loss" ||
+        name == "llm_params"
+}

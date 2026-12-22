@@ -1,0 +1,5 @@
+import "crypto"
+print(sha256("hello world"))
+print(base64_encode("Cargox"), base64_decode("Q2FyZ294"))
+seed_random(42)
+print(make_uuid())

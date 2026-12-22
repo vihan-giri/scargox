@@ -1,0 +1,6 @@
+// csv library: simple comma-separated values
+fn csv_field(line: str, wanted) -> str { field = ""; idx = 0; for i in 0..len(line) { if line[i] == 44 { if idx == wanted { return trim(field) } idx = idx + 1; field = "" } else { field = field + chr(line[i]) } } return trim(field) }
+fn csv_count(line: str) -> i64 { if len(trim(line)) == 0 { return 0 } return count(line, ",") + 1 }
+fn csv_join2(a: str, b: str) -> str { return a + "," + b }
+fn csv_join3(a: str, b: str, c: str) -> str { return a + "," + b + "," + c }
+fn csv_number(line: str, wanted) -> f64 { return parse_float(csv_field(line, wanted)) }

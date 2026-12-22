@@ -1,0 +1,16 @@
+// Lesson 7: Chhota game — number guess karo.
+// seed_random(42) se har baar wahi number aata hai, taaki output fix rahe.
+seed_random(42)
+secret = random_range(1, 101)
+guesses = [50, 75, 67]
+tries = 0
+for guess in guesses {
+    tries = tries + 1
+    if guess < secret {
+        print(guess, "is too small")
+    } elif guess > secret {
+        print(guess, "is too big")
+    } else {
+        print(guess, "is correct! You win in", tries, "tries")
+    }
+}

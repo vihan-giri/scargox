@@ -1,0 +1,136 @@
+// words library: palindrome, anagram, edit distance, word counts
+// Letter checks ignore case, spaces and punctuation unless
+// noted. Edit distance is the classic Levenshtein distance.
+fn letters_only(text: str) -> str {
+    out = ""
+    lowered = lower(text)
+    for i in 0..len(lowered) {
+        c = lowered[i]
+        if c >= 97 && c <= 122 { out = out + chr(c) }
+    }
+    return out
+}
+fn is_palindrome(text: str) -> bool {
+    // "Race car" and "madam" are palindromes; empty is false
+    s = letters_only(text)
+    if s == "" { return false }
+    for i in 0..len(s) / 2 {
+        if s[i] != s[len(s) - 1 - i] { return false }
+    }
+    return true
+}
+fn is_anagram(first: str, second: str) -> bool {
+    // same letters in any order: "listen" / "silent"
+    a = letters_only(first)
+    b = letters_only(second)
+    if len(a) != len(b) || a == "" { return false }
+    counts = dict()
+    for i in 0..len(a) {
+        key = substr(a, i, 1)
+        set_key(counts, key, get_num(counts, key) + 1)
+    }
+    for i in 0..len(b) {
+        key = substr(b, i, 1)
+        left = get_num(counts, key) - 1
+        if left < 0 { return false }
+        set_key(counts, key, left)
+    }
+    return true
+}
+fn edit_distance(first: str, second: str) -> i64 {
+    // fewest insert/delete/replace steps turning first
+    // into second: kitten -> sitting is 3
+    a = first
+    b = second
+    prev = array_new()
+    for j in 0 to len(b) { array_push_int(prev, j) }
+    for i in 1 to len(a) {
+        current = array_new()
+        array_push_int(current, i)
+        for j in 1 to len(b) {
+            cost = 1
+            if a[i - 1] == b[j - 1] { cost = 0 }
+            best = array_get_int(prev, j) + 1
+            if array_get_int(current, j - 1) + 1 < best {
+                best = array_get_int(current, j - 1) + 1
+            }
+            if array_get_int(prev, j - 1) + cost < best {
+                best = array_get_int(prev, j - 1) + cost
+            }
+            array_push_int(current, best)
+        }
+        prev = current
+    }
+    return array_get_int(prev, len(b))
+}
+fn common_prefix(first: str, second: str) -> str {
+    // longest shared start: "flower"/"flow" -> "flow"
+    limit = len(first)
+    if len(second) < limit { limit = len(second) }
+    i = 0
+    while i < limit && first[i] == second[i] {
+        i = i + 1
+    }
+    return substr(first, 0, i)
+}
+fn hamming_distance(first: str, second: str) -> i64 {
+    // positions that differ; -1 when lengths differ
+    if len(first) != len(second) { return 0 - 1 }
+    total = 0
+    for i in 0..len(first) {
+        if first[i] != second[i] { total = total + 1 }
+    }
+    return total
+}
+fn word_count_of(text: str, word: str) -> i64 {
+    // whole-word count, case-insensitive: "the" in
+    // "the cat, the" is 2, in "other" is 0
+    want_word = lower(word)
+    if want_word == "" { return 0 }
+    total = 0
+    current = ""
+    lowered = lower(text) + " "
+    for i in 0..len(lowered) {
+        c = lowered[i]
+        if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) {
+            current = current + chr(c)
+        } else {
+            if current == want_word { total = total + 1 }
+            current = ""
+        }
+    }
+    return total
+}
+fn most_common_word(text: str) -> str {
+    // most frequent word (lowercase); ties go to the word
+    // seen first; "" when there are no words
+    counts = dict()
+    order = array_new()
+    current = ""
+    lowered = lower(text) + " "
+    for i in 0..len(lowered) {
+        c = lowered[i]
+        if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) {
+            current = current + chr(c)
+        } else {
+            if current != "" {
+                if !has_key(counts, current) {
+                    array_push_str(order, current)
+                }
+                set_key(counts, current,
+                        get_num(counts, current) + 1)
+                current = ""
+            }
+        }
+    }
+    best = ""
+    best_count = 0
+    for i in 0..array_len(order) {
+        word = array_get_str(order, i)
+        if get_num(counts, word) > best_count {
+            best_count = get_num(counts, word) as i64
+            best = word
+        }
+    }
+    return best
+}

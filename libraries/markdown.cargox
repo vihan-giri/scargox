@@ -1,0 +1,162 @@
+// markdown library: make Markdown, and a small Markdown-to-HTML
+// markdown_to_html covers a labelled subset: # headings,
+// **bold**, *italic*, `code`, [text](url), - bullet lists,
+// blank-line paragraphs. Tables/images/nested lists are not
+// supported and pass through as paragraph text.
+fn md_heading(text: str, level: i64) -> str {
+    if level < 1 { level = 1 }
+    if level > 6 { level = 6 }
+    marks = ""
+    for i in 0..level { marks = marks + "#" }
+    return marks + " " + text
+}
+fn md_bold(text: str) -> str { return "**" + text + "**" }
+fn md_italic(text: str) -> str { return "*" + text + "*" }
+fn md_code(text: str) -> str { return "`" + text + "`" }
+fn md_link(text: str, url: str) -> str {
+    return "[" + text + "](" + url + ")"
+}
+fn md_list(items: str) -> str {
+    // md_list("apples; bananas; milk") -> bullet lines
+    out = ""
+    i = 0
+    while i <= len(items) {
+        j = index_of(substr(items, i, len(items)), ";")
+        item = substr(items, i, len(items))
+        if j >= 0 { item = substr(items, i, j) }
+        item = trim(item)
+        if item != "" {
+            if out != "" { out = out + "\n" }
+            out = out + "- " + item
+        }
+        if j < 0 { break }
+        i = i + j + 1
+    }
+    return out
+}
+fn md_escape(text: str) -> str {
+    // escape characters Markdown treats specially, so user
+    // text shows literally
+    out = ""
+    for i in 0..len(text) {
+        c = text[i]
+        if c == 92 || c == 96 || c == 42 || c == 95 ||
+                c == 91 || c == 93 || c == 35 {
+            out = out + "\\" + chr(c)
+        } else {
+            out = out + chr(c)
+        }
+    }
+    return out
+}
+fn md_inline(text: str) -> str {
+    // **bold**, *italic*, `code`, [text](url) inside a line;
+    // HTML in the source is escaped first
+    s = replace(text, "&", "&amp;")
+    s = replace(s, "<", "&lt;")
+    s = replace(s, ">", "&gt;")
+    out = ""
+    i = 0
+    while i < len(s) {
+        if substr(s, i, 2) == "**" {
+            stop = index_of(substr(s, i + 2, len(s)), "**")
+            if stop >= 0 {
+                out = out + "<strong>" +
+                    substr(s, i + 2, stop) + "</strong>"
+                i = i + stop + 4
+            } else {
+                out = out + "*"
+                i = i + 1
+            }
+        } elif s[i] == 42 {
+            stop = index_of(substr(s, i + 1, len(s)), "*")
+            if stop > 0 {
+                out = out + "<em>" +
+                    substr(s, i + 1, stop) + "</em>"
+                i = i + stop + 2
+            } else {
+                out = out + "*"
+                i = i + 1
+            }
+        } elif s[i] == 96 {
+            stop = index_of(substr(s, i + 1, len(s)), "`")
+            if stop >= 0 {
+                out = out + "<code>" +
+                    substr(s, i + 1, stop) + "</code>"
+                i = i + stop + 2
+            } else {
+                out = out + "`"
+                i = i + 1
+            }
+        } elif s[i] == 91 {
+            close = index_of(substr(s, i, len(s)), "](")
+            if close > 0 {
+                rest = substr(s, i + close + 2, len(s))
+                stop = index_of(rest, ")")
+                if stop >= 0 {
+                    out = out + "<a href=\"" +
+                        substr(rest, 0, stop) + "\">" +
+                        substr(s, i + 1, close - 1) + "</a>"
+                    i = i + close + 2 + stop + 1
+                } else {
+                    out = out + "["
+                    i = i + 1
+                }
+            } else {
+                out = out + "["
+                i = i + 1
+            }
+        } else {
+            out = out + chr(s[i])
+            i = i + 1
+        }
+    }
+    return out
+}
+fn markdown_to_html(text: str) -> str {
+    out = ""
+    in_list = false
+    i = 0
+    while i <= len(text) {
+        j = index_of(substr(text, i, len(text)), "\n")
+        line = substr(text, i, len(text))
+        if j >= 0 { line = substr(text, i, j) }
+        next_i = i + len(line) + 1
+        line = trim(line)
+        if starts_with(line, "- ") {
+            if !in_list {
+                out = out + "<ul>\n"
+                in_list = true
+            }
+            out = out + "<li>" +
+                md_inline(substr(line, 2, len(line))) +
+                "</li>\n"
+        } else {
+            if in_list {
+                out = out + "</ul>\n"
+                in_list = false
+            }
+            if line != "" {
+                level = 0
+                while level < len(line) && line[level] == 35 {
+                    level = level + 1
+                }
+                if level >= 1 && level <= 6 &&
+                        level < len(line) &&
+                        line[level] == 32 {
+                    out = out + "<h" + str_of_int(level) + ">" +
+                        md_inline(trim(substr(line, level,
+                                              len(line)))) +
+                        "</h" + str_of_int(level) + ">\n"
+                } else {
+                    out = out + "<p>" + md_inline(line) +
+                        "</p>\n"
+                }
+            }
+        }
+        if j < 0 { break }
+        i = next_i
+    }
+    if in_list { out = out + "</ul>\n" }
+    return out
+}

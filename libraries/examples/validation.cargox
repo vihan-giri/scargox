@@ -1,0 +1,3 @@
+import "validation"
+print(is_email("vihan@example.in"), is_indian_phone("+91 98765 43210"))
+print(password_label("Abcdef1!xyz9"))
