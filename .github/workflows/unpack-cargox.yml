@@ -1,0 +1,20 @@
+name: Unpack Cargox source
+on:
+  push:
+    paths: [cargox-source.zip]
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack source and commit
+        run: |
+          unzip -o cargox-source.zip
+          rm cargox-source.zip .github/workflows/unpack-cargox.yml
+          git config user.name "vihan-giri"
+          git config user.email "vg3515777@gmail.com"
+          git add -A
+          git commit -m "Cargox full source by Vihan Labs"
+          git push
