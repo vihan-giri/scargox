@@ -1,70 +1,128 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cargox — Plain English coding language by Vihan Labs</title>
-<meta name="description" content="Cargox is a beginner-friendly, plain-English programming language by Vihan Labs for websites, games, apps and AI. Learn it in one day. Dual MIT + Apache-2.0 licence.">
+<title>Cargox: plain-English programming by Vihan Labs</title>
+<meta name="description" content="Cargox is a beginner-easy, plain-English programming language by Vihan Labs. Very few lines, fast native binaries, no cloud.">
+<link rel="icon" href="docs/assets/cargox-logo.svg" type="image/svg+xml">
 <style>
-body{margin:0;background:#050807;color:#e8f5ec;font-family:system-ui,sans-serif;line-height:1.6}
-main{max-width:760px;margin:0 auto;padding:32px 20px 64px}
-h1{font-size:52px;margin:8px 0;color:#3ddc84}
-h2{color:#3ddc84;margin-top:40px}
-.tag{font-size:20px}
-.card{background:#0d1512;border:1px solid #1e3a2a;border-radius:18px;padding:18px 20px;margin:16px 0}
-pre{background:#000;border-radius:12px;padding:16px;overflow:auto;color:#b9f6ca}
-.status{border-color:#7a2b2b}
-small{color:#9db8a8}
+:root{--bg:#030504;--panel:#0b110e;--line:#1d2a23;--text:#eef6f1;--mute:#9db0a5;--green:#2ee887;--red:#ff4155;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--green)}
+img{max-width:100%;display:block}
+.wrap{width:min(1100px,100% - 40px);margin:auto}
+nav{position:sticky;top:0;z-index:2;background:rgba(3,5,4,.92);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:22px;align-items:center;padding:12px 0;overflow-x:auto;white-space:nowrap}
+nav a{color:var(--mute);text-decoration:none;font-size:15px}
+nav .brand{margin-right:auto;color:var(--text);font-weight:800}
+.hero{display:grid;grid-template-columns:1.25fr .75fr;gap:48px;align-items:center;padding:88px 0}
+h1{font-size:clamp(2.5rem,6.5vw,4.8rem);line-height:1.04;letter-spacing:-.035em}
+.lead{color:var(--mute);margin:24px 0 32px;max-width:52ch}
+.btn{display:inline-block;padding:13px 24px;border-radius:8px;font-weight:700;text-decoration:none;margin:0 10px 10px 0;border:1px solid var(--green)}
+.solid{background:var(--green);color:#02150b}
+.logo{width:100%;max-width:340px;margin:auto;filter:drop-shadow(-20px 0 60px rgba(46,232,135,.35)) drop-shadow(20px 0 60px rgba(255,65,85,.3))}
+section{padding:72px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(1.8rem,4vw,2.7rem);line-height:1.15;margin-bottom:14px}
+h3{font-size:1.1rem;margin-bottom:8px}
+.sub{color:var(--mute);max-width:64ch;margin-bottom:32px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;overflow-x:auto;font:14px/1.8 ui-monospace,Consolas,monospace}
+.ex pre{border-left:3px solid var(--green);height:calc(100% - 36px)}
+.shots figure{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.shots img{width:100%}
+figcaption{padding:10px 16px;color:var(--mute);font-size:14px}
+.bar{margin-bottom:18px}
+.bar span{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}
+.bar i{display:block;height:16px;border-radius:4px;background:var(--red)}
+.bar.new i{width:24.9%;background:var(--green)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px;margin:44px 0}
+dt{font-size:2.3rem;font-weight:800;color:var(--green);line-height:1.2}
+dd{color:var(--mute)}
+.limits{border-left:3px solid var(--red);padding-left:24px}
+.limits li,.plan li{margin:0 0 12px 1.2em}
+footer{border-top:1px solid var(--line);padding:36px 0;color:var(--mute)}
+@media(max-width:760px){.hero,.grid{grid-template-columns:minmax(0,1fr)}.hero{padding:44px 0;gap:28px}.logo{order:-1;max-width:200px}section{padding:52px 0}.ex pre{height:auto}}
 </style>
 </head>
-<body><main>
-<img src="docs/assets/cargox-logo.svg" alt="Cargox logo" style="width:100%;border-radius:18px">
-<small>VIHAN LABS</small>
-<h1>Cargox</h1>
-<p class="tag">Code in plain English. Learn in one day.<br>
-Website, game, app, AI — one language, far fewer lines.</p>
-
-<div class="card"><h2>Your first program</h2>
-<pre>set name to "Vihan"
-set score to 95
-print "Hello" and name
-if score is greater than 90 then
-    print "Excellent"
-end</pre>
-<p>No <code>fn main</code>, no semicolons, no type tension. Bas likho, chalao.</p></div>
-
-<h2>Why Cargox?</h2>
-<div class="card"><ul>
-<li><b>Easy first:</b> ~90% plain English, beginner-friendly, one-day learning path.</li>
-<li><b>All-rounder:</b> websites, games, apps/tools, AI/data and system work in one language.</li>
-<li><b>Native:</b> direct machine code — no Python, no C compiler needed to build.</li>
-<li><b>Tiny:</b> hello binary about 16 KB (measured), far smaller than a typical Rust hello.</li>
-<li><b>Yours:</b> dual MIT + Apache-2.0 licence, copyright Vihan Labs. No Cargox cloud — your apps run on your own computer, your data stays with you.</li>
-</ul></div>
-
-<h2>Learn in 1 day</h2>
-<div class="card"><ol>
-<li>Hello and print (30 minutes)</li>
-<li>Variables and decisions</li>
-<li>Loops and functions</li>
-<li>Your first small website</li>
-<li>Your first small game</li>
-</ol>
-<p>Har lesson ke baad chhoti practice — pehle khud try karo, phir jawab dekho.</p></div>
-
-<h2>Honest status</h2>
-<div class="card status">
-<p>Real Windows: <b>passed</b>. Real Mac: <b>passed</b>. Pure Cargox app on a real Redmi 9 phone: <b>opened and working</b>.</p>
-<p>Borrow checker safety: <b>84/84</b>. Renderer: <b>about 4x faster</b> (248.1 ms to 61.8 ms, same scene). Libraries: <b>40</b>, functions: <b>314</b>. No fake claims, measured numbers only.</p>
-<p>Source code: <a href="https://github.com/vihan-giri/cargox" style="color:#3ddc84">github.com/vihan-giri/cargox</a></p>
+<body>
+<nav aria-label="Main"><div class="wrap">
+<a class="brand" href="#top">Cargox</a><a href="#start">Install</a><a href="#examples">Examples</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a><a href="https://github.com/vihan-giri/cargox">GitHub</a>
+</div></nav>
+<main class="wrap" id="top">
+<header class="hero"><div>
+<h1>Plain English. Very few lines. Fast native binaries. No cloud.</h1>
+<p class="lead">Cargox is a beginner-easy programming language by Vihan Labs. Write what you mean, then build a program that runs on your own machine.</p>
+<a class="btn solid" href="#start">Get started</a><a class="btn" href="https://github.com/vihan-giri/cargox">View on GitHub</a>
+</div><img class="logo" src="docs/assets/cargox-logo.svg" alt="Cargox logo"></header>
+<section id="start"><h2>Install and get started</h2>
+<p class="sub">Get the source, then follow the <a href="https://github.com/vihan-giri/cargox#readme">README</a> to set up Cargox for your system.</p>
+<pre><code>git clone https://github.com/vihan-giri/cargox.git
+cd cargox</code></pre>
+<p class="sub" style="margin:24px 0 12px">Then run your first program:</p>
+<pre><code>./cargox run examples/hello.cargox</code></pre></section>
+<section id="examples"><h2>Code that reads like a sentence</h2>
+<p class="sub">Real examples from the repository — website in 2 lines, game in 5, LLM in 4.</p>
+<div class="grid">
+<div class="ex"><h3>Hello</h3><pre><code>fn main() {
+    println("Hello from Cargox!");
+}</code></pre></div>
+<div class="ex"><h3>2-line website</h3><pre><code>website("Cargox", "Code without limits")
+start(8080)</code></pre></div>
+<div class="ex"><h3>5-line game</h3><pre><code>game("Coin World")
+trees(24)
+coins(12)
+houses(5)
+play()</code></pre></div>
+<div class="ex"><h3>Local LLM</h3><pre><code>text = "vihan cargox banata hai..."
+model = llm(text + text + text + text)
+print("loss", train(model, 300))
+print(generate(model, "vihan "))</code></pre></div>
 </div>
-
-<h2>Free home on the internet</h2>
-<div class="card">
-<p>No paid domain needed to start. Free address:
-<b>vihan-giri.github.io/cargox</b> (GitHub Pages) — Google indexes free
-subdomains too, as long as the page clearly says what Cargox is, with real examples.</p>
-</div>
-
-<p><small>Cargox by Vihan Labs · Small updates every week — bug fixes, new libraries, security patches — so the language never looks stopped.</small></p>
-</main></body></html>
+<div class="grid shots" style="margin-top:44px">
+<figure><img src="docs/assets/website-two-line.svg" alt="Two-line website example" loading="lazy"><figcaption>Two-line website</figcaption></figure>
+<figure><img src="docs/assets/game.svg" alt="Game example" loading="lazy"><figcaption>Game</figcaption></figure>
+<figure><img src="docs/assets/3d-animation.svg" alt="3D animation example" loading="lazy"><figcaption>3D animation</figcaption></figure>
+<figure><img src="docs/assets/android-app.svg" alt="Android app example" loading="lazy"><figcaption>Android app</figcaption></figure>
+</div></section>
+<section id="why"><h2>Why Cargox</h2><div class="grid">
+<div><h3>Easy to read</h3><p class="sub">Instructions are written in plain English, so beginners can follow a program from top to bottom.</p></div>
+<div><h3>Less to type</h3><p class="sub">A small idea stays a small program, with very few lines of setup.</p></div>
+<div><h3>Native binaries</h3><p class="sub">Cargox builds fast native programs you can run directly.</p></div>
+<div><h3>Yours to keep</h3><p class="sub">It is open source and works without a cloud service.</p></div>
+</div></section>
+<section id="numbers"><h2>Measured numbers</h2>
+<p class="sub">Renderer time on the same scene. It became about 4x faster (lower is better).</p>
+<div class="bar"><span>Before <b>248.1 ms</b></span><i></i></div>
+<div class="bar new"><span>After <b>61.8 ms</b></span><i></i></div>
+<dl>
+<div><dt>84/84</dt><dd>borrow checker safety checks</dd></div>
+<div><dt>0.42 ms</dt><dd>measured loop time</dd></div>
+<div><dt>40</dt><dd>libraries, with 314 functions</dd></div>
+<div><dt>Passed</dt><dd>on Windows, Mac and Redmi 9</dd></div>
+</dl>
+<figure class="shots"><img src="docs/assets/compare-frame.svg" alt="Cargox comparison frame" loading="lazy"><figcaption>Comparison frame</figcaption></figure></section>
+<section id="limits"><h2>Honest limits</h2>
+<p class="sub">Know these before you choose Cargox for a project.</p>
+<ul class="limits">
+<li>Its libraries are far behind the Rust crates ecosystem.</li>
+<li>Its borrow checker is not equal to Rust's.</li>
+<li>Speed figures describe the specific tests measured.</li>
+</ul></section>
+<section id="learn"><h2>Learn it in 1 day</h2>
+<ol class="plan">
+<li><b>Morning:</b> print text, store values and ask for input.</li>
+<li><b>Midday:</b> add choices, loops and your own functions.</li>
+<li><b>Afternoon:</b> try a library and make a small website.</li>
+<li><b>Evening:</b> build a simple game and share it.</li>
+</ol></section>
+<section id="promise"><h2>The no cloud promise</h2>
+<p class="sub">Cargox is made to work on your computer. You don't need a cloud account to use the language, and your code stays with you.</p>
+<h3>Licence</h3>
+<p class="sub">Cargox is open source under the MIT and Apache-2.0 licences.</p></section>
+</main>
+<footer><div class="wrap">Made by Vihan Labs. Website designed with Claude Sonnet 5.6. <a href="https://github.com/vihan-giri/cargox">Cargox on GitHub</a></div></footer>
+</body>
+</html>
