@@ -660,8 +660,7 @@ fn sq(n) { n*n }
 
 Rule for agents: **always write the shortest Cargox that does the job.**
 Default to the generators/helpers; never hand-write what Cargox already
-generates. A one-page cheat sheet for agents is in
-[PROMPT-FOR-ANY-AI.md](PROMPT-FOR-ANY-AI.md).
+generates.
 
 ### Typed mode
 
@@ -1181,9 +1180,8 @@ That is a permanent design rule, not a missing feature.
 
 **Can AI agents write Cargox?**
 Yes — compact mode uses ~43% fewer tokens than Python and ~67% fewer
-than Rust on measured tasks, errors are available as JSON, and
-[PROMPT-FOR-ANY-AI.md](PROMPT-FOR-ANY-AI.md) teaches any AI the
-few-lines style in one read. Agents must default to the smallest correct
+than Rust on measured tasks, and errors are available as JSON.
+Agents must default to the smallest correct
 code.
 
 **What does it cost?**
