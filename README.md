@@ -9,6 +9,10 @@
 <h1 align="center">Cargox</h1>
 
 <p align="center">
+  <img src="docs/assets/cargox-ahead.svg" alt="Where Cargox is ahead" width="100%">
+</p>
+
+<p align="center">
   <b>Plain English. Very few lines. Fast native binaries. No cloud.</b><br>
   A beginner-easy, general-purpose programming language by <b>Vihan Labs</b>.
 </p>
