@@ -1,0 +1,6 @@
+*.cargox linguist-language=Cargox
+benchmarks/** linguist-vendored
+tests/** linguist-vendored
+docs/assets/** linguist-generated
+*.b64.part* linguist-generated
+index.html linguist-generated
