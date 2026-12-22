@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/scargox-logo.svg" alt="Scargox logo" width="420">
+  <img src="docs/assets/scargox-logo-v2.svg" alt="Scargox logo" width="420">
 </p>
 
 <h1 align="center">Scargox</h1>
