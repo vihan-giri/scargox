@@ -15,7 +15,13 @@
 <p align="center">
   <b>Plain English. Very few lines. Fast native binaries. No cloud.</b><br>
   A beginner-easy, general-purpose programming language by <b>Vihan Labs</b>.<br>
-  🌐 Website: <a href="https://vihan-giri.github.io/scargox/">vihan-giri.github.io/scargox</a>
+  🌐 Website: <a href="https://vihan-giri.github.io/scargox/">vihan-giri.github.io/scargox</a><br>
+  <a href="https://vihan-giri.github.io/scargox/get-started.html">Get started</a> ·
+  <a href="https://vihan-giri.github.io/scargox/examples.html">Examples</a> ·
+  <a href="https://vihan-giri.github.io/scargox/learn.html">Learn in 1 day</a> ·
+  <a href="https://vihan-giri.github.io/scargox/use-cases.html">Use cases</a> ·
+  <a href="https://vihan-giri.github.io/scargox/compare.html">Honest comparison</a> ·
+  <a href="https://vihan-giri.github.io/scargox/faq.html">FAQ</a>
 </p>
 
 <p align="center">

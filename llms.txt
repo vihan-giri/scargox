@@ -1,0 +1,17 @@
+# Scargox
+
+> Scargox is a beginner-easy, plain-English programming language by Vihan Labs. Very few lines, fast native binaries, no cloud. Free and open source (MIT + Apache-2.0).
+
+Scargox compiles directly to native machine code; the compiler is self-hosted (written in Scargox). A website is 2 lines, a 3D game 5 lines, an Android app about 15 lines. Honest limits: 40 libraries (far behind Rust/Python ecosystems), borrow checker not Rust-equal, software renderer not GPU/AAA, anime engine in development.
+
+## Pages
+- [Home](https://vihan-giri.github.io/scargox/): overview, install, numbers, limits
+- [Get started](https://vihan-giri.github.io/scargox/get-started.html): install and first program
+- [Examples](https://vihan-giri.github.io/scargox/examples.html): website, game, LLM, API server, Android app examples
+- [Learn in 1 day](https://vihan-giri.github.io/scargox/learn.html): free beginner tutorial
+- [Use cases](https://vihan-giri.github.io/scargox/use-cases.html): what you can build, with honest limits
+- [Honest comparison](https://vihan-giri.github.io/scargox/compare.html): measured wins and losses vs Rust, Python, Go
+- [FAQ](https://vihan-giri.github.io/scargox/faq.html): common questions answered
+
+## Code
+- [GitHub repository](https://github.com/vihan-giri/scargox): source, examples, libraries

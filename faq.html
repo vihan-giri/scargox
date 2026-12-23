@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scargox FAQ — plain-English programming language questions answered</title>
+<meta name="description" content="Frequently asked questions about the Scargox programming language by Vihan Labs: install, price, platforms, speed, games, Android apps and honest limits.">
+<meta name="author" content="Vihan Labs">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#030504">
+<link rel="canonical" href="https://vihan-giri.github.io/scargox/faq.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Scargox">
+<meta property="og:title" content="Scargox FAQ — plain-English programming language questions answered">
+<meta property="og:description" content="Frequently asked questions about the Scargox programming language by Vihan Labs: install, price, platforms, speed, games, Android apps and honest limits.">
+<meta property="og:url" content="https://vihan-giri.github.io/scargox/faq.html">
+<meta property="og:image" content="https://vihan-giri.github.io/scargox/docs/assets/scargox-logo-v2.svg">
+<meta property="og:image:alt" content="Scargox logo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Scargox FAQ — plain-English programming language questions answered">
+<meta name="twitter:description" content="Frequently asked questions about the Scargox programming language by Vihan Labs: install, price, platforms, speed, games, Android apps and honest limits.">
+<meta name="twitter:image" content="https://vihan-giri.github.io/scargox/docs/assets/scargox-logo-v2.svg">
+<link rel="icon" href="docs/assets/scargox-logo-v2.svg" type="image/svg+xml">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Scargox FAQ",
+      "url": "https://vihan-giri.github.io/scargox/faq.html",
+      "description": "Frequently asked questions about the Scargox programming language by Vihan Labs.",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Scargox",
+        "url": "https://vihan-giri.github.io/scargox/"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Vihan Labs",
+        "url": "https://vihan-giri.github.io/scargox/"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Scargox",
+          "item": "https://vihan-giri.github.io/scargox/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "FAQ",
+          "item": "https://vihan-giri.github.io/scargox/faq.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is Scargox?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Scargox is a beginner-easy, plain-English programming language by Vihan Labs. It compiles directly to native machine code, needs very few lines for real programs, and has no cloud: your apps and websites run on your own computer and your data stays local."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Who made Scargox?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Scargox is made by Vihan Labs, founded by Vihan in India. The compiler is self-hosted, meaning it is written in Scargox itself."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Scargox free?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Scargox is free and open source under dual MIT and Apache-2.0 licences. There is no paid plan and no cloud account."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I install Scargox?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Clone the GitHub repository, decode the bootstrap seed binary once, then run programs with ./scargox run. The get-started page has the exact commands. Building from source on Linux x86_64 is the supported path today."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can a beginner learn Scargox?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "That is the design goal: plain-English sentences, friendly errors that underline the exact place and suggest a fix, and a free learn-in-1-day tutorial on this site. It is about 90% English with fixed, learnable sentences, not an AI that understands any sentence."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How many lines is a website in Scargox?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "A full website is 2 lines: website(name, tagline) and start(port). Scargox infers the purpose from the name and tagline and composes design, pages and content for that purpose. You can compose helpers on top or write fully custom code."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can Scargox make games and Android apps?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. A 3D game starts in 5 lines and an Android app example is about 15 lines with tabs, cards, items and forms, local data only. The renderer is a software renderer today, not GPU or AAA, and that limit is stated openly."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which platforms does Scargox support?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Native Linux x86_64 is the main target. Scargox can also generate Windows .exe programs, macOS programs, ARM64/ARM32 binaries and Android APKs; Windows and macOS are subsets today and there is no WebAssembly target yet."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Scargox faster than Rust or Python?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "In measured tests Scargox wins some and loses some. Startup measured 0.53 ms vs Rust 1.47 ms and the hello binary is 1,240 bytes vs Rust 289,760 bytes, but libraries (40 vs Rust's roughly 150,000 crates) and safety proof (no lifetimes or thread-safety proof) are far behind. The honest comparison page lists wins and losses with scope."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Scargox need Python or a C compiler?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. The compiler is written in Scargox and emits machine code directly. No Python, no C compiler and no external linker are needed for the normal native build."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can Scargox train an AI model?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "A small language model interface is 3 to 4 lines, and the repository contains a real 2-layer character transformer written in Scargox. Honestly, PyTorch expresses the same tiny model in fewer lines today; this is a proof, not a ChatGPT claim."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where do I report a bug or ask a question?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open an issue on the GitHub repository: github.com/vihan-giri/scargox. Small frequent updates are the plan, and the library set grows in tested batches."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>:root{--bg:#030504;--panel:#0b110e;--line:#1d2a23;--text:#eef6f1;--mute:#9db0a5;--green:#2ee887;--red:#ff4155;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--text);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--green)}.wrap{width:min(900px,100% - 40px);margin:auto}
+nav{position:sticky;top:0;background:rgba(3,5,4,.92);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:20px;align-items:center;padding:12px 0;overflow-x:auto;white-space:nowrap}
+nav a{color:var(--mute);text-decoration:none;font-size:15px}nav .brand{margin-right:auto;color:var(--text);font-weight:800}
+main{padding:56px 0}h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;margin-bottom:16px}
+h2{font-size:1.6rem;margin:40px 0 10px}h3{margin:24px 0 6px}p,li{color:var(--mute)}p{margin-bottom:14px}
+ul,ol{margin:0 0 16px 1.3em}li{margin-bottom:8px}
+pre{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--green);border-radius:10px;padding:18px;overflow-x:auto;font:14px/1.8 ui-monospace,Consolas,monospace;margin:14px 0 22px;color:var(--text)}
+table{width:100%;border-collapse:collapse;margin:16px 0 24px}th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+th{color:var(--text)}td{color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute)}footer a{margin-right:16px}</style>
+</head>
+<body>
+<nav aria-label="Main"><div class="wrap"><a class="brand" href="index.html">Scargox</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="use-cases.html">Use cases</a><a href="compare.html">Honest comparison</a><a href="faq.html">FAQ</a><a href="https://github.com/vihan-giri/scargox">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Scargox FAQ</h1>
+<p>Common questions about the Scargox programming language by Vihan Labs, answered honestly, including the limits.</p>
+<h2>What is Scargox?</h2>
+<p>Scargox is a beginner-easy, plain-English programming language by Vihan Labs. It compiles directly to native machine code, needs very few lines for real programs, and has no cloud: your apps and websites run on your own computer and your data stays local.</p>
+<h2>Who made Scargox?</h2>
+<p>Scargox is made by Vihan Labs, founded by Vihan in India. The compiler is self-hosted, meaning it is written in Scargox itself.</p>
+<h2>Is Scargox free?</h2>
+<p>Yes. Scargox is free and open source under dual MIT and Apache-2.0 licences. There is no paid plan and no cloud account.</p>
+<h2>How do I install Scargox?</h2>
+<p>Clone the GitHub repository, decode the bootstrap seed binary once, then run programs with ./scargox run. The get-started page has the exact commands. Building from source on Linux x86_64 is the supported path today.</p>
+<h2>Can a beginner learn Scargox?</h2>
+<p>That is the design goal: plain-English sentences, friendly errors that underline the exact place and suggest a fix, and a free learn-in-1-day tutorial on this site. It is about 90% English with fixed, learnable sentences, not an AI that understands any sentence.</p>
+<h2>How many lines is a website in Scargox?</h2>
+<p>A full website is 2 lines: website(name, tagline) and start(port). Scargox infers the purpose from the name and tagline and composes design, pages and content for that purpose. You can compose helpers on top or write fully custom code.</p>
+<h2>Can Scargox make games and Android apps?</h2>
+<p>Yes. A 3D game starts in 5 lines and an Android app example is about 15 lines with tabs, cards, items and forms, local data only. The renderer is a software renderer today, not GPU or AAA, and that limit is stated openly.</p>
+<h2>Which platforms does Scargox support?</h2>
+<p>Native Linux x86_64 is the main target. Scargox can also generate Windows .exe programs, macOS programs, ARM64/ARM32 binaries and Android APKs; Windows and macOS are subsets today and there is no WebAssembly target yet.</p>
+<h2>Is Scargox faster than Rust or Python?</h2>
+<p>In measured tests Scargox wins some and loses some. Startup measured 0.53 ms vs Rust 1.47 ms and the hello binary is 1,240 bytes vs Rust 289,760 bytes, but libraries (40 vs Rust's roughly 150,000 crates) and safety proof (no lifetimes or thread-safety proof) are far behind. The honest comparison page lists wins and losses with scope.</p>
+<h2>Does Scargox need Python or a C compiler?</h2>
+<p>No. The compiler is written in Scargox and emits machine code directly. No Python, no C compiler and no external linker are needed for the normal native build.</p>
+<h2>Can Scargox train an AI model?</h2>
+<p>A small language model interface is 3 to 4 lines, and the repository contains a real 2-layer character transformer written in Scargox. Honestly, PyTorch expresses the same tiny model in fewer lines today; this is a proof, not a ChatGPT claim.</p>
+<h2>Where do I report a bug or ask a question?</h2>
+<p>Open an issue on the GitHub repository: github.com/vihan-giri/scargox. Small frequent updates are the plan, and the library set grows in tested batches.</p>
+<p>Still curious? <a href="get-started.html">Install Scargox</a>, see <a href="examples.html">examples</a>, or read the <a href="compare.html">honest comparison</a>.</p>
+</main>
+<footer><div class="wrap">Scargox programming language by Vihan Labs. <a href="index.html">Home</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="use-cases.html">Use cases</a><a href="compare.html">Honest comparison</a><a href="faq.html">FAQ</a><a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
+</body>
+</html>
