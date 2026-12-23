@@ -14,7 +14,8 @@
 
 <p align="center">
   <b>Plain English. Very few lines. Fast native binaries. No cloud.</b><br>
-  A beginner-easy, general-purpose programming language by <b>Vihan Labs</b>.
+  A beginner-easy, general-purpose programming language by <b>Vihan Labs</b>.<br>
+  🌐 Website: <a href="https://vihan-giri.github.io/scargox/">vihan-giri.github.io/scargox</a>
 </p>
 
 <p align="center">
