@@ -1,0 +1,14 @@
+{
+  "name": "Scargox — plain-English programming by Vihan Labs",
+  "short_name": "Scargox",
+  "description": "Beginner-easy, plain-English programming language by Vihan Labs. Website in 2 lines, game in 5, no cloud.",
+  "start_url": "https://vihan-giri.github.io/scargox/",
+  "scope": "https://vihan-giri.github.io/scargox/",
+  "display": "standalone",
+  "background_color": "#030504",
+  "theme_color": "#030504",
+  "lang": "en",
+  "icons": [
+    {"src": "docs/assets/scargox-logo-v2.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}

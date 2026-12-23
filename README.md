@@ -21,7 +21,8 @@
   <a href="https://vihan-giri.github.io/scargox/learn.html">Learn in 1 day</a> ·
   <a href="https://vihan-giri.github.io/scargox/use-cases.html">Use cases</a> ·
   <a href="https://vihan-giri.github.io/scargox/compare.html">Honest comparison</a> ·
-  <a href="https://vihan-giri.github.io/scargox/faq.html">FAQ</a>
+  <a href="https://vihan-giri.github.io/scargox/faq.html">FAQ</a> ·
+  <a href="https://vihan-giri.github.io/scargox/hi.html">हिंदी में Scargox</a>
 </p>
 
 <p align="center">
@@ -29,6 +30,8 @@
   <a href="LICENSE-APACHE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <img alt="Self-hosted" src="https://img.shields.io/badge/compiler-self--hosted-green.svg">
   <img alt="No cloud" src="https://img.shields.io/badge/cloud-none%2C%20self--hosted-orange.svg">
+  <a href="https://github.com/vihan-giri/scargox/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/vihan-giri/scargox?style=social"></a>
+  <a href="https://github.com/vihan-giri/scargox/network/members"><img alt="GitHub forks" src="https://img.shields.io/github/forks/vihan-giri/scargox?style=social"></a>
   <img alt="Written in Scargox" src="https://img.shields.io/badge/written%20in-Scargox%20language-2ee887.svg">
 </p>
 

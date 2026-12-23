@@ -11,6 +11,7 @@ Scargox compiles directly to native machine code; the compiler is self-hosted (w
 - [Learn in 1 day](https://vihan-giri.github.io/scargox/learn.html): free beginner tutorial
 - [Use cases](https://vihan-giri.github.io/scargox/use-cases.html): what you can build, with honest limits
 - [Honest comparison](https://vihan-giri.github.io/scargox/compare.html): measured wins and losses vs Rust, Python, Go
+- [हिंदी में Scargox](https://vihan-giri.github.io/scargox/hi.html): Hindi introduction for Indian beginners
 - [FAQ](https://vihan-giri.github.io/scargox/faq.html): common questions answered
 
 ## Code

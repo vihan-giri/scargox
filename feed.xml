@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>Scargox programming language by Vihan Labs — updates</title>
+<link>https://vihan-giri.github.io/scargox/</link>
+<description>Updates about Scargox, the beginner-easy plain-English programming language by Vihan Labs.</description>
+<language>en</language>
+<atom:link href="https://vihan-giri.github.io/scargox/feed.xml" rel="self" type="application/rss+xml"/>
+<item><title>Scargox website: get started, examples, learn, compare, FAQ, Hindi page</title><link>https://vihan-giri.github.io/scargox/</link><guid>https://vihan-giri.github.io/scargox/#2026-12-23-seo</guid><pubDate>Wed, 23 Dec 2026 19:00:00 +0530</pubDate><description>Scargox now has get-started, examples, learn-in-1-day, honest comparison, FAQ, use-cases and Hindi pages.</description></item>
+<item><title>Scargox published: plain English, very few lines, no cloud</title><link>https://github.com/vihan-giri/scargox</link><guid>https://github.com/vihan-giri/scargox#launch-2026-12-22</guid><pubDate>Tue, 22 Dec 2026 18:00:00 +0530</pubDate><description>Scargox programming language by Vihan Labs is public on GitHub, free and open source (MIT + Apache-2.0).</description></item>
+</channel>
+</rss>
