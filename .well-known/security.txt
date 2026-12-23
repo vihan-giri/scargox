@@ -1,0 +1,3 @@
+Contact: https://github.com/vihan-giri/scargox/security
+Preferred-Languages: en, hi
+Canonical: https://vihan-giri.github.io/scargox/.well-known/security.txt
