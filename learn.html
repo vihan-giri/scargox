@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Scargox in 1 day — free beginner tutorial</title>
+<meta name="description" content="Learn the Scargox programming language by Vihan Labs in one day: print, variables, choices, loops, lists, functions, a small game and your own website. Beginner friendly, plain English.">
+<meta name="author" content="Vihan Labs">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#030504">
+<link rel="canonical" href="https://vihan-giri.github.io/scargox/learn.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Scargox">
+<meta property="og:title" content="Learn Scargox in 1 day — free beginner tutorial">
+<meta property="og:description" content="Learn the Scargox programming language by Vihan Labs in one day: print, variables, choices, loops, lists, functions, a small game and your own website. Beginner friendly, plain English.">
+<meta property="og:url" content="https://vihan-giri.github.io/scargox/learn.html">
+<meta property="og:image" content="https://vihan-giri.github.io/scargox/docs/assets/scargox-logo-v2.svg">
+<meta property="og:image:alt" content="Scargox logo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Learn Scargox in 1 day — free beginner tutorial">
+<meta name="twitter:description" content="Learn the Scargox programming language by Vihan Labs in one day: print, variables, choices, loops, lists, functions, a small game and your own website. Beginner friendly, plain English.">
+<meta name="twitter:image" content="https://vihan-giri.github.io/scargox/docs/assets/scargox-logo-v2.svg">
+<link rel="icon" href="docs/assets/scargox-logo-v2.svg" type="image/svg+xml">
+<style>:root{--bg:#030504;--panel:#0b110e;--line:#1d2a23;--text:#eef6f1;--mute:#9db0a5;--green:#2ee887;--red:#ff4155;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--text);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--green)}.wrap{width:min(900px,100% - 40px);margin:auto}
+nav{position:sticky;top:0;background:rgba(3,5,4,.92);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:20px;align-items:center;padding:12px 0;overflow-x:auto;white-space:nowrap}
+nav a{color:var(--mute);text-decoration:none;font-size:15px}nav .brand{margin-right:auto;color:var(--text);font-weight:800}
+main{padding:56px 0}h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;margin-bottom:16px}
+h2{font-size:1.6rem;margin:40px 0 10px}h3{margin:24px 0 6px}p,li{color:var(--mute)}p{margin-bottom:14px}
+ul,ol{margin:0 0 16px 1.3em}li{margin-bottom:8px}
+pre{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--green);border-radius:10px;padding:18px;overflow-x:auto;font:14px/1.8 ui-monospace,Consolas,monospace;margin:14px 0 22px;color:var(--text)}
+table{width:100%;border-collapse:collapse;margin:16px 0 24px}th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+th{color:var(--text)}td{color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute)}footer a{margin-right:16px}</style>
+</head>
+<body>
+<nav aria-label="Main"><div class="wrap"><a class="brand" href="index.html">Scargox</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="compare.html">Honest comparison</a><a href="https://github.com/vihan-giri/scargox">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Learn Scargox in 1 day</h1>
+<p>Scargox is designed to be learnable in a day: no forced <code>fn main</code>, no semicolons, no type declarations to fight. Write plain English or easy symbols, run it, see the result. The full free tutorial is <a href="https://github.com/vihan-giri/scargox/blob/main/LEARN-IN-1-DAY.md">LEARN-IN-1-DAY.md</a> in the repository, with practice questions and answers, and <code>examples/easy/</code> contains 14 small programs.</p>
+<h2>The day, lesson by lesson</h2>
+<ol>
+<li><b>Hello, print</b> (30 minutes) — show text and numbers on screen.</li>
+<li><b>Variables</b> (45 minutes) — named boxes that hold values.</li>
+<li><b>If</b> (45 minutes) — choices: if this, then that.</li>
+<li><b>Loops</b> (1 hour) — repeat work without copying code.</li>
+<li><b>Lists</b> (45 minutes) — many values under one name.</li>
+<li><b>Functions</b> (1 hour) — your own helpers.</li>
+<li><b>Small game + input</b> (45 minutes) — ask the player, react.</li>
+<li><b>Files</b> (30 minutes) — write to a file, read it back.</li>
+<li><b>Your website</b> (45 minutes) — a real site in 2 lines.</li>
+<li><b>Plain English programs</b> (30 minutes) — code that reads like sentences.</li>
+</ol>
+<h2>A taste: lesson 1</h2>
+<pre><code>print("Hello, world!")
+print("My name is Vihan")</code></pre>
+<p>Text goes in quotes; numbers do not: <code>print(42)</code>. That is the whole first lesson's core — the tutorial adds practice after every lesson.</p>
+<h2>A taste: choices</h2>
+<pre><code>marks = 82
+if marks &gt;= 90 {
+    print("Grade A")
+} elif marks &gt;= 75 {
+    print("Grade B")
+} else {
+    print("Try again")
+}</code></pre>
+<h2>Honest note for phone-only learners</h2>
+<p>Today the Scargox compiler runs on a computer; there is no phone app for writing Scargox yet. If you only have a phone, read the tutorial, write the code, predict the output, and check your answers at the bottom. Learning still works from a phone.</p>
+<p>Ready? <a href="get-started.html">Install Scargox</a>, then work through the lessons. Stuck on what Scargox can and cannot do? Read the <a href="compare.html">honest comparison</a>.</p>
+</main>
+<footer><div class="wrap">Scargox programming language by Vihan Labs. <a href="index.html">Home</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="compare.html">Honest comparison</a><a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
+</body>
+</html>

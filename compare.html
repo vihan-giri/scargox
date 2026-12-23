@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scargox honest comparison — measured wins and losses vs Rust, Python, Go</title>
+<meta name="description" content="Honest measured comparison of the Scargox programming language by Vihan Labs: startup, binary size, lines of code and RAM wins, and stated losses in libraries, safety proof and tooling.">
+<meta name="author" content="Vihan Labs">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#030504">
+<link rel="canonical" href="https://vihan-giri.github.io/scargox/compare.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Scargox">
+<meta property="og:title" content="Scargox honest comparison — measured wins and losses vs Rust, Python, Go">
+<meta property="og:description" content="Honest measured comparison of the Scargox programming language by Vihan Labs: startup, binary size, lines of code and RAM wins, and stated losses in libraries, safety proof and tooling.">
+<meta property="og:url" content="https://vihan-giri.github.io/scargox/compare.html">
+<meta property="og:image" content="https://vihan-giri.github.io/scargox/docs/assets/scargox-logo-v2.svg">
+<meta property="og:image:alt" content="Scargox logo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Scargox honest comparison — measured wins and losses vs Rust, Python, Go">
+<meta name="twitter:description" content="Honest measured comparison of the Scargox programming language by Vihan Labs: startup, binary size, lines of code and RAM wins, and stated losses in libraries, safety proof and tooling.">
+<meta name="twitter:image" content="https://vihan-giri.github.io/scargox/docs/assets/scargox-logo-v2.svg">
+<link rel="icon" href="docs/assets/scargox-logo-v2.svg" type="image/svg+xml">
+<style>:root{--bg:#030504;--panel:#0b110e;--line:#1d2a23;--text:#eef6f1;--mute:#9db0a5;--green:#2ee887;--red:#ff4155;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--text);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--green)}.wrap{width:min(900px,100% - 40px);margin:auto}
+nav{position:sticky;top:0;background:rgba(3,5,4,.92);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:20px;align-items:center;padding:12px 0;overflow-x:auto;white-space:nowrap}
+nav a{color:var(--mute);text-decoration:none;font-size:15px}nav .brand{margin-right:auto;color:var(--text);font-weight:800}
+main{padding:56px 0}h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;margin-bottom:16px}
+h2{font-size:1.6rem;margin:40px 0 10px}h3{margin:24px 0 6px}p,li{color:var(--mute)}p{margin-bottom:14px}
+ul,ol{margin:0 0 16px 1.3em}li{margin-bottom:8px}
+pre{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--green);border-radius:10px;padding:18px;overflow-x:auto;font:14px/1.8 ui-monospace,Consolas,monospace;margin:14px 0 22px;color:var(--text)}
+table{width:100%;border-collapse:collapse;margin:16px 0 24px}th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+th{color:var(--text)}td{color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute)}footer a{margin-right:16px}</style>
+</head>
+<body>
+<nav aria-label="Main"><div class="wrap"><a class="brand" href="index.html">Scargox</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="compare.html">Honest comparison</a><a href="https://github.com/vihan-giri/scargox">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Scargox: honest comparison</h1>
+<p>Scargox is a beginner-easy, plain-English programming language by Vihan Labs. This page lists where it wins today and where it loses today, with measured numbers. One test is never turned into a universal claim — workload scope matters.</p>
+<h2>Where Scargox wins today (measured)</h2>
+<table>
+<tr><th>Measure</th><th>Scargox</th><th>Compared with</th></tr>
+<tr><td>Startup</td><td>0.53 ms</td><td>Rust 1.47 ms, C 1.17 ms, Go 2.6 ms</td></tr>
+<tr><td>Hello binary size</td><td>1,240 B</td><td>Rust 289,760 B</td></tr>
+<tr><td>Compile time</td><td>hello ~6–12 ms; no-op rebuild 11.4 ms</td><td>Rust ~108 ms rebuild</td></tr>
+<tr><td>Lines of code</td><td>website 2, game 5, LLM 3–4, Android 15</td><td>~43% fewer tokens than Python, ~67% fewer than Rust on measured tasks</td></tr>
+<tr><td>Server throughput</td><td>17,214 req/s at ~2 MB RAM, locally</td><td>ahead of Go/Node in the measured local set</td></tr>
+<tr><td>Runtime RAM</td><td>20 KB hello</td><td>Rust 2,120 KB</td></tr>
+<tr><td>String doubling</td><td>0.55 ms</td><td>Bun 7.41 ms (lazy rope)</td></tr>
+<tr><td>Loop</td><td>constant-bound closed-form 0.42 ms</td><td>C ~1.0 ms (2026-12-22)</td></tr>
+<tr><td>Ease</td><td>plain English + friendly errors</td><td>learnable in a day</td></tr>
+</table>
+<h2>Where Scargox loses today (stated, not hidden)</h2>
+<ul>
+<li><b>Libraries/ecosystem:</b> 40 libraries / 314 functions vs Rust's ~150,000 crates and Python's ~500,000 packages. Lose by far. The plan is zero-install built-ins for the common 80%, then tested library batches with community growth.</li>
+<li><b>Safety proof:</b> borrow/ownership checker + definite-error checks (84/84) + runtime checks, but not Rust-equal — no lifetimes, moves, thread-safety or formal proof.</li>
+<li><b>Renderer:</b> about 4.0x faster frame measured 2026-12-22 (248.1 → 61.8 ms, same scene/quality); still a software renderer, not GPU/AAA.</li>
+<li><b>Tiny LLM lines:</b> PyTorch 58 lines vs Scargox 187 (manual backprop).</li>
+<li><b>Targets:</b> Windows/macOS are subsets; no wasm target yet.</li>
+<li><b>Tooling:</b> no LSP/debugger maturity, no package registry, small hiring pool.</li>
+<li><b>Unmeasured:</b> Java/C# were not benchmarked; no numbers are invented for them.</li>
+</ul>
+<p>Nobody promises companies will switch languages for one benchmark. Scargox's path is: keep the measured wins, close the stated gaps one by one, grow libraries with the community, and ship small frequent updates.</p>
+<p>See the <a href="examples.html">examples</a>, <a href="get-started.html">install Scargox</a>, or <a href="learn.html">learn it in 1 day</a>.</p>
+</main>
+<footer><div class="wrap">Scargox programming language by Vihan Labs. <a href="index.html">Home</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="compare.html">Honest comparison</a><a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
+</body>
+</html>

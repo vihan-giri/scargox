@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scargox examples — website in 2 lines, game in 5 lines</title>
+<meta name="description" content="Real Scargox programming language examples by Vihan Labs: a website in 2 lines, a 3D game in 5 lines, a local LLM, an Android app and an API server.">
+<meta name="author" content="Vihan Labs">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#030504">
+<link rel="canonical" href="https://vihan-giri.github.io/scargox/examples.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Scargox">
+<meta property="og:title" content="Scargox examples — website in 2 lines, game in 5 lines">
+<meta property="og:description" content="Real Scargox programming language examples by Vihan Labs: a website in 2 lines, a 3D game in 5 lines, a local LLM, an Android app and an API server.">
+<meta property="og:url" content="https://vihan-giri.github.io/scargox/examples.html">
+<meta property="og:image" content="https://vihan-giri.github.io/scargox/docs/assets/scargox-logo-v2.svg">
+<meta property="og:image:alt" content="Scargox logo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Scargox examples — website in 2 lines, game in 5 lines">
+<meta name="twitter:description" content="Real Scargox programming language examples by Vihan Labs: a website in 2 lines, a 3D game in 5 lines, a local LLM, an Android app and an API server.">
+<meta name="twitter:image" content="https://vihan-giri.github.io/scargox/docs/assets/scargox-logo-v2.svg">
+<link rel="icon" href="docs/assets/scargox-logo-v2.svg" type="image/svg+xml">
+<style>:root{--bg:#030504;--panel:#0b110e;--line:#1d2a23;--text:#eef6f1;--mute:#9db0a5;--green:#2ee887;--red:#ff4155;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--text);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--green)}.wrap{width:min(900px,100% - 40px);margin:auto}
+nav{position:sticky;top:0;background:rgba(3,5,4,.92);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:20px;align-items:center;padding:12px 0;overflow-x:auto;white-space:nowrap}
+nav a{color:var(--mute);text-decoration:none;font-size:15px}nav .brand{margin-right:auto;color:var(--text);font-weight:800}
+main{padding:56px 0}h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;margin-bottom:16px}
+h2{font-size:1.6rem;margin:40px 0 10px}h3{margin:24px 0 6px}p,li{color:var(--mute)}p{margin-bottom:14px}
+ul,ol{margin:0 0 16px 1.3em}li{margin-bottom:8px}
+pre{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--green);border-radius:10px;padding:18px;overflow-x:auto;font:14px/1.8 ui-monospace,Consolas,monospace;margin:14px 0 22px;color:var(--text)}
+table{width:100%;border-collapse:collapse;margin:16px 0 24px}th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+th{color:var(--text)}td{color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute)}footer a{margin-right:16px}</style>
+</head>
+<body>
+<nav aria-label="Main"><div class="wrap"><a class="brand" href="index.html">Scargox</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="compare.html">Honest comparison</a><a href="https://github.com/vihan-giri/scargox">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Scargox examples</h1>
+<p>Real examples from the Scargox programming language by Vihan Labs. Few lines is the point — but each line does real work, and different inputs compose different results. Nothing here is a readymade template with a new name pasted on.</p>
+<h2>Website in 2 lines</h2>
+<pre><code>website("Scargox", "Code without limits")
+start(8080)</code></pre>
+<p>Scargox infers the purpose from the name and tagline — restaurant, clinic, gym, salon, shop, portfolio, software, school, real estate, hotel or generic — and composes palette, typography, layout, section order, pages and content for that purpose. Customize by composing helpers on top; write fully custom code when you need it.</p>
+<h2>3D game in 5 lines</h2>
+<pre><code>game("Coin World")
+trees(24)
+coins(12)
+houses(5)
+play()</code></pre>
+<h2>Local LLM in a few lines</h2>
+<pre><code>text = "vihan scargox banata hai..."
+model = llm(text + text + text + text)
+print("loss", train(model, 300))
+print(generate(model, "vihan "))</code></pre>
+<p>The repository also contains a real 2-layer character transformer written in Scargox (19,164 parameters, manual backprop + Adam, no PyTorch). Measured: 300 training steps + generation in 0.73 seconds, peak RAM 11 MB. Honestly: PyTorch expresses the same model in fewer lines today, and this is a tiny-model proof, not a ChatGPT claim.</p>
+<h2>API server in 3 lines</h2>
+<pre><code>api("/api/status", '{"ok": true, "language": "Scargox"}')
+page("/", "&lt;h1&gt;API server&lt;/h1&gt;&lt;p&gt;Try /api/status&lt;/p&gt;")
+start(8080)</code></pre>
+<p>Measured locally under heavy load (50 clients): about 17,214 requests/second at about 2 MB RAM. That is a local-machine measurement, not real internet traffic.</p>
+<h2>Android app</h2>
+<pre><code>app("Scargox Life", "Your day, beautifully simple")
+tab("Home", "Good evening, Vihan")
+card("Focus", "Deep work block - 2 hours, phone away")
+tab("Tasks", "Today")
+item("Finish the Scargox Android app", "High priority")
+make_app()</code></pre>
+<p>The full example in the repository is 15 lines with tabs, cards, items, a form and toggles — local data only, no cloud.</p>
+<h2>Plain English program</h2>
+<pre><code>set score to 95
+print "Score is" and score
+if score is greater than 90 then
+    print "Excellent"
+otherwise
+    print "Keep trying"
+end</code></pre>
+<p>Plain English mode is about 90% English with fixed, learnable sentences. It is not an AI that understands any English sentence; unknown sentences get a friendly error with a hint.</p>
+<p><a href="get-started.html">Install Scargox</a> and run these yourself, or <a href="learn.html">learn the language in 1 day</a>.</p>
+</main>
+<footer><div class="wrap">Scargox programming language by Vihan Labs. <a href="index.html">Home</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="compare.html">Honest comparison</a><a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
+</body>
+</html>
