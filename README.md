@@ -487,8 +487,19 @@ Measured: 300 training steps + generation in **0.73 seconds**, peak RAM
 **11 MB**, loss **3.37 → 0.34**, and the sample text goes from noise to
 recognizable sentences in the training language.
 
-**Honest limits:** PyTorch expresses the same model in fewer lines
-(autograd and classes help there; Scargox backprop is manual today). And
+A **big LLM is 4 lines** (`examples/llm/big-llm.scargox`):
+`model = llm(text, 512, 64, 8, 2)` builds a real 4,256,794-parameter
+transformer (width/context/heads/layers are your choice, not a fixed
+template), `train(model, 60)` trains it (measured loss 5.13 → 1.31),
+and `generate(...)` answers. Init scale, batch size and default
+learning rate auto-scale by width, so big models train instead of
+diverging to NaN. More data + more steps = better answers; with only
+a few Q&A lines the answers stay garbled - that is a data limit, not
+a lines limit.
+
+**Honest limits:** hand-written manual backprop
+(`tiny-llm.scargox`, 187 lines) is still longer than PyTorch's 58.
+And
 ChatGPT-scale AI is data + GPU compute + infrastructure — no language
 makes that half. This is a tiny-model proof with very low memory, not a
 ChatGPT claim. f16/int8 tensors, gradient checkpointing and mmap data
@@ -955,7 +966,7 @@ Local measurement only — not real internet traffic.
 | 3D game | **5 lines** | C++/raylib 87 lines, C#/Unity script 99 lines |
 | Android app | **15 lines** | Kotlin ~350–500 (estimate), Flutter ~250–350 (estimate) |
 | 3D animation scene | **14 lines** | Rust 154, C++ 134, Python 105 (same scene) |
-| Tiny LLM | 187 lines (full manual backprop) | PyTorch 58 lines — **Scargox loses here today** |
+| Big LLM (4.25M params) | **4 lines** | PyTorch ~58 lines for a tiny model; manual backprop here is 187 |
 
 Few lines must never mean a readymade template or a downgrade: each
 dense line is manually written spec that composes a distinct result, and

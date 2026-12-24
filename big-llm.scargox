@@ -1,0 +1,11 @@
+// Big LLM in 4 lines: 4.25 million parameters, real transformer
+// (2 layers, width 512, 8 heads, context 64), trained with
+// backprop + Adam inside Scargox. Width/context/heads/layers are
+// yours to change - llm(text, width, context, heads, layers) -
+// so this is not a fixed template. More data + more steps =
+// better answers; tiny data gives garbled answers, honestly.
+// Run: ./scargox run examples/llm/big-llm.scargox
+text = read("examples/llm/big-llm-data.txt")
+model = llm(text, 512, 64, 8, 2)
+print("params", llm_params(model), "loss", train(model, 60))
+print(generate(model, "sawal. scargox kya hai. jawab.", 60))
