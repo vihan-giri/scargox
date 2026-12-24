@@ -1,0 +1,19 @@
+// A 40-second 3D anime in 15 lines of Scargox.
+// Real 3D characters and environments, cel shading, outlines,
+// VFX and true 4K (3840x2160) export. Run: scargox run this file.
+// Scene line: name|place|mood|seconds|action|action|camera|fx|Name: line
+anime("Rainy Morning", 40)
+style("3d anime 4k vivid vignette grain")
+character("Aarav|black|blue jacket|172|boy scarf red")
+character("Meera|brown|pink dress|160|girl long hair skirt")
+scene("Kitchen|kitchen|warm morning|7|cook|wave|push in|steam|Meera: Breakfast is ready, Aarav!")
+scene("Station|station|rainy evening|7|umbrella|walk|track|rain")
+scene("Street|street|sunset|6|walk|point|pan|sparkles")
+scene("Park|park sakura|sakura morning|7|run|dance|orbit|sakura")
+scene("Rooftop|rooftop|night|7|look up|point|close up|sparkles|Aarav: Tomorrow will be ours.")
+scene("Village|village|morning|6|wave|laugh|pull out|petals")
+music("gentle morning")
+title_card("Rainy Morning")
+credits("Made with Scargox by Vihan Labs")
+export_video("rainy-morning-3d-4k.mp4")
+quality_check()
