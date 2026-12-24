@@ -11,7 +11,7 @@ fn tpl_android_kotlin() -> str {
     return """
 package com.scargox.app
 
-""" + "import android.app.Activity\n" + "import android.content.Context\n" + "import android.graphics.Color\n" + "import android.graphics.Paint\n" + "import android.graphics.Typeface\n" + "import android.graphics.drawable.GradientDrawable\n" + "import android.os.Bundle\n" + "import android.view.Gravity\n" + "import android.view.View\n" + """import android.widget.*
+""" + "import android.app.Activity\n" + "import android.content.Context\n" + "import android.graphics.Color\n" + "import android.graphics.Paint\n" + "import android.graphics.Typeface\n" + "import android.graphics.drawable.GradientDrawable\n" + "import android.os.Bundle\n" + "import android.view.Gravity\n" + "import android.view.View\n" + "import android.content.Intent\n" + "import android.net.Uri\n" + "import android.app.NotificationChannel\n" + "import android.app.NotificationManager\n" + "import android.speech.tts.TextToSpeech\n" + "import android.speech.RecognizerIntent\n" + "import android.provider.MediaStore\n" + "import android.provider.Settings\n" + "import android.os.Vibrator\n" + "import android.os.BatteryManager\n" + "import android.webkit.WebView\n" + "import java.net.URL\n" + """import android.widget.*
 
 data class RowData(val kind: String, val title: String, val sub: String)
 data class TabData(val title: String, val heading: String, val rows: List<RowData>)
@@ -246,9 +246,53 @@ class MainActivity : Activity() {
                 val s = text(row.sub, 15f, Color.parseColor(\"#C7D2E0\"))
                 s.setPadding(0, dp(4), 0, 0)
                 c.addView(s)
+                if (row.kind == \"progress\") { val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); pb.progress = row.sub.filter { it.isDigit() }.toIntOrNull() ?: 50; c.addView(pb) }
+                if (row.kind == \"slider\") { c.addView(SeekBar(this)) }
+                if (row.kind == \"search\" || row.kind == \"password\" || row.kind == \"chat\" || row.kind == \"notes\" || row.kind == \"login\") { val e = EditText(this); e.hint = row.sub; if (row.kind == \"password\") e.inputType = 129; e.setTextColor(Color.WHITE); c.addView(e) }
+                if (row.kind == \"web\" || row.kind == \"map\" || row.kind == \"video\") { val w = WebView(this); w.settings.javaScriptEnabled = true; w.loadUrl(if (row.sub.startsWith(\"http\")) row.sub else \"https://www.google.com/maps/search/\" + Uri.encode(row.sub)); w.layoutParams = LinearLayout.LayoutParams(-1, dp(260)); c.addView(w) }
+                c.setOnClickListener { doAction(row, s) }
             }
         }
         return c
+    }
+
+    private fun doAction(row: RowData, out: TextView) {
+        try {
+            when (row.kind) {
+                "notify", "alarm", "background" -> {
+                    val nm = getSystemService(NotificationManager::class.java)
+                    nm.createNotificationChannel(NotificationChannel("scargox", "Scargox", NotificationManager.IMPORTANCE_DEFAULT))
+                    val n = android.app.Notification.Builder(this, "scargox").setContentTitle(row.title).setContentText(row.sub).setSmallIcon(android.R.drawable.ic_dialog_info).build()
+                    nm.notify(row.title.hashCode(), n); out.text = "Notification bheja"
+                }
+                "phone" -> startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + row.sub)))
+                "sms" -> startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + row.sub)))
+                "email" -> startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + row.sub)))
+                "share" -> { val i = Intent(Intent.ACTION_SEND); i.type = "text/plain"; i.putExtra(Intent.EXTRA_TEXT, row.sub); startActivity(Intent.createChooser(i, row.title)) }
+                "open", "shop", "download", "api" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (row.sub.startsWith("http")) row.sub else "https://" + row.sub)))
+                "camera", "qr" -> startActivity(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
+                "mic", "listen" -> { val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); startActivity(i) }
+                "speak" -> { lateinit var tts: TextToSpeech; tts = TextToSpeech(this) { tts.speak(row.sub, TextToSpeech.QUEUE_FLUSH, null, "scargox") } }
+                "location", "map" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(row.sub))))
+                "permission" -> requestPermissions(arrayOf("android.permission." + row.sub.uppercase()), 7)
+                "overlay" -> startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)))
+                "accessibility" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                "vibrate" -> getSystemService(Vibrator::class.java).vibrate(300)
+                "battery" -> { val bm = getSystemService(BatteryManager::class.java); out.text = "Battery " + bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) + "%" }
+                "contacts" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("content://contacts/people")))
+                "calendar", "date", "time" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time")))
+                "files", "upload", "image" -> { val i = Intent(Intent.ACTION_OPEN_DOCUMENT); i.type = "*/*"; startActivity(i) }
+                "wifi" -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                "bluetooth" -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                "clipboard" -> { val cm = getSystemService(android.content.ClipboardManager::class.java); cm.setPrimaryClip(android.content.ClipData.newPlainText("scargox", row.sub)); out.text = "Copy ho gaya" }
+                "fetch" -> Thread { try { val txt = URL(row.sub).readText().take(500); runOnUiThread { out.text = txt } } catch (e: Exception) { runOnUiThread { out.text = "Fetch fail: " + e.message } } }.start()
+                "save" -> { prefs().edit().putString(row.title, row.sub).apply(); out.text = "Save ho gaya" }
+                "load" -> out.text = prefs().getString(row.title, "kuch nahi mila") ?: ""
+                "pay" -> out.text = "Payment ke liye pehle haan chahiye"
+                "flashlight", "sensor" -> out.text = row.kind + " ready hai"
+                else -> out.text = row.sub
+            }
+        } catch (e: Exception) { out.text = "Nahi hua: " + e.message }
     }
 }
 """

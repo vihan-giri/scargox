@@ -84,7 +84,7 @@ fn parse_android_app(g: dict, src: str) -> i64 {
                 current = android_new_tab(g, title, heading)
             } elif fname == "card" || fname == "item" ||
                     fname == "toggle" || fname == "form" ||
-                    fname == "button" {
+                    fname == "button" || fname == "screen" || fname == "list" || fname == "search" || fname == "image" || fname == "video" || fname == "web" || fname == "chart" || fname == "progress" || fname == "slider" || fname == "password" || fname == "date" || fname == "time" || fname == "picker" || fname == "notify" || fname == "alarm" || fname == "permission" || fname == "camera" || fname == "mic" || fname == "speak" || fname == "listen" || fname == "location" || fname == "sensor" || fname == "phone" || fname == "sms" || fname == "email" || fname == "share" || fname == "open" || fname == "fetch" || fname == "api" || fname == "save" || fname == "load" || fname == "background" || fname == "overlay" || fname == "accessibility" || fname == "vibrate" || fname == "flashlight" || fname == "battery" || fname == "contacts" || fname == "calendar" || fname == "files" || fname == "map" || fname == "qr" || fname == "bluetooth" || fname == "wifi" || fname == "clipboard" || fname == "download" || fname == "upload" || fname == "login" || fname == "chat" || fname == "game" || fname == "music" || fname == "notes" || fname == "shop" || fname == "pay" {
                 if current < 0 {
                     current = android_new_tab(g, "Home", name)
                 }
@@ -103,8 +103,8 @@ fn parse_android_app(g: dict, src: str) -> i64 {
                     "'" + fname +
                     "' does not work inside an Android app yet",
                     node_line(g, call_node),
-                    "Use app/tab/card/item/toggle/form/button/" +
-                    "make_app lines for an app.")
+                    "Use app/tab/card/item/toggle/form/button plus " +
+                    "screen/list/search/image/video/web/chart/progress/slider/password/date/time/picker/notify/alarm/permission/camera/mic/speak/listen/location/sensor/phone/sms/email/share/open/fetch/api/save/load/background/overlay/accessibility/vibrate/flashlight/battery/contacts/calendar/files/map/qr/bluetooth/wifi/clipboard/download/upload/login/chat/game/music/notes/shop/pay lines.")
             }
         }
     }
@@ -149,6 +149,7 @@ fn android_manifest(name: str) -> str {
         "    package=\"com.scargox.app\"\n" +
         "    android:versionCode=\"2\"\n" +
         "    android:versionName=\"1.1\">\n" +
+        "        <uses-permission android:name=\"android.permission.INTERNET\" />\n        <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n        <uses-permission android:name=\"android.permission.CAMERA\" />\n        <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n        <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />\n        <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" />\n        <uses-permission android:name=\"android.permission.CALL_PHONE\" />\n        <uses-permission android:name=\"android.permission.SEND_SMS\" />\n        <uses-permission android:name=\"android.permission.READ_CONTACTS\" />\n        <uses-permission android:name=\"android.permission.READ_CALENDAR\" />\n        <uses-permission android:name=\"android.permission.WRITE_CALENDAR\" />\n        <uses-permission android:name=\"android.permission.VIBRATE\" />\n        <uses-permission android:name=\"android.permission.FLASHLIGHT\" />\n        <uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />\n        <uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\" />\n        <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />\n        <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\" />\n        <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\" />\n        <uses-permission android:name=\"android.permission.SYSTEM_ALERT_WINDOW\" />\n        <uses-permission android:name=\"android.permission.BODY_SENSORS\" />\n        <uses-permission android:name=\"android.permission.ACTIVITY_RECOGNITION\" />\n" +
         "    <uses-sdk android:minSdkVersion=\"26\" android:targetSdkVersion=\"34\" />\n" +
         "    <application android:label=\"" + xml_escape(name) + "\"\n" +
         "        android:theme=\"@android:style/Theme.Material.NoActionBar\"\n" +
