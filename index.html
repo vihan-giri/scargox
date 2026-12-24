@@ -88,7 +88,7 @@ body{background:var(--bg);color:var(--text);font:17px/1.65 system-ui,-apple-syst
 a{color:var(--green)}
 img{max-width:100%;display:block}
 .wrap{width:min(1100px,100% - 40px);margin:auto}
-nav{position:sticky;top:0;z-index:2;background:rgba(3,5,4,.92);border-bottom:1px solid var(--line)}
+nav{position:sticky;top:0;z-index:50;background:#030504;border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;gap:22px;align-items:center;padding:12px 0;overflow-x:auto;white-space:nowrap}
 nav a{color:var(--mute);text-decoration:none;font-size:15px}
 nav .brand{margin-right:auto;color:var(--text);font-weight:800}
@@ -119,6 +119,7 @@ dd{color:var(--mute)}
 .limits li,.plan li{margin:0 0 12px 1.2em}
 footer{border-top:1px solid var(--line);padding:36px 0;color:var(--mute)}
 @media(max-width:760px){.hero,.grid{grid-template-columns:minmax(0,1fr)}.hero{padding:44px 0;gap:28px}.logo{order:-1;max-width:200px}section{padding:52px 0}.ex pre{height:auto}}
+/*scargox-mobile-nav-fix*/@media(max-width:760px){nav .wrap{flex-wrap:wrap;overflow-x:visible;white-space:normal;gap:8px 16px;padding:10px 0}nav .brand{flex:1 0 100%;margin-right:0}nav a{font-size:14px}footer a{display:inline-block;margin:0 14px 6px 0}}
 </style>
 </head>
 <body>
@@ -213,6 +214,6 @@ print(generate(model, "vihan "))</code></pre></div>
 <h3>Licence</h3>
 <p class="sub">Scargox is open source under the MIT and Apache-2.0 licences.</p></section>
 </main>
-<footer><div class="wrap">Scargox programming language by Vihan Labs. Website designed with Claude Sonnet 5.6. <a href="get-started.html">Get started</a> · <a href="examples.html">Examples</a> · <a href="learn.html">Learn in 1 day</a> · <a href="use-cases.html">Use cases</a> · <a href="compare.html">Honest comparison</a> · <a href="faq.html">FAQ</a> · <a href="hi.html">हिंदी में Scargox</a><a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
+<footer><div class="wrap">Scargox programming language by Vihan Labs. <a href="get-started.html">Get started</a> · <a href="examples.html">Examples</a> · <a href="learn.html">Learn in 1 day</a> · <a href="use-cases.html">Use cases</a> · <a href="compare.html">Honest comparison</a> · <a href="faq.html">FAQ</a> · <a href="hi.html">हिंदी में Scargox</a> · <a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
 </body>
 </html>
