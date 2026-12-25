@@ -42,7 +42,7 @@ Or plain English: `use the math library`.
 | semver | 10 | version_compare, bump major/minor/patch... |
 | shapes | 9 | circle/triangle/polygon area, point tests... |
 | stats | 10 | numbers_from_text, average, median, sort_numbers... |
-| strings | 11 | shout, reverse_text, pad_left, title_words... |
+| strings | 11 | shout, reverse_text, pad_left, title_each_word... |
 | testing | 3 | expect_eq, expect_true, expect_text |
 | text | 9 | slugify, truncate_text, initials, camel/snake case, plural |
 | time | 5 | now_ms, elapsed_ms, format_seconds... |
