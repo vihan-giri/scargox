@@ -1,0 +1,4 @@
+import "accountingtracker"
+print(accountingtracker_net_income(500000, 380000))
+print(accountingtracker_current_ratio(180000, 90000))
+print(accountingtracker_break_even_units(120000, 500, 300))

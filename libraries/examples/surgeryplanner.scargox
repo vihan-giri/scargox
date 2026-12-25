@@ -1,0 +1,4 @@
+import "surgeryplanner"
+print(surgeryplanner_bmi(70, 1.75))
+print(surgeryplanner_allowable_blood_loss_ml(4900, 42, 30))
+print(surgeryplanner_scheduled_block_minutes(120, 20, 15, 10))

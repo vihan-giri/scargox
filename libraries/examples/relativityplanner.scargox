@@ -1,0 +1,4 @@
+import "relativityplanner"
+print(relativityplanner_gamma(0.8))
+print(relativityplanner_ship_trip_years(4.24, 0.8))
+print(relativityplanner_doppler_factor(0.6))

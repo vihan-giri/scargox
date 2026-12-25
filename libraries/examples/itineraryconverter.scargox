@@ -1,0 +1,4 @@
+import "itineraryconverter"
+print(itineraryconverter_total_trip_minutes(420, 90, 45))
+print(itineraryconverter_cost_per_day(1200, 6))
+print(itineraryconverter_pace_label(3))

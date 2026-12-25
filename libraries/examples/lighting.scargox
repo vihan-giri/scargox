@@ -1,0 +1,4 @@
+import "lighting"
+print("Lux in room:", lighting_lux(3000.0, 10.0), "fixtures for 300 lux:", lighting_fixtures_needed(300.0, 10.0, 800.0))
+print("Watts for 3000 lumens at 100 lm/W:", lighting_watts_needed(3000.0, 100.0), "efficacy:", lighting_efficacy(800.0, 8.0))
+print("2700K is", lighting_color_temp_name(2700), "annual cost:", lighting_annual_cost(10.0, 5.0, 365.0, 8.0))

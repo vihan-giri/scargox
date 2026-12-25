@@ -1,0 +1,11 @@
+// Aerospace calculation helpers: lift, drag, dynamic pressure, Mach number, stall speed, wing geometry, Reynolds number, specific impulse, and orbital velocity.
+fn aerospacecalc_lift_force(rho, velocity, wing_area, lift_coefficient) -> f64 { if rho < 0 { return 0.0 } if wing_area <= 0 { return 0.0 } return 0.5 * rho * velocity * velocity * wing_area * lift_coefficient }
+fn aerospacecalc_drag_force(rho, velocity, reference_area, drag_coefficient) -> f64 { if rho < 0 { return 0.0 } if reference_area <= 0 { return 0.0 } return 0.5 * rho * velocity * velocity * reference_area * drag_coefficient }
+fn aerospacecalc_dynamic_pressure(rho, velocity) -> f64 { if rho < 0 { return 0.0 } return 0.5 * rho * velocity * velocity }
+fn aerospacecalc_mach_number(velocity, speed_of_sound) -> f64 { if speed_of_sound <= 0 { return 0.0 } return velocity * 1.0 / speed_of_sound }
+fn aerospacecalc_stall_speed(weight_newtons, rho, wing_area, max_lift_coefficient) -> f64 { if weight_newtons < 0 { return 0.0 } if rho <= 0 { return 0.0 } if wing_area <= 0 { return 0.0 } if max_lift_coefficient <= 0 { return 0.0 } return sqrt(2.0 * weight_newtons / (rho * wing_area * max_lift_coefficient)) }
+fn aerospacecalc_wing_loading(weight_newtons, wing_area) -> f64 { if weight_newtons < 0 { return 0.0 } if wing_area <= 0 { return 0.0 } return weight_newtons * 1.0 / wing_area }
+fn aerospacecalc_aspect_ratio(wing_span, wing_area) -> f64 { if wing_span < 0 { return 0.0 } if wing_area <= 0 { return 0.0 } return wing_span * wing_span / wing_area }
+fn aerospacecalc_induced_drag_coefficient(lift_coefficient, aspect_ratio, efficiency_factor) -> f64 { if aspect_ratio <= 0 { return 0.0 } if efficiency_factor <= 0 { return 0.0 } return lift_coefficient * lift_coefficient / (3.1415926535 * aspect_ratio * efficiency_factor) }
+fn aerospacecalc_reynolds_number(rho, velocity, chord_length, dynamic_viscosity) -> f64 { if rho < 0 { return 0.0 } if chord_length < 0 { return 0.0 } if dynamic_viscosity <= 0 { return 0.0 } return rho * abs(velocity) * chord_length / dynamic_viscosity }
+fn aerospacecalc_orbital_velocity(gravitational_parameter, orbit_radius) -> f64 { if gravitational_parameter < 0 { return 0.0 } if orbit_radius <= 0 { return 0.0 } return sqrt(gravitational_parameter / orbit_radius) }

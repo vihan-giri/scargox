@@ -1,0 +1,11 @@
+// Dentistry calculation helpers: DMFT, plaque and bleeding scores, attachment level, lidocaine limits, Bolton ratio, ANB angle and periodontitis staging
+fn dentistrycalc_dmft_index(decayed, missing, filled) -> i64 { if decayed < 0 { return 0 } if missing < 0 { return 0 } if filled < 0 { return 0 } return decayed + missing + filled }
+fn dentistrycalc_mean_dmft(total_dmft, people) -> f64 { if total_dmft < 0 { return 0.0 } if people <= 0 { return 0.0 } return total_dmft * 1.0 / people }
+fn dentistrycalc_plaque_percent(plaque_surfaces, total_surfaces) -> f64 { if plaque_surfaces < 0 { return 0.0 } if total_surfaces <= 0 { return 0.0 } if plaque_surfaces > total_surfaces { return 100.0 } return plaque_surfaces * 100.0 / total_surfaces }
+fn dentistrycalc_bleeding_on_probing_percent(bleeding_sites, probed_sites) -> f64 { if bleeding_sites < 0 { return 0.0 } if probed_sites <= 0 { return 0.0 } if bleeding_sites > probed_sites { return 100.0 } return bleeding_sites * 100.0 / probed_sites }
+fn dentistrycalc_clinical_attachment_level(probing_depth_mm, gingival_recession_mm) -> f64 { if probing_depth_mm < 0 { return 0.0 } if gingival_recession_mm < 0 { return 0.0 } return probing_depth_mm + gingival_recession_mm }
+fn dentistrycalc_lidocaine_max_mg(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 7.0 }
+fn dentistrycalc_lidocaine_max_cartridges(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return floor(weight_kg * 7.0 / 36.0) }
+fn dentistrycalc_bolton_overall_ratio(mandibular_sum_mm, maxillary_sum_mm) -> f64 { if mandibular_sum_mm <= 0 { return 0.0 } if maxillary_sum_mm <= 0 { return 0.0 } return mandibular_sum_mm * 100.0 / maxillary_sum_mm }
+fn dentistrycalc_anb_angle(sna_degrees, snb_degrees) -> f64 { if sna_degrees <= 0 { return 0.0 } if snb_degrees <= 0 { return 0.0 } return sna_degrees - snb_degrees }
+fn dentistrycalc_periodontitis_stage(cal_mm) { if cal_mm < 0 { return "invalid" } if cal_mm < 1 { return "no attachment loss" } if cal_mm <= 2 { return "Stage I" } if cal_mm <= 4 { return "Stage II" } return "Stage III or IV" }

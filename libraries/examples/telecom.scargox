@@ -1,0 +1,4 @@
+import "telecom"
+print(telecom_format_indian("098765 43210"), telecom_is_indian_mobile("+91 98765 43210"), telecom_mask_number("+91 98765 43210"))
+print(telecom_clean_number("+91-98765-43210"), telecom_is_valid_phone("+1 415 555 2671"), telecom_sms_segments("Hello from Scargox"))
+print(telecom_call_cost(2.2, 1.5), telecom_data_used_percent(750, 1500), telecom_signal_bars(-65))

@@ -1,0 +1,4 @@
+import "seo"
+print(seo_slug("Scargox: Code Without Limits!"), seo_title_ok("Scargox - Code Without Limits for Everyone"), seo_title_score("Scargox - Code Without Limits for Everyone", "scargox"))
+print(seo_word_count("search engines love clear helpful pages"), seo_has_keyword("Clear Helpful Pages", "helpful"), seo_keyword_density("seo seo tips for pages", "seo"))
+print(seo_meta_tag("description", "Learn Scargox fast"), seo_canonical_tag("https://example.com/scargox"))

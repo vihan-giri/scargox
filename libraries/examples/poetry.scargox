@@ -1,0 +1,4 @@
+import "poetry"
+print("syllables in beautiful:", poetry_syllables("beautiful"))
+print("night rhymes with light:", poetry_rhymes("night", "light"))
+print("haiku check:", poetry_is_haiku("An old silent pond", "A frog jumps into the pond", "Splash silence again"))

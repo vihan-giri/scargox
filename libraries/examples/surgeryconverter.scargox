@@ -1,0 +1,4 @@
+import "surgeryconverter"
+print(surgeryconverter_french_to_mm(18))
+print(surgeryconverter_allowable_blood_loss_ml(4900, 42, 30))
+print(surgeryconverter_maintenance_fluid_ml_per_hour(70))

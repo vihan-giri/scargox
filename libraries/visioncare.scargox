@@ -1,0 +1,9 @@
+// visioncare library: dioptre, vertex distance, visual acuity and reading-add helpers
+fn visioncare_spherical_equivalent(sphere, cylinder) { return sphere + cylinder / 2.0 }
+fn visioncare_dioptre_to_focal_mm(dioptre) { if dioptre == 0.0 { return 0.0 } return 1000.0 / dioptre }
+fn visioncare_focal_mm_to_dioptre(focal_mm) { if focal_mm == 0.0 { return 0.0 } return 1000.0 / focal_mm }
+fn visioncare_vertex_adjust(power, vertex_mm) { if vertex_mm < 0.0 || vertex_mm > 30.0 { return 0.0 } d = 1.0 - (vertex_mm / 1000.0) * power; if d == 0.0 { return 0.0 } return power / d }
+fn visioncare_snellen_to_logmar(numerator, denominator) { if numerator <= 0.0 || denominator <= 0.0 { return 0.0 } return log(denominator / numerator) / log(10.0) }
+fn visioncare_logmar_to_snellen_denominator(logmar, numerator) { if numerator <= 0.0 || logmar < -1.0 || logmar > 3.0 { return 0.0 } return numerator * pow(10.0, logmar) }
+fn visioncare_visual_acuity_percent(numerator, denominator) { if numerator <= 0.0 || denominator <= 0.0 { return 0.0 } p = numerator / denominator * 100.0; if p > 200.0 { return 200.0 } return p }
+fn visioncare_estimated_near_add(age) { if age < 40 || age > 120 { return 0.0 } if age < 45 { return 1.0 } if age < 50 { return 1.5 } if age < 55 { return 2.0 } if age < 60 { return 2.25 } return 2.5 }

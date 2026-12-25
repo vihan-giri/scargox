@@ -1,0 +1,4 @@
+import "beekeeping"
+print("Honey from 10 frames at 80 percent fill (kg):", beekeeping_honey_yield_kg(10, 80))
+print("Mite level 9 mites in 300 bees (percent):", beekeeping_mite_percent(9, 300), "treatment needed:", beekeeping_mite_treatment_needed(9, 300))
+print("Colony on 9 frames:", beekeeping_colony_strength(9), "moisture 17.5 percent ok:", beekeeping_honey_moisture_ok(17.5))

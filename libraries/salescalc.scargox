@@ -1,0 +1,11 @@
+// Sales calculation helpers: profit, margin, markup, discounts, tax, break-even units, deal value, conversion rate, and commission.
+fn salescalc_gross_profit(revenue, cost_of_goods) -> f64 { if revenue < 0 { return 0.0 } if cost_of_goods < 0 { return 0.0 } return revenue * 1.0 - cost_of_goods }
+fn salescalc_gross_margin_percent(revenue, cost_of_goods) -> f64 { if revenue <= 0 { return 0.0 } if cost_of_goods < 0 { return 0.0 } return (revenue - cost_of_goods) * 100.0 / revenue }
+fn salescalc_markup_percent(cost, selling_price) -> f64 { if cost <= 0 { return 0.0 } if selling_price < 0 { return 0.0 } return (selling_price - cost) * 100.0 / cost }
+fn salescalc_discounted_price(price, discount_percent) -> f64 { if price < 0 { return 0.0 } if discount_percent < 0 { return price * 1.0 } if discount_percent >= 100 { return 0.0 } return price * (100.0 - discount_percent) / 100.0 }
+fn salescalc_sales_tax_amount(subtotal, tax_percent) -> f64 { if subtotal < 0 { return 0.0 } if tax_percent < 0 { return 0.0 } return subtotal * tax_percent / 100.0 }
+fn salescalc_total_with_tax(subtotal, tax_percent) -> f64 { if subtotal < 0 { return 0.0 } if tax_percent < 0 { return subtotal * 1.0 } return subtotal * (100.0 + tax_percent) / 100.0 }
+fn salescalc_units_to_break_even(fixed_costs, price_per_unit, variable_cost_per_unit) -> i64 { if fixed_costs <= 0 { return 0 } if price_per_unit <= variable_cost_per_unit { return 0 } if variable_cost_per_unit < 0 { return 0 } return floor(fixed_costs * 1.0 / (price_per_unit - variable_cost_per_unit) + 0.999999) }
+fn salescalc_average_deal_value(total_revenue, deal_count) -> f64 { if total_revenue < 0 { return 0.0 } if deal_count <= 0 { return 0.0 } return total_revenue * 1.0 / deal_count }
+fn salescalc_conversion_rate_percent(leads, sales) -> f64 { if leads <= 0 { return 0.0 } if sales < 0 { return 0.0 } if sales > leads { return 100.0 } return sales * 100.0 / leads }
+fn salescalc_commission(sales_amount, commission_percent) -> f64 { if sales_amount < 0 { return 0.0 } if commission_percent < 0 { return 0.0 } return sales_amount * commission_percent / 100.0 }

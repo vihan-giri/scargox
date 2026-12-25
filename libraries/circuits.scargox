@@ -1,0 +1,9 @@
+// circuits library: Ohm's law, resistance, power and energy helpers for electric circuits
+fn circuits_voltage(current, resistance) -> f64 { if resistance < 0 { return 0.0 } return current * resistance * 1.0 }
+fn circuits_current(voltage, resistance) -> f64 { if resistance <= 0 { return 0.0 } return voltage * 1.0 / resistance }
+fn circuits_resistance(voltage, current) -> f64 { if current == 0 { return 0.0 } r = voltage * 1.0 / current; if r < 0 { return 0.0 } return r }
+fn circuits_power(voltage, current) -> f64 { return voltage * current * 1.0 }
+fn circuits_series_resistance(r1, r2) -> f64 { if r1 < 0 || r2 < 0 { return 0.0 } return (r1 + r2) * 1.0 }
+fn circuits_parallel_resistance(r1, r2) -> f64 { if r1 <= 0 || r2 <= 0 { return 0.0 } return r1 * r2 * 1.0 / (r1 + r2) }
+fn circuits_capacitor_energy(capacitance, voltage) -> f64 { if capacitance < 0 { return 0.0 } return 0.5 * capacitance * voltage * voltage }
+fn circuits_rc_time_constant(resistance, capacitance) -> f64 { if resistance < 0 || capacitance < 0 { return 0.0 } return resistance * capacitance * 1.0 }

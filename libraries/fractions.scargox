@@ -1,0 +1,11 @@
+// fractions library: simplify, add, subtract, multiply, divide and compare fractions
+fn fractions_gcd(a, b) -> i64 { x = abs(a); y = abs(b); while y != 0 { t = y; y = x % y; x = t } return x }
+fn fractions_simplify(numerator, denominator) -> str { if denominator == 0 { return "" } if numerator == 0 { return "0/1" } n = numerator; d = denominator; if d < 0 { n = 0 - n; d = 0 - d } g = fractions_gcd(n, d); if g > 1 { n = n / g; d = d / g } return n + "/" + d }
+fn fractions_add(n1, d1, n2, d2) -> str { if d1 == 0 || d2 == 0 { return "" } return fractions_simplify(n1 * d2 + n2 * d1, d1 * d2) }
+fn fractions_subtract(n1, d1, n2, d2) -> str { if d1 == 0 || d2 == 0 { return "" } return fractions_simplify(n1 * d2 - n2 * d1, d1 * d2) }
+fn fractions_multiply(n1, d1, n2, d2) -> str { if d1 == 0 || d2 == 0 { return "" } return fractions_simplify(n1 * n2, d1 * d2) }
+fn fractions_divide(n1, d1, n2, d2) -> str { if d1 == 0 || d2 == 0 || n2 == 0 { return "" } return fractions_simplify(n1 * d2, d1 * n2) }
+fn fractions_to_decimal(numerator, denominator) -> f64 { if denominator == 0 { return 0.0 } return numerator * 1.0 / denominator }
+fn fractions_to_percent(numerator, denominator) -> f64 { if denominator == 0 { return 0.0 } return numerator * 100.0 / denominator }
+fn fractions_is_proper(numerator, denominator) -> bool { if denominator == 0 { return false } return abs(numerator) < abs(denominator) }
+fn fractions_compare(n1, d1, n2, d2) -> i64 { if d1 == 0 || d2 == 0 { return 0 } left = n1 * d2; right = n2 * d1; if d1 * d2 < 0 { left = 0 - left; right = 0 - right } if left < right { return 0 - 1 } if left > right { return 1 } return 0 }

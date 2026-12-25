@@ -1,0 +1,4 @@
+import "motion"
+print(motion_clamp01(1.5), motion_lerp(0, 100, 0.25), motion_ease_in(0.5), motion_ease_out(0.5))
+print(motion_ease_in_out(0.5), motion_smoothstep(0.5), motion_position(0, 10, 2, 3))
+print(motion_velocity_after(10, 2, 3), motion_speed(100, 4), motion_speed(100, 0))

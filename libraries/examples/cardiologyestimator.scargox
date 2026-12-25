@@ -1,0 +1,4 @@
+import "cardiologyestimator"
+print(cardiologyestimator_mean_arterial_pressure(120, 80))
+print(cardiologyestimator_ejection_fraction_percent(120, 50))
+print(cardiologyestimator_cardiac_output_l_min(70, 72))

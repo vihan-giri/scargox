@@ -1,0 +1,4 @@
+import "meditation"
+print(meditation_breath_cycles(10, 6), meditation_box_breathing_seconds(5, 4), meditation_breath_phase(6, 4, 4, 6))
+print(meditation_minutes_left(20, 7), meditation_bell_interval_seconds(20, 4), meditation_recommended_minutes(45))
+print(meditation_consistency_percent(9, 12), meditation_level(1500))

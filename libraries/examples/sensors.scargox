@@ -1,0 +1,6 @@
+import "sensors"
+print("adc_voltage", sensors_adc_voltage(512, 10, 5), "voltage_to_adc", sensors_voltage_to_adc(2.5, 10, 5), "adc_percent", sensors_adc_percent(512, 10))
+print("lm35_temp_c", sensors_lm35_temp_c(250), "ultrasonic_cm", sensors_ultrasonic_distance_cm(5800))
+print("lux", sensors_lux_name(300), sensors_lux_name(60000), "humidity", sensors_humidity_comfort_name(45), sensors_humidity_comfort_name(80))
+print("calibrated", sensors_apply_calibration(24.5, 0.5), sensors_apply_calibration(24.5, 0 - 1.5))
+print("invalid", sensors_adc_voltage(2000, 10, 5), sensors_voltage_to_adc(0 - 1, 10, 5), sensors_lm35_temp_c(2000), sensors_ultrasonic_distance_cm(0 - 58), sensors_lux_name(0 - 1), sensors_humidity_comfort_name(101))

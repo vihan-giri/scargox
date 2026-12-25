@@ -1,0 +1,4 @@
+import "marineestimator"
+print(marineestimator_displacement_tonnes(180.0, 32.0, 11.0, 0.82, 1.025))
+print(marineestimator_admiralty_power_kw(53000.0, 14.0, 450.0))
+print(marineestimator_hull_form_class(0.82))

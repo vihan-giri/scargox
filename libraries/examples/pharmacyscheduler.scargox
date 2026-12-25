@@ -1,0 +1,4 @@
+import "pharmacyscheduler"
+print(pharmacyscheduler_days_supply(60, 2, 1))
+print(pharmacyscheduler_adherence_percent(27, 30))
+print(pharmacyscheduler_queue_wait_minutes(12, 5, 2))

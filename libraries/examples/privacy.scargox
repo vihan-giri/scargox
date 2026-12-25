@@ -1,0 +1,4 @@
+import "privacy"
+print(privacy_mask_email("vihan@example.com"), privacy_mask_phone("+91 98765 43210"))
+print(privacy_mask_card("4111 1111 1111 1111"), privacy_anonymize_name("Vihan Giri"))
+print(privacy_password_score("Str0ng!Pass"), privacy_is_strong_password("Str0ng!Pass"), privacy_redact_digits("OTP 482913"))

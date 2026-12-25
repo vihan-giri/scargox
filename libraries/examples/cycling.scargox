@@ -1,0 +1,4 @@
+import "cycling"
+print("Speed km/h:", cycling_speed_kmh(30, 60), "Time for 45 km at 30 km/h (min):", cycling_time_minutes(45, 30))
+print("Gear ratio 52/16:", cycling_gear_ratio(52, 16), "Gear inches:", cycling_gear_inches(52, 16, 27))
+print("Cadence rpm:", cycling_cadence_rpm(30, 52, 16, 2.1), "Calories in 60 min:", cycling_calories(70, 60, 24), "Power W flat:", cycling_power_watts(30, 80, 0), "Climb m:", cycling_climb_metres(5, 6))

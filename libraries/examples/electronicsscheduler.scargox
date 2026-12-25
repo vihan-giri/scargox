@@ -1,0 +1,4 @@
+import "electronicsscheduler"
+print(electronicsscheduler_task_utilization_percent(2.0, 10.0))
+print(electronicsscheduler_rm_utilization_bound_percent(4.0))
+print(electronicsscheduler_timer_reload_counts(16000000.0, 64.0, 1.0))

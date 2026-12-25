@@ -1,0 +1,4 @@
+import "renovationchecker"
+print(renovationchecker_tiles_needed(20, 0.36, 10))
+print(renovationchecker_paint_litres(50, 2, 10))
+print(renovationchecker_budget_status(500000, 465000))

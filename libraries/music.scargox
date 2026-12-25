@@ -1,0 +1,153 @@
+// music library: notes, scales, chords, intervals and tempo helpers
+fn music_midi_number(note: str) -> i64 {
+    // "A4" -> 69, "C#4" -> 61, "Bb3" -> 58; octave defaults to 4, 0 if invalid
+    music_s_text = trim(note)
+    if len(music_s_text) == 0 || len(music_s_text) > 3 { return 0 }
+    letter = upper(substr(music_s_text, 0, 1))
+    semitone = 0 - 1
+    if letter == "C" { semitone = 0 }
+    if letter == "D" { semitone = 2 }
+    if letter == "E" { semitone = 4 }
+    if letter == "F" { semitone = 5 }
+    if letter == "G" { semitone = 7 }
+    if letter == "A" { semitone = 9 }
+    if letter == "B" { semitone = 11 }
+    if semitone < 0 { return 0 }
+    pos = 1
+    if pos < len(music_s_text) && music_s_text[pos] == 35 { semitone = semitone + 1; pos = pos + 1 }
+    if pos < len(music_s_text) && music_s_text[pos] == 98 { semitone = semitone - 1; pos = pos + 1 }
+    octave = 4
+    if pos < len(music_s_text) {
+        if music_s_text[pos] < 48 || music_s_text[pos] > 57 { return 0 }
+        octave = music_s_text[pos] - 48
+        pos = pos + 1
+    }
+    if pos != len(music_s_text) { return 0 }
+    midi = (octave + 1) * 12 + semitone
+    if midi < 0 || midi > 127 { return 0 }
+    return midi
+}
+fn music_note_name(midi) -> str {
+    // 69 -> "A4", 60 -> "C4" (sharps are used); "" if outside 0..127
+    if midi < 0 || midi > 127 || midi != floor(midi) { return "" }
+    n = floor(midi) as i64
+    pitch = n % 12
+    name = "C"
+    if pitch == 1 { name = "C#" }
+    if pitch == 2 { name = "D" }
+    if pitch == 3 { name = "D#" }
+    if pitch == 4 { name = "E" }
+    if pitch == 5 { name = "F" }
+    if pitch == 6 { name = "F#" }
+    if pitch == 7 { name = "G" }
+    if pitch == 8 { name = "G#" }
+    if pitch == 9 { name = "A" }
+    if pitch == 10 { name = "A#" }
+    if pitch == 11 { name = "B" }
+    return name + (n / 12 - 1)
+}
+fn music_frequency_of_midi(midi) -> f64 {
+    // 69 -> 440.0 Hz (A4); 0 if outside 0..127
+    if midi < 0 || midi > 127 { return 0 }
+    return 440.0 * pow(2.0, (midi - 69) / 12.0)
+}
+fn music_transpose(note: str, semitones) -> str {
+    // music_transpose("C4", 2) -> "D4"; "" if the note or result is invalid
+    if semitones != floor(semitones) { return "" }
+    midi = music_midi_number(note)
+    if midi == 0 { return "" }
+    return music_note_name(midi + floor(semitones) as i64)
+}
+fn music_interval_name(semitones) -> str {
+    // 7 -> "Perfect fifth", 12 -> "Octave"; "" beyond one octave
+    if semitones != floor(semitones) { return "" }
+    n = abs(floor(semitones) as i64)
+    if n == 0 { return "Unison" }
+    if n == 1 { return "Minor second" }
+    if n == 2 { return "Major second" }
+    if n == 3 { return "Minor third" }
+    if n == 4 { return "Major third" }
+    if n == 5 { return "Perfect fourth" }
+    if n == 6 { return "Tritone" }
+    if n == 7 { return "Perfect fifth" }
+    if n == 8 { return "Minor sixth" }
+    if n == 9 { return "Major sixth" }
+    if n == 10 { return "Minor seventh" }
+    if n == 11 { return "Major seventh" }
+    if n == 12 { return "Octave" }
+    return ""
+}
+fn music_beat_seconds(bpm) -> f64 {
+    // seconds in one beat: 120 bpm -> 0.5; 0 if bpm is not sensible
+    if bpm <= 0 || bpm > 400 { return 0 }
+    return 60.0 / bpm
+}
+fn music_bar_seconds(bpm, beats_per_bar) -> f64 {
+    // seconds in one bar: 120 bpm, 4 beats -> 2.0; 0 if input is invalid
+    if beats_per_bar < 1 || beats_per_bar > 16 { return 0 }
+    if beats_per_bar != floor(beats_per_bar) { return 0 }
+    beat = music_beat_seconds(bpm)
+    if beat == 0 { return 0 }
+    return beat * beats_per_bar
+}
+fn music_tempo_name(bpm) -> str {
+    // 72 -> "Adagio", 132 -> "Allegro"; "" if bpm is not sensible
+    if bpm <= 0 || bpm > 400 { return "" }
+    if bpm < 40 { return "Grave" }
+    if bpm < 60 { return "Largo" }
+    if bpm < 76 { return "Adagio" }
+    if bpm < 108 { return "Andante" }
+    if bpm < 120 { return "Moderato" }
+    if bpm < 156 { return "Allegro" }
+    if bpm < 176 { return "Vivace" }
+    if bpm < 200 { return "Presto" }
+    return "Prestissimo"
+}
+fn music_scale_notes(root: str, kind: str) -> str {
+    // music_scale_notes("C", "major") -> "C D E F G A B"; "" if invalid
+    midi = music_midi_number(root)
+    if midi == 0 { return "" }
+    mode = lower(trim(kind))
+    if mode != "major" && mode != "minor" { return "" }
+    base = midi % 12
+    music_result_text = ""
+    for i in 0..7 {
+        step = 0
+        if i == 1 { step = 2 }
+        if i == 2 { step = 4; if mode == "minor" { step = 3 } }
+        if i == 3 { step = 5 }
+        if i == 4 { step = 7 }
+        if i == 5 { step = 9; if mode == "minor" { step = 8 } }
+        if i == 6 { step = 11; if mode == "minor" { step = 10 } }
+        name = music_note_name(60 + base + step)
+        name = substr(name, 0, len(name) - 1)
+        if i > 0 { music_result_text = music_result_text + " " }
+        music_result_text = music_result_text + name
+    }
+    return music_result_text
+}
+fn music_chord_notes(root: str, kind: str) -> str {
+    // music_chord_notes("C", "major") -> "C E G"; kinds: major, minor,
+    // diminished, augmented; "" if invalid
+    midi = music_midi_number(root)
+    if midi == 0 { return "" }
+    mode = lower(trim(kind))
+    third = 4
+    fifth = 7
+    if mode == "minor" { third = 3 }
+    if mode == "diminished" { third = 3; fifth = 6 }
+    if mode == "augmented" { fifth = 8 }
+    if mode != "major" && mode != "minor" && mode != "diminished" && mode != "augmented" { return "" }
+    base = midi % 12
+    music_result_text = ""
+    for i in 0..3 {
+        step = 0
+        if i == 1 { step = third }
+        if i == 2 { step = fifth }
+        name = music_note_name(60 + base + step)
+        name = substr(name, 0, len(name) - 1)
+        if i > 0 { music_result_text = music_result_text + " " }
+        music_result_text = music_result_text + name
+    }
+    return music_result_text
+}

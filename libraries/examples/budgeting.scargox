@@ -1,0 +1,4 @@
+import "budgeting"
+print("Left:", budgeting_remaining(50000, 32000), "spent %:", budgeting_spent_percent(50000, 32000))
+print("Daily allowance:", budgeting_daily_allowance(18000, 15), "save 20%:", budgeting_savings_target(50000, 20))
+print("Needs/wants/savings:", budgeting_fifty_thirty_twenty(50000, 1), budgeting_fifty_thirty_twenty(50000, 2), budgeting_fifty_thirty_twenty(50000, 3), "months to 100000 at 8000/mo:", budgeting_months_to_goal(100000, 8000))

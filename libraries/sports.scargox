@@ -1,0 +1,9 @@
+// sports library: cricket, football, running and rating helpers
+fn sports_batting_average(runs, dismissals) -> f64 { if runs < 0 || dismissals <= 0 { return 0.0 } return runs * 1.0 / dismissals }
+fn sports_strike_rate(runs, balls) -> f64 { if runs < 0 || balls <= 0 { return 0.0 } return runs * 100.0 / balls }
+fn sports_required_run_rate(target, scored, overs_left) -> f64 { if target < 0 || scored < 0 || overs_left <= 0 { return 0.0 } if scored >= target { return 0.0 } return (target - scored) * 1.0 / overs_left }
+fn sports_win_percent(wins, played) -> f64 { if wins < 0 || played <= 0 || wins > played { return 0.0 } return wins * 100.0 / played }
+fn sports_league_points(wins, draws) -> i64 { if wins < 0 || draws < 0 { return 0 } return wins * 3 + draws }
+fn sports_pace_seconds_per_km(distance_km, seconds) -> f64 { if distance_km <= 0 || seconds <= 0 { return 0.0 } return seconds * 1.0 / distance_km }
+fn sports_speed_kmh(distance_km, seconds) -> f64 { if distance_km <= 0 || seconds <= 0 { return 0.0 } return distance_km * 3600.0 / seconds }
+fn sports_elo_expected(rating_a, rating_b) -> f64 { if rating_a <= 0 || rating_b <= 0 { return 0.0 } return 1.0 / (1.0 + pow(10.0, (rating_b - rating_a) * 1.0 / 400.0)) }

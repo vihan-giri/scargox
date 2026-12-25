@@ -1,0 +1,4 @@
+import "astrophysicscalc"
+print(astrophysicscalc_escape_velocity_km_s(5972000000000000000000000.0, 6371000.0))
+print(astrophysicscalc_orbital_period_days(1.52, 1.0))
+print(astrophysicscalc_habitable_zone_outer_au(1.0))

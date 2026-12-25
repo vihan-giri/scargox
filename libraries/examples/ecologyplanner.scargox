@@ -1,0 +1,4 @@
+import "ecologyplanner"
+print(ecologyplanner_simpson_diversity(40, 30, 20, 10))
+print(ecologyplanner_seedlings_needed(5.0, 3.0, 80.0))
+print(ecologyplanner_tree_carbon_storage_kg(45.0, 18.0))

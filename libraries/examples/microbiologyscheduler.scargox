@@ -1,0 +1,4 @@
+import "microbiologyscheduler"
+print(microbiologyscheduler_hours_until_ready(10, 18))
+print(microbiologyscheduler_incubator_utilization_percent(180, 240))
+print(microbiologyscheduler_sample_turnaround_hours(60, 20, 24))

@@ -1,0 +1,4 @@
+import "warehousing"
+print("pallets", warehousing_pallet_capacity(1000, 1.44, 0.65), "levels", warehousing_rack_levels(9, 1.8, 0.9))
+print("utilization %", warehousing_storage_utilization(850, 1000), "eoq", warehousing_eoq(10000, 500, 25))
+print("safety", warehousing_safety_stock(50, 80, 5, 8), "reorder at", warehousing_reorder_point(50, 5, 390), "days", warehousing_days_of_supply(1200, 50), "class", warehousing_abc_class(72))

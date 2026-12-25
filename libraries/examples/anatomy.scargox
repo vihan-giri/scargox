@@ -1,0 +1,4 @@
+import "anatomy"
+print("BMI", anatomy_bmi(70, 1.75))
+print("Max heart rate at 30", anatomy_max_heart_rate(30))
+print("Waist-hip ratio", anatomy_waist_hip_ratio(80, 100))

@@ -1,0 +1,4 @@
+import "chess"
+print(chess_square_color("a1"), chess_square_color("h1"), chess_square_name(5, 4), chess_is_valid_square("z9"))
+print(chess_piece_name("N"), chess_piece_value("queen"), chess_piece_value("rook"), chess_opposite_color("white"))
+print(chess_is_knight_move("g1", "f3"), chess_king_distance("e1", "e8"), chess_file_number("e4"), chess_rank_number("e4"))

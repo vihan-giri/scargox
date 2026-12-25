@@ -1,0 +1,11 @@
+// passportcalc: passport validity, renewal, fee, booklet-page, photo-pixel and MRZ check-digit helpers
+fn passportcalc_days_remaining(validity_years, years_used) -> f64 { if validity_years <= 0 { return 0.0 } if years_used < 0 { return 0.0 } if years_used >= validity_years { return 0.0 } return (validity_years - years_used) * 365.25 }
+fn passportcalc_validity_percent_left(validity_years, years_used) -> f64 { if validity_years <= 0 { return 0.0 } if years_used < 0 { return 0.0 } if years_used >= validity_years { return 0.0 } return (validity_years - years_used) * 100.0 / validity_years }
+fn passportcalc_renewal_status(expiry_year, current_year) { if expiry_year <= 0 { return "unknown" } if current_year <= 0 { return "unknown" } if expiry_year < current_year { return "expired - renew now" } if expiry_year - current_year <= 1 { return "renew soon" } return "valid" }
+fn passportcalc_total_fee(fee_per_person, applicants, urgent_fee) -> f64 { if fee_per_person < 0 { return 0.0 } if applicants <= 0 { return 0.0 } if urgent_fee < 0 { return 0.0 } return (fee_per_person + urgent_fee) * applicants }
+fn passportcalc_pages_left(total_pages, pages_used) -> i64 { if total_pages <= 0 { return 0 } if pages_used < 0 { return 0 } if pages_used >= total_pages { return 0 } return total_pages - pages_used }
+fn passportcalc_trips_possible(pages_left, pages_per_trip) -> i64 { if pages_left <= 0 { return 0 } if pages_per_trip <= 0 { return 0 } return floor(pages_left * 1.0 / pages_per_trip) }
+fn passportcalc_photo_width_px(width_mm, dpi) -> f64 { if width_mm <= 0 { return 0.0 } if dpi <= 0 { return 0.0 } return width_mm * dpi / 25.4 }
+fn passportcalc_photo_height_px(height_mm, dpi) -> f64 { if height_mm <= 0 { return 0.0 } if dpi <= 0 { return 0.0 } return height_mm * dpi / 25.4 }
+fn passportcalc_mrz_check_digit(d1, d2, d3) -> i64 { if d1 < 0 { return 0 } if d2 < 0 { return 0 } if d3 < 0 { return 0 } return (d1 * 7 + d2 * 3 + d3) - floor((d1 * 7 + d2 * 3 + d3) / 10) * 10 }
+fn passportcalc_processing_days(base_days, applicants, urgent) -> f64 { if base_days <= 0 { return 0.0 } if applicants <= 0 { return 0.0 } if urgent >= 1 { return base_days * 0.5 + (applicants - 1) * 0.5 } return base_days + (applicants - 1) * 1.0 }

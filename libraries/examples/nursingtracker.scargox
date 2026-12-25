@@ -1,0 +1,4 @@
+import "nursingtracker"
+print(nursingtracker_feeds_per_day(70, 7))
+print(nursingtracker_avg_feed_minutes(180, 10))
+print(nursingtracker_feed_status(10, 7))

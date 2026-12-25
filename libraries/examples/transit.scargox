@@ -1,0 +1,4 @@
+import "transit"
+print("Trip minutes for 12 km at 30 km/h:", transit_trip_minutes(12, 30))
+print("Fare for 12 km:", transit_fare(10, 2, 12), "wait after 7 min on 15 min headway:", transit_wait_minutes(15, 7))
+print("On time with 3 min delay:", transit_is_on_time(3, 5), "pass savings:", transit_pass_savings(34, 40, 1000))

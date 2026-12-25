@@ -1,0 +1,4 @@
+import "dermatologyestimator"
+print(dermatologyestimator_body_surface_area_m2(170, 70))
+print(dermatologyestimator_sunscreen_ml_for_coverage(1.82, 100))
+print(dermatologyestimator_dlqi_band(12))

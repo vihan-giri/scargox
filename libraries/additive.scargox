@@ -1,0 +1,9 @@
+// additive library: addition, series sums and additive adjustments
+fn additive_sum_first_n(n) -> f64 { if n <= 0 { return 0.0 } return n * (n + 1.0) / 2.0 }
+fn additive_sum_range(a, b) -> f64 { lo = a; hi = b; if lo > hi { t = lo; lo = hi; hi = t } count = hi - lo + 1.0; return count * (lo + hi) / 2.0 }
+fn additive_arithmetic_sum(first, diff, count) -> f64 { if count <= 0 { return 0.0 } return count * (2.0 * first + (count - 1.0) * diff) / 2.0 }
+fn additive_sum_squares(n) -> f64 { if n <= 0 { return 0.0 } return n * (n + 1.0) * (2.0 * n + 1.0) / 6.0 }
+fn additive_sum_cubes(n) -> f64 { if n <= 0 { return 0.0 } t = n * (n + 1.0) / 2.0; return t * t }
+fn additive_add_percent(value, percent) -> f64 { return value + value * percent / 100.0 }
+fn additive_split_evenly(total, parts) -> f64 { if parts <= 0 { return 0.0 } return total * 1.0 / parts }
+fn additive_add_clamped(value, delta, lo, hi) -> f64 { low = lo; high = hi; if low > high { t = low; low = high; high = t } r = value + delta; if r < low { return low } if r > high { return high } return r }

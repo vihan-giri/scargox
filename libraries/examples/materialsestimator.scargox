@@ -1,0 +1,4 @@
+import "materialsestimator"
+print(materialsestimator_concrete_volume_m3(6.0, 4.0, 0.15))
+print(materialsestimator_paint_litres(80.0, 10.0, 2, 10.0))
+print(materialsestimator_tiles_needed(24.0, 0.6, 0.6, 10.0))

@@ -1,0 +1,4 @@
+import "festivalscheduler"
+print(festivalscheduler_total_program_minutes(12, 45, 15))
+print(festivalscheduler_entry_minutes(8000, 8, 25))
+print(festivalscheduler_break_even_tickets(500000, 999, 199))

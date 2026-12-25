@@ -1,0 +1,11 @@
+// Budgeting estimator helpers: savings targets, budget ratios, emergency funds, allowances and balance projections.
+fn budgetingestimator_monthly_savings_target(goal, months, already_saved) -> f64 { if months <= 0 { return 0.0 } if goal <= already_saved { return 0.0 } return (goal - already_saved) * 1.0 / months }
+fn budgetingestimator_savings_rate_percent(income, expenses) -> f64 { if income <= 0 { return 0.0 } return (income - expenses) * 100.0 / income }
+fn budgetingestimator_fifty_thirty_twenty_needs(income) -> f64 { if income <= 0 { return 0.0 } return income * 0.5 }
+fn budgetingestimator_fifty_thirty_twenty_wants(income) -> f64 { if income <= 0 { return 0.0 } return income * 0.3 }
+fn budgetingestimator_emergency_fund_target(monthly_expenses, months) -> f64 { if monthly_expenses <= 0 { return 0.0 } if months <= 0 { return 0.0 } return monthly_expenses * months * 1.0 }
+fn budgetingestimator_months_to_goal(goal, monthly_saving, already_saved) -> f64 { if monthly_saving <= 0 { return 0.0 } if goal <= already_saved { return 0.0 } return (goal - already_saved) * 1.0 / monthly_saving }
+fn budgetingestimator_expense_ratio_percent(category_spend, income) -> f64 { if income <= 0 { return 0.0 } if category_spend < 0 { return 0.0 } return category_spend * 100.0 / income }
+fn budgetingestimator_annual_cost_from_daily(daily_spend) -> f64 { if daily_spend <= 0 { return 0.0 } return daily_spend * 365.0 }
+fn budgetingestimator_daily_allowance(monthly_budget, days) -> f64 { if days <= 0 { return 0.0 } if monthly_budget <= 0 { return 0.0 } return monthly_budget * 1.0 / days }
+fn budgetingestimator_projected_balance(balance, monthly_income, monthly_expenses, months) -> f64 { if months <= 0 { return balance * 1.0 } return balance + (monthly_income - monthly_expenses) * months * 1.0 }

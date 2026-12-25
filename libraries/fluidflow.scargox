@@ -1,0 +1,9 @@
+// fluidflow library: pipe flow, velocity, Reynolds number and pressure helpers (SI units)
+fn fluidflow_flow_rate(volume, seconds) -> f64 { if volume < 0.0 || seconds <= 0.0 { return 0.0 } return volume / seconds }
+fn fluidflow_pipe_area(diameter) -> f64 { if diameter <= 0.0 { return 0.0 } return 3.141592653589793 * diameter * diameter / 4.0 }
+fn fluidflow_velocity(flow, diameter) -> f64 { if flow < 0.0 || diameter <= 0.0 { return 0.0 } return flow / fluidflow_pipe_area(diameter) }
+fn fluidflow_reynolds(density, velocity, diameter, viscosity) -> f64 { if density <= 0.0 || velocity < 0.0 || diameter <= 0.0 || viscosity <= 0.0 { return 0.0 } return density * velocity * diameter / viscosity }
+fn fluidflow_is_laminar(reynolds) -> bool { return reynolds > 0.0 && reynolds < 2300.0 }
+fn fluidflow_pressure_drop(friction, length, diameter, density, velocity) -> f64 { if friction < 0.0 || length < 0.0 || diameter <= 0.0 || density <= 0.0 || velocity < 0.0 { return 0.0 } return friction * (length / diameter) * (density * velocity * velocity / 2.0) }
+fn fluidflow_torricelli_speed(height) -> f64 { if height < 0.0 { return 0.0 } return sqrt(2.0 * 9.81 * height) }
+fn fluidflow_hydrostatic_pressure(density, height) -> f64 { if density <= 0.0 || height < 0.0 { return 0.0 } return density * 9.81 * height }

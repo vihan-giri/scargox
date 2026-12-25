@@ -1,0 +1,11 @@
+// Passport analyzer helpers: MRZ check digits, expiry, validity, pages, photo compliance and renewal estimates
+fn passportanalyzer_mrz_check_digit_value(value) -> i64 { if value < 0 { return 0 } return value % 10 }
+fn passportanalyzer_mrz_weighted_check_digit(d1, d2, d3, d4, d5, d6, d7, d8, d9) -> i64 { if d1 < 0 { return 0 } if d2 < 0 { return 0 } if d3 < 0 { return 0 } if d4 < 0 { return 0 } if d5 < 0 { return 0 } if d6 < 0 { return 0 } if d7 < 0 { return 0 } if d8 < 0 { return 0 } if d9 < 0 { return 0 } return (d1 * 7 + d2 * 3 + d3 * 1 + d4 * 7 + d5 * 3 + d6 * 1 + d7 * 7 + d8 * 3 + d9 * 1) % 10 }
+fn passportanalyzer_days_until_expiry(expiry_day_number, today_day_number) -> i64 { return expiry_day_number - today_day_number }
+fn passportanalyzer_months_of_validity_remaining(days_remaining) -> f64 { if days_remaining <= 0 { return 0.0 } return days_remaining * 1.0 / 30.4375 }
+fn passportanalyzer_meets_six_month_rule(days_remaining) { if days_remaining >= 183 { return "valid for travel" } if days_remaining > 0 { return "renew before travel" } return "expired" }
+fn passportanalyzer_blank_pages_remaining(total_pages, used_pages) -> i64 { if total_pages <= 0 { return 0 } if used_pages < 0 { return total_pages } if used_pages >= total_pages { return 0 } return total_pages - used_pages }
+fn passportanalyzer_blank_page_percent(total_pages, used_pages) -> f64 { if total_pages <= 0 { return 0.0 } if used_pages < 0 { return 100.0 } if used_pages >= total_pages { return 0.0 } return (total_pages - used_pages) * 100.0 / total_pages }
+fn passportanalyzer_photo_head_height_percent(head_mm, photo_height_mm) -> f64 { if head_mm <= 0 { return 0.0 } if photo_height_mm <= 0 { return 0.0 } return head_mm * 100.0 / photo_height_mm }
+fn passportanalyzer_renewal_fee_per_year(fee, validity_years) -> f64 { if fee < 0 { return 0.0 } if validity_years <= 0 { return 0.0 } return fee * 1.0 / validity_years }
+fn passportanalyzer_age_at_expiry_years(age_at_issue_years, validity_years) -> f64 { if age_at_issue_years < 0 { return 0.0 } if validity_years <= 0 { return age_at_issue_years * 1.0 } return age_at_issue_years * 1.0 + validity_years }

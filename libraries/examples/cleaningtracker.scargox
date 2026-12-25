@@ -1,0 +1,4 @@
+import "cleaningtracker"
+print(cleaningtracker_estimated_minutes(900, 15, 20))
+print(cleaningtracker_dilution_concentrate_ml(1000, 9))
+print(cleaningtracker_status_label(cleaningtracker_days_until_due(5, 7)))

@@ -1,0 +1,4 @@
+import "underwritingchecker"
+print(underwritingchecker_debt_to_income_ratio(1800, 6000))
+print(underwritingchecker_loan_to_value_ratio(320000, 400000))
+print(underwritingchecker_expected_loss(0.02, 0.45, 320000))

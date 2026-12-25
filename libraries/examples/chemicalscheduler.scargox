@@ -1,0 +1,4 @@
+import "chemicalscheduler"
+print(chemicalscheduler_cycle_time_hours(2000, 500, 1.5, 2.0))
+print(chemicalscheduler_makespan_hours(12, 7.5, 3))
+print(chemicalscheduler_schedule_status(72))

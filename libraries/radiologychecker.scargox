@@ -1,0 +1,11 @@
+// Radiology checker helpers: CT dose indices, magnification, inverse-square and HVL attenuation, geometric unsharpness, pixel size and contrast-to-noise checks
+fn radiologychecker_ct_dlp(ctdi_vol_mgy, scan_length_cm) -> f64 { if ctdi_vol_mgy < 0 { return 0.0 } if scan_length_cm <= 0 { return 0.0 } return ctdi_vol_mgy * scan_length_cm }
+fn radiologychecker_effective_dose_from_dlp(dlp_mgy_cm, k_factor) -> f64 { if dlp_mgy_cm < 0 { return 0.0 } if k_factor <= 0 { return 0.0 } return dlp_mgy_cm * k_factor }
+fn radiologychecker_ctdi_vol_from_pitch(ctdi_w_mgy, pitch) -> f64 { if ctdi_w_mgy < 0 { return 0.0 } if pitch <= 0 { return 0.0 } return ctdi_w_mgy * 1.0 / pitch }
+fn radiologychecker_magnification_factor(sid_cm, sod_cm) -> f64 { if sid_cm <= 0 { return 0.0 } if sod_cm <= 0 { return 0.0 } if sod_cm > sid_cm { return 0.0 } return sid_cm * 1.0 / sod_cm }
+fn radiologychecker_corrected_object_size(measured_cm, magnification) -> f64 { if measured_cm < 0 { return 0.0 } if magnification <= 0 { return 0.0 } return measured_cm * 1.0 / magnification }
+fn radiologychecker_inverse_square_intensity(intensity1, distance1_cm, distance2_cm) -> f64 { if intensity1 < 0 { return 0.0 } if distance1_cm <= 0 { return 0.0 } if distance2_cm <= 0 { return 0.0 } return intensity1 * pow(distance1_cm * 1.0 / distance2_cm, 2) }
+fn radiologychecker_attenuation_after_hvl(initial_intensity, thickness_mm, hvl_mm) -> f64 { if initial_intensity < 0 { return 0.0 } if thickness_mm < 0 { return 0.0 } if hvl_mm <= 0 { return 0.0 } return initial_intensity * pow(0.5, thickness_mm * 1.0 / hvl_mm) }
+fn radiologychecker_geometric_unsharpness(focal_spot_mm, oid_cm, sod_cm) -> f64 { if focal_spot_mm < 0 { return 0.0 } if oid_cm < 0 { return 0.0 } if sod_cm <= 0 { return 0.0 } return focal_spot_mm * oid_cm * 1.0 / sod_cm }
+fn radiologychecker_pixel_size_mm(fov_mm, matrix_size) -> f64 { if fov_mm <= 0 { return 0.0 } if matrix_size <= 0 { return 0.0 } return fov_mm * 1.0 / matrix_size }
+fn radiologychecker_contrast_to_noise_ratio(mean_a, mean_b, sd_a, sd_b) -> f64 { if sd_a < 0 { return 0.0 } if sd_b < 0 { return 0.0 } if sd_a + sd_b <= 0 { return 0.0 } return abs(mean_a - mean_b) * 1.0 / sqrt((pow(sd_a, 2) + pow(sd_b, 2)) * 1.0 / 2) }

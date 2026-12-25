@@ -1,0 +1,4 @@
+import "roboticsanalyzer"
+print(roboticsanalyzer_joint_torque_nm(50.0, 0.4))
+print(roboticsanalyzer_wheel_speed_mps(120.0, 0.15))
+print(roboticsanalyzer_battery_runtime_hours(240.0, 60.0))

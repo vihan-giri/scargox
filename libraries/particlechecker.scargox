@@ -1,0 +1,11 @@
+// Particle checker helpers: momentum, energy, relativistic, wavelength and decay checks for a particle
+fn particlechecker_momentum_kg_m_s(mass_kg, velocity_m_s) -> f64 { if mass_kg < 0 { return 0.0 } return mass_kg * velocity_m_s }
+fn particlechecker_kinetic_energy_joules(mass_kg, velocity_m_s) -> f64 { if mass_kg < 0 { return 0.0 } return 0.5 * mass_kg * velocity_m_s * velocity_m_s }
+fn particlechecker_speed_from_kinetic_energy_m_s(energy_joules, mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } if energy_joules < 0 { return 0.0 } return sqrt(2.0 * energy_joules / mass_kg) }
+fn particlechecker_relativistic_gamma(velocity_m_s, light_speed_m_s) -> f64 { if light_speed_m_s <= 0 { return 0.0 } if velocity_m_s < 0 { return 0.0 } if velocity_m_s >= light_speed_m_s { return 0.0 } return 1.0 / sqrt(1.0 - (velocity_m_s / light_speed_m_s) * (velocity_m_s / light_speed_m_s)) }
+fn particlechecker_relativistic_momentum_kg_m_s(mass_kg, velocity_m_s, light_speed_m_s) -> f64 { if mass_kg < 0 { return 0.0 } if light_speed_m_s <= 0 { return 0.0 } if velocity_m_s < 0 { return 0.0 } if velocity_m_s >= light_speed_m_s { return 0.0 } return mass_kg * velocity_m_s / sqrt(1.0 - (velocity_m_s / light_speed_m_s) * (velocity_m_s / light_speed_m_s)) }
+fn particlechecker_de_broglie_wavelength_m(planck_constant, momentum_kg_m_s) -> f64 { if planck_constant <= 0 { return 0.0 } if momentum_kg_m_s <= 0 { return 0.0 } return planck_constant / momentum_kg_m_s }
+fn particlechecker_decay_remaining(initial_amount, half_life_s, elapsed_s) -> f64 { if initial_amount < 0 { return 0.0 } if half_life_s <= 0 { return 0.0 } if elapsed_s < 0 { return 0.0 } return initial_amount * pow(0.5, elapsed_s / half_life_s) }
+fn particlechecker_decay_constant_per_s(half_life_s) -> f64 { if half_life_s <= 0 { return 0.0 } return 0.6931471805599453 / half_life_s }
+fn particlechecker_mean_lifetime_s(half_life_s) -> f64 { if half_life_s <= 0 { return 0.0 } return half_life_s / 0.6931471805599453 }
+fn particlechecker_speed_regime(velocity_m_s, light_speed_m_s) { if light_speed_m_s <= 0 { return "invalid" } if velocity_m_s < 0 { return "invalid" } if velocity_m_s >= light_speed_m_s { return "at or above light speed" } if velocity_m_s >= 0.1 * light_speed_m_s { return "relativistic" } return "non-relativistic" }

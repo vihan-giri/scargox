@@ -1,0 +1,42 @@
+// tourism library: trip cost, budget, fuel, travel time, hotel and season helpers
+fn tourism_trip_cost(nights, hotel_per_night, food_per_day, transport_cost) -> f64 {
+    // Hotel for each night, food for nights+1 days (arrival to departure), plus transport.
+    if nights < 0 || hotel_per_night < 0 || food_per_day < 0 || transport_cost < 0 { return 0 }
+    total = nights * hotel_per_night * 1.0 + (nights + 1) * food_per_day + transport_cost
+    return floor(total * 100.0 + 0.5) / 100.0
+}
+fn tourism_daily_budget(total_budget, days) -> f64 {
+    if total_budget < 0 || days <= 0 { return 0 }
+    return floor(total_budget * 100.0 / days + 0.5) / 100.0
+}
+fn tourism_fuel_cost(distance_km, km_per_litre, price_per_litre) -> f64 {
+    if distance_km < 0 || km_per_litre <= 0 || price_per_litre < 0 { return 0 }
+    cost = distance_km * 1.0 / km_per_litre * price_per_litre
+    return floor(cost * 100.0 + 0.5) / 100.0
+}
+fn tourism_travel_time_hours(distance_km, speed_kmh) -> f64 {
+    if distance_km < 0 || speed_kmh <= 0 { return 0 }
+    return distance_km * 1.0 / speed_kmh
+}
+fn tourism_hotel_total(nights, rate_per_night, tax_percent, rooms) -> f64 {
+    if nights < 0 || rate_per_night < 0 || tax_percent < 0 || tax_percent > 100 || rooms <= 0 { return 0 }
+    total = nights * rate_per_night * rooms * (100.0 + tax_percent) / 100.0
+    return floor(total * 100.0 + 0.5) / 100.0
+}
+fn tourism_group_split(total_cost, people) -> f64 {
+    if total_cost < 0 || people <= 0 { return 0 }
+    return floor(total_cost * 100.0 / people + 0.5) / 100.0
+}
+fn tourism_season_name(month) -> str {
+    // Meteorological seasons for the northern hemisphere; empty for an invalid month.
+    if month == 12 || month == 1 || month == 2 { return "Winter" }
+    if month >= 3 && month <= 5 { return "Spring" }
+    if month >= 6 && month <= 8 { return "Summer" }
+    if month >= 9 && month <= 11 { return "Autumn" }
+    return ""
+}
+fn tourism_occupancy_rate(occupied_rooms, total_rooms) -> f64 {
+    // Occupancy as a percentage, e.g. 40 of 50 rooms -> 80.
+    if occupied_rooms < 0 || total_rooms <= 0 || occupied_rooms > total_rooms { return 0 }
+    return occupied_rooms * 100.0 / total_rooms
+}

@@ -1,0 +1,4 @@
+import "ophthalmologyanalyzer"
+print(ophthalmologyanalyzer_spherical_equivalent(-2.0, -1.0))
+print(ophthalmologyanalyzer_srk_iol_power(118.4, 23.5, 44.0))
+print(ophthalmologyanalyzer_refraction_class(-2.5))

@@ -1,0 +1,4 @@
+import "budgetingconverter"
+print(budgetingconverter_monthly_to_annual(2500.0))
+print(budgetingconverter_percent_of_income(750.0, 3000.0))
+print(budgetingconverter_months_to_save_goal(12000.0, 400.0))

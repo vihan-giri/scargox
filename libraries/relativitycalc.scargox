@@ -1,0 +1,11 @@
+// Relativity calculators: Lorentz factor, time dilation, length contraction, relativistic momentum and energy, velocity addition, Doppler shift, and Schwarzschild radius (SI units, c = 299792458 m/s)
+fn relativitycalc_lorentz_factor(beta) -> f64 { if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return 1.0 / sqrt(1.0 - beta * beta) }
+fn relativitycalc_beta_from_velocity(velocity_ms) -> f64 { if velocity_ms < 0.0 { return 0.0 } if velocity_ms >= 299792458.0 { return 0.0 } return velocity_ms / 299792458.0 }
+fn relativitycalc_time_dilation(proper_seconds, beta) -> f64 { if proper_seconds < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return proper_seconds / sqrt(1.0 - beta * beta) }
+fn relativitycalc_length_contraction(rest_length_m, beta) -> f64 { if rest_length_m < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return rest_length_m * sqrt(1.0 - beta * beta) }
+fn relativitycalc_relativistic_momentum(mass_kg, velocity_ms) -> f64 { if mass_kg < 0.0 { return 0.0 } if velocity_ms < 0.0 { return 0.0 } if velocity_ms >= 299792458.0 { return 0.0 } return mass_kg * velocity_ms / sqrt(1.0 - (velocity_ms / 299792458.0) * (velocity_ms / 299792458.0)) }
+fn relativitycalc_kinetic_energy(mass_kg, beta) -> f64 { if mass_kg < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return (1.0 / sqrt(1.0 - beta * beta) - 1.0) * mass_kg * 299792458.0 * 299792458.0 }
+fn relativitycalc_total_energy(mass_kg, beta) -> f64 { if mass_kg < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return mass_kg * 299792458.0 * 299792458.0 / sqrt(1.0 - beta * beta) }
+fn relativitycalc_velocity_addition(u_ms, v_ms) -> f64 { if abs(u_ms) >= 299792458.0 { return 0.0 } if abs(v_ms) >= 299792458.0 { return 0.0 } if 1.0 + u_ms * v_ms / (299792458.0 * 299792458.0) == 0.0 { return 0.0 } return (u_ms + v_ms) / (1.0 + u_ms * v_ms / (299792458.0 * 299792458.0)) }
+fn relativitycalc_doppler_factor(beta) -> f64 { if beta <= -1.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return sqrt((1.0 + beta) / (1.0 - beta)) }
+fn relativitycalc_schwarzschild_radius(mass_kg) -> f64 { if mass_kg <= 0.0 { return 0.0 } return 2.0 * 0.0000000000667430 * mass_kg / (299792458.0 * 299792458.0) }

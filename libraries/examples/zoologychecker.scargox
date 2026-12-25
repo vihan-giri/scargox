@@ -1,0 +1,4 @@
+import "zoologychecker"
+print(zoologychecker_fulton_condition_factor(250.0, 30.0))
+print(zoologychecker_kleiber_bmr_kcal_day(10.0))
+print(zoologychecker_lincoln_petersen_population(50.0, 40.0, 10.0))

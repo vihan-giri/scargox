@@ -1,0 +1,11 @@
+// Particle physics helpers: relativistic momentum, beta/gamma, de Broglie wavelength, decay, and magnetic bending (energies in GeV, momentum in GeV/c)
+fn particlecalc_momentum_gev_c(total_energy_gev, rest_mass_gev) -> f64 { if rest_mass_gev < 0 { return 0.0 } if total_energy_gev < rest_mass_gev { return 0.0 } return sqrt(total_energy_gev * total_energy_gev - rest_mass_gev * rest_mass_gev) }
+fn particlecalc_beta(momentum_gev_c, total_energy_gev) -> f64 { if total_energy_gev <= 0 { return 0.0 } if momentum_gev_c < 0 { return 0.0 } if momentum_gev_c > total_energy_gev { return 0.0 } return momentum_gev_c * 1.0 / total_energy_gev }
+fn particlecalc_gamma(total_energy_gev, rest_mass_gev) -> f64 { if rest_mass_gev <= 0 { return 0.0 } if total_energy_gev < rest_mass_gev { return 0.0 } return total_energy_gev * 1.0 / rest_mass_gev }
+fn particlecalc_kinetic_energy_gev(total_energy_gev, rest_mass_gev) -> f64 { if rest_mass_gev < 0 { return 0.0 } if total_energy_gev < rest_mass_gev { return 0.0 } return total_energy_gev - rest_mass_gev }
+fn particlecalc_de_broglie_wavelength_pm(momentum_gev_c) -> f64 { if momentum_gev_c <= 0 { return 0.0 } return 0.00123984193 / momentum_gev_c }
+fn particlecalc_velocity_m_per_s(beta) -> f64 { if beta < 0 { return 0.0 } if beta > 1 { return 0.0 } return beta * 299792458.0 }
+fn particlecalc_time_dilation_ns(proper_time_ns, gamma) -> f64 { if proper_time_ns < 0 { return 0.0 } if gamma < 1 { return 0.0 } return proper_time_ns * gamma }
+fn particlecalc_length_contraction_m(proper_length_m, gamma) -> f64 { if proper_length_m < 0 { return 0.0 } if gamma < 1 { return 0.0 } return proper_length_m * 1.0 / gamma }
+fn particlecalc_decay_survival_fraction(time_ns, half_life_ns) -> f64 { if time_ns < 0 { return 0.0 } if half_life_ns <= 0 { return 0.0 } return pow(0.5, time_ns * 1.0 / half_life_ns) }
+fn particlecalc_larmor_radius_m(momentum_gev_c, charge_e, magnetic_field_t) -> f64 { if momentum_gev_c <= 0 { return 0.0 } if charge_e == 0 { return 0.0 } if magnetic_field_t <= 0 { return 0.0 } return momentum_gev_c * 1.0 / (0.299792458 * abs(charge_e) * magnetic_field_t) }

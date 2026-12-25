@@ -1,0 +1,11 @@
+// Thermodynamics analyzer helpers: temperature conversion, ideal gas law, heat, Carnot efficiency, entropy, adiabatic change, molecular speed and thermal expansion
+fn thermodynamicsanalyzer_celsius_to_kelvin(celsius) -> f64 { if celsius < -273.15 { return 0.0 } return celsius + 273.15 }
+fn thermodynamicsanalyzer_kelvin_to_celsius(kelvin) -> f64 { if kelvin < 0.0 { return -273.15 } return kelvin - 273.15 }
+fn thermodynamicsanalyzer_ideal_gas_pressure(moles, temp_kelvin, volume_m3) -> f64 { if moles <= 0.0 { return 0.0 } if temp_kelvin <= 0.0 { return 0.0 } if volume_m3 <= 0.0 { return 0.0 } return moles * 8.314 * temp_kelvin / volume_m3 }
+fn thermodynamicsanalyzer_ideal_gas_volume(moles, temp_kelvin, pressure_pa) -> f64 { if moles <= 0.0 { return 0.0 } if temp_kelvin <= 0.0 { return 0.0 } if pressure_pa <= 0.0 { return 0.0 } return moles * 8.314 * temp_kelvin / pressure_pa }
+fn thermodynamicsanalyzer_heat_energy(mass_kg, specific_heat, delta_temp) -> f64 { if mass_kg <= 0.0 { return 0.0 } if specific_heat <= 0.0 { return 0.0 } return mass_kg * specific_heat * delta_temp }
+fn thermodynamicsanalyzer_carnot_efficiency(hot_kelvin, cold_kelvin) -> f64 { if hot_kelvin <= 0.0 { return 0.0 } if cold_kelvin < 0.0 { return 0.0 } if cold_kelvin >= hot_kelvin { return 0.0 } return 1.0 - cold_kelvin / hot_kelvin }
+fn thermodynamicsanalyzer_entropy_change(heat_joules, temp_kelvin) -> f64 { if temp_kelvin <= 0.0 { return 0.0 } return heat_joules / temp_kelvin }
+fn thermodynamicsanalyzer_adiabatic_final_temp(temp_kelvin, volume_start, volume_end, gamma) -> f64 { if temp_kelvin <= 0.0 { return 0.0 } if volume_start <= 0.0 { return 0.0 } if volume_end <= 0.0 { return 0.0 } if gamma <= 1.0 { return 0.0 } return temp_kelvin * pow(volume_start / volume_end, gamma - 1.0) }
+fn thermodynamicsanalyzer_rms_molecular_speed(temp_kelvin, molar_mass_kg) -> f64 { if temp_kelvin <= 0.0 { return 0.0 } if molar_mass_kg <= 0.0 { return 0.0 } return sqrt(3.0 * 8.314 * temp_kelvin / molar_mass_kg) }
+fn thermodynamicsanalyzer_thermal_expansion_change(length_m, alpha_per_kelvin, delta_temp) -> f64 { if length_m <= 0.0 { return 0.0 } if alpha_per_kelvin <= 0.0 { return 0.0 } return length_m * alpha_per_kelvin * delta_temp }

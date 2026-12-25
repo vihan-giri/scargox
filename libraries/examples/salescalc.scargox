@@ -1,0 +1,4 @@
+import "salescalc"
+print(salescalc_gross_margin_percent(50000, 30000))
+print(salescalc_units_to_break_even(100000, 500, 300))
+print(salescalc_total_with_tax(2500, 18))

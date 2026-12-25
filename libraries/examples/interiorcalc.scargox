@@ -1,0 +1,4 @@
+import "interiorcalc"
+print(interiorcalc_room_area_sqft(12.0, 10.0))
+print(interiorcalc_paint_gallons(352.0, 350.0, 2.0))
+print(interiorcalc_flooring_boxes(120.0, 20.0, 10.0))

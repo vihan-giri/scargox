@@ -1,0 +1,4 @@
+import "recycling"
+print("Recycling rate %:", recycling_rate_percent(450, 1000), "CO2 saved kg (aluminium):", recycling_co2_saved_kg(4, 10))
+print("Trees saved by 2000 kg paper:", recycling_trees_saved(2000), "water litres:", recycling_water_saved_litres(2000))
+print("Scrap value:", recycling_scrap_value(100, 30, 10), "pickups:", recycling_pickups_needed(950, 200), "resin 1 recyclable:", recycling_is_commonly_recyclable(1))

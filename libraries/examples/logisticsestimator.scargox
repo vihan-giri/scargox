@@ -1,0 +1,4 @@
+import "logisticsestimator"
+print(logisticsestimator_volumetric_weight_kg(60, 40, 40, 5000))
+print(logisticsestimator_total_landed_cost(10000, 1200, 2, 10))
+print(logisticsestimator_pallets_needed(1250, 100))

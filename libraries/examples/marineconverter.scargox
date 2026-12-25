@@ -1,0 +1,4 @@
+import "marineconverter"
+print(marineconverter_knots_to_kmh(20))
+print(marineconverter_nautical_miles_to_km(120))
+print(marineconverter_fuel_for_voyage(240, 12, 85))

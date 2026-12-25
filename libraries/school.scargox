@@ -1,0 +1,9 @@
+// school library: marks percent, grade name, CGPA to percent approx (x9.5, note: conversion varies by board/institution), attendance percent, class average, rank percentile approx, passing check
+fn school_marks_percent(obtained, total) -> f64 { if total <= 0 || obtained < 0 || obtained > total { return 0.0 } return floor(obtained * 10000.0 / total + 0.5) / 100.0 }
+fn school_grade_name(percent) -> str { if percent < 0 || percent > 100 { return "" } if percent >= 90 { return "A+" } if percent >= 80 { return "A" } if percent >= 70 { return "B" } if percent >= 60 { return "C" } if percent >= 50 { return "D" } if percent >= 33 { return "E" } return "F" }
+fn school_cgpa_to_percent(cgpa) -> f64 { if cgpa < 0 || cgpa > 10 { return 0.0 } return floor(cgpa * 9.5 * 100.0 + 0.5) / 100.0 }
+fn school_percent_to_cgpa(percent) -> f64 { if percent < 0 || percent > 100 { return 0.0 } return floor(percent / 9.5 * 100.0 + 0.5) / 100.0 }
+fn school_attendance_percent(present_days, total_days) -> f64 { if total_days <= 0 || present_days < 0 || present_days > total_days { return 0.0 } return floor(present_days * 10000.0 / total_days + 0.5) / 100.0 }
+fn school_class_average(total_marks, students) -> f64 { if students <= 0 || total_marks < 0 { return 0.0 } return floor(total_marks * 100.0 / students + 0.5) / 100.0 }
+fn school_rank_percentile(rank, total_students) -> f64 { if total_students <= 0 || rank < 1 || rank > total_students { return 0.0 } return floor((total_students - rank) * 10000.0 / total_students + 0.5) / 100.0 }
+fn school_is_passing(percent, pass_percent) -> bool { if percent < 0 || percent > 100 || pass_percent <= 0 || pass_percent > 100 { return false } return percent >= pass_percent }

@@ -1,0 +1,4 @@
+import "psychologyestimator"
+print(psychologyestimator_cohens_d(105, 100, 15, 15))
+print(psychologyestimator_cronbach_alpha(10, 0.3))
+print(psychologyestimator_effect_size_label(0.65))

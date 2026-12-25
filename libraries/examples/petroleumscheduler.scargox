@@ -1,0 +1,4 @@
+import "petroleumscheduler"
+print(petroleumscheduler_pump_runtime_hours(50000, 2500))
+print(petroleumscheduler_inventory_days_cover(120000, 15000))
+print(petroleumscheduler_tank_level_status(92))

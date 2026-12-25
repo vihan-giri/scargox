@@ -1,0 +1,4 @@
+import "landscaping"
+print("Lawn area sqm", landscaping_lawn_area(12, 8), "mulch bags", landscaping_mulch_bags(20, 5, 50))
+print("Plants at 0.5m spacing", landscaping_plant_count(10, 0.5), "slope percent", landscaping_slope_percent(1, 20))
+print("Pavers with waste", landscaping_paver_count(12, 0.4, 0.4, 10), "water litres", landscaping_irrigation_litres(96, 10))

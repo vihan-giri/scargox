@@ -1,0 +1,53 @@
+// electricity library: voltage, current, resistance, power, energy and bills
+// Units: volts, amps, ohms, watts, hours, kilowatt-hours (kWh),
+// seconds and coulombs. Negative or impossible inputs return 0.
+fn electricity_voltage(current_amps, resistance_ohms) -> f64 {
+    // Ohm's law: volts = amps * ohms
+    if current_amps < 0 || resistance_ohms < 0 { return 0 }
+    return current_amps * resistance_ohms * 1.0
+}
+fn electricity_current(voltage_volts, resistance_ohms) -> f64 {
+    // Ohm's law: amps = volts / ohms
+    if voltage_volts < 0 || resistance_ohms <= 0 { return 0 }
+    return voltage_volts * 1.0 / resistance_ohms
+}
+fn electricity_resistance(voltage_volts, current_amps) -> f64 {
+    // Ohm's law: ohms = volts / amps
+    if voltage_volts < 0 || current_amps <= 0 { return 0 }
+    return voltage_volts * 1.0 / current_amps
+}
+fn electricity_power_watts(voltage_volts, current_amps) -> f64 {
+    // watts = volts * amps
+    if voltage_volts < 0 || current_amps < 0 { return 0 }
+    return voltage_volts * current_amps * 1.0
+}
+fn electricity_energy_kwh(power_watts, hours) -> f64 {
+    // energy used, in kilowatt-hours (units on a home bill)
+    if power_watts < 0 || hours < 0 { return 0 }
+    return power_watts * hours / 1000.0
+}
+fn electricity_bill_cost(energy_kwh, rate_per_kwh) -> f64 {
+    // cost = units used * price per unit
+    if energy_kwh < 0 || rate_per_kwh < 0 { return 0 }
+    return energy_kwh * rate_per_kwh * 1.0
+}
+fn electricity_series_resistance(first_ohms, second_ohms) -> f64 {
+    // resistors in series: resistances simply add up
+    if first_ohms < 0 || second_ohms < 0 { return 0 }
+    return (first_ohms + second_ohms) * 1.0
+}
+fn electricity_parallel_resistance(first_ohms, second_ohms) -> f64 {
+    // resistors in parallel: (r1 * r2) / (r1 + r2)
+    if first_ohms <= 0 || second_ohms <= 0 { return 0 }
+    return first_ohms * second_ohms * 1.0 / (first_ohms + second_ohms)
+}
+fn electricity_charge_coulombs(current_amps, seconds) -> f64 {
+    // charge = amps * seconds
+    if current_amps < 0 || seconds < 0 { return 0 }
+    return current_amps * seconds * 1.0
+}
+fn electricity_capacitor_energy_joules(capacitance_farads, voltage_volts) -> f64 {
+    // stored energy = 0.5 * capacitance * volts * volts
+    if capacitance_farads < 0 || voltage_volts < 0 { return 0 }
+    return 0.5 * capacitance_farads * voltage_volts * voltage_volts
+}

@@ -1,0 +1,4 @@
+import "additive"
+print(additive_sum_first_n(100))
+print(additive_arithmetic_sum(3, 4, 10), additive_add_percent(200, 15))
+print(additive_split_evenly(90, 4), additive_add_clamped(95, 20, 0, 100))

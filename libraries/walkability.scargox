@@ -1,0 +1,9 @@
+// walkability library: scores, walk times, steps, calories and sidewalk coverage
+fn walkability_score(amenities, transit_stops, intersections, sidewalk_percent) -> f64 { if amenities < 0 || transit_stops < 0 || intersections < 0 || sidewalk_percent < 0 { return 0.0 } a = amenities; if a > 50 { a = 50 } t = transit_stops; if t > 20 { t = 20 } i = intersections; if i > 100 { i = 100 } s = sidewalk_percent; if s > 100 { s = 100 } return a * 40.0 / 50.0 + t * 25.0 / 20.0 + i * 20.0 / 100.0 + s * 15.0 / 100.0 }
+fn walkability_label(score) -> str { if score < 0 || score > 100 { return "" } if score >= 90 { return "Walker's Paradise" } if score >= 70 { return "Very Walkable" } if score >= 50 { return "Somewhat Walkable" } if score >= 25 { return "Car-Dependent" } return "Almost All Errands Require a Car" }
+fn walkability_walk_time_minutes(distance_km, speed_kmh) -> f64 { if distance_km < 0 || speed_kmh <= 0 { return 0.0 } return distance_km / speed_kmh * 60.0 }
+fn walkability_steps(distance_km, stride_m) -> f64 { if distance_km < 0 || stride_m <= 0 { return 0.0 } return distance_km * 1000.0 / stride_m }
+fn walkability_calories(distance_km, weight_kg) -> f64 { if distance_km < 0 || weight_kg <= 0 { return 0.0 } return distance_km * weight_kg * 0.75 }
+fn walkability_amenity_density(amenities, area_km2) -> f64 { if amenities < 0 || area_km2 <= 0 { return 0.0 } return amenities / area_km2 }
+fn walkability_is_walkable(distance_km, minutes_available, speed_kmh) -> bool { if distance_km < 0 || minutes_available < 0 || speed_kmh <= 0 { return false } return distance_km / speed_kmh * 60.0 <= minutes_available }
+fn walkability_sidewalk_coverage(sidewalk_km, road_km) -> f64 { if sidewalk_km < 0 || road_km <= 0 { return 0.0 } r = sidewalk_km * 100.0 / road_km; if r > 100 { return 100.0 } return r }

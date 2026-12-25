@@ -1,0 +1,4 @@
+import "renovationcalc"
+print(renovationcalc_paint_liters(40.0, 2, 10.0))
+print(renovationcalc_tile_count(12.0, 0.6, 0.6, 10.0))
+print(renovationcalc_cost_estimate(50.0, 1500.0, 10.0))

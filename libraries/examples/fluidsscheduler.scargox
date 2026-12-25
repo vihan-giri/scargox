@@ -1,0 +1,4 @@
+import "fluidsscheduler"
+print(fluidsscheduler_fill_time_hours(12000, 200))
+print(fluidsscheduler_batches_per_day(16, 2.5, 0.5))
+print(fluidsscheduler_schedule_status(fluidsscheduler_schedule_slack_minutes(480, 3, 120, 15)))

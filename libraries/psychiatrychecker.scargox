@@ -1,0 +1,11 @@
+// Psychiatry checker helpers: PHQ-9 and GAD-7 severity bands, treatment response and remission checks, symptom-score change, sleep efficiency, and BMI for metabolic monitoring (screening aids, not a diagnosis)
+fn psychiatrychecker_phq9_severity_code(score) -> i64 { if score < 0 { return -1 } if score > 27 { return -1 } if score <= 4 { return 0 } if score <= 9 { return 1 } if score <= 14 { return 2 } if score <= 19 { return 3 } return 4 }
+fn psychiatrychecker_phq9_severity_label(score) { if score < 0 { return "invalid" } if score > 27 { return "invalid" } if score <= 4 { return "minimal" } if score <= 9 { return "mild" } if score <= 14 { return "moderate" } if score <= 19 { return "moderately severe" } return "severe" }
+fn psychiatrychecker_gad7_severity_code(score) -> i64 { if score < 0 { return -1 } if score > 21 { return -1 } if score <= 4 { return 0 } if score <= 9 { return 1 } if score <= 14 { return 2 } return 3 }
+fn psychiatrychecker_gad7_severity_label(score) { if score < 0 { return "invalid" } if score > 21 { return "invalid" } if score <= 4 { return "minimal" } if score <= 9 { return "mild" } if score <= 14 { return "moderate" } return "severe" }
+fn psychiatrychecker_percent_improvement(baseline, current) -> f64 { if baseline <= 0 { return 0.0 } if current < 0 { return 0.0 } return (baseline - current) * 100.0 / baseline }
+fn psychiatrychecker_response_met(baseline, current) -> i64 { if baseline <= 0 { return 0 } if current < 0 { return 0 } if (baseline - current) * 100.0 / baseline >= 50.0 { return 1 } return 0 }
+fn psychiatrychecker_phq9_remission(score) -> i64 { if score < 0 { return 0 } if score > 27 { return 0 } if score < 5 { return 1 } return 0 }
+fn psychiatrychecker_mean_item_score(total, items) -> f64 { if items <= 0 { return 0.0 } if total < 0 { return 0.0 } return total * 1.0 / items }
+fn psychiatrychecker_sleep_efficiency_percent(hours_asleep, hours_in_bed) -> f64 { if hours_in_bed <= 0 { return 0.0 } if hours_asleep < 0 { return 0.0 } if hours_asleep > hours_in_bed { return 100.0 } return hours_asleep * 100.0 / hours_in_bed }
+fn psychiatrychecker_bmi(weight_kg, height_m) -> f64 { if height_m <= 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } return weight_kg * 1.0 / (height_m * height_m) }

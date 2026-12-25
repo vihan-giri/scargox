@@ -1,0 +1,11 @@
+// Marine scheduler helpers: voyage time, speed to arrive on time, ETA buffer, fuel use and cost, port turnaround, cargo loading, berth use, and laytime
+fn marinescheduler_voyage_hours(distance_nm, speed_knots) -> f64 { if distance_nm < 0 { return 0.0 } if speed_knots <= 0 { return 0.0 } return distance_nm * 1.0 / speed_knots }
+fn marinescheduler_speed_needed_knots(distance_nm, hours_available) -> f64 { if distance_nm < 0 { return 0.0 } if hours_available <= 0 { return 0.0 } return distance_nm * 1.0 / hours_available }
+fn marinescheduler_eta_buffer_hours(planned_voyage_hours, buffer_percent) -> f64 { if planned_voyage_hours < 0 { return 0.0 } if buffer_percent < 0 { return 0.0 } return planned_voyage_hours * buffer_percent / 100.0 }
+fn marinescheduler_fuel_tonnes(voyage_hours, tonnes_per_day) -> f64 { if voyage_hours < 0 { return 0.0 } if tonnes_per_day < 0 { return 0.0 } return voyage_hours * tonnes_per_day / 24.0 }
+fn marinescheduler_fuel_cost(voyage_hours, tonnes_per_day, price_per_tonne) -> f64 { if voyage_hours < 0 { return 0.0 } if tonnes_per_day < 0 { return 0.0 } if price_per_tonne < 0 { return 0.0 } return voyage_hours * tonnes_per_day / 24.0 * price_per_tonne }
+fn marinescheduler_port_turnaround_hours(waiting_hours, berthing_hours, cargo_hours, clearance_hours) -> f64 { if waiting_hours < 0 { return 0.0 } if berthing_hours < 0 { return 0.0 } if cargo_hours < 0 { return 0.0 } if clearance_hours < 0 { return 0.0 } return (waiting_hours + berthing_hours + cargo_hours + clearance_hours) * 1.0 }
+fn marinescheduler_cargo_loading_hours(cargo_tonnes, tonnes_per_hour_per_gang, gangs) -> f64 { if cargo_tonnes < 0 { return 0.0 } if tonnes_per_hour_per_gang <= 0 { return 0.0 } if gangs <= 0 { return 0.0 } return cargo_tonnes * 1.0 / (tonnes_per_hour_per_gang * gangs) }
+fn marinescheduler_berth_utilization_percent(occupied_hours, total_hours) -> f64 { if occupied_hours < 0 { return 0.0 } if total_hours <= 0 { return 0.0 } return occupied_hours * 100.0 / total_hours }
+fn marinescheduler_laytime_remaining_hours(allowed_laytime_hours, used_hours) -> f64 { if allowed_laytime_hours < 0 { return 0.0 } if used_hours < 0 { return 0.0 } return (allowed_laytime_hours - used_hours) * 1.0 }
+fn marinescheduler_schedule_slack_status(slack_hours) { if slack_hours < 0 { return "delayed" } if slack_hours < 2 { return "tight" } return "on time" }

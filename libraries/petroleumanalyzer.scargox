@@ -1,0 +1,11 @@
+// Petroleum analyzer helpers: API gravity, Watson K factor, diesel index, octane AKI, sulfur, boiling point and volume correction estimates
+fn petroleumanalyzer_api_gravity(specific_gravity) -> f64 { if specific_gravity <= 0 { return 0.0 } return 141.5 / specific_gravity - 131.5 }
+fn petroleumanalyzer_specific_gravity(api_gravity) -> f64 { if api_gravity <= -131.5 { return 0.0 } return 141.5 / (api_gravity + 131.5) }
+fn petroleumanalyzer_density_kg_per_m3(specific_gravity) -> f64 { if specific_gravity <= 0 { return 0.0 } return specific_gravity * 999.016 }
+fn petroleumanalyzer_watson_k_factor(mean_boiling_f, specific_gravity) -> f64 { if specific_gravity <= 0 { return 0.0 } if mean_boiling_f <= -459.67 { return 0.0 } return pow(mean_boiling_f + 459.67, 0.333333) / specific_gravity }
+fn petroleumanalyzer_diesel_index(aniline_point_f, api_gravity) -> f64 { if aniline_point_f <= 0 { return 0.0 } if api_gravity <= 0 { return 0.0 } return aniline_point_f * api_gravity / 100.0 }
+fn petroleumanalyzer_cetane_from_diesel_index(diesel_index) -> f64 { if diesel_index <= 0 { return 0.0 } return diesel_index * 0.72 + 10.0 }
+fn petroleumanalyzer_anti_knock_index(ron, mon) -> f64 { if ron <= 0 { return 0.0 } if mon <= 0 { return 0.0 } return (ron + mon) / 2.0 }
+fn petroleumanalyzer_sulfur_wt_percent(sulfur_ppm) -> f64 { if sulfur_ppm < 0 { return 0.0 } return sulfur_ppm / 10000.0 }
+fn petroleumanalyzer_volume_average_boiling_point(t10, t30, t50, t70, t90) -> f64 { if t10 <= 0 { return 0.0 } if t30 <= 0 { return 0.0 } if t50 <= 0 { return 0.0 } if t70 <= 0 { return 0.0 } if t90 <= 0 { return 0.0 } return (t10 + t30 + t50 + t70 + t90) / 5.0 }
+fn petroleumanalyzer_crude_class(api_gravity) { if api_gravity > 31.1 { return "light crude" } else { if api_gravity >= 22.3 { return "medium crude" } else { if api_gravity >= 10.0 { return "heavy crude" } else { return "extra heavy crude" } } } }

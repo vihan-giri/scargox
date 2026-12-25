@@ -1,0 +1,4 @@
+import "underwritingcalc"
+print(underwritingcalc_combined_ratio(650000, 250000, 1000000))
+print(underwritingcalc_loaded_premium(420, 25, 5))
+print(underwritingcalc_risk_band(underwritingcalc_risk_score(1, 5, 720)))

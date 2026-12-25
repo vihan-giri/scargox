@@ -1,0 +1,4 @@
+import "warehousingestimator"
+print(warehousingestimator_pallet_positions(20, 4, 3))
+print(warehousingestimator_space_needed_sqm(500, 1.44, 40))
+print(warehousingestimator_forklifts_needed(900, 25, 8, 80))

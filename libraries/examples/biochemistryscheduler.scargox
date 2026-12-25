@@ -1,0 +1,4 @@
+import "biochemistryscheduler"
+print(biochemistryscheduler_pcr_run_minutes(35, 30, 30, 60))
+print(biochemistryscheduler_samples_per_hour(96, 45))
+print(biochemistryscheduler_reagent_volume_ml(96, 0.2, 10))

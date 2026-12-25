@@ -1,0 +1,4 @@
+import "biologytracker"
+print(biologytracker_logistic_population(50, 0.2, 1000, 10))
+print(biologytracker_lincoln_petersen_estimate(100, 80, 20))
+print(biologytracker_population_trend_label(200, 260))

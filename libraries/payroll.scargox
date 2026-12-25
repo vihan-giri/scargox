@@ -1,0 +1,10 @@
+// payroll library: salary, wages, overtime, tax and net pay helpers
+fn payroll_monthly_from_annual(annual) -> f64 { if annual <= 0 { return 0.0 } return annual / 12.0 }
+fn payroll_annual_from_monthly(monthly) -> f64 { if monthly <= 0 { return 0.0 } return monthly * 12.0 }
+fn payroll_hourly_pay(hours, rate) -> f64 { if hours <= 0 { return 0.0 } if rate <= 0 { return 0.0 } return hours * rate * 1.0 }
+fn payroll_overtime_pay(hours, rate, overtime_after, multiplier) -> f64 { if hours <= 0 { return 0.0 } if rate <= 0 { return 0.0 } if overtime_after < 0 { return 0.0 } if multiplier < 1 { multiplier = 1.0 } if hours <= overtime_after { return hours * rate * 1.0 } return overtime_after * rate + (hours - overtime_after) * rate * multiplier }
+fn payroll_gross_pay(base, bonus, allowance) -> f64 { total = 0.0; if base > 0 { total = total + base } if bonus > 0 { total = total + bonus } if allowance > 0 { total = total + allowance } return total }
+fn payroll_tax_amount(gross, tax_percent) -> f64 { if gross <= 0 { return 0.0 } if tax_percent <= 0 { return 0.0 } if tax_percent > 100 { tax_percent = 100.0 } return gross * tax_percent / 100.0 }
+fn payroll_net_pay(gross, tax_percent, other_deductions) -> f64 { if gross <= 0 { return 0.0 } net = gross - payroll_tax_amount(gross, tax_percent); if other_deductions > 0 { net = net - other_deductions } if net < 0 { return 0.0 } return net }
+fn payroll_daily_wage(monthly, working_days) -> f64 { if monthly <= 0 { return 0.0 } if working_days <= 0 { return 0.0 } return monthly / (working_days * 1.0) }
+fn payroll_leave_deduction(monthly, working_days, leave_days) -> f64 { if leave_days <= 0 { return 0.0 } amount = payroll_daily_wage(monthly, working_days) * leave_days; if amount > monthly { return monthly * 1.0 } return amount }

@@ -1,0 +1,9 @@
+// glaciology library: ice thickness, flow, melt, flotation and sea-level helpers
+fn glaciology_thickness_from_radar_ns(two_way_ns) -> f64 { if two_way_ns <= 0 { return 0.0 } return 0.084 * two_way_ns }
+fn glaciology_driving_stress_pa(thickness_m, slope_ratio) -> f64 { if thickness_m <= 0 || slope_ratio <= 0 { return 0.0 } s = slope_ratio / sqrt(1.0 + slope_ratio * slope_ratio); return 917.0 * 9.81 * thickness_m * s }
+fn glaciology_deformation_velocity_m_per_year(thickness_m, stress_pa, rate_factor) -> f64 { if thickness_m <= 0 || stress_pa <= 0 || rate_factor <= 0 { return 0.0 } return 0.5 * rate_factor * pow(stress_pa, 3.0) * thickness_m * 31557600.0 }
+fn glaciology_specific_mass_balance_mwe(accumulation_mwe, ablation_mwe) -> f64 { if accumulation_mwe < 0 || ablation_mwe < 0 { return 0.0 } return accumulation_mwe - ablation_mwe }
+fn glaciology_sea_level_equivalent_m(ice_volume_km3) -> f64 { if ice_volume_km3 <= 0 { return 0.0 } return ice_volume_km3 * 0.917 * 1000.0 / 361900000.0 }
+fn glaciology_ice_shelf_freeboard_m(thickness_m) -> f64 { if thickness_m <= 0 { return 0.0 } return thickness_m * (1.0 - 917.0 / 1028.0) }
+fn glaciology_degree_day_melt_mm(positive_degree_days, degree_day_factor) -> f64 { if positive_degree_days <= 0 || degree_day_factor <= 0 { return 0.0 } return positive_degree_days * degree_day_factor }
+fn glaciology_crevasse_depth_m(tensile_stress_pa) -> f64 { if tensile_stress_pa <= 0 { return 0.0 } return 2.0 * tensile_stress_pa / (917.0 * 9.81) }

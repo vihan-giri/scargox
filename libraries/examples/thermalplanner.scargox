@@ -1,0 +1,4 @@
+import "thermalplanner"
+print(thermalplanner_conduction_watts(0.04, 10.0, 20.0, 0.1))
+print(thermalplanner_u_value(0.13, 2.5, 0.04))
+print(thermalplanner_cooling_airflow_m3_h(1000.0, 10.0))

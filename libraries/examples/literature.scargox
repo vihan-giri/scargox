@@ -1,0 +1,4 @@
+import "literature"
+print(literature_reading_time_minutes(50000, 250), literature_pages_needed(50000, 250), literature_chapters_needed(50000, 3000))
+print(literature_avg_sentence_length(100, 5), literature_flesch_reading_ease(100, 5, 140), literature_count_sentences("Wait! Really? Yes."))
+print(literature_count_syllables("literature"), literature_is_haiku("An old silent pond", "A frog jumps into the pond", "Splash silence again"))

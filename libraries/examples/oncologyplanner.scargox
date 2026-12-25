@@ -1,0 +1,4 @@
+import "oncologyplanner"
+print(oncologyplanner_bsa_mosteller(170.0, 70.0))
+print(oncologyplanner_chemo_dose_mg(1.82, 75.0))
+print(oncologyplanner_radiotherapy_eqd2_gy(60.0, 30, 10.0))

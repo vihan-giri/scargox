@@ -1,0 +1,11 @@
+// Accounting estimator helpers for profit margins, liquidity ratios, break-even, depreciation, and turnover estimates
+fn accountingestimator_gross_profit(revenue, cost_of_goods) -> f64 { if revenue < 0 { return 0.0 } if cost_of_goods < 0 { return 0.0 } return revenue * 1.0 - cost_of_goods }
+fn accountingestimator_net_margin_percent(net_income, revenue) -> f64 { if revenue <= 0 { return 0.0 } return net_income * 100.0 / revenue }
+fn accountingestimator_current_ratio(current_assets, current_liabilities) -> f64 { if current_assets < 0 { return 0.0 } if current_liabilities <= 0 { return 0.0 } return current_assets * 1.0 / current_liabilities }
+fn accountingestimator_quick_ratio(current_assets, inventory, current_liabilities) -> f64 { if current_assets < 0 { return 0.0 } if inventory < 0 { return 0.0 } if inventory > current_assets { return 0.0 } if current_liabilities <= 0 { return 0.0 } return (current_assets - inventory) * 1.0 / current_liabilities }
+fn accountingestimator_break_even_units(fixed_costs, price_per_unit, variable_cost_per_unit) -> f64 { if fixed_costs < 0 { return 0.0 } if price_per_unit <= variable_cost_per_unit { return 0.0 } return fixed_costs * 1.0 / (price_per_unit - variable_cost_per_unit) }
+fn accountingestimator_depreciation_straight_line(cost, salvage_value, life_years) -> f64 { if cost < 0 { return 0.0 } if salvage_value < 0 { return 0.0 } if salvage_value > cost { return 0.0 } if life_years <= 0 { return 0.0 } return (cost - salvage_value) * 1.0 / life_years }
+fn accountingestimator_book_value(cost, accumulated_depreciation) -> f64 { if cost < 0 { return 0.0 } if accumulated_depreciation < 0 { return 0.0 } if accumulated_depreciation > cost { return 0.0 } return cost * 1.0 - accumulated_depreciation }
+fn accountingestimator_inventory_turnover(cost_of_goods, average_inventory) -> f64 { if cost_of_goods < 0 { return 0.0 } if average_inventory <= 0 { return 0.0 } return cost_of_goods * 1.0 / average_inventory }
+fn accountingestimator_days_sales_outstanding(receivables, revenue) -> f64 { if receivables < 0 { return 0.0 } if revenue <= 0 { return 0.0 } return receivables * 365.0 / revenue }
+fn accountingestimator_return_on_assets_percent(net_income, total_assets) -> f64 { if total_assets <= 0 { return 0.0 } return net_income * 100.0 / total_assets }

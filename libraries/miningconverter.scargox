@@ -1,0 +1,11 @@
+// Mining converter helpers for ore grade, tonnage, volume, contained metal, recovery, and moisture corrections
+fn miningconverter_percent_to_grams_per_tonne(percent) -> f64 { if percent < 0 { return 0.0 } return percent * 10000.0 }
+fn miningconverter_grams_per_tonne_to_oz_per_short_ton(grams_per_tonne) -> f64 { if grams_per_tonne < 0 { return 0.0 } return grams_per_tonne / 34.2857 }
+fn miningconverter_oz_per_short_ton_to_grams_per_tonne(oz_per_short_ton) -> f64 { if oz_per_short_ton < 0 { return 0.0 } return oz_per_short_ton * 34.2857 }
+fn miningconverter_ppm_to_percent(ppm) -> f64 { if ppm < 0 { return 0.0 } return ppm / 10000.0 }
+fn miningconverter_short_tons_to_metric_tonnes(short_tons) -> f64 { if short_tons < 0 { return 0.0 } return short_tons * 0.907185 }
+fn miningconverter_metric_tonnes_to_short_tons(metric_tonnes) -> f64 { if metric_tonnes < 0 { return 0.0 } return metric_tonnes / 0.907185 }
+fn miningconverter_cubic_yards_to_cubic_meters(cubic_yards) -> f64 { if cubic_yards < 0 { return 0.0 } return cubic_yards * 0.764555 }
+fn miningconverter_contained_metal_kg(ore_tonnes, grade_grams_per_tonne) -> f64 { if ore_tonnes < 0 { return 0.0 } if grade_grams_per_tonne < 0 { return 0.0 } return ore_tonnes * grade_grams_per_tonne / 1000.0 }
+fn miningconverter_recovered_metal_kg(ore_tonnes, grade_grams_per_tonne, recovery_percent) -> f64 { if ore_tonnes < 0 { return 0.0 } if grade_grams_per_tonne < 0 { return 0.0 } if recovery_percent < 0 { return 0.0 } if recovery_percent > 100 { return 0.0 } return ore_tonnes * grade_grams_per_tonne / 1000.0 * recovery_percent / 100.0 }
+fn miningconverter_dry_tonnes(wet_tonnes, moisture_percent) -> f64 { if wet_tonnes < 0 { return 0.0 } if moisture_percent < 0 { return 0.0 } if moisture_percent > 100 { return 0.0 } return wet_tonnes * (100.0 - moisture_percent) / 100.0 }

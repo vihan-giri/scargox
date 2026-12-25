@@ -1,0 +1,11 @@
+// Pet care estimator helpers: food, calories, water, age, litter, boarding and vet budgets
+fn petcareestimator_daily_food_grams(weight_kg, body_percent) -> f64 { if weight_kg <= 0 { return 0.0 } if body_percent <= 0 { return 0.0 } return weight_kg * 1000.0 * body_percent / 100.0 }
+fn petcareestimator_resting_energy_kcal(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return 70.0 * pow(weight_kg, 0.75) }
+fn petcareestimator_daily_kcal(weight_kg, activity_factor) -> f64 { if weight_kg <= 0 { return 0.0 } if activity_factor <= 0 { return 0.0 } return 70.0 * pow(weight_kg, 0.75) * activity_factor }
+fn petcareestimator_daily_water_ml(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 55.0 }
+fn petcareestimator_monthly_food_cost(daily_grams, price_per_kg) -> f64 { if daily_grams <= 0 { return 0.0 } if price_per_kg < 0 { return 0.0 } return daily_grams / 1000.0 * 30.0 * price_per_kg }
+fn petcareestimator_yearly_vet_budget(visits_per_year, cost_per_visit, yearly_vaccines) -> f64 { if visits_per_year < 0 { return 0.0 } if cost_per_visit < 0 { return 0.0 } if yearly_vaccines < 0 { return 0.0 } return visits_per_year * cost_per_visit + yearly_vaccines }
+fn petcareestimator_dog_age_human_years(age_years) -> f64 { if age_years <= 0 { return 0.0 } if age_years <= 1 { return age_years * 15.0 } if age_years <= 2 { return 15.0 + (age_years - 1.0) * 9.0 } return 24.0 + (age_years - 2.0) * 5.0 }
+fn petcareestimator_litter_kg_per_month(cats, kg_per_cat_per_week) -> f64 { if cats <= 0 { return 0.0 } if kg_per_cat_per_week <= 0 { return 0.0 } return cats * kg_per_cat_per_week * 4.33 }
+fn petcareestimator_boarding_cost(days, rate_per_day, pets) -> f64 { if days <= 0 { return 0.0 } if rate_per_day < 0 { return 0.0 } if pets <= 0 { return 0.0 } if pets == 1 { return days * rate_per_day } return days * rate_per_day + days * rate_per_day * 0.5 * (pets - 1.0) }
+fn petcareestimator_weight_loss_weeks(current_kg, target_kg, weekly_loss_percent) -> f64 { if current_kg <= 0 { return 0.0 } if target_kg <= 0 { return 0.0 } if target_kg >= current_kg { return 0.0 } if weekly_loss_percent <= 0 { return 0.0 } return (current_kg - target_kg) / (current_kg * weekly_loss_percent / 100.0) }

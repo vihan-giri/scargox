@@ -1,0 +1,4 @@
+import "zoologyscheduler"
+print(zoologyscheduler_feeding_interval_hours(3))
+print(zoologyscheduler_keeper_hours_needed(40, 6, 2))
+print(zoologyscheduler_days_until_vet_check(90, 35))

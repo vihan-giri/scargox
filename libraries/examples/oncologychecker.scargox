@@ -1,0 +1,4 @@
+import "oncologychecker"
+print(oncologychecker_tumor_volume_cm3(4.0, 3.0, 2.5))
+print(oncologychecker_response_category(oncologychecker_recist_percent_change(80.0, 52.0), 0))
+print(oncologychecker_carboplatin_calvert_dose_mg(5.0, 80.0))

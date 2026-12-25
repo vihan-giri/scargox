@@ -1,0 +1,11 @@
+// Mechanical tracker helpers for gearing, torque, slew motion, backlash, solar hour angle, and wind load estimates.
+fn mechanicaltracker_gear_ratio(driven_teeth, driver_teeth) -> f64 { if driven_teeth <= 0 { return 0.0 } if driver_teeth <= 0 { return 0.0 } return driven_teeth * 1.0 / driver_teeth }
+fn mechanicaltracker_output_rpm(input_rpm, ratio) -> f64 { if input_rpm < 0 { return 0.0 } if ratio <= 0 { return 0.0 } return input_rpm * 1.0 / ratio }
+fn mechanicaltracker_output_torque_nm(input_torque_nm, ratio, efficiency_percent) -> f64 { if input_torque_nm < 0 { return 0.0 } if ratio <= 0 { return 0.0 } if efficiency_percent <= 0 { return 0.0 } if efficiency_percent > 100 { return 0.0 } return input_torque_nm * ratio * efficiency_percent / 100.0 }
+fn mechanicaltracker_shaft_power_kw(torque_nm, rpm) -> f64 { if torque_nm < 0 { return 0.0 } if rpm < 0 { return 0.0 } return torque_nm * rpm / 9549.0 }
+fn mechanicaltracker_slew_time_minutes(angle_deg, slew_rate_deg_per_min) -> f64 { if slew_rate_deg_per_min <= 0 { return 0.0 } return abs(angle_deg) * 1.0 / slew_rate_deg_per_min }
+fn mechanicaltracker_tracking_error_deg(target_deg, actual_deg) -> f64 { return abs(target_deg - actual_deg) }
+fn mechanicaltracker_backlash_deg(backlash_mm, pitch_radius_mm) -> f64 { if backlash_mm < 0 { return 0.0 } if pitch_radius_mm <= 0 { return 0.0 } return backlash_mm * 57.2958 / pitch_radius_mm }
+fn mechanicaltracker_motor_steps(angle_deg, steps_per_rev, ratio) -> f64 { if steps_per_rev <= 0 { return 0.0 } if ratio <= 0 { return 0.0 } return abs(angle_deg) * steps_per_rev * ratio / 360.0 }
+fn mechanicaltracker_solar_hour_angle_deg(hour_of_day) -> f64 { if hour_of_day < 0 { return 0.0 } if hour_of_day > 24 { return 0.0 } return (hour_of_day - 12.0) * 15.0 }
+fn mechanicaltracker_wind_torque_nm(wind_pressure_pa, panel_area_m2, lever_arm_m) -> f64 { if wind_pressure_pa < 0 { return 0.0 } if panel_area_m2 <= 0 { return 0.0 } if lever_arm_m < 0 { return 0.0 } return wind_pressure_pa * panel_area_m2 * lever_arm_m }

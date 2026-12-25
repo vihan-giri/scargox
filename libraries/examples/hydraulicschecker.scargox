@@ -1,0 +1,4 @@
+import "hydraulicschecker"
+print(hydraulicschecker_cylinder_force_n(160, hydraulicschecker_piston_area_cm2(80)))
+print(hydraulicschecker_hydraulic_power_kw(160, 40))
+print(hydraulicschecker_pressure_rating(180, 210))

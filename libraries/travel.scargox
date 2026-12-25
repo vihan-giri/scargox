@@ -1,0 +1,11 @@
+// travel library: trip distance, time, fuel, hotel and budget helpers
+fn travel_distance_km(lat1, lon1, lat2, lon2) -> f64 { if lat1 < 0 - 90 || lat1 > 90 || lat2 < 0 - 90 || lat2 > 90 || lon1 < 0 - 180 || lon1 > 180 || lon2 < 0 - 180 || lon2 > 180 { return 0.0 } mid = (lat1 + lat2) / 2.0; x = mid * 3.14159265 / 180.0; c = 1.0 - x*x/2.0 + pow(x, 4) / 24.0 - pow(x, 6) / 720.0; dx = (lon2 - lon1) * 111.32 * c; dy = (lat2 - lat1) * 110.57; return sqrt(dx*dx + dy*dy) }
+fn travel_time_hours(distance_km, speed_kmh) -> f64 { if distance_km < 0 || speed_kmh <= 0 { return 0.0 } return distance_km * 1.0 / speed_kmh }
+fn travel_fuel_litres(distance_km, km_per_litre) -> f64 { if distance_km < 0 || km_per_litre <= 0 { return 0.0 } return distance_km * 1.0 / km_per_litre }
+fn travel_fuel_cost(distance_km, km_per_litre, price_per_litre) -> f64 { if distance_km < 0 || km_per_litre <= 0 || price_per_litre < 0 { return 0.0 } return distance_km * 1.0 / km_per_litre * price_per_litre }
+fn travel_hotel_cost(nights, price_per_night, tax_percent) -> f64 { if nights <= 0 || price_per_night < 0 || tax_percent < 0 { return 0.0 } return nights * price_per_night * (1.0 + tax_percent / 100.0) }
+fn travel_budget_per_day(total_budget, days) -> f64 { if total_budget < 0 || days <= 0 { return 0.0 } return total_budget * 1.0 / days }
+fn travel_split_cost(total_cost, people) -> f64 { if total_cost < 0 || people <= 0 { return 0.0 } return total_cost * 1.0 / people }
+fn travel_km_to_miles(km) -> f64 { if km < 0 { return 0.0 } return km * 0.621371 }
+fn travel_arrival_hour(start_hour, distance_km, speed_kmh) -> f64 { if start_hour < 0 || start_hour >= 24 || distance_km < 0 || speed_kmh <= 0 { return 0.0 } total = start_hour + distance_km * 1.0 / speed_kmh; return total - floor(total / 24.0) * 24.0 }
+fn travel_baggage_extra_kg(weight_kg, limit_kg) -> f64 { if weight_kg < 0 || limit_kg < 0 { return 0.0 } if weight_kg <= limit_kg { return 0.0 } return weight_kg - limit_kg }

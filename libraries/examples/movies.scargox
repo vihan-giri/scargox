@@ -1,0 +1,10 @@
+import "movies"
+print("Runtime 125:", movies_runtime_text(125), "Runtime 45:", movies_runtime_text(45))
+print("Box office multiple 500/100:", movies_box_office_multiple(500, 100))
+print("Rating 8.5:", movies_rating_name(8.5), "Rating 4:", movies_rating_name(4))
+print("Sequel gap 2010 to 2017:", movies_sequel_gap_years(2010, 2017))
+print("Watch time 120 min x 3:", movies_watch_time_hours(120, 3), "hours")
+print("Ticket revenue 250 x 200:", movies_ticket_revenue(250, 200))
+print("Occupancy 180/240:", movies_occupancy_percent(180, 240), "percent")
+print("Break-even tickets 1000000/250:", movies_break_even_tickets(1000000, 250))
+print("Invalid:", movies_runtime_text(-5), movies_box_office_multiple(500, 0), movies_rating_name(11), movies_sequel_gap_years(2017, 2010), movies_watch_time_hours(0, 3), movies_ticket_revenue(-1, 200), movies_occupancy_percent(300, 240), movies_break_even_tickets(1000, 0))

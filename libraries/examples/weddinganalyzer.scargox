@@ -1,0 +1,4 @@
+import "weddinganalyzer"
+print(weddinganalyzer_total_budget(150, 85, 12000))
+print(weddinganalyzer_expected_attendance(200, 78))
+print(weddinganalyzer_budget_status(18500, 25000))

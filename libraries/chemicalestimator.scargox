@@ -1,0 +1,11 @@
+// Chemical estimator helpers: moles, molarity, dilution, yield, composition, ideal gas and ppm estimates
+fn chemicalestimator_moles_from_mass(mass_g, molar_mass_g_per_mol) -> f64 { if mass_g < 0.0 { return 0.0 } if molar_mass_g_per_mol <= 0.0 { return 0.0 } return mass_g * 1.0 / molar_mass_g_per_mol }
+fn chemicalestimator_mass_from_moles(moles, molar_mass_g_per_mol) -> f64 { if moles < 0.0 { return 0.0 } if molar_mass_g_per_mol <= 0.0 { return 0.0 } return moles * molar_mass_g_per_mol }
+fn chemicalestimator_molarity(moles, volume_liters) -> f64 { if moles < 0.0 { return 0.0 } if volume_liters <= 0.0 { return 0.0 } return moles * 1.0 / volume_liters }
+fn chemicalestimator_moles_for_molarity(molarity_mol_per_liter, volume_liters) -> f64 { if molarity_mol_per_liter < 0.0 { return 0.0 } if volume_liters < 0.0 { return 0.0 } return molarity_mol_per_liter * volume_liters }
+fn chemicalestimator_dilution_stock_volume_liters(stock_molarity, target_molarity, target_volume_liters) -> f64 { if stock_molarity <= 0.0 { return 0.0 } if target_molarity < 0.0 { return 0.0 } if target_volume_liters < 0.0 { return 0.0 } if target_molarity > stock_molarity { return 0.0 } return target_molarity * target_volume_liters / stock_molarity }
+fn chemicalestimator_percent_yield(actual_yield_g, theoretical_yield_g) -> f64 { if actual_yield_g < 0.0 { return 0.0 } if theoretical_yield_g <= 0.0 { return 0.0 } return actual_yield_g * 100.0 / theoretical_yield_g }
+fn chemicalestimator_percent_composition(part_mass_g, total_mass_g) -> f64 { if part_mass_g < 0.0 { return 0.0 } if total_mass_g <= 0.0 { return 0.0 } if part_mass_g > total_mass_g { return 0.0 } return part_mass_g * 100.0 / total_mass_g }
+fn chemicalestimator_ideal_gas_moles(pressure_atm, volume_liters, temperature_kelvin) -> f64 { if pressure_atm < 0.0 { return 0.0 } if volume_liters < 0.0 { return 0.0 } if temperature_kelvin <= 0.0 { return 0.0 } return pressure_atm * volume_liters / (0.082057 * temperature_kelvin) }
+fn chemicalestimator_gas_volume_stp_liters(moles) -> f64 { if moles < 0.0 { return 0.0 } return moles * 22.414 }
+fn chemicalestimator_ppm_from_mg_per_liter(solute_mg, solution_liters) -> f64 { if solute_mg < 0.0 { return 0.0 } if solution_liters <= 0.0 { return 0.0 } return solute_mg * 1.0 / solution_liters }

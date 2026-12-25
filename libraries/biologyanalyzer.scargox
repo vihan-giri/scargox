@@ -1,0 +1,11 @@
+// biologyanalyzer: helpers for growth, DNA, population, diversity, enzyme kinetics and sequence estimates
+fn biologyanalyzer_growth_rate(start, end, hours) -> f64 { if start <= 0 { return 0.0 } if end <= 0 { return 0.0 } if hours <= 0 { return 0.0 } return (end - start) * 1.0 / (start * hours) }
+fn biologyanalyzer_doubling_time(growth_rate) -> f64 { if growth_rate <= 0 { return 0.0 } return 0.693147 / growth_rate }
+fn biologyanalyzer_gc_percent(g_count, c_count, total_bases) -> f64 { if total_bases <= 0 { return 0.0 } if g_count < 0 { return 0.0 } if c_count < 0 { return 0.0 } return (g_count + c_count) * 100.0 / total_bases }
+fn biologyanalyzer_melting_temp_wallace(at_count, gc_count) -> f64 { if at_count < 0 { return 0.0 } if gc_count < 0 { return 0.0 } return at_count * 2.0 + gc_count * 4.0 }
+fn biologyanalyzer_population_after(initial, growth_rate, time) -> f64 { if initial < 0 { return 0.0 } if time < 0 { return 0.0 } return initial * pow(2.718282, growth_rate * time) }
+fn biologyanalyzer_carrying_growth(initial, carrying, growth_rate, time) -> f64 { if initial <= 0 { return 0.0 } if carrying <= 0 { return 0.0 } if time < 0 { return 0.0 } return carrying * 1.0 / (1.0 + ((carrying - initial) / initial) * pow(2.718282, 0.0 - growth_rate * time)) }
+fn biologyanalyzer_michaelis_menten(vmax, substrate, km) -> f64 { if vmax < 0 { return 0.0 } if substrate < 0 { return 0.0 } if km < 0 { return 0.0 } if substrate + km <= 0 { return 0.0 } return vmax * substrate / (km + substrate) }
+fn biologyanalyzer_simpson_diversity(sum_squared, total) -> f64 { if total <= 1 { return 0.0 } if sum_squared < 0 { return 0.0 } return 1.0 - sum_squared * 1.0 / (total * (total - 1.0)) }
+fn biologyanalyzer_hardy_weinberg_heterozygote(p) -> f64 { if p < 0 { return 0.0 } if p > 1 { return 0.0 } return 2.0 * p * (1.0 - p) }
+fn biologyanalyzer_protein_mw_estimate(amino_acids) -> f64 { if amino_acids <= 0 { return 0.0 } return amino_acids * 110.0 }

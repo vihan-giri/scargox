@@ -1,0 +1,4 @@
+import "advertisingchecker"
+print(advertisingchecker_ctr_percent(250, 10000))
+print(advertisingchecker_cpm(500, 10000))
+print(advertisingchecker_roas(4000, 1000))

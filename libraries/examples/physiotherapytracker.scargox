@@ -1,0 +1,4 @@
+import "physiotherapytracker"
+print(physiotherapytracker_rom_deficit_percent(90, 135))
+print(physiotherapytracker_session_adherence_percent(9, 12))
+print(physiotherapytracker_pain_band(4))

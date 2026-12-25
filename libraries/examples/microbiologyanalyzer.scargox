@@ -1,0 +1,4 @@
+import "microbiologyanalyzer"
+print(microbiologyanalyzer_cfu_per_ml(85, 10000, 0.1))
+print(microbiologyanalyzer_viability_percent(920, 80))
+print(microbiologyanalyzer_mic_twofold_concentration(64.0, 5))

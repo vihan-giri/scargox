@@ -1,0 +1,4 @@
+import "radiologychecker"
+print(radiologychecker_ct_dlp(12.5, 40.0))
+print(radiologychecker_magnification_factor(100.0, 80.0))
+print(radiologychecker_contrast_to_noise_ratio(120.0, 80.0, 10.0, 12.0))

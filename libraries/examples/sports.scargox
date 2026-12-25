@@ -1,0 +1,4 @@
+import "sports"
+print(sports_batting_average(1250, 25), sports_strike_rate(85, 50), sports_required_run_rate(301, 201, 20))
+print(sports_win_percent(14, 20), sports_league_points(14, 4), sports_elo_expected(1600, 1400))
+print(sports_pace_seconds_per_km(10, 3000), sports_speed_kmh(10, 3000))

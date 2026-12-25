@@ -1,0 +1,4 @@
+import "bridges"
+print("span/depth", bridges_span_depth_ratio(40, 2), "deck area", bridges_deck_area(120, 10))
+print("left reaction", bridges_left_reaction(100, 10, 40), "central moment", bridges_central_point_moment(100, 40))
+print("piers", bridges_pier_count(120, 40), "cable length", bridges_cable_length(100, 10))

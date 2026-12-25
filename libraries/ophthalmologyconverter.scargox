@@ -1,0 +1,11 @@
+// Ophthalmology converter helpers: lens power, vertex distance, keratometry, IOL power and visual acuity conversions
+fn ophthalmologyconverter_diopter_to_focal_length_mm(diopter) -> f64 { if diopter == 0 { return 0.0 } return 1000.0 / diopter }
+fn ophthalmologyconverter_focal_length_mm_to_diopter(focal_length_mm) -> f64 { if focal_length_mm == 0 { return 0.0 } return 1000.0 / focal_length_mm }
+fn ophthalmologyconverter_spectacle_to_contact_lens_power(spectacle_power, vertex_distance_mm) -> f64 { if vertex_distance_mm < 0 { return 0.0 } if 1.0 - vertex_distance_mm / 1000.0 * spectacle_power == 0 { return 0.0 } return spectacle_power / (1.0 - vertex_distance_mm / 1000.0 * spectacle_power) }
+fn ophthalmologyconverter_spherical_equivalent(sphere, cylinder) -> f64 { return sphere + cylinder / 2.0 }
+fn ophthalmologyconverter_keratometry_radius_mm_to_power(radius_mm) -> f64 { if radius_mm <= 0 { return 0.0 } return 337.5 / radius_mm }
+fn ophthalmologyconverter_keratometry_power_to_radius_mm(keratometry_power) -> f64 { if keratometry_power <= 0 { return 0.0 } return 337.5 / keratometry_power }
+fn ophthalmologyconverter_srk_iol_power(a_constant, axial_length_mm, keratometry_power) -> f64 { if a_constant <= 0 { return 0.0 } if axial_length_mm <= 0 { return 0.0 } if keratometry_power <= 0 { return 0.0 } return a_constant - 2.5 * axial_length_mm - 0.9 * keratometry_power }
+fn ophthalmologyconverter_snellen_denominator_to_decimal_acuity(denominator) -> f64 { if denominator <= 0 { return 0.0 } return 20.0 / denominator }
+fn ophthalmologyconverter_decimal_acuity_to_snellen_denominator(decimal_acuity) -> f64 { if decimal_acuity <= 0 { return 0.0 } return 20.0 / decimal_acuity }
+fn ophthalmologyconverter_transposed_cylinder_axis(axis_degrees) -> i64 { if axis_degrees < 0 { return 0 } if axis_degrees > 180 { return 0 } if axis_degrees <= 90 { return axis_degrees + 90 } return axis_degrees - 90 }

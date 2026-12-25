@@ -1,0 +1,11 @@
+// Accounting checker helpers: trial balance, balance sheet, ledger, ratios, depreciation, and variance checks
+fn accountingchecker_trial_balance_difference(total_debits, total_credits) -> f64 { if total_debits < 0.0 { return 0.0 } if total_credits < 0.0 { return 0.0 } return abs(total_debits - total_credits) }
+fn accountingchecker_balance_sheet_gap(assets, liabilities, equity) -> f64 { if assets < 0.0 { return 0.0 } if liabilities < 0.0 { return 0.0 } if equity < 0.0 { return 0.0 } return abs(assets - liabilities - equity) }
+fn accountingchecker_ledger_closing_balance(opening_balance, total_debits, total_credits) -> f64 { if total_debits < 0.0 { return opening_balance } if total_credits < 0.0 { return opening_balance } return opening_balance + total_debits - total_credits }
+fn accountingchecker_gross_profit(revenue, cost_of_goods_sold) -> f64 { if revenue < 0.0 { return 0.0 } if cost_of_goods_sold < 0.0 { return 0.0 } return revenue - cost_of_goods_sold }
+fn accountingchecker_net_profit(revenue, cost_of_goods_sold, operating_expenses, tax) -> f64 { if revenue < 0.0 { return 0.0 } if cost_of_goods_sold < 0.0 { return 0.0 } if operating_expenses < 0.0 { return 0.0 } if tax < 0.0 { return 0.0 } return revenue - cost_of_goods_sold - operating_expenses - tax }
+fn accountingchecker_current_ratio(current_assets, current_liabilities) -> f64 { if current_assets < 0.0 { return 0.0 } if current_liabilities <= 0.0 { return 0.0 } return current_assets * 1.0 / current_liabilities }
+fn accountingchecker_debt_to_equity_ratio(total_liabilities, equity) -> f64 { if total_liabilities < 0.0 { return 0.0 } if equity <= 0.0 { return 0.0 } return total_liabilities * 1.0 / equity }
+fn accountingchecker_straight_line_depreciation(cost, salvage_value, useful_life_years) -> f64 { if cost <= 0.0 { return 0.0 } if salvage_value < 0.0 { return 0.0 } if salvage_value > cost { return 0.0 } if useful_life_years <= 0.0 { return 0.0 } return (cost - salvage_value) * 1.0 / useful_life_years }
+fn accountingchecker_variance_percent(actual, budget) -> f64 { if budget <= 0.0 { return 0.0 } return (actual - budget) * 100.0 / budget }
+fn accountingchecker_receivables_turnover(credit_sales, average_receivables) -> f64 { if credit_sales < 0.0 { return 0.0 } if average_receivables <= 0.0 { return 0.0 } return credit_sales * 1.0 / average_receivables }

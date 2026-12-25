@@ -1,0 +1,11 @@
+// Marine planner helpers: speed conversions, passage time, fuel, range, under-keel clearance, and berth planning.
+fn marineplanner_knots_to_kmh(knots) -> f64 { if knots < 0 { return 0.0 } return knots * 1.852 }
+fn marineplanner_kmh_to_knots(kmh) -> f64 { if kmh < 0 { return 0.0 } return kmh * 1.0 / 1.852 }
+fn marineplanner_passage_hours(distance_nm, speed_knots) -> f64 { if distance_nm < 0 { return 0.0 } if speed_knots <= 0 { return 0.0 } return distance_nm * 1.0 / speed_knots }
+fn marineplanner_required_speed_knots(distance_nm, available_hours) -> f64 { if distance_nm < 0 { return 0.0 } if available_hours <= 0 { return 0.0 } return distance_nm * 1.0 / available_hours }
+fn marineplanner_fuel_needed_tonnes(passage_hours, tonnes_per_day) -> f64 { if passage_hours < 0 { return 0.0 } if tonnes_per_day < 0 { return 0.0 } return passage_hours * tonnes_per_day / 24.0 }
+fn marineplanner_range_nm(fuel_tonnes, tonnes_per_day, speed_knots) -> f64 { if fuel_tonnes < 0 { return 0.0 } if tonnes_per_day <= 0 { return 0.0 } if speed_knots < 0 { return 0.0 } return fuel_tonnes * 24.0 * speed_knots / tonnes_per_day }
+fn marineplanner_under_keel_clearance_m(charted_depth_m, tide_height_m, draft_m) -> f64 { if charted_depth_m < 0 { return 0.0 } if draft_m <= 0 { return 0.0 } return charted_depth_m + tide_height_m - draft_m }
+fn marineplanner_arrival_clock_hour(departure_hour, passage_hours) -> f64 { if departure_hour < 0 { return 0.0 } if passage_hours < 0 { return 0.0 } return departure_hour + passage_hours - floor((departure_hour + passage_hours) / 24.0) * 24.0 }
+fn marineplanner_cargo_tonnes_per_hold(total_tonnes, holds) -> f64 { if total_tonnes < 0 { return 0.0 } if holds <= 0 { return 0.0 } return total_tonnes * 1.0 / holds }
+fn marineplanner_berth_occupancy_percent(occupied_hours, available_hours) -> f64 { if occupied_hours < 0 { return 0.0 } if available_hours <= 0 { return 0.0 } return occupied_hours * 100.0 / available_hours }

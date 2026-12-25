@@ -1,0 +1,11 @@
+// Mechanical analyzer helpers: torque, shaft and bending stress, safety factor, vibration, deflection, gears, bearing life, thermal expansion and von Mises stress
+fn mechanicalanalyzer_torque_from_power(power_kw, speed_rpm) -> f64 { if power_kw < 0.0 { return 0.0 } if speed_rpm <= 0.0 { return 0.0 } return 9550.0 * power_kw / speed_rpm }
+fn mechanicalanalyzer_shaft_shear_stress(torque_nm, diameter_m) -> f64 { if torque_nm < 0.0 { return 0.0 } if diameter_m <= 0.0 { return 0.0 } return 16.0 * torque_nm / (3.14159265 * pow(diameter_m, 3.0)) }
+fn mechanicalanalyzer_bending_stress(moment_nm, section_modulus_m3) -> f64 { if section_modulus_m3 <= 0.0 { return 0.0 } return abs(moment_nm) / section_modulus_m3 }
+fn mechanicalanalyzer_factor_of_safety(strength_pa, working_stress_pa) -> f64 { if strength_pa <= 0.0 { return 0.0 } if working_stress_pa <= 0.0 { return 0.0 } return strength_pa / working_stress_pa }
+fn mechanicalanalyzer_natural_frequency_hz(stiffness_n_per_m, mass_kg) -> f64 { if stiffness_n_per_m <= 0.0 { return 0.0 } if mass_kg <= 0.0 { return 0.0 } return sqrt(stiffness_n_per_m / mass_kg) / (2.0 * 3.14159265) }
+fn mechanicalanalyzer_beam_deflection_m(force_n, length_m, modulus_pa, inertia_m4) -> f64 { if length_m <= 0.0 { return 0.0 } if modulus_pa <= 0.0 { return 0.0 } if inertia_m4 <= 0.0 { return 0.0 } return abs(force_n) * pow(length_m, 3.0) / (48.0 * modulus_pa * inertia_m4) }
+fn mechanicalanalyzer_gear_ratio(driven_teeth, driver_teeth) -> f64 { if driven_teeth <= 0.0 { return 0.0 } if driver_teeth <= 0.0 { return 0.0 } return driven_teeth / driver_teeth }
+fn mechanicalanalyzer_bearing_life_hours(dynamic_rating_n, load_n, speed_rpm) -> f64 { if dynamic_rating_n <= 0.0 { return 0.0 } if load_n <= 0.0 { return 0.0 } if speed_rpm <= 0.0 { return 0.0 } return pow(dynamic_rating_n / load_n, 3.0) * 1000000.0 / (60.0 * speed_rpm) }
+fn mechanicalanalyzer_thermal_expansion_m(coefficient_per_k, length_m, temperature_change_k) -> f64 { if coefficient_per_k < 0.0 { return 0.0 } if length_m <= 0.0 { return 0.0 } return coefficient_per_k * length_m * temperature_change_k }
+fn mechanicalanalyzer_von_mises_stress(sigma_x_pa, sigma_y_pa, shear_pa) -> f64 { return sqrt(sigma_x_pa * sigma_x_pa - sigma_x_pa * sigma_y_pa + sigma_y_pa * sigma_y_pa + 3.0 * shear_pa * shear_pa) }

@@ -1,0 +1,13 @@
+import "school"
+print("Marks percent:", school_marks_percent(450, 500))
+print("Grade:", school_grade_name(90))
+print("CGPA 8.5 to percent approx:", school_cgpa_to_percent(8.5))
+print("Percent 80.75 to CGPA approx:", school_percent_to_cgpa(80.75))
+print("Attendance percent:", school_attendance_percent(180, 200))
+print("Class average:", school_class_average(3750, 50))
+print("Rank 5 of 100 percentile approx:", school_rank_percentile(5, 100))
+print("Passing at 40 with pass mark 33:", school_is_passing(40, 33))
+print("Invalid marks percent:", school_marks_percent(600, 500))
+print("Invalid grade:", school_grade_name(110))
+print("Invalid CGPA:", school_cgpa_to_percent(11))
+print("Invalid passing:", school_is_passing(0 - 5, 33))

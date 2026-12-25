@@ -1,0 +1,11 @@
+// Petroleum converter helpers: API gravity, specific gravity, density, barrels, liters, gallons, cubic meters, mass and temperature-corrected volume
+fn petroleumconverter_api_gravity(specific_gravity) -> f64 { if specific_gravity <= 0 { return 0.0 } return 141.5 / specific_gravity - 131.5 }
+fn petroleumconverter_specific_gravity(api_gravity) -> f64 { if api_gravity <= -131.5 { return 0.0 } return 141.5 / (api_gravity + 131.5) }
+fn petroleumconverter_density_kg_per_m3(api_gravity) -> f64 { if api_gravity <= -131.5 { return 0.0 } return 141500.0 / (api_gravity + 131.5) }
+fn petroleumconverter_barrels_to_liters(barrels) -> f64 { if barrels < 0 { return 0.0 } return barrels * 158.987294928 }
+fn petroleumconverter_liters_to_barrels(liters) -> f64 { if liters < 0 { return 0.0 } return liters / 158.987294928 }
+fn petroleumconverter_barrels_to_gallons(barrels) -> f64 { if barrels < 0 { return 0.0 } return barrels * 42.0 }
+fn petroleumconverter_cubic_meters_to_barrels(cubic_meters) -> f64 { if cubic_meters < 0 { return 0.0 } return cubic_meters * 6.28981077 }
+fn petroleumconverter_barrels_per_metric_tonne(specific_gravity) -> f64 { if specific_gravity <= 0 { return 0.0 } return 6.28981077 / specific_gravity }
+fn petroleumconverter_mass_kg(barrels, specific_gravity) -> f64 { if barrels < 0 { return 0.0 } if specific_gravity <= 0 { return 0.0 } return barrels * 0.158987294928 * specific_gravity * 1000.0 }
+fn petroleumconverter_volume_at_15c(volume, temp_c, expansion_coefficient) -> f64 { if volume < 0 { return 0.0 } if expansion_coefficient < 0 { return 0.0 } if expansion_coefficient * (temp_c - 15.0) >= 1.0 { return 0.0 } return volume * (1.0 - expansion_coefficient * (temp_c - 15.0)) }

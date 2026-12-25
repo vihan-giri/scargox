@@ -1,0 +1,4 @@
+import "childcarescheduler"
+print(childcarescheduler_staff_needed(23, 8))
+print(childcarescheduler_occupancy_percent(36, 45))
+print(childcarescheduler_ratio_status(23, 3, 8))

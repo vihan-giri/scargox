@@ -1,0 +1,11 @@
+// Nursing converter helpers: drug dose units, patient weight, temperature, fluid volume, dose volume, and IV drip rate conversions
+fn nursingconverter_mg_to_mcg(mg) -> f64 { if mg < 0 { return 0.0 } return mg * 1000.0 }
+fn nursingconverter_mcg_to_mg(mcg) -> f64 { if mcg < 0 { return 0.0 } return mcg / 1000.0 }
+fn nursingconverter_grams_to_mg(grams) -> f64 { if grams < 0 { return 0.0 } return grams * 1000.0 }
+fn nursingconverter_pounds_to_kg(pounds) -> f64 { if pounds < 0 { return 0.0 } return pounds * 0.453592 }
+fn nursingconverter_kg_to_pounds(kg) -> f64 { if kg < 0 { return 0.0 } return kg * 2.20462 }
+fn nursingconverter_fahrenheit_to_celsius(fahrenheit) -> f64 { if fahrenheit < -459.67 { return 0.0 } return (fahrenheit - 32.0) * 5.0 / 9.0 }
+fn nursingconverter_celsius_to_fahrenheit(celsius) -> f64 { if celsius < -273.15 { return 0.0 } return celsius * 9.0 / 5.0 + 32.0 }
+fn nursingconverter_fluid_ounces_to_ml(fluid_ounces) -> f64 { if fluid_ounces < 0 { return 0.0 } return fluid_ounces * 29.5735 }
+fn nursingconverter_dose_volume_ml(ordered_mg, available_mg, volume_ml) -> f64 { if ordered_mg < 0 { return 0.0 } if available_mg <= 0 { return 0.0 } if volume_ml <= 0 { return 0.0 } return ordered_mg / available_mg * volume_ml }
+fn nursingconverter_iv_drip_rate_gtt_per_min(volume_ml, hours, drop_factor) -> f64 { if volume_ml < 0 { return 0.0 } if hours <= 0 { return 0.0 } if drop_factor <= 0 { return 0.0 } return volume_ml * drop_factor / (hours * 60.0) }

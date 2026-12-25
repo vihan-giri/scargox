@@ -1,0 +1,4 @@
+import "hydraulicsscheduler"
+print(hydraulicsscheduler_run_time_minutes(1200.0, 40.0))
+print(hydraulicsscheduler_daily_volume_litres(40.0, 15.0, 4))
+print(hydraulicsscheduler_pump_power_kw(120.0, 25.0, 70.0))

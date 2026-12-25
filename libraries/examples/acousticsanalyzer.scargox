@@ -1,0 +1,4 @@
+import "acousticsanalyzer"
+print(acousticsanalyzer_speed_of_sound_ms(20))
+print(acousticsanalyzer_sabine_reverb_time_s(120, 30))
+print(acousticsanalyzer_axial_room_mode_hz(5, 1, 20))

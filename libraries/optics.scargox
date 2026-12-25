@@ -1,0 +1,11 @@
+// optics library: lenses, refraction, apertures and light travel helpers
+fn optics_focal_length_from_power(diopters) -> f64 { if diopters == 0 { return 0.0 } return 1.0 / diopters }
+fn optics_power_from_focal_length(focal_metres) -> f64 { if focal_metres == 0 { return 0.0 } return 1.0 / focal_metres }
+fn optics_lens_image_distance(focal, object_distance) -> f64 { if focal == 0 || object_distance == 0 || object_distance == focal { return 0.0 } return focal * object_distance / (object_distance - focal) }
+fn optics_magnification(object_distance, image_distance) -> f64 { if object_distance == 0 { return 0.0 } return (0.0 - image_distance) / object_distance }
+fn optics_f_number(focal_length, aperture_diameter) -> f64 { if focal_length <= 0 || aperture_diameter <= 0 { return 0.0 } return focal_length * 1.0 / aperture_diameter }
+fn optics_aperture_diameter(focal_length, f_number) -> f64 { if focal_length <= 0 || f_number <= 0 { return 0.0 } return focal_length * 1.0 / f_number }
+fn optics_refractive_index(speed_in_medium) -> f64 { if speed_in_medium <= 0 || speed_in_medium > 299792458 { return 0.0 } return 299792458.0 / speed_in_medium }
+fn optics_snell_sin_refracted(index_from, index_to, sin_incident) -> f64 { if index_from <= 0 || index_to <= 0 || sin_incident < 0.0 - 1.0 || sin_incident > 1.0 { return 0.0 } r = index_from * sin_incident / index_to; if r > 1.0 || r < 0.0 - 1.0 { return 0.0 } return r }
+fn optics_is_total_internal_reflection(index_from, index_to, sin_incident) -> bool { if index_from <= 0 || index_to <= 0 || index_from <= index_to { return false } return abs(sin_incident) > index_to * 1.0 / index_from }
+fn optics_light_travel_time(distance_metres, refractive_index) -> f64 { if distance_metres < 0 || refractive_index <= 0 { return 0.0 } return distance_metres * refractive_index / 299792458.0 }

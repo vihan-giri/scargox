@@ -1,0 +1,11 @@
+// Relativity analyzer helpers: beta, Lorentz factor, time dilation, length contraction, relativistic momentum and energy, velocity addition, and Doppler shift (c = 299792458 m/s).
+fn relativityanalyzer_beta_from_velocity(velocity_mps) -> f64 { if velocity_mps < 0.0 { return 0.0 } if velocity_mps > 299792458.0 { return 0.0 } return velocity_mps / 299792458.0 }
+fn relativityanalyzer_lorentz_factor(beta) -> f64 { if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return 1.0 / sqrt(1.0 - beta * beta) }
+fn relativityanalyzer_time_dilation_seconds(proper_seconds, beta) -> f64 { if proper_seconds < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return proper_seconds / sqrt(1.0 - beta * beta) }
+fn relativityanalyzer_length_contraction_meters(proper_length_meters, beta) -> f64 { if proper_length_meters < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return proper_length_meters * sqrt(1.0 - beta * beta) }
+fn relativityanalyzer_relativistic_momentum(mass_kg, beta) -> f64 { if mass_kg <= 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return mass_kg * beta * 299792458.0 / sqrt(1.0 - beta * beta) }
+fn relativityanalyzer_kinetic_energy_joules(mass_kg, beta) -> f64 { if mass_kg <= 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return (1.0 / sqrt(1.0 - beta * beta) - 1.0) * mass_kg * 299792458.0 * 299792458.0 }
+fn relativityanalyzer_total_energy_joules(mass_kg, beta) -> f64 { if mass_kg <= 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return mass_kg * 299792458.0 * 299792458.0 / sqrt(1.0 - beta * beta) }
+fn relativityanalyzer_rest_energy_joules(mass_kg) -> f64 { if mass_kg <= 0.0 { return 0.0 } return mass_kg * 299792458.0 * 299792458.0 }
+fn relativityanalyzer_velocity_addition_beta(first_beta, second_beta) -> f64 { if abs(first_beta) >= 1.0 { return 0.0 } if abs(second_beta) >= 1.0 { return 0.0 } if 1.0 + first_beta * second_beta <= 0.0 { return 0.0 } return (first_beta + second_beta) / (1.0 + first_beta * second_beta) }
+fn relativityanalyzer_doppler_shift_factor(beta) -> f64 { if beta <= -1.0 { return 0.0 } if beta >= 1.0 { return 0.0 } if 1.0 - beta <= 0.0 { return 0.0 } return sqrt((1.0 + beta) / (1.0 - beta)) }

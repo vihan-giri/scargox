@@ -1,0 +1,4 @@
+import "renovationestimator"
+print(renovationestimator_paint_gallons(800, 350, 2))
+print(renovationestimator_flooring_boxes(12, 15, 20, 10))
+print(renovationestimator_total_project_cost(12000, 8000, 500, 10))

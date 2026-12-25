@@ -1,0 +1,5 @@
+import "dotenv"
+settings = "APP_NAME=Scargox\nPORT=8080\nDEBUG=true\n# a comment\nexport HOST=localhost\nGREETING=\"hello world\"\n"
+print(dotenv_get(settings, "APP_NAME"), dotenv_get(settings, "HOST"), dotenv_get(settings, "GREETING"), dotenv_int_or(settings, "PORT", 3000), dotenv_flag(settings, "DEBUG"))
+print(dotenv_keys(settings), dotenv_has(settings, "MISSING"), dotenv_get_or(settings, "MISSING", "fallback"), dotenv_is_valid_key("API_KEY2"))
+print(dotenv_get(dotenv_set(settings, "PORT", "9090"), "PORT"), dotenv_int_or(settings, "MISSING", 42))

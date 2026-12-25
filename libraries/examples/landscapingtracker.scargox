@@ -1,0 +1,4 @@
+import "landscapingtracker"
+print(landscapingtracker_mulch_cubic_yards(500.0, 3.0))
+print(landscapingtracker_irrigation_gallons(5000.0, 1.0))
+print(landscapingtracker_mowing_minutes(10000.0, 42.0, 3.0, 80.0))

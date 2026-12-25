@@ -1,0 +1,10 @@
+// flights library: flight hours from distance and speed, baggage excess and fee, seat pitch comfort, timezone hour wrap, layover total time; carbon uses an approximate estimate of 0.115 kg CO2 per passenger-km (actual emissions vary by aircraft, load, route and class)
+fn flights_hours(distance_km, speed_kmh) -> f64 { if distance_km <= 0 { return 0.0 } if speed_kmh <= 0 { return 0.0 } return distance_km / speed_kmh }
+fn flights_baggage_excess_kg(bag_kg, allowance_kg) -> f64 { if bag_kg < 0 { return 0.0 } if allowance_kg < 0 { return 0.0 } if bag_kg <= allowance_kg { return 0.0 } return bag_kg - allowance_kg }
+fn flights_baggage_fee(bag_kg, allowance_kg, fee_per_kg) -> f64 { if bag_kg < 0 { return 0.0 } if allowance_kg < 0 { return 0.0 } if fee_per_kg < 0 { return 0.0 } return flights_baggage_excess_kg(bag_kg, allowance_kg) * fee_per_kg }
+fn flights_is_overweight(bag_kg, allowance_kg) -> bool { if bag_kg < 0 { return false } if allowance_kg < 0 { return false } return bag_kg > allowance_kg }
+fn flights_seat_pitch_comfort(pitch_inches) -> str { if pitch_inches <= 0 { return "" } if pitch_inches > 90 { return "" } if pitch_inches < 29 { return "cramped" } if pitch_inches <= 32 { return "standard" } if pitch_inches <= 36 { return "comfortable" } if pitch_inches <= 45 { return "spacious" } return "luxury" }
+fn flights_timezone_hour(hour, shift_hours) -> i64 { if hour < 0 { return 0 } if hour > 23 { return 0 } if shift_hours < -24 { return 0 } if shift_hours > 24 { return 0 } h = hour + shift_hours; while h < 0 { h = h + 24 } while h > 23 { h = h - 24 } return h }
+fn flights_carbon_per_passenger_kg(distance_km) -> f64 { if distance_km <= 0 { return 0.0 } return distance_km * 0.115 }
+fn flights_carbon_total_kg(distance_km, passengers) -> f64 { if distance_km <= 0 { return 0.0 } if passengers <= 0 { return 0.0 } return flights_carbon_per_passenger_kg(distance_km) * passengers }
+fn flights_layover_total_minutes(flight1_minutes, layover_minutes, flight2_minutes) -> f64 { if flight1_minutes <= 0 { return 0.0 } if layover_minutes < 0 { return 0.0 } if flight2_minutes <= 0 { return 0.0 } return flight1_minutes + layover_minutes + flight2_minutes }

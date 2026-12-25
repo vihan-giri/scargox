@@ -1,0 +1,4 @@
+import "renovationplanner"
+print(renovationplanner_paint_liters(48.0, 2, 10.0))
+print(renovationplanner_floor_tiles_needed(5.0, 4.0, 0.6, 0.6, 10.0))
+print(renovationplanner_renovation_cost_estimate(65.0, 850.0, 12.0))

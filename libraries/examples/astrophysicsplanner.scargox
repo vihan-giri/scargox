@@ -1,0 +1,4 @@
+import "astrophysicsplanner"
+print(astrophysicsplanner_parsecs_from_parallax(0.7687))
+print(astrophysicsplanner_luminosity_solar(1.0, 5778.0))
+print(astrophysicsplanner_orbital_period_years(5.2, 1.0))

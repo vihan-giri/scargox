@@ -1,0 +1,4 @@
+import "cleaningcalc"
+print(cleaningcalc_concentrate_ml(1000, 9))
+print(cleaningcalc_cleaning_minutes(120, 40))
+print(cleaningcalc_staff_needed(600, 50, 3))

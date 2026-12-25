@@ -1,0 +1,4 @@
+import "ophthalmologyestimator"
+print(ophthalmologyestimator_spherical_equivalent(-3.0, -1.5))
+print(ophthalmologyestimator_iol_power_srk(23.5, 43.5, 118.4))
+print(ophthalmologyestimator_corrected_iop_pachymetry(18.0, 500.0))

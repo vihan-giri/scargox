@@ -1,0 +1,9 @@
+// irrigation library: water volume, application rate, runtime and soil-moisture helpers
+fn irrigation_water_needed_litres(area_m2, depth_mm) -> f64 { if area_m2 <= 0 || depth_mm <= 0 { return 0.0 } return area_m2 * depth_mm }
+fn irrigation_application_rate_mm_per_hour(flow_litres_per_hour, area_m2) -> f64 { if flow_litres_per_hour <= 0 || area_m2 <= 0 { return 0.0 } return flow_litres_per_hour / area_m2 }
+fn irrigation_runtime_hours(depth_mm, rate_mm_per_hour) -> f64 { if depth_mm <= 0 || rate_mm_per_hour <= 0 { return 0.0 } return depth_mm / rate_mm_per_hour }
+fn irrigation_drip_emitters_needed(area_m2, spacing_m) -> i64 { if area_m2 <= 0 || spacing_m <= 0 { return 0 } return ceil(area_m2 / (spacing_m * spacing_m)) }
+fn irrigation_gross_depth_mm(net_depth_mm, efficiency_percent) -> f64 { if net_depth_mm <= 0 || efficiency_percent <= 0 || efficiency_percent > 100 { return 0.0 } return net_depth_mm * 100.0 / efficiency_percent }
+fn irrigation_soil_water_deficit_mm(field_capacity_percent, current_moisture_percent, root_depth_mm) -> f64 { if field_capacity_percent < 0 || current_moisture_percent < 0 || root_depth_mm <= 0 { return 0.0 } if current_moisture_percent >= field_capacity_percent { return 0.0 } return (field_capacity_percent - current_moisture_percent) / 100.0 * root_depth_mm }
+fn irrigation_sprinkler_coverage_m2(radius_m) -> f64 { if radius_m <= 0 { return 0.0 } return 3.141592653589793 * radius_m * radius_m }
+fn irrigation_needs_water(current_moisture_percent, threshold_percent) -> bool { if current_moisture_percent < 0 || threshold_percent <= 0 { return false } return current_moisture_percent < threshold_percent }

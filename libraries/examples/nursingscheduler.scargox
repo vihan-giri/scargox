@@ -1,0 +1,4 @@
+import "nursingscheduler"
+print(nursingscheduler_patients_per_nurse(24, 6))
+print(nursingscheduler_nurses_needed(24, 5))
+print(nursingscheduler_coverage_percent(18, 20))

@@ -1,0 +1,4 @@
+import "passportestimator"
+print(passportestimator_total_fee(1500, 2000, 500))
+print(passportestimator_trips_possible(24, 2))
+print(passportestimator_renewal_urgency(120))

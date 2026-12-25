@@ -1,0 +1,11 @@
+// space3d library: 3D points, vectors, spheres and boxes
+fn space3d_distance(x1, y1, z1, x2, y2, z2) -> f64 { dx = x2 - x1; dy = y2 - y1; dz = z2 - z1; return sqrt(dx*dx + dy*dy + dz*dz) }
+fn space3d_length(x, y, z) -> f64 { return sqrt(x*x + y*y + z*z) }
+fn space3d_dot_product(ax, ay, az, bx, by, bz) -> f64 { return ax*bx + ay*by + az*bz }
+fn space3d_cross_x(ax, ay, az, bx, by, bz) -> f64 { return ay*bz - az*by }
+fn space3d_cross_y(ax, ay, az, bx, by, bz) -> f64 { return az*bx - ax*bz }
+fn space3d_cross_z(ax, ay, az, bx, by, bz) -> f64 { return ax*by - ay*bx }
+fn space3d_manhattan_distance(x1, y1, z1, x2, y2, z2) -> f64 { return abs(x2 - x1) + abs(y2 - y1) + abs(z2 - z1) }
+fn space3d_sphere_volume(radius) -> f64 { if radius < 0 { return 0.0 } return 4.0 / 3.0 * 3.141592653589793 * radius * radius * radius }
+fn space3d_point_inside_sphere(px, py, pz, cx, cy, cz, radius) -> bool { if radius < 0 { return false } dx = px - cx; dy = py - cy; dz = pz - cz; return dx*dx + dy*dy + dz*dz <= radius*radius }
+fn space3d_point_inside_box(px, py, pz, x1, y1, z1, x2, y2, z2) -> bool { return px >= min(x1, x2) && px <= max(x1, x2) && py >= min(y1, y2) && py <= max(y1, y2) && pz >= min(z1, z2) && pz <= max(z1, z2) }

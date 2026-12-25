@@ -1,0 +1,44 @@
+// logistics library: shipping weight, cost, delivery time, fuel, pallets, warehouse and reorder helpers
+fn logistics_volumetric_weight_kg(length_cm, width_cm, height_cm, divisor) -> f64 {
+    // Dimensional weight: L x W x H (cm) / divisor (5000 is a common courier divisor)
+    if length_cm <= 0 || width_cm <= 0 || height_cm <= 0 || divisor <= 0 { return 0 }
+    return length_cm * 1.0 * width_cm * height_cm / divisor
+}
+fn logistics_chargeable_weight_kg(actual_kg, volumetric_kg) -> f64 {
+    // Couriers bill the greater of actual and volumetric weight
+    if actual_kg < 0 || volumetric_kg < 0 { return 0 }
+    if actual_kg > volumetric_kg { return actual_kg * 1.0 }
+    return volumetric_kg * 1.0
+}
+fn logistics_shipping_cost(weight_kg, rate_per_kg, base_fee) -> f64 {
+    // Base fee plus per-kg rate, weight rounded up to the next whole kg slab
+    if weight_kg <= 0 || rate_per_kg < 0 || base_fee < 0 { return 0 }
+    return base_fee * 1.0 + ceil(weight_kg * 1.0) * rate_per_kg
+}
+fn logistics_delivery_days(distance_km, km_per_day) -> f64 {
+    // Whole days needed at an average daily travel distance, rounded up
+    if distance_km <= 0 || km_per_day <= 0 { return 0 }
+    return ceil(distance_km * 1.0 / km_per_day)
+}
+fn logistics_fuel_litres(distance_km, km_per_litre) -> f64 {
+    // Fuel needed for a trip at a given vehicle efficiency
+    if distance_km < 0 || km_per_litre <= 0 { return 0 }
+    return distance_km * 1.0 / km_per_litre
+}
+fn logistics_pallets_needed(units, units_per_pallet) -> f64 {
+    // Whole pallets needed to hold all units, rounded up
+    if units <= 0 || units_per_pallet <= 0 { return 0 }
+    return ceil(units * 1.0 / units_per_pallet)
+}
+fn logistics_warehouse_use_percent(used_space, total_space) -> f64 {
+    // How full a warehouse is, as a percentage capped at 100
+    if used_space < 0 || total_space <= 0 { return 0 }
+    percent = used_space * 100.0 / total_space
+    if percent > 100 { return 100 }
+    return percent
+}
+fn logistics_reorder_point(daily_demand, lead_days, safety_stock) -> f64 {
+    // Stock level that should trigger a reorder: demand during lead time plus safety stock
+    if daily_demand < 0 || lead_days < 0 || safety_stock < 0 { return 0 }
+    return daily_demand * 1.0 * lead_days + safety_stock
+}

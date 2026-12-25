@@ -1,0 +1,11 @@
+// Cleaning checker helpers: area, cleaning time, staffing, chemical dilution and cost, checklist scoring, and inspection grades.
+fn cleaningchecker_area_sq_m(length_m, width_m) -> f64 { if length_m <= 0 { return 0.0 } if width_m <= 0 { return 0.0 } return length_m * width_m * 1.0 }
+fn cleaningchecker_minutes_needed(area_sq_m, sq_m_per_minute) -> f64 { if area_sq_m <= 0 { return 0.0 } if sq_m_per_minute <= 0 { return 0.0 } return area_sq_m * 1.0 / sq_m_per_minute }
+fn cleaningchecker_staff_needed(total_minutes, minutes_per_person) -> i64 { if total_minutes <= 0 { return 0 } if minutes_per_person <= 0 { return 0 } return (total_minutes + minutes_per_person - 1) / minutes_per_person }
+fn cleaningchecker_chemical_ml(water_litres, dilution_ratio) -> f64 { if water_litres <= 0 { return 0.0 } if dilution_ratio <= 0 { return 0.0 } return water_litres * 1000.0 / dilution_ratio }
+fn cleaningchecker_chemical_cost(chemical_ml, price_per_litre) -> f64 { if chemical_ml <= 0 { return 0.0 } if price_per_litre < 0 { return 0.0 } return chemical_ml * price_per_litre / 1000.0 }
+fn cleaningchecker_checklist_score_percent(passed_items, total_items) -> f64 { if total_items <= 0 { return 0.0 } if passed_items < 0 { return 0.0 } if passed_items > total_items { return 100.0 } return passed_items * 100.0 / total_items }
+fn cleaningchecker_missed_items(total_items, passed_items) -> i64 { if total_items <= 0 { return 0 } if passed_items < 0 { return total_items } if passed_items >= total_items { return 0 } return total_items - passed_items }
+fn cleaningchecker_rooms_per_shift(shift_minutes, minutes_per_room) -> i64 { if shift_minutes <= 0 { return 0 } if minutes_per_room <= 0 { return 0 } return shift_minutes / minutes_per_room }
+fn cleaningchecker_total_cost(area_sq_m, rate_per_sq_m, fixed_fee) -> f64 { if area_sq_m <= 0 { return 0.0 } if rate_per_sq_m < 0 { return 0.0 } if fixed_fee < 0 { return 0.0 } return area_sq_m * rate_per_sq_m + fixed_fee * 1.0 }
+fn cleaningchecker_inspection_grade(score_percent) { if score_percent < 0 { return "invalid" } if score_percent >= 90 { return "excellent" } if score_percent >= 75 { return "pass" } if score_percent >= 50 { return "recheck" } return "fail" }

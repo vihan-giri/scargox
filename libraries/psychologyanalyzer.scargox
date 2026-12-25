@@ -1,0 +1,11 @@
+// Psychology analyzer helpers: IQ z-scores and percentiles, reliability, effect sizes, correlation tests and PHQ-9 severity bands.
+fn psychologyanalyzer_iq_z_score(iq, mean, sd) -> f64 { if sd <= 0 { return 0.0 } return (iq - mean) * 1.0 / sd }
+fn psychologyanalyzer_percentile_from_z(z) -> f64 { if z < -4 { return 0.0 } if z > 4 { return 100.0 } return 100.0 / (1.0 + pow(2.718281828, 0.0 - 1.702 * z)) }
+fn psychologyanalyzer_ratio_iq(mental_age, chronological_age) -> f64 { if chronological_age <= 0 { return 0.0 } if mental_age < 0 { return 0.0 } return mental_age * 100.0 / chronological_age }
+fn psychologyanalyzer_cronbach_alpha(item_count, sum_item_variances, total_variance) -> f64 { if item_count <= 1 { return 0.0 } if total_variance <= 0 { return 0.0 } return item_count * 1.0 / (item_count - 1) * (1.0 - sum_item_variances * 1.0 / total_variance) }
+fn psychologyanalyzer_cohens_d(mean1, mean2, pooled_sd) -> f64 { if pooled_sd <= 0 { return 0.0 } return (mean1 - mean2) * 1.0 / pooled_sd }
+fn psychologyanalyzer_effect_r_from_d(d) -> f64 { return d * 1.0 / sqrt(d * d + 4.0) }
+fn psychologyanalyzer_correlation_t_statistic(r, sample_size) -> f64 { if sample_size <= 2 { return 0.0 } if r <= -1 { return 0.0 } if r >= 1 { return 0.0 } return r * sqrt((sample_size - 2) * 1.0 / (1.0 - r * r)) }
+fn psychologyanalyzer_corrected_correlation(r, reliability_x, reliability_y) -> f64 { if reliability_x <= 0 { return 0.0 } if reliability_y <= 0 { return 0.0 } return r * 1.0 / sqrt(reliability_x * reliability_y) }
+fn psychologyanalyzer_standard_error_of_measurement(sd, reliability) -> f64 { if sd < 0 { return 0.0 } if reliability < 0 { return 0.0 } if reliability > 1 { return 0.0 } return sd * sqrt(1.0 - reliability) }
+fn psychologyanalyzer_phq9_severity(score) { if score < 0 { return "invalid" } if score <= 4 { return "minimal" } if score <= 9 { return "mild" } if score <= 14 { return "moderate" } if score <= 19 { return "moderately severe" } if score <= 27 { return "severe" } return "invalid" }

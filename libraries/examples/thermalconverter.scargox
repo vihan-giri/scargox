@@ -1,0 +1,4 @@
+import "thermalconverter"
+print(thermalconverter_celsius_to_fahrenheit(100.0))
+print(thermalconverter_fahrenheit_to_kelvin(72.0))
+print(thermalconverter_linear_expansion(10.0, 0.000012, 50.0))

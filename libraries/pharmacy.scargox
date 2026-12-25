@@ -1,0 +1,9 @@
+// pharmacy library: dosage, supply and infusion calculations
+fn pharmacy_dose_by_weight(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0 || mg_per_kg <= 0 { return 0.0 } return weight_kg * 1.0 * mg_per_kg }
+fn pharmacy_child_dose(adult_dose_mg, child_weight_kg) -> f64 { if adult_dose_mg <= 0 || child_weight_kg <= 0 { return 0.0 } return adult_dose_mg * 1.0 * child_weight_kg / 70.0 }
+fn pharmacy_tablets_needed(dose_mg, tablet_mg) -> i64 { if dose_mg <= 0 || tablet_mg <= 0 { return 0 } return ceil(dose_mg * 1.0 / tablet_mg) }
+fn pharmacy_liquid_ml(dose_mg, mg_per_ml) -> f64 { if dose_mg <= 0 || mg_per_ml <= 0 { return 0.0 } return dose_mg * 1.0 / mg_per_ml }
+fn pharmacy_days_supply(tablets, tablets_per_day) -> f64 { if tablets <= 0 || tablets_per_day <= 0 { return 0.0 } return tablets * 1.0 / tablets_per_day }
+fn pharmacy_total_doses(days, doses_per_day) -> i64 { if days <= 0 || doses_per_day <= 0 { return 0 } return days * doses_per_day }
+fn pharmacy_iv_rate_ml_per_hour(volume_ml, hours) -> f64 { if volume_ml <= 0 || hours <= 0 { return 0.0 } return volume_ml * 1.0 / hours }
+fn pharmacy_drops_per_minute(volume_ml, hours, drop_factor) -> f64 { if volume_ml <= 0 || hours <= 0 || drop_factor <= 0 { return 0.0 } return volume_ml * 1.0 * drop_factor / (hours * 60.0) }

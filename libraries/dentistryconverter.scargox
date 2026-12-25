@@ -1,0 +1,11 @@
+// Dentistry converter helpers: tooth numbering, anaesthetic and fluoride conversions, and clinical indices
+fn dentistryconverter_universal_to_fdi(universal) -> i64 { if universal < 1 { return 0 } if universal > 32 { return 0 } if universal <= 8 { return 19 - universal } if universal <= 16 { return universal + 12 } if universal <= 24 { return 55 - universal } return universal + 16 }
+fn dentistryconverter_fdi_to_universal(fdi) -> i64 { if fdi >= 11 { if fdi <= 18 { return 19 - fdi } } if fdi >= 21 { if fdi <= 28 { return fdi - 12 } } if fdi >= 31 { if fdi <= 38 { return 55 - fdi } } if fdi >= 41 { if fdi <= 48 { return fdi - 16 } } return 0 }
+fn dentistryconverter_lidocaine_mg_per_cartridge(percent, volume_ml) -> f64 { if percent <= 0 { return 0.0 } if volume_ml <= 0 { return 0.0 } return percent * 10.0 * volume_ml }
+fn dentistryconverter_max_lidocaine_cartridges(weight_kg, mg_per_kg, mg_per_cartridge) -> f64 { if weight_kg <= 0 { return 0.0 } if mg_per_kg <= 0 { return 0.0 } if mg_per_cartridge <= 0 { return 0.0 } return floor(weight_kg * mg_per_kg / mg_per_cartridge) }
+fn dentistryconverter_epinephrine_mg_per_cartridge(ratio_denominator, volume_ml) -> f64 { if ratio_denominator <= 0 { return 0.0 } if volume_ml <= 0 { return 0.0 } return volume_ml * 1000.0 / ratio_denominator }
+fn dentistryconverter_fluoride_ppm_from_naf_percent(percent) -> f64 { if percent <= 0 { return 0.0 } return percent * 10000.0 * 19.0 / 42.0 }
+fn dentistryconverter_hydrogen_peroxide_from_carbamide_percent(percent) -> f64 { if percent <= 0 { return 0.0 } return percent * 0.35 }
+fn dentistryconverter_nitrous_oxide_litres_per_minute(total_flow_litres, percent) -> f64 { if total_flow_litres <= 0 { return 0.0 } if percent < 0 { return 0.0 } if percent > 100 { return 0.0 } return total_flow_litres * percent / 100.0 }
+fn dentistryconverter_clinical_attachment_loss_mm(probing_depth_mm, recession_mm) -> f64 { if probing_depth_mm < 0 { return 0.0 } if recession_mm < 0 { return 0.0 } return probing_depth_mm + recession_mm }
+fn dentistryconverter_plaque_index_percent(surfaces_with_plaque, total_surfaces) -> f64 { if surfaces_with_plaque < 0 { return 0.0 } if total_surfaces <= 0 { return 0.0 } if surfaces_with_plaque > total_surfaces { return 100.0 } return surfaces_with_plaque * 100.0 / total_surfaces }

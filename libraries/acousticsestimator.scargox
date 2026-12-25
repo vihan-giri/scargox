@@ -1,0 +1,11 @@
+// Acoustics estimator helpers: speed of sound, wavelength, room modes, Sabine reverberation, Schroeder frequency, critical distance, intensity, speaker delay and quarter-wave traps.
+fn acousticsestimator_speed_of_sound_ms(temp_c) -> f64 { if temp_c < -50.0 { return 0.0 } if temp_c > 60.0 { return 0.0 } return 331.3 + 0.606 * temp_c }
+fn acousticsestimator_wavelength_m(freq_hz, temp_c) -> f64 { if freq_hz <= 0.0 { return 0.0 } if temp_c < -50.0 { return 0.0 } if temp_c > 60.0 { return 0.0 } return (331.3 + 0.606 * temp_c) / freq_hz }
+fn acousticsestimator_axial_room_mode_hz(length_m, temp_c) -> f64 { if length_m <= 0.0 { return 0.0 } if temp_c < -50.0 { return 0.0 } if temp_c > 60.0 { return 0.0 } return (331.3 + 0.606 * temp_c) / (2.0 * length_m) }
+fn acousticsestimator_sabine_rt60_s(volume_m3, absorption_sabins_m2) -> f64 { if volume_m3 <= 0.0 { return 0.0 } if absorption_sabins_m2 <= 0.0 { return 0.0 } return 0.161 * volume_m3 / absorption_sabins_m2 }
+fn acousticsestimator_absorption_needed_sabins(volume_m3, target_rt60_s) -> f64 { if volume_m3 <= 0.0 { return 0.0 } if target_rt60_s <= 0.0 { return 0.0 } return 0.161 * volume_m3 / target_rt60_s }
+fn acousticsestimator_schroeder_frequency_hz(rt60_s, volume_m3) -> f64 { if rt60_s <= 0.0 { return 0.0 } if volume_m3 <= 0.0 { return 0.0 } return 2000.0 * sqrt(rt60_s / volume_m3) }
+fn acousticsestimator_critical_distance_m(directivity_q, volume_m3, rt60_s) -> f64 { if directivity_q <= 0.0 { return 0.0 } if volume_m3 <= 0.0 { return 0.0 } if rt60_s <= 0.0 { return 0.0 } return 0.057 * sqrt(directivity_q * volume_m3 / rt60_s) }
+fn acousticsestimator_intensity_w_m2(power_w, distance_m) -> f64 { if power_w < 0.0 { return 0.0 } if distance_m <= 0.0 { return 0.0 } return power_w / (4.0 * 3.14159 * distance_m * distance_m) }
+fn acousticsestimator_speaker_delay_ms(distance_m, temp_c) -> f64 { if distance_m < 0.0 { return 0.0 } if temp_c < -50.0 { return 0.0 } if temp_c > 60.0 { return 0.0 } return distance_m * 1000.0 / (331.3 + 0.606 * temp_c) }
+fn acousticsestimator_quarter_wave_trap_depth_m(freq_hz, temp_c) -> f64 { if freq_hz <= 0.0 { return 0.0 } if temp_c < -50.0 { return 0.0 } if temp_c > 60.0 { return 0.0 } return (331.3 + 0.606 * temp_c) / (4.0 * freq_hz) }

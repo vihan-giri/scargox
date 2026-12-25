@@ -1,0 +1,9 @@
+// cycling library: speed, gearing, cadence, power, calories and climb helpers
+fn cycling_speed_kmh(distance_km, minutes) { if distance_km <= 0 || minutes <= 0 { return 0.0 } return distance_km * 60.0 / minutes }
+fn cycling_time_minutes(distance_km, speed_kmh) { if distance_km <= 0 || speed_kmh <= 0 { return 0.0 } return distance_km * 60.0 / speed_kmh }
+fn cycling_gear_ratio(chainring_teeth, cog_teeth) { if chainring_teeth <= 0 || cog_teeth <= 0 { return 0.0 } return chainring_teeth * 1.0 / cog_teeth }
+fn cycling_gear_inches(chainring_teeth, cog_teeth, wheel_diameter_inches) { if chainring_teeth <= 0 || cog_teeth <= 0 || wheel_diameter_inches <= 0 { return 0.0 } return chainring_teeth * 1.0 / cog_teeth * wheel_diameter_inches }
+fn cycling_cadence_rpm(speed_kmh, chainring_teeth, cog_teeth, wheel_circumference_m) { if speed_kmh <= 0 || chainring_teeth <= 0 || cog_teeth <= 0 || wheel_circumference_m <= 0 { return 0.0 } metres_per_crank_turn = chainring_teeth * 1.0 / cog_teeth * wheel_circumference_m; return speed_kmh * 1000.0 / 60.0 / metres_per_crank_turn }
+fn cycling_calories(weight_kg, minutes, speed_kmh) { if weight_kg <= 0 || minutes <= 0 || speed_kmh <= 0 { return 0.0 } met = 16.0; if speed_kmh < 16.0 { met = 4.0 } elif speed_kmh < 19.0 { met = 6.0 } elif speed_kmh < 22.5 { met = 8.0 } elif speed_kmh < 25.5 { met = 10.0 } elif speed_kmh < 32.0 { met = 12.0 } return met * 3.5 * weight_kg / 200.0 * minutes }
+fn cycling_power_watts(speed_kmh, total_weight_kg, gradient_percent) { if speed_kmh <= 0 || total_weight_kg <= 0 { return 0.0 } v = speed_kmh / 3.6; gravity_and_rolling = total_weight_kg * 9.81 * (gradient_percent / 100.0 + 0.005) * v; air = 0.5 * 1.225 * 0.32 * v * v * v; watts = (gravity_and_rolling + air) / 0.97; if watts < 0 { return 0.0 } return watts }
+fn cycling_climb_metres(distance_km, gradient_percent) { if distance_km <= 0 { return 0.0 } return distance_km * 1000.0 * gradient_percent / 100.0 }

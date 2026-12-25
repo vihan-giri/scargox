@@ -1,0 +1,11 @@
+// cart library: shopping cart totals, discounts, tax, shipping and coupons
+fn cart_line_total(price, qty) -> f64 { if price <= 0 || qty <= 0 { return 0.0 } return floor(price * qty * 100.0 + 0.5) / 100.0 }
+fn cart_savings(subtotal, percent_off) -> f64 { if subtotal <= 0 || percent_off <= 0 { return 0.0 } p = min(percent_off, 100.0); return floor(subtotal * p / 100.0 * 100.0 + 0.5) / 100.0 }
+fn cart_discounted_total(subtotal, percent_off) -> f64 { if subtotal <= 0 { return 0.0 } p = max(0.0, min(percent_off, 100.0)); return floor(subtotal * (100.0 - p) / 100.0 * 100.0 + 0.5) / 100.0 }
+fn cart_tax_amount(amount, tax_percent) -> f64 { if amount <= 0 || tax_percent <= 0 { return 0.0 } return floor(amount * tax_percent / 100.0 * 100.0 + 0.5) / 100.0 }
+fn cart_shipping_fee(subtotal, free_above, flat_fee) -> f64 { if subtotal <= 0 || flat_fee <= 0 { return 0.0 } if free_above > 0 && subtotal >= free_above { return 0.0 } return floor(flat_fee * 100.0 + 0.5) / 100.0 }
+fn cart_is_free_shipping(subtotal, free_above) -> bool { if subtotal <= 0 || free_above <= 0 { return false } return subtotal >= free_above }
+fn cart_amount_to_free_shipping(subtotal, free_above) -> f64 { if free_above <= 0 || subtotal >= free_above { return 0.0 } if subtotal < 0 { return floor(free_above * 100.0 + 0.5) / 100.0 } return floor((free_above - subtotal) * 100.0 + 0.5) / 100.0 }
+fn cart_unit_price(total, qty) -> f64 { if total <= 0 || qty <= 0 { return 0.0 } return floor(total / qty * 100.0 + 0.5) / 100.0 }
+fn cart_coupon_discount(code: str, subtotal) -> f64 { if subtotal <= 0 { return 0.0 } cart_c_text = upper(trim(code)); p = 0.0; if cart_c_text == "SAVE10" { p = 10.0 } elif cart_c_text == "SAVE20" { p = 20.0 } elif cart_c_text == "WELCOME5" { p = 5.0 } else { return 0.0 } return floor(subtotal * p / 100.0 * 100.0 + 0.5) / 100.0 }
+fn cart_grand_total(subtotal, percent_off, tax_percent, free_above, flat_fee) -> f64 { if subtotal <= 0 { return 0.0 } p = max(0.0, min(percent_off, 100.0)); discounted = subtotal * (100.0 - p) / 100.0; tax = 0.0; if tax_percent > 0 { tax = discounted * tax_percent / 100.0 } shipping = 0.0; if flat_fee > 0 && discounted > 0 { if free_above <= 0 || discounted < free_above { shipping = flat_fee } } return floor((discounted + tax + shipping) * 100.0 + 0.5) / 100.0 }

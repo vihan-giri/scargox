@@ -1,0 +1,11 @@
+// Neurology analyzer helpers: GCS and NIHSS scoring, cerebral perfusion, nerve conduction, EEG alpha ratio, MMSE, stroke growth and pupil asymmetry
+fn neurologyanalyzer_gcs_total(eye, verbal, motor) -> i64 { if eye < 1 { return 0 } if eye > 4 { return 0 } if verbal < 1 { return 0 } if verbal > 5 { return 0 } if motor < 1 { return 0 } if motor > 6 { return 0 } return eye + verbal + motor }
+fn neurologyanalyzer_gcs_severity(total) { if total < 3 { return "invalid" } if total <= 8 { return "severe" } if total <= 12 { return "moderate" } if total <= 15 { return "mild" } return "invalid" }
+fn neurologyanalyzer_mean_arterial_pressure(systolic, diastolic) -> f64 { if systolic <= 0 { return 0.0 } if diastolic <= 0 { return 0.0 } if systolic <= diastolic { return 0.0 } return (systolic * 1.0 + 2.0 * diastolic) / 3.0 }
+fn neurologyanalyzer_cerebral_perfusion_pressure(map_pressure, icp) -> f64 { if map_pressure <= 0 { return 0.0 } if icp < 0 { return 0.0 } return map_pressure * 1.0 - icp }
+fn neurologyanalyzer_nerve_conduction_velocity(distance_mm, latency_diff_ms) -> f64 { if distance_mm <= 0 { return 0.0 } if latency_diff_ms <= 0 { return 0.0 } return distance_mm * 1.0 / latency_diff_ms }
+fn neurologyanalyzer_nihss_severity(score) { if score < 0 { return "invalid" } if score <= 0 { return "no stroke symptoms" } if score <= 4 { return "minor" } if score <= 15 { return "moderate" } if score <= 20 { return "moderate to severe" } if score <= 42 { return "severe" } return "invalid" }
+fn neurologyanalyzer_mmse_percent(score) -> f64 { if score < 0 { return 0.0 } if score > 30 { return 0.0 } return score * 100.0 / 30.0 }
+fn neurologyanalyzer_alpha_power_ratio(alpha_power, total_power) -> f64 { if alpha_power < 0 { return 0.0 } if total_power <= 0 { return 0.0 } if alpha_power > total_power { return 0.0 } return alpha_power * 1.0 / total_power }
+fn neurologyanalyzer_stroke_core_growth_rate(initial_ml, final_ml, hours) -> f64 { if initial_ml < 0 { return 0.0 } if final_ml < 0 { return 0.0 } if hours <= 0 { return 0.0 } return (final_ml * 1.0 - initial_ml) / hours }
+fn neurologyanalyzer_pupil_asymmetry_mm(left_mm, right_mm) -> f64 { if left_mm <= 0 { return 0.0 } if right_mm <= 0 { return 0.0 } return abs(left_mm * 1.0 - right_mm) }

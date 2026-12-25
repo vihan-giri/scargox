@@ -1,0 +1,4 @@
+import "salesconverter"
+print(salesconverter_conversion_rate(250, 10000))
+print(salesconverter_visitors_needed(500, 2.5))
+print(salesconverter_lift_percent(3.2, 2.5))

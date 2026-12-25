@@ -1,0 +1,4 @@
+import "laundryanalyzer"
+print(laundryanalyzer_detergent_dose_ml(5.0, 1.2, 1.1))
+print(laundryanalyzer_drying_time_minutes(5.0, 1200.0, 60.0))
+print(laundryanalyzer_water_temperature_label(40.0))

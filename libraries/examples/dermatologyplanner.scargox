@@ -1,0 +1,4 @@
+import "dermatologyplanner"
+print(dermatologyplanner_body_surface_area_m2(170, 70))
+print(dermatologyplanner_isotretinoin_days_to_target(70, 40, 135))
+print(dermatologyplanner_pasi_region_score(45, 3, 2, 3, 0.3))

@@ -1,0 +1,4 @@
+import "birthdayplanner"
+print(birthdayplanner_cake_weight_kg(40, 125))
+print(birthdayplanner_tables_needed(38, 8))
+print(birthdayplanner_cost_per_guest(12000, 40))

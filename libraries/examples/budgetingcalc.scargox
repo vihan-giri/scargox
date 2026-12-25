@@ -1,0 +1,4 @@
+import "budgetingcalc"
+print(budgetingcalc_needs_amount(60000))
+print(budgetingcalc_months_to_goal(120000, 10000))
+print(budgetingcalc_budget_health(60000, 45000))

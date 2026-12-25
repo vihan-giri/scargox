@@ -1,0 +1,9 @@
+// veterinary library: energy, dosing, fluids, age and body-condition helpers for animals
+fn veterinary_resting_energy_kcal(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return 70.0 * pow(weight_kg * 1.0, 0.75) }
+fn veterinary_maintenance_energy_kcal(weight_kg, life_stage_factor) -> f64 { if weight_kg <= 0 || life_stage_factor <= 0 { return 0.0 } return veterinary_resting_energy_kcal(weight_kg) * life_stage_factor }
+fn veterinary_drug_dose_mg(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0 || mg_per_kg <= 0 { return 0.0 } return weight_kg * 1.0 * mg_per_kg }
+fn veterinary_dose_volume_ml(weight_kg, mg_per_kg, concentration_mg_per_ml) -> f64 { if weight_kg <= 0 || mg_per_kg <= 0 || concentration_mg_per_ml <= 0 { return 0.0 } return veterinary_drug_dose_mg(weight_kg, mg_per_kg) / concentration_mg_per_ml }
+fn veterinary_fluid_rate_ml_per_hour(weight_kg, ml_per_kg_per_day) -> f64 { if weight_kg <= 0 || ml_per_kg_per_day <= 0 { return 0.0 } return weight_kg * 1.0 * ml_per_kg_per_day / 24.0 }
+fn veterinary_dehydration_deficit_ml(weight_kg, dehydration_percent) -> f64 { if weight_kg <= 0 || dehydration_percent <= 0 || dehydration_percent > 15 { return 0.0 } return weight_kg * 1.0 * dehydration_percent * 10.0 }
+fn veterinary_dog_age_human_years(dog_years) -> f64 { if dog_years <= 0 { return 0.0 } if dog_years <= 1 { return 15.0 * dog_years } if dog_years <= 2 { return 15.0 + 9.0 * (dog_years - 1.0) } return 24.0 + 5.0 * (dog_years - 2.0) }
+fn veterinary_body_condition_category(score_1_to_9) -> str { if score_1_to_9 < 1 || score_1_to_9 > 9 { return "" } if score_1_to_9 <= 3 { return "underweight" } if score_1_to_9 <= 5 { return "ideal" } if score_1_to_9 <= 7 { return "overweight" } return "obese" }

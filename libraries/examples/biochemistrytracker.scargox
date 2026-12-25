@@ -1,0 +1,4 @@
+import "biochemistrytracker"
+print(biochemistrytracker_michaelis_menten_rate(100.0, 2.0, 4.0))
+print(biochemistrytracker_dna_concentration_ng_per_ul(0.5, 10.0))
+print(biochemistrytracker_rcf_from_rpm(10000.0, 8.0))

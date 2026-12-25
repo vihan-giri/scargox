@@ -1,0 +1,4 @@
+import "chemicalchecker"
+print(chemicalchecker_molarity(0.5, 2.0))
+print(chemicalchecker_percent_yield(8.5, 10.0))
+print(chemicalchecker_ph_class(3.5))

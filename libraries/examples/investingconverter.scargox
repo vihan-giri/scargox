@@ -1,0 +1,4 @@
+import "investingconverter"
+print(investingconverter_future_value(10000, 8, 10))
+print(investingconverter_cagr_percent(10000, 21589, 10))
+print(investingconverter_monthly_sip_future_value(5000, 12, 10))

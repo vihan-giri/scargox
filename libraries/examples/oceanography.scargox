@@ -1,0 +1,4 @@
+import "oceanography"
+print("pressure at 100m (atm)", oceanography_pressure_atm(100.0))
+print("sound speed 10C 35ppt 100m (m/s)", oceanography_sound_speed(10.0, 35.0, 100.0))
+print("density 15C 35ppt (kg/m3)", oceanography_seawater_density(15.0, 35.0), "zone at 500m", oceanography_depth_zone(500.0), "beaufort 25kn", oceanography_beaufort_scale(25.0))

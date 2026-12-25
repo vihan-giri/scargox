@@ -1,0 +1,4 @@
+import "oncologyanalyzer"
+print(oncologyanalyzer_bsa_mosteller(170, 70))
+print(oncologyanalyzer_carboplatin_calvert_dose_mg(5, 80))
+print(oncologyanalyzer_recist_category(oncologyanalyzer_recist_shrinkage_percent(100, 60), 0))

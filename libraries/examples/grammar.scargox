@@ -1,0 +1,7 @@
+import "grammar"
+print(grammar_plural("baby"), grammar_plural("child"), grammar_singular("boxes"), grammar_with_article("apple"), grammar_with_article("university"))
+print(grammar_past_tense("stop"), grammar_past_tense("go"), grammar_ing_form("run"), grammar_ing_form("die"), grammar_possessive("James"))
+print(grammar_sentence_case("i saw a cat"), grammar_is_question("where are you?"))
+print(grammar_article("apple"), grammar_article("university"), grammar_article("hour"))
+print(grammar_plural("city"), grammar_plural("child"), grammar_plural("box"), grammar_plural("knife"))
+print(grammar_capitalize_sentence("the cat sat"), grammar_sentence_count("Wait... Really? Yes! Pi is 3.14 exactly."))

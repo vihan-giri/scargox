@@ -1,0 +1,4 @@
+import "procurementanalyzer"
+print(procurementanalyzer_total_cost_of_ownership(250, 100, 1500, 18))
+print(procurementanalyzer_economic_order_quantity(12000, 500, 24))
+print(procurementanalyzer_supplier_score(92, 88, 80))

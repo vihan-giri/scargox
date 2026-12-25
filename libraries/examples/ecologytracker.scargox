@@ -1,0 +1,4 @@
+import "ecologytracker"
+print(ecologytracker_simpson_diversity(25, 20, 15, 10))
+print(ecologytracker_co2_stored_kg(ecologytracker_tree_biomass_kg(30.0)))
+print(ecologytracker_canopy_cover_percent(450.0, 1000.0))

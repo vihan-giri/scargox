@@ -1,0 +1,11 @@
+// Eldercare scheduler helpers: medication timing, pill supply, visit hours, care cost, adherence, coverage, respite, and caregiver travel.
+fn eldercarescheduler_doses_per_day(interval_hours) -> i64 { if interval_hours <= 0 { return 0 } return floor(24.0 / interval_hours) }
+fn eldercarescheduler_pill_supply_days(pills_left, pills_per_day) -> f64 { if pills_left < 0 { return 0.0 } if pills_per_day <= 0 { return 0.0 } return pills_left * 1.0 / pills_per_day }
+fn eldercarescheduler_weekly_care_hours(visits_per_week, hours_per_visit) -> f64 { if visits_per_week < 0 { return 0.0 } if hours_per_visit < 0 { return 0.0 } return visits_per_week * hours_per_visit * 1.0 }
+fn eldercarescheduler_monthly_care_cost(hours_per_week, hourly_rate) -> f64 { if hours_per_week < 0 { return 0.0 } if hourly_rate < 0 { return 0.0 } return hours_per_week * hourly_rate * 4.33 }
+fn eldercarescheduler_medication_adherence_percent(doses_taken, doses_scheduled) -> f64 { if doses_taken < 0 { return 0.0 } if doses_scheduled <= 0 { return 0.0 } if doses_taken >= doses_scheduled { return 100.0 } return doses_taken * 100.0 / doses_scheduled }
+fn eldercarescheduler_coverage_percent(scheduled_hours, needed_hours) -> f64 { if scheduled_hours < 0 { return 0.0 } if needed_hours <= 0 { return 0.0 } if scheduled_hours >= needed_hours { return 100.0 } return scheduled_hours * 100.0 / needed_hours }
+fn eldercarescheduler_respite_hours_remaining(allocated_hours, used_hours) -> f64 { if allocated_hours < 0 { return 0.0 } if used_hours < 0 { return 0.0 } if used_hours >= allocated_hours { return 0.0 } return (allocated_hours - used_hours) * 1.0 }
+fn eldercarescheduler_travel_minutes(distance_km, speed_kmh) -> f64 { if distance_km < 0 { return 0.0 } if speed_kmh <= 0 { return 0.0 } return distance_km * 60.0 / speed_kmh }
+fn eldercarescheduler_visits_per_month(visits_per_week) -> i64 { if visits_per_week < 0 { return 0 } return floor(visits_per_week * 4.33) }
+fn eldercarescheduler_care_level(hours_per_week) { if hours_per_week < 0 { return "none" } if hours_per_week >= 40 { return "full-time" } if hours_per_week >= 20 { return "part-time" } if hours_per_week > 0 { return "light" } return "none" }

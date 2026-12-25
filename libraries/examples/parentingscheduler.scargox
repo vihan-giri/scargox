@@ -1,0 +1,4 @@
+import "parentingscheduler"
+print(parentingscheduler_daily_sleep_hours(8))
+print(parentingscheduler_next_feed_hour(22.5, 3.0))
+print(parentingscheduler_custody_percent(7, 14))

@@ -1,0 +1,4 @@
+import "visaanalyzer"
+print(visaanalyzer_success_rate_percent(184, 200))
+print(visaanalyzer_required_funds(120, 14, 25))
+print(visaanalyzer_eligibility_score(85, 70, 90))

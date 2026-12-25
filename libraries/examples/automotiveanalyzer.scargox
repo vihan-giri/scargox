@@ -1,0 +1,4 @@
+import "automotiveanalyzer"
+print(automotiveanalyzer_displacement_cc(86.0, 86.0, 4))
+print(automotiveanalyzer_torque_nm(110.0, 4000.0))
+print(automotiveanalyzer_braking_distance_m(100.0, 7.0))

@@ -1,0 +1,4 @@
+import "petroleumanalyzer"
+print(petroleumanalyzer_api_gravity(0.85))
+print(petroleumanalyzer_watson_k_factor(500.0, 0.85))
+print(petroleumanalyzer_crude_class(35.0))

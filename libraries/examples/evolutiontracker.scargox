@@ -1,0 +1,4 @@
+import "evolutiontracker"
+print(evolutiontracker_allele_frequency(250, 1000))
+print(evolutiontracker_heterozygosity_after_generations(0.8, 500, 100))
+print(evolutiontracker_allele_frequency_change(0.3, 1.1, 1.0))

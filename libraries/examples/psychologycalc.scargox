@@ -1,0 +1,4 @@
+import "psychologycalc"
+print(psychologycalc_z_score(115, 100, 15))
+print(psychologycalc_cohens_d(52, 47, 10))
+print(psychologycalc_cronbach_alpha(10, 0.3))

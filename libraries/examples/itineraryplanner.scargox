@@ -1,0 +1,4 @@
+import "itineraryplanner"
+print(itineraryplanner_total_trip_cost(450.0, 90.0, 5, 60.0, 6))
+print(itineraryplanner_travel_time_hours(320.0, 80.0))
+print(itineraryplanner_savings_needed_per_day(1800.0, 600.0, 60))

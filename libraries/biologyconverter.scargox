@@ -1,0 +1,11 @@
+// Biology converter helpers: DNA amount, protein mass, cell density, centrifuge force, dilution, and DNA length conversions.
+fn biologyconverter_kda_to_daltons(kda) -> f64 { if kda < 0 { return 0.0 } return kda * 1000.0 }
+fn biologyconverter_protein_kda_from_amino_acids(amino_acids) -> f64 { if amino_acids <= 0 { return 0.0 } return amino_acids * 110.0 / 1000.0 }
+fn biologyconverter_dna_ug_to_pmol(ug, base_pairs) -> f64 { if ug < 0 { return 0.0 } if base_pairs <= 0 { return 0.0 } return ug * 1000000.0 / (base_pairs * 650.0) }
+fn biologyconverter_dna_pmol_to_ug(pmol, base_pairs) -> f64 { if pmol < 0 { return 0.0 } if base_pairs <= 0 { return 0.0 } return pmol * base_pairs * 650.0 / 1000000.0 }
+fn biologyconverter_od600_to_ecoli_cells_per_ml(od600) -> f64 { if od600 < 0 { return 0.0 } return od600 * 800000000.0 }
+fn biologyconverter_ecoli_cells_per_ml_to_od600(cells_per_ml) -> f64 { if cells_per_ml < 0 { return 0.0 } return cells_per_ml * 1.0 / 800000000.0 }
+fn biologyconverter_rpm_to_rcf(rpm, radius_cm) -> f64 { if rpm < 0 { return 0.0 } if radius_cm <= 0 { return 0.0 } return 0.00001118 * radius_cm * rpm * rpm }
+fn biologyconverter_rcf_to_rpm(rcf, radius_cm) -> f64 { if rcf < 0 { return 0.0 } if radius_cm <= 0 { return 0.0 } return sqrt(rcf * 1.0 / (0.00001118 * radius_cm)) }
+fn biologyconverter_dilution_volume_ml(stock_concentration, target_concentration, final_volume_ml) -> f64 { if stock_concentration <= 0 { return 0.0 } if target_concentration < 0 { return 0.0 } if final_volume_ml < 0 { return 0.0 } return target_concentration * final_volume_ml * 1.0 / stock_concentration }
+fn biologyconverter_dna_bp_to_length_nm(base_pairs) -> f64 { if base_pairs < 0 { return 0.0 } return base_pairs * 0.34 }

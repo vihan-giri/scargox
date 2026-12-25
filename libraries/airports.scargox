@@ -1,0 +1,17 @@
+// airports library: runway numbers, wind components and altitude helpers for airports
+// True only for a 3-letter uppercase IATA airport code such as "DEL" or "JFK".
+fn airports_is_iata_code(code: str) -> bool { if len(code) != 3 { return false } for i in 0..3 { c = code[i]; if c < 65 || c > 90 { return false } } return true }
+// Runway number (1-36) for a magnetic heading in degrees, rounded to the nearest 10 degrees; 0 degrees is runway 36.
+fn airports_runway_number(heading_deg) -> i64 { hd = heading_deg * 1.0; h = hd - 360.0 * floor(hd / 360.0); n = floor((h + 5.0) / 10.0); if n == 0 { return 36 } if n > 36 { return 36 } return n }
+// Opposite-direction runway number (9 <-> 27); returns 0 for numbers outside 1-36.
+fn airports_reciprocal_runway(n) -> i64 { if n < 1 || n > 36 { return 0 } if n <= 18 { return n + 18 } return n - 18 }
+// Runway designator text such as "09L" or "27"; side must be "", "L", "R" or "C", otherwise returns "".
+fn airports_runway_designator(heading_deg, side: str) -> str { if side != "" && side != "L" && side != "R" && side != "C" { return "" } n = airports_runway_number(heading_deg); if n < 10 { return "0" + str_of_int(n) + side } return str_of_int(n) + side }
+// Pressure altitude in feet from field elevation and altimeter setting in inches of mercury (standard is 29.92); 0 if the setting is implausible.
+fn airports_pressure_altitude_ft(elevation_ft, altimeter_inhg) -> f64 { if altimeter_inhg < 20 || altimeter_inhg > 35 { return 0.0 } return elevation_ft * 1.0 + (29.92 - altimeter_inhg) * 1000 }
+// Density altitude in feet: pressure altitude corrected by about 120 ft per degree C away from ISA temperature at that altitude; 0 for implausible temperatures.
+fn airports_density_altitude_ft(pressure_alt_ft, oat_c) -> f64 { if oat_c < -90 || oat_c > 70 { return 0.0 } isa_c = 15.0 - 1.98 * pressure_alt_ft / 1000.0; return pressure_alt_ft * 1.0 + 120 * (oat_c - isa_c) }
+// Signed crosswind in knots: wind speed times sine of (wind-from direction minus runway heading); positive means wind from the right. 0 for negative wind speed.
+fn airports_crosswind_kt(wind_kt, wind_from_deg, runway_heading_deg) -> f64 { if wind_kt < 0 { return 0.0 } diff = (wind_from_deg - runway_heading_deg) * 1.0; diff = diff - 360.0 * floor((diff + 180.0) / 360.0); rad = diff * 3.141592653589793 / 180.0; term = rad; total = rad; for i in 1 to 8 { term = -term * rad * rad / ((2 * i) * (2 * i + 1)); total = total + term } return wind_kt * total }
+// Signed headwind in knots: wind speed times cosine of (wind-from direction minus runway heading); negative means a tailwind. 0 for negative wind speed.
+fn airports_headwind_kt(wind_kt, wind_from_deg, runway_heading_deg) -> f64 { if wind_kt < 0 { return 0.0 } diff = (wind_from_deg - runway_heading_deg) * 1.0; diff = diff - 360.0 * floor((diff + 180.0) / 360.0); rad = diff * 3.141592653589793 / 180.0; term = 1.0; total = 1.0; for i in 1 to 8 { term = -term * rad * rad / ((2 * i - 1) * (2 * i)); total = total + term } return wind_kt * total }

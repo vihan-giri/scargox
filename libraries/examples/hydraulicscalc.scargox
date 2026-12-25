@@ -1,0 +1,4 @@
+import "hydraulicscalc"
+print(hydraulicscalc_pressure_kpa_from_head_m(25))
+print(hydraulicscalc_hazen_williams_head_loss_m(500, 20, 150, 130))
+print(hydraulicscalc_pump_power_kw(20, 35, 75))

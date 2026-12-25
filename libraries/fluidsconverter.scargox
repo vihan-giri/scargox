@@ -1,0 +1,11 @@
+// Fluids converter helpers: volume, flow rate, pipe flow and density conversions between metric and US units
+fn fluidsconverter_gallons_to_liters(gallons) -> f64 { if gallons < 0 { return 0.0 } return gallons * 3.785411784 }
+fn fluidsconverter_liters_to_gallons(liters) -> f64 { if liters < 0 { return 0.0 } return liters / 3.785411784 }
+fn fluidsconverter_milliliters_to_fluid_ounces(milliliters) -> f64 { if milliliters < 0 { return 0.0 } return milliliters / 29.5735295625 }
+fn fluidsconverter_fluid_ounces_to_milliliters(fluid_ounces) -> f64 { if fluid_ounces < 0 { return 0.0 } return fluid_ounces * 29.5735295625 }
+fn fluidsconverter_cups_to_milliliters(cups) -> f64 { if cups < 0 { return 0.0 } return cups * 236.5882365 }
+fn fluidsconverter_oil_barrels_to_liters(barrels) -> f64 { if barrels < 0 { return 0.0 } return barrels * 158.987294928 }
+fn fluidsconverter_cubic_meters_to_liters(cubic_meters) -> f64 { if cubic_meters < 0 { return 0.0 } return cubic_meters * 1000.0 }
+fn fluidsconverter_liters_per_minute_to_gallons_per_minute(liters_per_minute) -> f64 { if liters_per_minute < 0 { return 0.0 } return liters_per_minute / 3.785411784 }
+fn fluidsconverter_pipe_flow_liters_per_minute(diameter_mm, velocity_m_per_s) -> f64 { if diameter_mm <= 0 { return 0.0 } if velocity_m_per_s < 0 { return 0.0 } return 3.141592653589793 * pow(diameter_mm / 1000.0, 2.0) / 4.0 * velocity_m_per_s * 60000.0 }
+fn fluidsconverter_specific_gravity_to_density_kg_per_m3(specific_gravity) -> f64 { if specific_gravity <= 0 { return 0.0 } return specific_gravity * 999.97 }

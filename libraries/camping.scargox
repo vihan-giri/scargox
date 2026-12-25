@@ -1,0 +1,9 @@
+// camping library: water, food, tents, hiking time, pack weight, sleeping bag, altitude temperature and calories helpers
+fn camping_water_needed(people, days) { if people <= 0 || days <= 0 { return 0.0 } return people * days * 3.5 }
+fn camping_food_kg(people, days) { if people <= 0 || days <= 0 { return 0.0 } return people * days * 0.9 }
+fn camping_tents_needed(people, per_tent) { if people <= 0 || per_tent <= 0 { return 0 } return ceil(people * 1.0 / per_tent) }
+fn camping_hike_hours(distance_km, elevation_gain_m) { if distance_km <= 0 { return 0.0 } gain = max(elevation_gain_m, 0); return distance_km / 5.0 + gain / 600.0 }
+fn camping_pack_weight_limit(body_kg) { if body_kg <= 0 { return 0.0 } return body_kg * 0.2 }
+fn camping_sleeping_bag_ok(bag_rating_c, lowest_temp_c) -> bool { return bag_rating_c <= lowest_temp_c - 5 }
+fn camping_temperature_at_altitude(base_temp_c, elevation_gain_m) { return base_temp_c - elevation_gain_m * 6.5 / 1000.0 }
+fn camping_hiking_calories(weight_kg, distance_km, elevation_gain_m) { if weight_kg <= 0 || distance_km < 0 { return 0.0 } gain = max(elevation_gain_m, 0); return weight_kg * distance_km * 0.75 + weight_kg * gain * 0.00938 }

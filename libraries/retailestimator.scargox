@@ -1,0 +1,11 @@
+// Retail estimator helpers for margins, inventory, sell-through, break-even, and store performance
+fn retailestimator_gross_margin_percent(revenue, cost) -> f64 { if revenue <= 0 { return 0.0 } if cost < 0 { return 0.0 } return (revenue - cost) * 100.0 / revenue }
+fn retailestimator_markup_percent(cost, price) -> f64 { if cost <= 0 { return 0.0 } if price < 0 { return 0.0 } return (price - cost) * 100.0 / cost }
+fn retailestimator_sell_through_percent(units_sold, units_received) -> f64 { if units_received <= 0 { return 0.0 } if units_sold < 0 { return 0.0 } return units_sold * 100.0 / units_received }
+fn retailestimator_inventory_turnover(cost_of_goods_sold, average_inventory) -> f64 { if average_inventory <= 0 { return 0.0 } if cost_of_goods_sold < 0 { return 0.0 } return cost_of_goods_sold * 1.0 / average_inventory }
+fn retailestimator_days_of_inventory(average_inventory, cost_of_goods_sold) -> f64 { if cost_of_goods_sold <= 0 { return 0.0 } if average_inventory < 0 { return 0.0 } return 365.0 * average_inventory / cost_of_goods_sold }
+fn retailestimator_break_even_units(fixed_costs, price, variable_cost) -> i64 { if fixed_costs < 0 { return 0 } if price <= variable_cost { return 0 } if variable_cost < 0 { return 0 } return floor(fixed_costs * 1.0 / (price - variable_cost) + 0.999999) }
+fn retailestimator_reorder_point(daily_sales, lead_time_days, safety_stock) -> f64 { if daily_sales < 0 { return 0.0 } if lead_time_days < 0 { return 0.0 } if safety_stock < 0 { return 0.0 } return daily_sales * lead_time_days + safety_stock }
+fn retailestimator_markdown_percent(original_price, sale_price) -> f64 { if original_price <= 0 { return 0.0 } if sale_price < 0 { return 0.0 } return (original_price - sale_price) * 100.0 / original_price }
+fn retailestimator_sales_per_square_foot(total_sales, square_feet) -> f64 { if square_feet <= 0 { return 0.0 } if total_sales < 0 { return 0.0 } return total_sales * 1.0 / square_feet }
+fn retailestimator_shrinkage_percent(book_inventory, physical_inventory) -> f64 { if book_inventory <= 0 { return 0.0 } if physical_inventory < 0 { return 0.0 } return (book_inventory - physical_inventory) * 100.0 / book_inventory }

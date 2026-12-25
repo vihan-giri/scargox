@@ -1,0 +1,4 @@
+import "budgetingchecker"
+print(budgetingchecker_savings_rate_percent(60000, 42000))
+print(budgetingchecker_daily_spending_limit(9000, 12))
+print(budgetingchecker_projected_month_end_spend(21000, 15, 30))

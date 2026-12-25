@@ -1,0 +1,4 @@
+import "birthdayscheduler"
+print(birthdayscheduler_days_until(100, 200))
+print(birthdayscheduler_zodiac_sign(8, 15))
+print(birthdayscheduler_shared_birthday_chance_percent(23))

@@ -1,0 +1,10 @@
+// Zoology converter helpers: animal mass, length, speed, temperature, dose and metabolic conversions for field and lab work
+fn zoologyconverter_kg_to_lb(kg) -> f64 { if kg < 0 { return 0.0 } return kg * 2.2046226218 }
+fn zoologyconverter_lb_to_kg(lb) -> f64 { if lb < 0 { return 0.0 } return lb * 0.45359237 }
+fn zoologyconverter_cm_to_inches(cm) -> f64 { if cm < 0 { return 0.0 } return cm / 2.54 }
+fn zoologyconverter_kmh_to_ms(kmh) -> f64 { if kmh < 0 { return 0.0 } return kmh * 1000.0 / 3600.0 }
+fn zoologyconverter_celsius_to_fahrenheit(c) -> f64 { if c < -273.15 { return -459.67 } return c * 9.0 / 5.0 + 32.0 }
+fn zoologyconverter_dose_mg(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if mg_per_kg < 0 { return 0.0 } return weight_kg * mg_per_kg }
+fn zoologyconverter_kleiber_bmr_kcal_day(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 70.0 * pow(mass_kg, 0.75) }
+fn zoologyconverter_body_surface_area_m2(mass_kg, k_constant) -> f64 { if mass_kg <= 0 { return 0.0 } if k_constant <= 0 { return 0.0 } return k_constant * pow(mass_kg, 0.6666667) / 100.0 }
+fn zoologyconverter_heart_rate_allometric_bpm(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 241.0 * pow(mass_kg, -0.25) }

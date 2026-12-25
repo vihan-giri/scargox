@@ -1,0 +1,4 @@
+import "evolutionplanner"
+print(evolutionplanner_relative_fitness(90, 100))
+print(evolutionplanner_heterozygote_frequency(0.3))
+print(evolutionplanner_effective_population_size(40, 60))

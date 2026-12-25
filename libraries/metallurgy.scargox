@@ -1,0 +1,9 @@
+// metallurgy library: metal density, melting points, hardness, strength and alloy helpers
+fn metallurgy_density(mass_g, volume_cm3) -> f64 { if mass_g <= 0 || volume_cm3 <= 0 { return 0.0 } return mass_g * 1.0 / volume_cm3 }
+fn metallurgy_alloy_mass(volume_cm3, density_g_cm3) -> f64 { if volume_cm3 <= 0 || density_g_cm3 <= 0 { return 0.0 } return volume_cm3 * density_g_cm3 * 1.0 }
+fn metallurgy_melting_point_c(name: str) -> f64 { n = lower(trim(name)); if n == "iron" { return 1538.0 } if n == "copper" { return 1085.0 } if n == "aluminium" || n == "aluminum" { return 660.0 } if n == "gold" { return 1064.0 } if n == "silver" { return 962.0 } if n == "tin" { return 232.0 } if n == "lead" { return 327.0 } if n == "zinc" { return 420.0 } if n == "nickel" { return 1455.0 } if n == "titanium" { return 1668.0 } if n == "tungsten" { return 3422.0 } return 0.0 }
+fn metallurgy_thermal_expansion(length_mm, alpha_per_c, delta_c) -> f64 { if length_mm <= 0 || alpha_per_c < 0 { return 0.0 } return length_mm * alpha_per_c * delta_c * 1.0 }
+fn metallurgy_hardness_brinell(load_kgf, ball_d_mm, indent_d_mm) -> f64 { if load_kgf <= 0 || ball_d_mm <= 0 || indent_d_mm <= 0 || indent_d_mm >= ball_d_mm { return 0.0 } return 2.0 * load_kgf / (3.14159265 * ball_d_mm * (ball_d_mm - sqrt(ball_d_mm * ball_d_mm - indent_d_mm * indent_d_mm))) }
+fn metallurgy_tensile_strength_mpa(force_n, area_mm2) -> f64 { if force_n <= 0 || area_mm2 <= 0 { return 0.0 } return force_n * 1.0 / area_mm2 }
+fn metallurgy_carbon_equivalent(c, mn, cr, mo, v, ni, cu) -> f64 { if c < 0 || mn < 0 || cr < 0 || mo < 0 || v < 0 || ni < 0 || cu < 0 { return 0.0 } return c + mn / 6.0 + (cr + mo + v) / 5.0 + (ni + cu) / 15.0 }
+fn metallurgy_ore_yield_percent(metal_mass, ore_mass) -> f64 { if metal_mass < 0 || ore_mass <= 0 || metal_mass > ore_mass { return 0.0 } return metal_mass * 100.0 / ore_mass }

@@ -1,0 +1,11 @@
+// Nursing checker helpers: IV drip and infusion rates, weight-based dosing, vital-sign and body-size checks
+fn nursingchecker_drip_rate_gtt_per_min(volume_ml, minutes, drop_factor) -> f64 { if volume_ml <= 0 { return 0.0 } if minutes <= 0 { return 0.0 } if drop_factor <= 0 { return 0.0 } return volume_ml * drop_factor * 1.0 / minutes }
+fn nursingchecker_infusion_rate_ml_per_hour(volume_ml, hours) -> f64 { if volume_ml <= 0 { return 0.0 } if hours <= 0 { return 0.0 } return volume_ml * 1.0 / hours }
+fn nursingchecker_dose_mg_by_weight(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if mg_per_kg <= 0 { return 0.0 } return weight_kg * mg_per_kg * 1.0 }
+fn nursingchecker_tablets_needed(ordered_mg, tablet_mg) -> f64 { if ordered_mg <= 0 { return 0.0 } if tablet_mg <= 0 { return 0.0 } return ordered_mg * 1.0 / tablet_mg }
+fn nursingchecker_mean_arterial_pressure(systolic, diastolic) -> f64 { if systolic <= 0 { return 0.0 } if diastolic <= 0 { return 0.0 } if systolic < diastolic { return 0.0 } return diastolic + (systolic - diastolic) * 1.0 / 3.0 }
+fn nursingchecker_body_mass_index(weight_kg, height_m) -> f64 { if weight_kg <= 0 { return 0.0 } if height_m <= 0 { return 0.0 } return weight_kg * 1.0 / (height_m * height_m) }
+fn nursingchecker_body_surface_area_m2(weight_kg, height_cm) -> f64 { if weight_kg <= 0 { return 0.0 } if height_cm <= 0 { return 0.0 } return sqrt(height_cm * weight_kg * 1.0 / 3600.0) }
+fn nursingchecker_urine_output_ml_per_kg_hour(volume_ml, weight_kg, hours) -> f64 { if volume_ml < 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } if hours <= 0 { return 0.0 } return volume_ml * 1.0 / (weight_kg * hours) }
+fn nursingchecker_pediatric_dose_mg(adult_dose_mg, weight_kg) -> f64 { if adult_dose_mg <= 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } if weight_kg >= 70 { return adult_dose_mg * 1.0 } return adult_dose_mg * weight_kg * 1.0 / 70.0 }
+fn nursingchecker_pulse_status(bpm) { if bpm <= 0 { return "invalid" } if bpm < 60 { return "bradycardia" } if bpm <= 100 { return "normal" } return "tachycardia" }

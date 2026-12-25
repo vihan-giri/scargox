@@ -1,0 +1,4 @@
+import "marketingscheduler"
+print(marketingscheduler_optimal_interval_hours(3))
+print(marketingscheduler_engagement_rate_percent(450, 60, 90, 20000))
+print(marketingscheduler_posting_frequency_status(2))

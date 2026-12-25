@@ -1,0 +1,4 @@
+import "orthopedicsplanner"
+print(orthopedicsplanner_knee_joint_load_n(70, 3.0))
+print(orthopedicsplanner_t_score(0.72, 1.0, 0.12))
+print(orthopedicsplanner_cobb_severity(32))

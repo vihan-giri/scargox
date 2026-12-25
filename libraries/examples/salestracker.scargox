@@ -1,0 +1,4 @@
+import "salestracker"
+print(salestracker_conversion_rate(200, 25))
+print(salestracker_quota_attainment(85000, 100000))
+print(salestracker_forecast_revenue(300000, 30))

@@ -1,0 +1,4 @@
+import "visascheduler"
+print(visascheduler_days_until_expiry(365, 300))
+print(visascheduler_total_fee(185.0, 185.0, 2, 25.0))
+print(visascheduler_slot_success_chance_percent(40, 250))

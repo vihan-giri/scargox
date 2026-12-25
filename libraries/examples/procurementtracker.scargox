@@ -1,0 +1,4 @@
+import "procurementtracker"
+print(procurementtracker_order_total(250, 40, 18))
+print(procurementtracker_savings_percent(12000, 10200))
+print(procurementtracker_economic_order_quantity(10000, 500, 20))

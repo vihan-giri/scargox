@@ -1,0 +1,11 @@
+// Advertising checker helpers: CTR, CPM, CPC, CPA, ROAS, conversion, viewability, frequency and reach estimates for checking ad campaign performance
+fn advertisingchecker_ctr_percent(clicks, impressions) -> f64 { if impressions <= 0 { return 0.0 } if clicks < 0 { return 0.0 } return clicks * 100.0 / impressions }
+fn advertisingchecker_cpm(spend, impressions) -> f64 { if impressions <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1000.0 / impressions }
+fn advertisingchecker_cpc(spend, clicks) -> f64 { if clicks <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1.0 / clicks }
+fn advertisingchecker_cpa(spend, conversions) -> f64 { if conversions <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1.0 / conversions }
+fn advertisingchecker_roas(revenue, spend) -> f64 { if spend <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / spend }
+fn advertisingchecker_conversion_rate_percent(conversions, clicks) -> f64 { if clicks <= 0 { return 0.0 } if conversions < 0 { return 0.0 } return conversions * 100.0 / clicks }
+fn advertisingchecker_viewability_percent(viewable_impressions, total_impressions) -> f64 { if total_impressions <= 0 { return 0.0 } if viewable_impressions < 0 { return 0.0 } return viewable_impressions * 100.0 / total_impressions }
+fn advertisingchecker_frequency(impressions, reach) -> f64 { if reach <= 0 { return 0.0 } if impressions < 0 { return 0.0 } return impressions * 1.0 / reach }
+fn advertisingchecker_estimated_impressions(budget, cpm) -> f64 { if cpm <= 0 { return 0.0 } if budget < 0 { return 0.0 } return floor(budget * 1000.0 / cpm) }
+fn advertisingchecker_ctr_label(ctr_percent) { if ctr_percent < 0 { return "invalid" } if ctr_percent < 0.5 { return "low" } if ctr_percent < 2.0 { return "average" } if ctr_percent < 5.0 { return "good" } return "excellent" }

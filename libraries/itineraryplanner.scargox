@@ -1,0 +1,11 @@
+// Itinerary planner helpers for trip costs, travel time, pacing, buffers, and savings targets
+fn itineraryplanner_total_trip_cost(flight_cost, hotel_per_night, nights, daily_budget, days) -> f64 { if flight_cost < 0 { return 0.0 } if hotel_per_night < 0 { return 0.0 } if nights < 0 { return 0.0 } if daily_budget < 0 { return 0.0 } if days < 0 { return 0.0 } return flight_cost + hotel_per_night * nights + daily_budget * days }
+fn itineraryplanner_cost_per_day(total_cost, days) -> f64 { if total_cost < 0 { return 0.0 } if days <= 0 { return 0.0 } return total_cost * 1.0 / days }
+fn itineraryplanner_travel_time_hours(distance_km, speed_kmh) -> f64 { if distance_km < 0 { return 0.0 } if speed_kmh <= 0 { return 0.0 } return distance_km * 1.0 / speed_kmh }
+fn itineraryplanner_buffered_activity_minutes(activity_minutes, buffer_percent) -> f64 { if activity_minutes < 0 { return 0.0 } if buffer_percent < 0 { return 0.0 } return activity_minutes * (1.0 + buffer_percent / 100.0) }
+fn itineraryplanner_hotel_nights(trip_days) -> i64 { if trip_days <= 0 { return 0 } return trip_days - 1 }
+fn itineraryplanner_daily_activity_hours(start_hour, end_hour, break_hours) -> f64 { if start_hour < 0 { return 0.0 } if end_hour <= start_hour { return 0.0 } if end_hour > 24 { return 0.0 } if break_hours < 0 { return 0.0 } if break_hours >= end_hour - start_hour { return 0.0 } return end_hour - start_hour - break_hours }
+fn itineraryplanner_pace_load(stops, days, travel_hours) -> f64 { if stops < 0 { return 0.0 } if days <= 0 { return 0.0 } if travel_hours < 0 { return 0.0 } return stops * 1.0 / days + travel_hours * 1.0 / days }
+fn itineraryplanner_budget_remaining(total_budget, spent_so_far) -> f64 { if total_budget < 0 { return 0.0 } if spent_so_far < 0 { return 0.0 } return total_budget - spent_so_far }
+fn itineraryplanner_savings_needed_per_day(trip_goal, already_saved, days_until_trip) -> f64 { if trip_goal < 0 { return 0.0 } if already_saved < 0 { return 0.0 } if days_until_trip <= 0 { return 0.0 } if already_saved >= trip_goal { return 0.0 } return (trip_goal - already_saved) * 1.0 / days_until_trip }
+fn itineraryplanner_jet_lag_recovery_days(time_zones_crossed) -> f64 { if time_zones_crossed == 0 { return 0.0 } return abs(time_zones_crossed) * 0.5 }

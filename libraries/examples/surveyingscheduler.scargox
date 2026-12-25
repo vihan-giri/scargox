@@ -1,0 +1,4 @@
+import "surveyingscheduler"
+print(surveyingscheduler_crew_days_needed(240, 30))
+print(surveyingscheduler_traverse_hours(12, 2, 40, 6))
+print(surveyingscheduler_schedule_status(2))

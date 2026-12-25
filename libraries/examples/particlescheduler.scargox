@@ -1,0 +1,4 @@
+import "particlescheduler"
+print(particlescheduler_alive_steady_state(120, 2.5))
+print(particlescheduler_pool_size_needed(120, 2.5, 50, 1.2))
+print(particlescheduler_per_frame_spawn(120, 60))

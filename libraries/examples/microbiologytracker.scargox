@@ -1,0 +1,4 @@
+import "microbiologytracker"
+print(microbiologytracker_cfu_per_ml(85, 10000, 0.1))
+print(microbiologytracker_cells_per_ml_from_od600(0.6))
+print(microbiologytracker_viable_percent(920, 80))

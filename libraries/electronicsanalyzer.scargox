@@ -1,0 +1,11 @@
+// Electronics analyzer helpers: sampling, FFT, aliasing, ENOB, distortion, power, resonance, Q factor and rise time estimates
+fn electronicsanalyzer_nyquist_frequency_hz(sample_rate_hz) -> f64 { if sample_rate_hz <= 0 { return 0.0 } return sample_rate_hz * 1.0 / 2.0 }
+fn electronicsanalyzer_fft_bin_width_hz(sample_rate_hz, fft_points) -> f64 { if sample_rate_hz <= 0 { return 0.0 } if fft_points <= 0 { return 0.0 } return sample_rate_hz * 1.0 / fft_points }
+fn electronicsanalyzer_alias_frequency_hz(signal_hz, sample_rate_hz) -> f64 { if sample_rate_hz <= 0 { return 0.0 } if signal_hz < 0 { return 0.0 } if signal_hz - floor(signal_hz * 1.0 / sample_rate_hz) * sample_rate_hz > sample_rate_hz * 1.0 / 2.0 { return sample_rate_hz - (signal_hz - floor(signal_hz * 1.0 / sample_rate_hz) * sample_rate_hz) } return signal_hz - floor(signal_hz * 1.0 / sample_rate_hz) * sample_rate_hz }
+fn electronicsanalyzer_enob_from_sinad_db(sinad_db) -> f64 { if sinad_db <= 1.76 { return 0.0 } return (sinad_db - 1.76) / 6.02 }
+fn electronicsanalyzer_thd_percent(fundamental_v, harmonic2_v, harmonic3_v, harmonic4_v) -> f64 { if fundamental_v <= 0 { return 0.0 } return sqrt(harmonic2_v * harmonic2_v + harmonic3_v * harmonic3_v + harmonic4_v * harmonic4_v) * 100.0 / fundamental_v }
+fn electronicsanalyzer_rms_voltage_from_peak(peak_v) -> f64 { if peak_v < 0 { return 0.0 } return peak_v * 1.0 / sqrt(2.0) }
+fn electronicsanalyzer_power_watts_from_vrms(vrms, impedance_ohms) -> f64 { if impedance_ohms <= 0 { return 0.0 } return vrms * vrms * 1.0 / impedance_ohms }
+fn electronicsanalyzer_resonant_frequency_hz(inductance_h, capacitance_f) -> f64 { if inductance_h <= 0 { return 0.0 } if capacitance_f <= 0 { return 0.0 } return 1.0 / (6.2831853 * sqrt(inductance_h * capacitance_f)) }
+fn electronicsanalyzer_quality_factor(center_hz, bandwidth_hz) -> f64 { if center_hz <= 0 { return 0.0 } if bandwidth_hz <= 0 { return 0.0 } return center_hz * 1.0 / bandwidth_hz }
+fn electronicsanalyzer_rise_time_seconds_from_bandwidth_hz(bandwidth_hz) -> f64 { if bandwidth_hz <= 0 { return 0.0 } return 0.35 / bandwidth_hz }

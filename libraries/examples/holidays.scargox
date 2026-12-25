@@ -1,0 +1,4 @@
+import "holidays"
+print(holidays_greeting_for(12, 25), holidays_is_holiday(1, 26), holidays_count_in_month(12))
+print("Next after Dec 27:", holidays_next_name(12, 27), "in", holidays_days_until_next(12, 27), "days")
+print("Easter 2026:", holidays_easter_day(2026), "/", holidays_easter_month(2026), holidays_is_easter(2026, 4, 5))

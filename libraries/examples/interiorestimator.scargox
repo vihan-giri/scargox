@@ -1,0 +1,4 @@
+import "interiorestimator"
+print(interiorestimator_wall_paint_liters(5.0, 4.0, 3.0, 2.0, 10.0))
+print(interiorestimator_flooring_boxes_needed(5.0, 4.0, 2.2, 10.0))
+print(interiorestimator_total_estimate(50000.0, 20000.0, 10.0, 18.0))

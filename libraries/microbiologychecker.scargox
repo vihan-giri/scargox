@@ -1,0 +1,11 @@
+// Microbiology checker helpers: CFU counts, dilutions, growth, OD600 and zone checks
+fn microbiologychecker_cfu_per_ml(colonies, dilution_factor, volume_ml) -> f64 { if colonies < 0 { return 0.0 } if dilution_factor <= 0 { return 0.0 } if volume_ml <= 0 { return 0.0 } return colonies * dilution_factor * 1.0 / volume_ml }
+fn microbiologychecker_cells_per_ml_hemocytometer(avg_count_per_square, dilution_factor) -> f64 { if avg_count_per_square < 0 { return 0.0 } if dilution_factor <= 0 { return 0.0 } return avg_count_per_square * dilution_factor * 10000.0 }
+fn microbiologychecker_od600_to_cfu_per_ml(od600) -> f64 { if od600 < 0 { return 0.0 } return od600 * 800000000.0 }
+fn microbiologychecker_percent_reduction(initial_cfu, final_cfu) -> f64 { if initial_cfu <= 0 { return 0.0 } if final_cfu < 0 { return 0.0 } return (initial_cfu - final_cfu) * 100.0 / initial_cfu }
+fn microbiologychecker_final_population(initial_cells, generations) -> f64 { if initial_cells < 0 { return 0.0 } if generations < 0 { return 0.0 } return initial_cells * pow(2.0, generations) }
+fn microbiologychecker_doubling_time_minutes(total_minutes, generations) -> f64 { if total_minutes < 0 { return 0.0 } if generations <= 0 { return 0.0 } return total_minutes * 1.0 / generations }
+fn microbiologychecker_diluted_concentration(stock_concentration, stock_volume_ml, total_volume_ml) -> f64 { if stock_concentration < 0 { return 0.0 } if stock_volume_ml < 0 { return 0.0 } if total_volume_ml <= 0 { return 0.0 } return stock_concentration * stock_volume_ml * 1.0 / total_volume_ml }
+fn microbiologychecker_volume_ml_for_target_cfu(target_total_cfu, cfu_per_ml) -> f64 { if target_total_cfu < 0 { return 0.0 } if cfu_per_ml <= 0 { return 0.0 } return target_total_cfu * 1.0 / cfu_per_ml }
+fn microbiologychecker_colony_growth_rate_mm_per_day(start_diameter_mm, end_diameter_mm, days) -> f64 { if start_diameter_mm < 0 { return 0.0 } if end_diameter_mm < start_diameter_mm { return 0.0 } if days <= 0 { return 0.0 } return (end_diameter_mm - start_diameter_mm) * 1.0 / days }
+fn microbiologychecker_zone_category(zone_diameter_mm) { if zone_diameter_mm < 0 { return "invalid" } if zone_diameter_mm < 15 { return "resistant" } if zone_diameter_mm < 20 { return "intermediate" } return "susceptible" }

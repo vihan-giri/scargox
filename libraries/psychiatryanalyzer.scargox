@@ -1,0 +1,11 @@
+// Psychiatry analyzer helpers: PHQ-9 and GAD-7 severity, score change, PANSS reduction, treatment response and remission, Bazett QTc, sleep efficiency, medication adherence, and antipsychotic weight-gain monitoring
+fn psychiatryanalyzer_phq9_severity(score) { if score < 0 { return "invalid" } if score <= 4 { return "minimal" } if score <= 9 { return "mild" } if score <= 14 { return "moderate" } if score <= 19 { return "moderately severe" } if score <= 27 { return "severe" } return "invalid" }
+fn psychiatryanalyzer_gad7_severity(score) { if score < 0 { return "invalid" } if score <= 4 { return "minimal" } if score <= 9 { return "mild" } if score <= 14 { return "moderate" } if score <= 21 { return "severe" } return "invalid" }
+fn psychiatryanalyzer_score_improvement_percent(baseline, current) -> f64 { if baseline <= 0 { return 0.0 } if current < 0 { return 0.0 } return (baseline - current) * 100.0 / baseline }
+fn psychiatryanalyzer_panss_reduction_percent(baseline, current) -> f64 { if baseline <= 30 { return 0.0 } if current < 30 { return 0.0 } return (baseline - current) * 100.0 / (baseline - 30) }
+fn psychiatryanalyzer_is_treatment_response(baseline, current) -> i64 { if baseline <= 0 { return 0 } if current < 0 { return 0 } if (baseline - current) * 100.0 / baseline >= 50.0 { return 1 } return 0 }
+fn psychiatryanalyzer_is_phq9_remission(score) -> i64 { if score < 0 { return 0 } if score > 27 { return 0 } if score < 5 { return 1 } return 0 }
+fn psychiatryanalyzer_qtc_bazett_ms(qt_ms, heart_rate_bpm) -> f64 { if qt_ms <= 0 { return 0.0 } if heart_rate_bpm <= 0 { return 0.0 } return qt_ms * 1.0 / sqrt(60.0 / heart_rate_bpm) }
+fn psychiatryanalyzer_sleep_efficiency_percent(sleep_hours, in_bed_hours) -> f64 { if sleep_hours < 0 { return 0.0 } if in_bed_hours <= 0 { return 0.0 } if sleep_hours >= in_bed_hours { return 100.0 } return sleep_hours * 100.0 / in_bed_hours }
+fn psychiatryanalyzer_medication_adherence_percent(doses_taken, doses_prescribed) -> f64 { if doses_taken < 0 { return 0.0 } if doses_prescribed <= 0 { return 0.0 } if doses_taken >= doses_prescribed { return 100.0 } return doses_taken * 100.0 / doses_prescribed }
+fn psychiatryanalyzer_weight_gain_percent(baseline_kg, current_kg) -> f64 { if baseline_kg <= 0 { return 0.0 } if current_kg <= 0 { return 0.0 } return (current_kg - baseline_kg) * 100.0 / baseline_kg }

@@ -1,0 +1,4 @@
+import "psychologyanalyzer"
+print(psychologyanalyzer_iq_z_score(130, 100, 15))
+print(psychologyanalyzer_cronbach_alpha(10, 8.5, 42.0))
+print(psychologyanalyzer_phq9_severity(12))

@@ -1,0 +1,11 @@
+// Sales tracker helpers: conversion, quota, pipeline, commission and forecast estimates.
+fn salestracker_conversion_rate(leads, sales) -> f64 { if leads <= 0 { return 0.0 } if sales < 0 { return 0.0 } return sales * 100.0 / leads }
+fn salestracker_average_deal_value(revenue, deals) -> f64 { if deals <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / deals }
+fn salestracker_revenue_per_rep(total_revenue, reps) -> f64 { if reps <= 0 { return 0.0 } if total_revenue < 0 { return 0.0 } return total_revenue * 1.0 / reps }
+fn salestracker_quota_attainment(actual_sales, quota) -> f64 { if quota <= 0 { return 0.0 } if actual_sales < 0 { return 0.0 } return actual_sales * 100.0 / quota }
+fn salestracker_pipeline_coverage(pipeline_value, target) -> f64 { if target <= 0 { return 0.0 } if pipeline_value < 0 { return 0.0 } return pipeline_value * 1.0 / target }
+fn salestracker_win_rate(deals_won, deals_lost) -> f64 { if deals_won < 0 { return 0.0 } if deals_lost < 0 { return 0.0 } if deals_won + deals_lost <= 0 { return 0.0 } return deals_won * 100.0 / (deals_won + deals_lost) }
+fn salestracker_sales_growth(current_sales, previous_sales) -> f64 { if previous_sales <= 0 { return 0.0 } if current_sales < 0 { return 0.0 } return (current_sales - previous_sales) * 100.0 / previous_sales }
+fn salestracker_commission(sales_amount, commission_rate_percent) -> f64 { if sales_amount < 0 { return 0.0 } if commission_rate_percent < 0 { return 0.0 } return sales_amount * commission_rate_percent / 100.0 }
+fn salestracker_forecast_revenue(pipeline_value, win_rate_percent) -> f64 { if pipeline_value < 0 { return 0.0 } if win_rate_percent < 0 { return 0.0 } if win_rate_percent > 100 { return pipeline_value * 1.0 } return pipeline_value * win_rate_percent / 100.0 }
+fn salestracker_performance_label(attainment_percent) { if attainment_percent < 50 { return "behind" } else if attainment_percent < 100 { return "on track" } else { return "quota beaten" } }

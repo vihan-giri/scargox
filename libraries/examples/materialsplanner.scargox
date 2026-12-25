@@ -1,0 +1,4 @@
+import "materialsplanner"
+print(materialsplanner_net_requirement(1200, 350, 100, 150))
+print(materialsplanner_economic_order_quantity(12000, 250, 4))
+print(materialsplanner_reorder_point(45, 7, 120))

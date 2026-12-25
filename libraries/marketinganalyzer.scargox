@@ -1,0 +1,11 @@
+// Marketing analyzer helpers: funnel rates, CAC/LTV, ROAS, break-even, and budget estimates
+fn marketinganalyzer_ctr(clicks, impressions) -> f64 { if impressions <= 0 { return 0.0 } if clicks < 0 { return 0.0 } return clicks * 100.0 / impressions }
+fn marketinganalyzer_conversion_rate(conversions, sessions) -> f64 { if sessions <= 0 { return 0.0 } if conversions < 0 { return 0.0 } return conversions * 100.0 / sessions }
+fn marketinganalyzer_cpc(spend, clicks) -> f64 { if clicks <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1.0 / clicks }
+fn marketinganalyzer_cpm(spend, impressions) -> f64 { if impressions <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1000.0 / impressions }
+fn marketinganalyzer_cac(spend, new_customers) -> f64 { if new_customers <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1.0 / new_customers }
+fn marketinganalyzer_roas(revenue, spend) -> f64 { if spend <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / spend }
+fn marketinganalyzer_ltv(avg_order_value, orders_per_year, years, gross_margin_pct) -> f64 { if avg_order_value < 0 { return 0.0 } if orders_per_year < 0 { return 0.0 } if years < 0 { return 0.0 } if gross_margin_pct < 0 { return 0.0 } if gross_margin_pct > 100 { return 0.0 } return avg_order_value * orders_per_year * years * gross_margin_pct / 100.0 }
+fn marketinganalyzer_ltv_cac_ratio(ltv, cac) -> f64 { if cac <= 0 { return 0.0 } if ltv < 0 { return 0.0 } return ltv * 1.0 / cac }
+fn marketinganalyzer_break_even_roas(gross_margin_pct) -> f64 { if gross_margin_pct <= 0 { return 0.0 } if gross_margin_pct > 100 { return 0.0 } return 100.0 / gross_margin_pct }
+fn marketinganalyzer_payback_months(cac, monthly_gross_profit_per_customer) -> f64 { if monthly_gross_profit_per_customer <= 0 { return 0.0 } if cac < 0 { return 0.0 } return cac * 1.0 / monthly_gross_profit_per_customer }

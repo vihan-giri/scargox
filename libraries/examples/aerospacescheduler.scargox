@@ -1,0 +1,4 @@
+import "aerospacescheduler"
+print(aerospacescheduler_orbital_period_minutes(550))
+print(aerospacescheduler_downlink_megabytes(100, 42, 85))
+print(aerospacescheduler_schedule_status(62, aerospacescheduler_rate_monotonic_bound_percent(5)))

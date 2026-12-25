@@ -1,0 +1,4 @@
+import "tourism"
+print(tourism_trip_cost(3, 2000, 800, 1500), tourism_daily_budget(15000, 5))
+print(tourism_fuel_cost(300, 15, 100), tourism_travel_time_hours(300, 60))
+print(tourism_hotel_total(3, 2000, 12, 2), tourism_season_name(7), tourism_occupancy_rate(40, 50))

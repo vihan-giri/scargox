@@ -1,0 +1,11 @@
+// automotivechecker: vehicle inspection helpers - tread depth, brake pad life, battery voltage, oil change, tyre pressure, coolant, alignment and service checks
+fn automotivechecker_tread_depth_remaining_mm(new_depth_mm, worn_mm) -> f64 { if new_depth_mm <= 0 { return 0.0 } if worn_mm < 0 { return 0.0 } return new_depth_mm - worn_mm }
+fn automotivechecker_tread_life_percent(current_mm, new_mm, legal_min_mm) -> f64 { if new_mm <= legal_min_mm { return 0.0 } if current_mm <= legal_min_mm { return 0.0 } return (current_mm - legal_min_mm) * 100.0 / (new_mm - legal_min_mm) }
+fn automotivechecker_brake_pad_life_percent(current_mm, new_mm, min_mm) -> f64 { if new_mm <= min_mm { return 0.0 } if current_mm <= min_mm { return 0.0 } return (current_mm - min_mm) * 100.0 / (new_mm - min_mm) }
+fn automotivechecker_battery_charge_percent(voltage) -> f64 { if voltage <= 11.8 { return 0.0 } if voltage >= 12.7 { return 100.0 } return (voltage - 11.8) * 100.0 / 0.9 }
+fn automotivechecker_km_until_oil_change(last_change_km, current_km, interval_km) -> f64 { if interval_km <= 0 { return 0.0 } if current_km < last_change_km { return 0.0 } return last_change_km + interval_km - current_km }
+fn automotivechecker_tyre_pressure_deviation_percent(actual_psi, recommended_psi) -> f64 { if recommended_psi <= 0 { return 0.0 } if actual_psi < 0 { return 0.0 } return (actual_psi - recommended_psi) * 100.0 / recommended_psi }
+fn automotivechecker_coolant_freeze_protection_c(glycol_percent) -> f64 { if glycol_percent <= 0 { return 0.0 } if glycol_percent > 60 { return -52.0 } return 0.0 - glycol_percent * 0.87 }
+fn automotivechecker_braking_distance_m(speed_kmh, friction_coefficient) -> f64 { if speed_kmh <= 0 { return 0.0 } if friction_coefficient <= 0 { return 0.0 } return pow(speed_kmh / 3.6, 2.0) / (2.0 * friction_coefficient * 9.81) }
+fn automotivechecker_service_due_in_days(last_service_day, today_day, interval_days) -> i64 { if interval_days <= 0 { return 0 } if today_day < last_service_day { return 0 } return floor(last_service_day + interval_days - today_day) }
+fn automotivechecker_health_status(score_percent) { if score_percent < 0 { return "invalid" } if score_percent >= 80 { return "good" } if score_percent >= 50 { return "fair" } return "needs service" }

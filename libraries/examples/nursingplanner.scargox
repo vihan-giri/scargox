@@ -1,0 +1,4 @@
+import "nursingplanner"
+print(nursingplanner_patients_per_nurse(24, 6))
+print(nursingplanner_required_nurses(24, 4))
+print(nursingplanner_drops_per_minute(1000, 8, 20))

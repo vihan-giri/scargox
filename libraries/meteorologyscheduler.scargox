@@ -1,0 +1,11 @@
+// Meteorology scheduler helpers: observation interval, daylight, degree-days, alert timing, and data completeness estimates
+fn meteorologyscheduler_obs_count(period_hours, interval_minutes) -> i64 { if period_hours <= 0 { return 0 } if interval_minutes <= 0 { return 0 } return floor(period_hours * 60.0 / interval_minutes) }
+fn meteorologyscheduler_next_obs_delay(elapsed_minutes, interval_minutes) -> f64 { if interval_minutes <= 0 { return 0.0 } if elapsed_minutes < 0 { return interval_minutes * 1.0 } return interval_minutes - (elapsed_minutes - floor(elapsed_minutes / interval_minutes) * interval_minutes) }
+fn meteorologyscheduler_daylight_hours(sunrise_hour, sunset_hour) -> f64 { if sunset_hour <= sunrise_hour { return 0.0 } if sunrise_hour < 0 { return 0.0 } if sunset_hour > 24 { return 0.0 } return sunset_hour * 1.0 - sunrise_hour }
+fn meteorologyscheduler_heating_degree_days(mean_temp_c, base_temp_c) -> f64 { if mean_temp_c >= base_temp_c { return 0.0 } return base_temp_c * 1.0 - mean_temp_c }
+fn meteorologyscheduler_cooling_degree_days(mean_temp_c, base_temp_c) -> f64 { if mean_temp_c <= base_temp_c { return 0.0 } return mean_temp_c * 1.0 - base_temp_c }
+fn meteorologyscheduler_data_completeness_pct(received, expected) -> f64 { if expected <= 0 { return 0.0 } if received <= 0 { return 0.0 } if received >= expected { return 100.0 } return received * 100.0 / expected }
+fn meteorologyscheduler_alert_lead_hours(event_hour, now_hour) -> f64 { if event_hour <= now_hour { return 0.0 } return event_hour * 1.0 - now_hour }
+fn meteorologyscheduler_forecast_skill_score(correct, total) -> f64 { if total <= 0 { return 0.0 } if correct < 0 { return 0.0 } if correct > total { return 1.0 } return correct * 1.0 / total }
+fn meteorologyscheduler_station_uptime_pct(uptime_hours, period_hours) -> f64 { if period_hours <= 0 { return 0.0 } if uptime_hours <= 0 { return 0.0 } if uptime_hours >= period_hours { return 100.0 } return uptime_hours * 100.0 / period_hours }
+fn meteorologyscheduler_report_priority(severity, lead_hours) { if severity <= 0 { return "routine" } if severity >= 4 { if lead_hours <= 6 { return "urgent" } return "high" } if severity >= 2 { return "elevated" } return "routine" }

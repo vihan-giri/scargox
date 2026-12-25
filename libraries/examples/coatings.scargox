@@ -1,0 +1,4 @@
+import "coatings"
+print("litres for 50 m2, 2 coats at 10 m2/L:", coatings_paint_litres(50, 10, 2))
+print("dry film from 100 wet microns at 60% solids:", coatings_dry_film_thickness(100, 60), "microns")
+print("cans of 4L for 10L with 10% wastage:", coatings_cans_needed(coatings_litres_with_wastage(10, 10), 4))

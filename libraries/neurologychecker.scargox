@@ -1,0 +1,11 @@
+// Neurology checker helpers: GCS and NIHSS scoring, ICH volume, cerebral perfusion pressure, nerve conduction, EEG bands, MMSE and ABCD2 risk estimates
+fn neurologychecker_gcs_total(eye, verbal, motor) -> i64 { if eye < 1 || eye > 4 || verbal < 1 || verbal > 5 || motor < 1 || motor > 6 { return 0 } return eye + verbal + motor }
+fn neurologychecker_gcs_severity(score) { if score < 3 || score > 15 { return "invalid GCS score" } if score >= 13 { return "mild brain injury" } if score >= 9 { return "moderate brain injury" } return "severe brain injury" }
+fn neurologychecker_ich_volume_ml(a_cm, b_cm, c_cm) -> f64 { if a_cm <= 0 || b_cm <= 0 || c_cm <= 0 { return 0.0 } return a_cm * b_cm * c_cm / 2.0 }
+fn neurologychecker_cerebral_perfusion_pressure(sbp, dbp, icp) -> f64 { if sbp <= 0 || dbp <= 0 || icp < 0 || dbp >= sbp { return 0.0 } return (sbp * 1.0 + 2.0 * dbp) / 3.0 - icp }
+fn neurologychecker_nerve_conduction_velocity(distance_mm, latency_diff_ms) -> f64 { if distance_mm <= 0 || latency_diff_ms <= 0 { return 0.0 } return distance_mm * 1.0 / latency_diff_ms }
+fn neurologychecker_nihss_severity(score) { if score < 0 || score > 42 { return "invalid NIHSS score" } if score == 0 { return "no stroke symptoms" } if score <= 4 { return "minor stroke" } if score <= 15 { return "moderate stroke" } if score <= 20 { return "moderate to severe stroke" } return "severe stroke" }
+fn neurologychecker_eeg_band(freq_hz) { if freq_hz <= 0 { return "invalid frequency" } if freq_hz < 4 { return "delta" } if freq_hz < 8 { return "theta" } if freq_hz < 13 { return "alpha" } if freq_hz <= 30 { return "beta" } return "gamma" }
+fn neurologychecker_mmse_category(score) { if score < 0 || score > 30 { return "invalid MMSE score" } if score >= 24 { return "no cognitive impairment" } if score >= 18 { return "mild cognitive impairment" } if score >= 10 { return "moderate cognitive impairment" } return "severe cognitive impairment" }
+fn neurologychecker_abcd2_two_day_stroke_risk_percent(score) -> f64 { if score < 0 || score > 7 { return 0.0 } if score <= 3 { return 1.0 } if score <= 5 { return 4.1 } return 8.1 }
+fn neurologychecker_pupil_asymmetry_mm(left_mm, right_mm) -> f64 { if left_mm <= 0 || right_mm <= 0 { return 0.0 } return abs(left_mm - right_mm) }

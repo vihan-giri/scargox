@@ -1,0 +1,4 @@
+import "astrophysicsanalyzer"
+print(astrophysicsanalyzer_escape_velocity(5972000000000000000000000.0, 6371000.0))
+print(astrophysicsanalyzer_wien_peak_wavelength_m(5778.0))
+print(astrophysicsanalyzer_main_sequence_lifetime_years(2.0))

@@ -1,0 +1,4 @@
+import "auditingestimator"
+print(auditingestimator_materiality_benchmark(10000000, 0.5))
+print(auditingestimator_projected_misstatement(2500, 500000, 8000000))
+print(auditingestimator_sample_size_estimate(8000000, 30000, 3.0))

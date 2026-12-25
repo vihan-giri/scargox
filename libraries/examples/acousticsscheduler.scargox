@@ -1,0 +1,4 @@
+import "acousticsscheduler"
+print(acousticsscheduler_travel_delay_ms(34.3, 20))
+print(acousticsscheduler_samples_for_duration(250, 48000))
+print(acousticsscheduler_slot_start_ms(1000, 3, 500, 50))

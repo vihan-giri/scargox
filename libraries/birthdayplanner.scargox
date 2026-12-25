@@ -1,0 +1,11 @@
+// Birthday planner helpers for cake, guests, seating, drinks, food, balloons, ice, and party budget estimates
+fn birthdayplanner_cake_weight_kg(servings, grams_per_slice) -> f64 { if servings <= 0 { return 0.0 } if grams_per_slice <= 0 { return 0.0 } return servings * grams_per_slice / 1000.0 }
+fn birthdayplanner_expected_guests(invited, rsvp_percent) -> f64 { if invited <= 0 { return 0.0 } if rsvp_percent <= 0 { return 0.0 } if rsvp_percent > 100 { return invited * 1.0 } return invited * rsvp_percent / 100.0 }
+fn birthdayplanner_tables_needed(guests, seats_per_table) -> i64 { if guests <= 0 { return 0 } if seats_per_table <= 0 { return 0 } return (guests + seats_per_table - 1) / seats_per_table }
+fn birthdayplanner_drink_liters(guests, hours, liters_per_guest_hour) -> f64 { if guests <= 0 { return 0.0 } if hours <= 0 { return 0.0 } if liters_per_guest_hour <= 0 { return 0.0 } return guests * hours * liters_per_guest_hour }
+fn birthdayplanner_pizzas_needed(guests, slices_per_guest, slices_per_pizza) -> i64 { if guests <= 0 { return 0 } if slices_per_guest <= 0 { return 0 } if slices_per_pizza <= 0 { return 0 } return (guests * slices_per_guest + slices_per_pizza - 1) / slices_per_pizza }
+fn birthdayplanner_balloon_arch_balloons(length_meters, balloons_per_meter, spare_percent) -> f64 { if length_meters <= 0 { return 0.0 } if balloons_per_meter <= 0 { return 0.0 } if spare_percent < 0 { return length_meters * balloons_per_meter } return length_meters * balloons_per_meter * (1.0 + spare_percent / 100.0) }
+fn birthdayplanner_ice_kg_needed(guests, hours) -> f64 { if guests <= 0 { return 0.0 } if hours <= 0 { return 0.0 } return guests * hours * 0.12 }
+fn birthdayplanner_total_cost_with_tax_and_tip(subtotal, tax_percent, tip_percent) -> f64 { if subtotal <= 0 { return 0.0 } if tax_percent < 0 { return 0.0 } if tip_percent < 0 { return 0.0 } return subtotal * (1.0 + tax_percent / 100.0 + tip_percent / 100.0) }
+fn birthdayplanner_cost_per_guest(total_cost, guests) -> f64 { if total_cost < 0 { return 0.0 } if guests <= 0 { return 0.0 } return total_cost * 1.0 / guests }
+fn birthdayplanner_party_scale_label(guests) { if guests <= 0 { return "invalid" } if guests <= 15 { return "intimate" } if guests <= 50 { return "medium" } if guests <= 150 { return "large" } return "grand" }

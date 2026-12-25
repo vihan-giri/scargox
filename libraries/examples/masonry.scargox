@@ -1,0 +1,4 @@
+import "masonry"
+print("Wall area sqm:", masonry_wall_area(10, 3), "bricks with 5% waste:", masonry_bricks_needed(10, 3, 0.19, 0.09, 0.01, 5))
+print("Courses:", masonry_courses_needed(3, 0.09, 0.01), "bricks per course:", masonry_bricks_per_course(10, 0.19, 0.01), "bricks per sqm:", masonry_bricks_per_sqm(0.19, 0.09, 0.01))
+print("Mortar m3:", masonry_mortar_volume_m3(10, 3, 0.1, 0.19, 0.09, 0.01, 10), "cement bags 1:6:", masonry_cement_bags(0.4785, 1, 6), "wall weight kg:", masonry_wall_weight_kg(10, 3, 0.1, 1900))

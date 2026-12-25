@@ -1,0 +1,11 @@
+// Advertising planner helpers: CPM, CPC, CTR, reach, frequency, GRP and budget estimates
+fn advertisingplanner_impressions_for_budget(budget, cpm) -> f64 { if budget <= 0 { return 0.0 } if cpm <= 0 { return 0.0 } return budget * 1000.0 / cpm }
+fn advertisingplanner_cpm(cost, impressions) -> f64 { if cost < 0 { return 0.0 } if impressions <= 0 { return 0.0 } return cost * 1000.0 / impressions }
+fn advertisingplanner_cost_per_click(cost, clicks) -> f64 { if cost < 0 { return 0.0 } if clicks <= 0 { return 0.0 } return cost * 1.0 / clicks }
+fn advertisingplanner_click_through_rate_percent(clicks, impressions) -> f64 { if clicks < 0 { return 0.0 } if impressions <= 0 { return 0.0 } return clicks * 100.0 / impressions }
+fn advertisingplanner_conversion_rate_percent(conversions, clicks) -> f64 { if conversions < 0 { return 0.0 } if clicks <= 0 { return 0.0 } return conversions * 100.0 / clicks }
+fn advertisingplanner_cost_per_acquisition(cost, conversions) -> f64 { if cost < 0 { return 0.0 } if conversions <= 0 { return 0.0 } return cost * 1.0 / conversions }
+fn advertisingplanner_reach_from_frequency(impressions, frequency) -> f64 { if impressions < 0 { return 0.0 } if frequency <= 0 { return 0.0 } return impressions * 1.0 / frequency }
+fn advertisingplanner_average_frequency(impressions, reach) -> f64 { if impressions < 0 { return 0.0 } if reach <= 0 { return 0.0 } return impressions * 1.0 / reach }
+fn advertisingplanner_gross_rating_points(reach_percent, frequency) -> f64 { if reach_percent < 0 { return 0.0 } if frequency < 0 { return 0.0 } return reach_percent * 1.0 * frequency }
+fn advertisingplanner_budget_for_impressions(impressions, cpm) -> f64 { if impressions < 0 { return 0.0 } if cpm < 0 { return 0.0 } return impressions * cpm / 1000.0 }

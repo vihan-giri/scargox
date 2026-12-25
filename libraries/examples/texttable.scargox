@@ -1,0 +1,4 @@
+import "texttable"
+print(texttable_header("Name", "Score", 8, 5))
+print(texttable_row("Alice", texttable_pad_left("95", 5), 8, 5))
+print(texttable_separator(8, 5))

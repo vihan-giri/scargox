@@ -1,0 +1,4 @@
+import "thermodynamicsscheduler"
+print(thermodynamicsscheduler_carnot_efficiency(600, 300))
+print(thermodynamicsscheduler_required_heating_power_w(10, 4186, 20, 3600))
+print(thermodynamicsscheduler_latest_start_minute(480, 90))

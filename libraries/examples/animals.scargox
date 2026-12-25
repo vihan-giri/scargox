@@ -1,0 +1,8 @@
+import "animals"
+print("lifespan", animals_lifespan_name(1), animals_lifespan_name(12), animals_lifespan_name(70))
+print("speed_ms", animals_speed_ms(36), animals_speed_ms(100), "speed_kmh", animals_speed_kmh(10))
+print("weight_class", animals_weight_class(0.05), animals_weight_class(4), animals_weight_class(500), animals_weight_class(5000))
+print("gestation", animals_gestation_text("Dog"), animals_gestation_text(" elephant "), animals_gestation_text("cow"))
+print("legs", animals_legs("dog"), animals_legs("spider"), animals_legs("ant"), animals_legs("chicken"), animals_legs("snake"))
+print("sound", animals_sound("cat"), animals_sound("lion"), animals_sound("duck"), "mammal", animals_is_mammal("horse"), animals_is_mammal("chicken"))
+print("invalid", animals_lifespan_name(0 - 1), animals_speed_ms(0 - 36), animals_weight_class(0), animals_gestation_text("dragon"), animals_legs("dragon"), animals_sound(""), animals_is_mammal("dragon"))

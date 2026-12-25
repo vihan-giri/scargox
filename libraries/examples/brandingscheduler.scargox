@@ -1,0 +1,4 @@
+import "brandingscheduler"
+print(brandingscheduler_optimal_interval_hours(3))
+print(brandingscheduler_slot_score(50000, 4.5, 2))
+print(brandingscheduler_peak_window_label(19))

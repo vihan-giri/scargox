@@ -1,0 +1,4 @@
+import "structuralconverter"
+print(structuralconverter_ksi_to_mpa(50))
+print(structuralconverter_kip_feet_to_kn_meters(100))
+print(structuralconverter_inches_to_mm(12))

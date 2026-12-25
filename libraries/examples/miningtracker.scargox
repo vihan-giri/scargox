@@ -1,0 +1,4 @@
+import "miningtracker"
+print(miningtracker_daily_coins(100, 500000000, 3.125, 144))
+print(miningtracker_daily_profit(0.00009, 100000, 3200, 0.10, 1))
+print(miningtracker_efficiency_label(miningtracker_efficiency_j_per_th(3200, 100)))

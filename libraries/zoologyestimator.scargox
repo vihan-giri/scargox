@@ -1,0 +1,11 @@
+// Zoology estimator helpers: allometric metabolism, heart rate, surface area, locomotion, wing loading, feeding, reproduction, and population estimates
+fn zoologyestimator_basal_metabolic_rate_kcal_day(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 70.0 * pow(mass_kg, 0.75) }
+fn zoologyestimator_daily_energy_need_kcal(mass_kg, activity_factor) -> f64 { if mass_kg <= 0 { return 0.0 } if activity_factor <= 0 { return 0.0 } return 70.0 * pow(mass_kg, 0.75) * activity_factor }
+fn zoologyestimator_resting_heart_rate_bpm(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 241.0 * pow(mass_kg, -0.25) }
+fn zoologyestimator_body_surface_area_m2(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 0.001 * pow(mass_kg * 1000.0, 0.667) }
+fn zoologyestimator_stride_speed_mps(stride_m, hip_height_m) -> f64 { if stride_m <= 0 { return 0.0 } if hip_height_m <= 0 { return 0.0 } return 0.25 * sqrt(9.81) * pow(stride_m, 1.67) * pow(hip_height_m, -1.17) }
+fn zoologyestimator_wing_loading_n_per_m2(mass_kg, wing_area_m2) -> f64 { if mass_kg <= 0 { return 0.0 } if wing_area_m2 <= 0 { return 0.0 } return mass_kg * 9.81 / wing_area_m2 }
+fn zoologyestimator_daily_food_intake_kg(mass_kg, intake_percent_body_mass) -> f64 { if mass_kg <= 0 { return 0.0 } if intake_percent_body_mass <= 0 { return 0.0 } return mass_kg * intake_percent_body_mass / 100.0 }
+fn zoologyestimator_annual_offspring(litter_size, litters_per_year) -> i64 { if litter_size <= 0 { return 0 } if litters_per_year <= 0 { return 0 } return litter_size * litters_per_year }
+fn zoologyestimator_population_next_year(population, birth_rate, death_rate) -> f64 { if population <= 0 { return 0.0 } if birth_rate < 0 { return 0.0 } if death_rate < 0 { return 0.0 } if death_rate > 1.0 + birth_rate { return 0.0 } return population * (1.0 + birth_rate - death_rate) }
+fn zoologyestimator_size_class(mass_kg) { if mass_kg <= 0 { return "unknown" } if mass_kg < 0.1 { return "tiny" } if mass_kg < 2.0 { return "small" } if mass_kg < 50.0 { return "medium" } if mass_kg < 500.0 { return "large" } return "very large" }

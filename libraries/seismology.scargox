@@ -1,0 +1,9 @@
+// seismology library: earthquake magnitude, energy, wave timing and classification helpers
+fn seismology_energy_joules(magnitude) -> f64 { if magnitude < 0.0 - 2.0 || magnitude > 10.0 { return 0.0 } return pow(10.0, 1.5 * magnitude + 4.8) }
+fn seismology_magnitude_from_energy(joules) -> f64 { if joules <= 0.0 { return 0.0 } return (log(joules) / log(10.0) - 4.8) / 1.5 }
+fn seismology_amplitude_ratio(magnitude_a, magnitude_b) -> f64 { if magnitude_a < 0.0 - 2.0 || magnitude_a > 10.0 || magnitude_b < 0.0 - 2.0 || magnitude_b > 10.0 { return 0.0 } return pow(10.0, magnitude_b - magnitude_a) }
+fn seismology_energy_ratio(magnitude_a, magnitude_b) -> f64 { if magnitude_a < 0.0 - 2.0 || magnitude_a > 10.0 || magnitude_b < 0.0 - 2.0 || magnitude_b > 10.0 { return 0.0 } return pow(10.0, 1.5 * (magnitude_b - magnitude_a)) }
+fn seismology_distance_km(sp_seconds) -> f64 { if sp_seconds < 0.0 { return 0.0 } return sp_seconds * 8.4 }
+fn seismology_sp_time_seconds(distance_km) -> f64 { if distance_km < 0.0 { return 0.0 } return distance_km / 8.4 }
+fn seismology_depth_class(depth_km) -> str { if depth_km < 0.0 { return "" } if depth_km < 70.0 { return "shallow" } if depth_km <= 300.0 { return "intermediate" } return "deep" }
+fn seismology_magnitude_class(magnitude) -> str { if magnitude < 0.0 || magnitude > 10.0 { return "" } if magnitude < 2.0 { return "micro" } if magnitude < 4.0 { return "minor" } if magnitude < 5.0 { return "light" } if magnitude < 6.0 { return "moderate" } if magnitude < 7.0 { return "strong" } if magnitude < 8.0 { return "major" } return "great" }

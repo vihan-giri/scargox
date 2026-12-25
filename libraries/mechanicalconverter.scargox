@@ -1,0 +1,11 @@
+// Mechanical converter helpers: torque, power, gear ratio, belt speed, stress, strain, pressure, and unit conversions
+fn mechanicalconverter_torque_nm(force_n, arm_m) -> f64 { if force_n < 0 { return 0.0 } if arm_m <= 0 { return 0.0 } return force_n * arm_m }
+fn mechanicalconverter_power_w(torque_nm, rpm) -> f64 { if torque_nm < 0 { return 0.0 } if rpm < 0 { return 0.0 } return torque_nm * rpm * 6.283185307 / 60.0 }
+fn mechanicalconverter_gear_ratio(driver_teeth, driven_teeth) -> f64 { if driver_teeth <= 0 { return 0.0 } if driven_teeth <= 0 { return 0.0 } return driven_teeth * 1.0 / driver_teeth }
+fn mechanicalconverter_output_rpm(input_rpm, driver_teeth, driven_teeth) -> f64 { if input_rpm < 0 { return 0.0 } if driver_teeth <= 0 { return 0.0 } if driven_teeth <= 0 { return 0.0 } return input_rpm * driver_teeth / driven_teeth }
+fn mechanicalconverter_belt_speed_m_s(pulley_diameter_mm, rpm) -> f64 { if pulley_diameter_mm <= 0 { return 0.0 } if rpm < 0 { return 0.0 } return 3.141592654 * pulley_diameter_mm * rpm / 60000.0 }
+fn mechanicalconverter_stress_mpa(force_n, area_mm2) -> f64 { if force_n < 0 { return 0.0 } if area_mm2 <= 0 { return 0.0 } return force_n * 1.0 / area_mm2 }
+fn mechanicalconverter_strain(delta_length_mm, original_length_mm) -> f64 { if original_length_mm <= 0 { return 0.0 } return delta_length_mm * 1.0 / original_length_mm }
+fn mechanicalconverter_pressure_bar(force_n, piston_area_cm2) -> f64 { if force_n < 0 { return 0.0 } if piston_area_cm2 <= 0 { return 0.0 } return force_n / (piston_area_cm2 * 10.0) }
+fn mechanicalconverter_hp_to_kw(horsepower) -> f64 { if horsepower < 0 { return 0.0 } return horsepower * 0.745699872 }
+fn mechanicalconverter_shaft_diameter_mm(torque_nm, allowable_shear_mpa) -> f64 { if torque_nm <= 0 { return 0.0 } if allowable_shear_mpa <= 0 { return 0.0 } return pow(16.0 * torque_nm * 1000.0 / (3.141592654 * allowable_shear_mpa), 0.333333333) }

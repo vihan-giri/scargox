@@ -1,0 +1,4 @@
+import "asciicharts"
+print(asciicharts_bar_with_label("Sales", 75, 100, 20))
+print(asciicharts_percent_bar(40, 10), asciicharts_sparkline("3,5,2,8,6,9,4"))
+print(asciicharts_column_chart("3,5,2,8,6", 5))

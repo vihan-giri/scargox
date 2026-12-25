@@ -1,0 +1,5 @@
+import "notes"
+note = "Shopping List\nBuy milk and eggs for breakfast #home #urgent"
+print(notes_title(note), notes_word_count(note), notes_line_count(note))
+print(notes_preview(note, 30), notes_has_tag(note, "home"), notes_count_tag(note, "urgent"))
+print(notes_add_tag("Call dentist tomorrow", "health"), notes_reading_minutes(note), notes_is_empty("   "))

@@ -1,0 +1,11 @@
+// petcare converter helpers: weight, age, food, water, dose and temperature conversions for dogs and cats
+fn petcareconverter_kg_to_lb(kg) -> f64 { if kg < 0.0 { return 0.0 } return kg * 2.20462 }
+fn petcareconverter_lb_to_kg(lb) -> f64 { if lb < 0.0 { return 0.0 } return lb * 0.453592 }
+fn petcareconverter_dog_age_human_years(age_years) -> f64 { if age_years <= 0.0 { return 0.0 } if age_years <= 1.0 { return age_years * 15.0 } if age_years <= 2.0 { return 15.0 + (age_years - 1.0) * 9.0 } return 24.0 + (age_years - 2.0) * 5.0 }
+fn petcareconverter_cat_age_human_years(age_years) -> f64 { if age_years <= 0.0 { return 0.0 } if age_years <= 1.0 { return age_years * 15.0 } if age_years <= 2.0 { return 15.0 + (age_years - 1.0) * 9.0 } return 24.0 + (age_years - 2.0) * 4.0 }
+fn petcareconverter_daily_water_ml(weight_kg) -> f64 { if weight_kg <= 0.0 { return 0.0 } return weight_kg * 55.0 }
+fn petcareconverter_resting_energy_kcal(weight_kg) -> f64 { if weight_kg <= 0.0 { return 0.0 } return 70.0 * pow(weight_kg, 0.75) }
+fn petcareconverter_food_grams_per_day(kcal_needed, kcal_per_100g) -> f64 { if kcal_needed <= 0.0 { return 0.0 } if kcal_per_100g <= 0.0 { return 0.0 } return kcal_needed * 100.0 / kcal_per_100g }
+fn petcareconverter_medicine_dose_mg(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0.0 { return 0.0 } if mg_per_kg < 0.0 { return 0.0 } return weight_kg * mg_per_kg }
+fn petcareconverter_cups_to_grams(cups, grams_per_cup) -> f64 { if cups < 0.0 { return 0.0 } if grams_per_cup <= 0.0 { return 0.0 } return cups * grams_per_cup }
+fn petcareconverter_body_temp_f_to_c(temp_f) -> f64 { if temp_f <= 0.0 { return 0.0 } return (temp_f - 32.0) * 5.0 / 9.0 }

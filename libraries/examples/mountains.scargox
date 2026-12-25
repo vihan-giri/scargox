@@ -1,0 +1,4 @@
+import "mountains"
+print(mountains_classify(8848), mountains_elevation_ft(8848))
+print(mountains_temp_at_altitude(20, 3000), mountains_pressure_hpa(3000))
+print(mountains_hiking_time_hours(10, 600), mountains_slope_percent(100, 500))

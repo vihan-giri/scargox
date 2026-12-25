@@ -1,0 +1,11 @@
+// cards library: rank name (1-13), suit name (0-3), card text, blackjack value, face-card and ace checks, two-card hand total with ace flex, red-suit check, and deck remaining (invalid input returns 0/""/false)
+fn cards_rank_name(rank: i64) -> str { if rank == 1 { return "Ace" } if rank == 2 { return "Two" } if rank == 3 { return "Three" } if rank == 4 { return "Four" } if rank == 5 { return "Five" } if rank == 6 { return "Six" } if rank == 7 { return "Seven" } if rank == 8 { return "Eight" } if rank == 9 { return "Nine" } if rank == 10 { return "Ten" } if rank == 11 { return "Jack" } if rank == 12 { return "Queen" } if rank == 13 { return "King" } return "" }
+fn cards_suit_name(suit: i64) -> str { if suit == 0 { return "Spades" } if suit == 1 { return "Hearts" } if suit == 2 { return "Diamonds" } if suit == 3 { return "Clubs" } return "" }
+fn cards_is_valid_card(rank: i64, suit: i64) -> bool { return rank >= 1 && rank <= 13 && suit >= 0 && suit <= 3 }
+fn cards_card_text(rank: i64, suit: i64) -> str { if cards_is_valid_card(rank, suit) == false { return "" } return cards_rank_name(rank) + " of " + cards_suit_name(suit) }
+fn cards_blackjack_value(rank: i64) -> i64 { if rank < 1 || rank > 13 { return 0 } if rank == 1 { return 11 } if rank > 10 { return 10 } return rank }
+fn cards_is_face_card(rank: i64) -> bool { return rank >= 11 && rank <= 13 }
+fn cards_is_ace(rank: i64) -> bool { return rank == 1 }
+fn cards_hand_total(rank1: i64, rank2: i64) -> i64 { if rank1 < 1 || rank1 > 13 || rank2 < 1 || rank2 > 13 { return 0 } let total = cards_blackjack_value(rank1) + cards_blackjack_value(rank2); if total > 21 && (rank1 == 1 || rank2 == 1) { return total - 10 } return total }
+fn cards_is_red_suit(suit: i64) -> bool { return suit == 1 || suit == 2 }
+fn cards_deck_remaining(dealt: i64) -> i64 { if dealt < 0 || dealt > 52 { return 0 } return 52 - dealt }

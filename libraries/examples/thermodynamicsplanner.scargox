@@ -1,0 +1,4 @@
+import "thermodynamicsplanner"
+print(thermodynamicsplanner_carnot_efficiency(600, 300))
+print(thermodynamicsplanner_sensible_heat_kj(2, 4.186, 50))
+print(thermodynamicsplanner_ideal_gas_pressure(1, 273.15, 22.414))

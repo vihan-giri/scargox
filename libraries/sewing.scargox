@@ -1,0 +1,10 @@
+// sewing library: fabric metres for garment pieces, seam allowance, stitch density conversion, button spacing, thread estimate, and approximate size name from chest inches
+fn sewing_fabric_metres(pieces, metres_per_piece) -> f64 { if pieces <= 0 || metres_per_piece <= 0 { return 0.0 } return pieces * metres_per_piece }
+fn sewing_fabric_metres_with_waste(pieces, metres_per_piece, waste_percent) -> f64 { if pieces <= 0 || metres_per_piece <= 0 || waste_percent < 0 || waste_percent > 100 { return 0.0 } return pieces * metres_per_piece * (1.0 + waste_percent / 100.0) }
+fn sewing_seam_allowance_total_cm(seams, allowance_cm) -> f64 { if seams <= 0 || allowance_cm <= 0 { return 0.0 } return seams * allowance_cm * 2.0 }
+fn sewing_stitches_per_cm_from_inch(stitches_per_inch) -> f64 { if stitches_per_inch <= 0 { return 0.0 } return stitches_per_inch / 2.54 }
+fn sewing_stitches_per_inch_from_cm(stitches_per_cm) -> f64 { if stitches_per_cm <= 0 { return 0.0 } return stitches_per_cm * 2.54 }
+fn sewing_total_stitches(seam_length_cm, stitches_per_cm) -> i64 { if seam_length_cm <= 0 || stitches_per_cm <= 0 { return 0 } return floor(seam_length_cm * stitches_per_cm) as i64 }
+fn sewing_button_spacing_cm(span_cm, buttons) -> f64 { if span_cm <= 0 || buttons < 2 { return 0.0 } return span_cm / (buttons - 1) }
+fn sewing_thread_estimate_metres(total_seam_metres) -> f64 { if total_seam_metres <= 0 { return 0.0 } return total_seam_metres * 2.5 }
+fn sewing_size_name(chest_inches) -> str { if chest_inches <= 0 || chest_inches > 60 { return "" } if chest_inches < 34 { return "XS" } if chest_inches < 36 { return "S" } if chest_inches < 40 { return "M" } if chest_inches < 44 { return "L" } if chest_inches < 48 { return "XL" } return "XXL" }

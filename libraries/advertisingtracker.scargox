@@ -1,0 +1,11 @@
+// Advertising tracker helpers for CTR, conversion, cost, reach, lift and ROAS estimates
+fn advertisingtracker_ctr_percent(clicks, impressions) -> f64 { if impressions <= 0 { return 0.0 } if clicks < 0 { return 0.0 } return clicks * 100.0 / impressions }
+fn advertisingtracker_conversion_rate_percent(conversions, clicks) -> f64 { if clicks <= 0 { return 0.0 } if conversions < 0 { return 0.0 } return conversions * 100.0 / clicks }
+fn advertisingtracker_cost_per_click(spend, clicks) -> f64 { if clicks <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1.0 / clicks }
+fn advertisingtracker_cost_per_acquisition(spend, conversions) -> f64 { if conversions <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1.0 / conversions }
+fn advertisingtracker_cpm(spend, impressions) -> f64 { if impressions <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1000.0 / impressions }
+fn advertisingtracker_roas(revenue, spend) -> f64 { if spend <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / spend }
+fn advertisingtracker_viewability_rate_percent(viewable_impressions, impressions) -> f64 { if impressions <= 0 { return 0.0 } if viewable_impressions < 0 { return 0.0 } return viewable_impressions * 100.0 / impressions }
+fn advertisingtracker_frequency(impressions, unique_users) -> f64 { if unique_users <= 0 { return 0.0 } if impressions < 0 { return 0.0 } return impressions * 1.0 / unique_users }
+fn advertisingtracker_incremental_lift_percent(treatment_rate, control_rate) -> f64 { if control_rate <= 0 { return 0.0 } if treatment_rate < 0 { return 0.0 } return (treatment_rate - control_rate) * 100.0 / control_rate }
+fn advertisingtracker_estimated_impressions(budget, cpm) -> i64 { if cpm <= 0 { return 0 } if budget <= 0 { return 0 } return floor(budget * 1000.0 / cpm) }

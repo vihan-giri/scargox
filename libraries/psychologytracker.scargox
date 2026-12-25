@@ -1,0 +1,11 @@
+// Psychology tracker helpers: PHQ-9 and GAD-7 scoring, mood and sleep tracking, effect size and reliable change
+fn psychologytracker_phq9_percent(score) -> f64 { if score < 0 { return 0.0 } if score > 27 { return 100.0 } return score * 100.0 / 27.0 }
+fn psychologytracker_phq9_severity(score) { if score < 0 { return "invalid" } if score > 27 { return "invalid" } if score <= 4 { return "minimal" } if score <= 9 { return "mild" } if score <= 14 { return "moderate" } if score <= 19 { return "moderately severe" } return "severe" }
+fn psychologytracker_gad7_percent(score) -> f64 { if score < 0 { return 0.0 } if score > 21 { return 100.0 } return score * 100.0 / 21.0 }
+fn psychologytracker_gad7_severity(score) { if score < 0 { return "invalid" } if score > 21 { return "invalid" } if score <= 4 { return "minimal" } if score <= 9 { return "mild" } if score <= 14 { return "moderate" } return "severe" }
+fn psychologytracker_mood_average(total_mood, days) -> f64 { if days <= 0 { return 0.0 } if total_mood < 0 { return 0.0 } return total_mood * 1.0 / days }
+fn psychologytracker_mood_trend_percent(recent_average, previous_average) -> f64 { if previous_average <= 0 { return 0.0 } if recent_average < 0 { return 0.0 } return (recent_average - previous_average) * 100.0 / previous_average }
+fn psychologytracker_sleep_efficiency_percent(hours_asleep, hours_in_bed) -> f64 { if hours_in_bed <= 0 { return 0.0 } if hours_asleep < 0 { return 0.0 } if hours_asleep > hours_in_bed { return 100.0 } return hours_asleep * 100.0 / hours_in_bed }
+fn psychologytracker_habit_consistency_percent(completed, planned) -> f64 { if planned <= 0 { return 0.0 } if completed < 0 { return 0.0 } if completed > planned { return 100.0 } return completed * 100.0 / planned }
+fn psychologytracker_cohens_d(mean_one, mean_two, pooled_sd) -> f64 { if pooled_sd <= 0 { return 0.0 } return (mean_one - mean_two) * 1.0 / pooled_sd }
+fn psychologytracker_reliable_change_index(pre_score, post_score, sd, reliability) -> f64 { if sd <= 0 { return 0.0 } if reliability < 0 { return 0.0 } if reliability >= 1 { return 0.0 } return (post_score - pre_score) * 1.0 / (sd * sqrt(2.0 * (1.0 - reliability))) }

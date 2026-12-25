@@ -1,0 +1,4 @@
+import "childcarecalc"
+print(childcarecalc_monthly_cost(250, 8, 22))
+print(childcarecalc_staff_needed(18, 6))
+print(childcarecalc_nap_minutes(18))

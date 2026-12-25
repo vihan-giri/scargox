@@ -1,0 +1,11 @@
+// matrix library: 2x2 and 3x3 matrix maths (entries given row by row; text results use "a,b;c,d")
+fn matrix_det2(a: f64, b: f64, c: f64, d: f64) -> f64 { return a * d - b * c }
+fn matrix_det3(a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, g: f64, h: f64, i: f64) -> f64 { return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g) }
+fn matrix_transpose2_text(a: f64, b: f64, c: f64, d: f64) -> str { return "" + a + "," + c + ";" + b + "," + d }
+fn matrix_add2_text(a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, g: f64, h: f64) -> str { return "" + (a + e) + "," + (b + f) + ";" + (c + g) + "," + (d + h) }
+fn matrix_multiply2_text(a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, g: f64, h: f64) -> str { return "" + (a * e + b * g) + "," + (a * f + b * h) + ";" + (c * e + d * g) + "," + (c * f + d * h) }
+fn matrix_scale2_text(a: f64, b: f64, c: f64, d: f64, factor: f64) -> str { return "" + (a * factor) + "," + (b * factor) + ";" + (c * factor) + "," + (d * factor) }
+fn matrix_inverse2_text(a: f64, b: f64, c: f64, d: f64) -> str { det = a * d - b * c; if det == 0 { return "" } return "" + (d / det) + "," + ((0 - b) / det) + ";" + ((0 - c) / det) + "," + (a / det) }
+fn matrix_apply2_text(a: f64, b: f64, c: f64, d: f64, x: f64, y: f64) -> str { return "" + (a * x + b * y) + "," + (c * x + d * y) }
+fn matrix_is_identity2(a: f64, b: f64, c: f64, d: f64) -> bool { return a == 1 && b == 0 && c == 0 && d == 1 }
+fn matrix_is_symmetric2(a: f64, b: f64, c: f64, d: f64) -> bool { return b == c }

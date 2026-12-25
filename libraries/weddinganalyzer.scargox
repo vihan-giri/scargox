@@ -1,0 +1,11 @@
+// Wedding analyzer helpers: budget, guests, catering, venue, savings and vendor tip estimates
+fn weddinganalyzer_total_budget(guests, per_guest_cost, fixed_costs) -> f64 { if guests < 0 { return 0.0 } if per_guest_cost < 0 { return 0.0 } if fixed_costs < 0 { return 0.0 } return guests * per_guest_cost + fixed_costs }
+fn weddinganalyzer_cost_per_guest(total_cost, guests) -> f64 { if guests <= 0 { return 0.0 } if total_cost < 0 { return 0.0 } return total_cost * 1.0 / guests }
+fn weddinganalyzer_expected_attendance(invited, rsvp_rate_percent) -> f64 { if invited < 0 { return 0.0 } if rsvp_rate_percent < 0 { return 0.0 } if rsvp_rate_percent > 100 { return invited * 1.0 } return floor(invited * rsvp_rate_percent / 100.0) }
+fn weddinganalyzer_tables_needed(guests, seats_per_table) -> i64 { if guests <= 0 { return 0 } if seats_per_table <= 0 { return 0 } return (guests + seats_per_table - 1) / seats_per_table }
+fn weddinganalyzer_catering_cost(guests, meal_cost, drink_cost, service_percent) -> f64 { if guests < 0 { return 0.0 } if meal_cost < 0 { return 0.0 } if drink_cost < 0 { return 0.0 } if service_percent < 0 { return 0.0 } return guests * (meal_cost + drink_cost) * (1.0 + service_percent / 100.0) }
+fn weddinganalyzer_venue_capacity_percent(guests, venue_capacity) -> f64 { if venue_capacity <= 0 { return 0.0 } if guests < 0 { return 0.0 } return guests * 100.0 / venue_capacity }
+fn weddinganalyzer_monthly_savings_needed(total_budget, already_saved, months_left) -> f64 { if months_left <= 0 { return 0.0 } if total_budget <= already_saved { return 0.0 } return (total_budget - already_saved) * 1.0 / months_left }
+fn weddinganalyzer_drink_bottles_needed(guests, drinks_per_guest, drinks_per_bottle) -> f64 { if guests < 0 { return 0.0 } if drinks_per_guest < 0 { return 0.0 } if drinks_per_bottle <= 0 { return 0.0 } return floor((guests * drinks_per_guest + drinks_per_bottle - 1) * 1.0 / drinks_per_bottle) }
+fn weddinganalyzer_vendor_tip(vendor_cost, tip_percent) -> f64 { if vendor_cost < 0 { return 0.0 } if tip_percent < 0 { return 0.0 } return vendor_cost * tip_percent / 100.0 }
+fn weddinganalyzer_budget_status(spent, budget) { if budget <= 0 { return "invalid budget" } if spent < 0 { return "invalid spending" } if spent > budget { return "over budget" } if spent > budget * 0.9 { return "near budget limit" } return "under budget" }

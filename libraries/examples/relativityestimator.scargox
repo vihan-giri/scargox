@@ -1,0 +1,4 @@
+import "relativityestimator"
+print(relativityestimator_lorentz_factor(0.8))
+print(relativityestimator_dilated_time(10.0, 0.8))
+print(relativityestimator_schwarzschild_radius(5972000000000000000000000.0))

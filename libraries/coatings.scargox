@@ -1,0 +1,45 @@
+// coatings library: paint coverage, film thickness and mixing maths
+// Areas are square metres, volumes litres, film thickness
+// microns, solids/wastage percents (60 means 60%). Invalid
+// inputs (zero, negative, solids over 100) return 0.
+fn coatings_paint_litres(area_m2, coverage_m2_per_litre, coats) -> f64 {
+    // litres to coat an area for the given number of coats
+    if area_m2 <= 0 || coverage_m2_per_litre <= 0 || coats <= 0 { return 0 }
+    return area_m2 * coats * 1.0 / coverage_m2_per_litre
+}
+fn coatings_dry_film_thickness(wet_microns, volume_solids_percent) -> f64 {
+    // dry film left after solvent evaporates: wet x solids fraction
+    if wet_microns <= 0 || volume_solids_percent <= 0 || volume_solids_percent > 100 { return 0 }
+    return wet_microns * volume_solids_percent / 100.0
+}
+fn coatings_wet_film_thickness(dry_microns, volume_solids_percent) -> f64 {
+    // wet film to apply so the specified dry film remains
+    if dry_microns <= 0 || volume_solids_percent <= 0 || volume_solids_percent > 100 { return 0 }
+    return dry_microns * 100.0 / volume_solids_percent
+}
+fn coatings_theoretical_coverage(volume_solids_percent, dry_microns) -> f64 {
+    // square metres one litre covers at a dry film thickness:
+    // 100% solids at 100 microns covers exactly 10 m2 per litre
+    if volume_solids_percent <= 0 || volume_solids_percent > 100 || dry_microns <= 0 { return 0 }
+    return volume_solids_percent * 10.0 / dry_microns
+}
+fn coatings_cans_needed(litres_needed, can_size_litres) -> f64 {
+    // whole cans to buy, rounded up so you never run short
+    if litres_needed <= 0 || can_size_litres <= 0 { return 0 }
+    return ceil(litres_needed * 1.0 / can_size_litres)
+}
+fn coatings_cost_per_m2(price_per_litre, coverage_m2_per_litre, coats) -> f64 {
+    // material cost to coat one square metre, all coats included
+    if price_per_litre < 0 || coverage_m2_per_litre <= 0 || coats <= 0 { return 0 }
+    return price_per_litre * coats * 1.0 / coverage_m2_per_litre
+}
+fn coatings_hardener_litres(total_litres, base_ratio, hardener_ratio) -> f64 {
+    // hardener share of a two-pack mix, e.g. ratio 4:1 of 5 litres is 1
+    if total_litres <= 0 || base_ratio < 0 || hardener_ratio <= 0 { return 0 }
+    return total_litres * hardener_ratio * 1.0 / (base_ratio + hardener_ratio)
+}
+fn coatings_litres_with_wastage(litres, wastage_percent) -> f64 {
+    // litres to order after allowing for overspray and losses
+    if litres <= 0 || wastage_percent < 0 { return 0 }
+    return litres * (1.0 + wastage_percent / 100.0)
+}

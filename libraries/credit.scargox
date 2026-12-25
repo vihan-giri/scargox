@@ -1,0 +1,97 @@
+// credit library: credit cards, scores and debt maths
+// Rates are yearly percents (18 means 18% APR). Invalid
+// inputs return 0, "" or false instead of crashing.
+fn credit_utilization_percent(balance, limit) -> f64 {
+    // share of the credit limit in use, as a percent
+    if limit <= 0 || balance < 0 { return 0 }
+    return balance * 100.0 / limit
+}
+fn credit_available(balance, limit) -> f64 {
+    // unused credit left; never below zero
+    if limit <= 0 { return 0 }
+    if balance < 0 { balance = 0 }
+    left = limit - balance
+    if left < 0 { return 0 }
+    return left * 1.0
+}
+fn credit_minimum_payment(balance, percent) -> f64 {
+    // minimum due when the issuer asks for percent of the
+    // balance (for example 2 means 2%); capped at balance
+    if balance <= 0 || percent <= 0 { return 0 }
+    due = balance * percent / 100.0
+    if due > balance { return balance * 1.0 }
+    return due
+}
+fn credit_monthly_interest(balance, apr_percent) -> f64 {
+    // one month of interest on a balance at the given APR
+    if balance <= 0 || apr_percent < 0 { return 0 }
+    return balance * apr_percent / 1200.0
+}
+fn credit_payoff_months(balance, apr_percent, monthly_payment) -> i64 {
+    // months to clear a balance paying a fixed amount each
+    // month; 0 when the payment never beats the interest
+    if balance <= 0 || apr_percent < 0 || monthly_payment <= 0 { return 0 }
+    monthly_rate = apr_percent / 1200.0
+    if monthly_payment <= balance * monthly_rate { return 0 }
+    owed = balance * 1.0
+    months = 0
+    while owed > 0 && months < 1200 {
+        owed = owed + owed * monthly_rate - monthly_payment
+        months = months + 1
+    }
+    if owed > 0 { return 0 }
+    return months
+}
+fn credit_score_band(score) -> str {
+    // plain-English band for a 300 to 850 credit score
+    if score < 300 || score > 850 { return "invalid" }
+    if score < 580 { return "poor" }
+    if score < 670 { return "fair" }
+    if score < 740 { return "good" }
+    if score < 800 { return "very good" }
+    return "excellent"
+}
+fn credit_is_good_score(score) -> bool {
+    // true for a good-or-better score (670 to 850)
+    return score >= 670 && score <= 850
+}
+fn credit_debt_to_income_percent(monthly_debt, monthly_income) -> f64 {
+    // monthly debt payments as a percent of monthly income
+    if monthly_income <= 0 || monthly_debt < 0 { return 0 }
+    return monthly_debt * 100.0 / monthly_income
+}
+fn credit_luhn_valid(card_number: str) -> bool {
+    // Luhn checksum used by card numbers; spaces and
+    // hyphens are ignored, anything else fails
+    total = 0
+    credit_digits_text = 0
+    i = len(card_number) - 1
+    while i >= 0 {
+        c = card_number[i]
+        if c == 32 || c == 45 {
+            // separator, skip it
+        } elif c >= 48 && c <= 57 {
+            d = c - 48
+            if credit_digits_text % 2 == 1 {
+                d = d * 2
+                if d > 9 { d = d - 9 }
+            }
+            total = total + d
+            credit_digits_text = credit_digits_text + 1
+        } else {
+            return false
+        }
+        i = i - 1
+    }
+    return credit_digits_text >= 13 && credit_digits_text <= 19 && total % 10 == 0
+}
+fn credit_mask_card(card_number: str) -> str {
+    // hide all but the last four digits for safe display
+    credit_digits_text = ""
+    for i in 0..len(card_number) {
+        c = card_number[i]
+        if c >= 48 && c <= 57 { credit_digits_text = credit_digits_text + chr(c) }
+    }
+    if len(credit_digits_text) < 4 { return "" }
+    return "**** **** **** " + substr(credit_digits_text, len(credit_digits_text) - 4, 4)
+}

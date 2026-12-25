@@ -1,0 +1,11 @@
+// Childcare analyzer helpers: staffing ratios, occupancy, tuition, space, supplies, meals, and waitlist estimates
+fn childcareanalyzer_required_staff(children, max_children_per_staff) -> i64 { if children <= 0 { return 0 } if max_children_per_staff <= 0 { return 0 } return floor((children - 1) * 1.0 / max_children_per_staff) + 1 }
+fn childcareanalyzer_children_per_staff(children, staff) -> f64 { if children < 0 { return 0.0 } if staff <= 0 { return 0.0 } return children * 1.0 / staff }
+fn childcareanalyzer_ratio_status(children, staff, max_children_per_staff) { if children < 0 { return "invalid" } if staff <= 0 { return "no staff" } if max_children_per_staff <= 0 { return "invalid" } if children * 1.0 / staff <= max_children_per_staff { return "compliant" } return "over ratio" }
+fn childcareanalyzer_occupancy_percent(enrolled, licensed_capacity) -> f64 { if enrolled < 0 { return 0.0 } if licensed_capacity <= 0 { return 0.0 } return enrolled * 100.0 / licensed_capacity }
+fn childcareanalyzer_monthly_tuition_revenue(enrolled, monthly_tuition_per_child) -> f64 { if enrolled < 0 { return 0.0 } if monthly_tuition_per_child < 0 { return 0.0 } return enrolled * monthly_tuition_per_child * 1.0 }
+fn childcareanalyzer_cost_per_child(total_monthly_cost, enrolled) -> f64 { if total_monthly_cost < 0 { return 0.0 } if enrolled <= 0 { return 0.0 } return total_monthly_cost * 1.0 / enrolled }
+fn childcareanalyzer_square_feet_per_child(usable_area_sqft, children) -> f64 { if usable_area_sqft < 0 { return 0.0 } if children <= 0 { return 0.0 } return usable_area_sqft * 1.0 / children }
+fn childcareanalyzer_diapers_needed(children_in_diapers, changes_per_child_per_day, days) -> i64 { if children_in_diapers < 0 { return 0 } if changes_per_child_per_day < 0 { return 0 } if days < 0 { return 0 } return children_in_diapers * changes_per_child_per_day * days }
+fn childcareanalyzer_meals_needed(children, meals_per_child_per_day, days) -> i64 { if children < 0 { return 0 } if meals_per_child_per_day < 0 { return 0 } if days < 0 { return 0 } return children * meals_per_child_per_day * days }
+fn childcareanalyzer_waitlist_months(children_waiting, openings_per_month) -> f64 { if children_waiting < 0 { return 0.0 } if openings_per_month <= 0 { return 0.0 } return children_waiting * 1.0 / openings_per_month }

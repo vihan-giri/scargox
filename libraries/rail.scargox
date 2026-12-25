@@ -1,0 +1,10 @@
+// rail library: train travel time, fares, berths, delays and PNR checks
+fn rail_travel_minutes(distance_km, speed_kmh) -> f64 { if distance_km <= 0 || speed_kmh <= 0 { return 0.0 } return distance_km * 60.0 / speed_kmh }
+fn rail_average_speed(distance_km, minutes) -> f64 { if distance_km <= 0 || minutes <= 0 { return 0.0 } return distance_km * 60.0 / minutes }
+fn rail_format_time(minutes_since_midnight) -> str { total = minutes_since_midnight % 1440; if total < 0 { total = total + 1440 } h = total / 60; m = total % 60; hs = "" + h; rail_ms_text = "" + m; if h < 10 { hs = "0" + hs } if m < 10 { rail_ms_text = "0" + rail_ms_text } return hs + ":" + rail_ms_text }
+fn rail_delay_status(delay_minutes) -> str { if delay_minutes <= 0 { return "on time" } if delay_minutes <= 15 { return "slightly delayed" } if delay_minutes <= 60 { return "delayed" } return "severely delayed" }
+fn rail_fare(distance_km, rate_per_km, passengers) -> f64 { if distance_km <= 0 || rate_per_km < 0 || passengers <= 0 { return 0.0 } return distance_km * rate_per_km * passengers }
+fn rail_seat_berth(seat_number) -> str { if seat_number <= 0 { return "" } r = seat_number % 8; if r == 1 || r == 4 { return "lower" } if r == 2 || r == 5 { return "middle" } if r == 3 || r == 6 { return "upper" } if r == 7 { return "side lower" } return "side upper" }
+fn rail_is_valid_pnr(pnr: str) -> bool { if len(pnr) != 10 { return false } for i in 0..10 { if pnr[i] < 48 || pnr[i] > 57 { return false } } return true }
+fn rail_braking_distance(speed_kmh, deceleration_ms2) -> f64 { if speed_kmh <= 0 || deceleration_ms2 <= 0 { return 0.0 } v = speed_kmh / 3.6; return v * v / (2.0 * deceleration_ms2) }
+fn rail_train_label(number: str, name: str) -> str { rail_no = trim(number); rail_name = trim(name); if len(rail_no) == 0 && len(rail_name) == 0 { return "" } if len(rail_no) == 0 { return rail_name } if len(rail_name) == 0 { return rail_no } return rail_no + " - " + rail_name }

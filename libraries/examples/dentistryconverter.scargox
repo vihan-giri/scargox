@@ -1,0 +1,4 @@
+import "dentistryconverter"
+print(dentistryconverter_universal_to_fdi(8))
+print(dentistryconverter_lidocaine_mg_per_cartridge(2, 1.8))
+print(dentistryconverter_fluoride_ppm_from_naf_percent(0.05))

@@ -1,0 +1,4 @@
+import "petroleumchecker"
+print(petroleumchecker_api_gravity(0.85))
+print(petroleumchecker_barrels_to_litres(100.0))
+print(petroleumchecker_crude_class(35.0))

@@ -1,0 +1,4 @@
+import "nursingestimator"
+print(nursingestimator_drip_rate_drops_per_min(1000, 8, 20))
+print(nursingestimator_maintenance_fluid_ml_per_hour(25))
+print(nursingestimator_mean_arterial_pressure(120, 80))

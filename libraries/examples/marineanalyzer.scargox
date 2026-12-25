@@ -1,0 +1,4 @@
+import "marineanalyzer"
+print(marineanalyzer_seawater_density(35.0, 20.0))
+print(marineanalyzer_sound_speed_mps(20.0, 35.0, 100.0))
+print(marineanalyzer_wave_power_kw_per_m(2.0, 8.0))

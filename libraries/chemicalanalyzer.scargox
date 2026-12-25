@@ -1,0 +1,11 @@
+// Chemical analyzer helpers: molarity, dilution, Beer-Lambert absorbance, ppm, yield, mass and titration calculations
+fn chemicalanalyzer_molarity(moles, volume_l) -> f64 { if moles < 0 { return 0.0 } if volume_l <= 0 { return 0.0 } return moles * 1.0 / volume_l }
+fn chemicalanalyzer_diluted_concentration(initial_concentration, initial_volume, final_volume) -> f64 { if initial_concentration < 0 { return 0.0 } if initial_volume <= 0 { return 0.0 } if final_volume <= 0 { return 0.0 } return initial_concentration * initial_volume * 1.0 / final_volume }
+fn chemicalanalyzer_absorbance(molar_absorptivity, path_length_cm, concentration) -> f64 { if molar_absorptivity < 0 { return 0.0 } if path_length_cm <= 0 { return 0.0 } if concentration < 0 { return 0.0 } return molar_absorptivity * path_length_cm * concentration }
+fn chemicalanalyzer_concentration_from_absorbance(absorbance, molar_absorptivity, path_length_cm) -> f64 { if absorbance < 0 { return 0.0 } if molar_absorptivity <= 0 { return 0.0 } if path_length_cm <= 0 { return 0.0 } return absorbance * 1.0 / (molar_absorptivity * path_length_cm) }
+fn chemicalanalyzer_transmittance_percent(absorbance) -> f64 { if absorbance < 0 { return 0.0 } return pow(10, 0 - absorbance) * 100.0 }
+fn chemicalanalyzer_ppm(solute_mg, solution_l) -> f64 { if solute_mg < 0 { return 0.0 } if solution_l <= 0 { return 0.0 } return solute_mg * 1.0 / solution_l }
+fn chemicalanalyzer_percent_yield(actual_yield, theoretical_yield) -> f64 { if actual_yield < 0 { return 0.0 } if theoretical_yield <= 0 { return 0.0 } return actual_yield * 100.0 / theoretical_yield }
+fn chemicalanalyzer_mass_from_moles(moles, molar_mass) -> f64 { if moles < 0 { return 0.0 } if molar_mass <= 0 { return 0.0 } return moles * molar_mass }
+fn chemicalanalyzer_moles_from_mass(mass_g, molar_mass) -> f64 { if mass_g < 0 { return 0.0 } if molar_mass <= 0 { return 0.0 } return mass_g * 1.0 / molar_mass }
+fn chemicalanalyzer_titration_moles(concentration, volume_ml) -> f64 { if concentration < 0 { return 0.0 } if volume_ml <= 0 { return 0.0 } return concentration * volume_ml * 1.0 / 1000.0 }

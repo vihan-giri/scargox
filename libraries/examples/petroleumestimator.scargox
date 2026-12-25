@@ -1,0 +1,4 @@
+import "petroleumestimator"
+print(petroleumestimator_cylindrical_tank_barrels(100, 40))
+print(petroleumestimator_reservoir_oil_in_place_barrels(640, 50, 0.2, 0.7, 1.2))
+print(petroleumestimator_api_gravity(0.85))

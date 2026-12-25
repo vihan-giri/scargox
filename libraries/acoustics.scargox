@@ -1,0 +1,9 @@
+// acoustics library: sound speed, wavelength, decibels, echo and reverberation helpers
+fn acoustics_speed_of_sound(temp_c) -> f64 { if temp_c < 0.0 - 273.15 { return 0.0 } return 331.3 + 0.606 * (temp_c + 0.0) }
+fn acoustics_wavelength(freq_hz, temp_c) -> f64 { if freq_hz <= 0 { return 0.0 } speed = acoustics_speed_of_sound(temp_c); if speed <= 0.0 { return 0.0 } return speed / (freq_hz + 0.0) }
+fn acoustics_frequency(wavelength_m, temp_c) -> f64 { if wavelength_m <= 0.0 { return 0.0 } speed = acoustics_speed_of_sound(temp_c); if speed <= 0.0 { return 0.0 } return speed / (wavelength_m + 0.0) }
+fn acoustics_decibels(intensity_w_m2) -> f64 { if intensity_w_m2 <= 0.0 { return 0.0 } return 10.0 * log((intensity_w_m2 + 0.0) / 0.000000000001) / log(10.0) }
+fn acoustics_intensity(db) -> f64 { return 0.000000000001 * pow(10.0, (db + 0.0) / 10.0) }
+fn acoustics_spl_at_distance(db_at_ref, ref_distance_m, distance_m) -> f64 { if ref_distance_m <= 0.0 { return 0.0 } if distance_m <= 0.0 { return 0.0 } return (db_at_ref + 0.0) - 20.0 * log((distance_m + 0.0) / (ref_distance_m + 0.0)) / log(10.0) }
+fn acoustics_echo_distance(echo_seconds, temp_c) -> f64 { if echo_seconds < 0.0 { return 0.0 } speed = acoustics_speed_of_sound(temp_c); if speed <= 0.0 { return 0.0 } return speed * (echo_seconds + 0.0) / 2.0 }
+fn acoustics_reverberation_time(volume_m3, absorption_sabins) -> f64 { if volume_m3 <= 0.0 { return 0.0 } if absorption_sabins <= 0.0 { return 0.0 } return 0.161 * (volume_m3 + 0.0) / (absorption_sabins + 0.0) }

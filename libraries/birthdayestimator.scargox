@@ -1,0 +1,11 @@
+// Birthday estimator helpers: shared-birthday probabilities, people needed, age and days-until-birthday estimates
+fn birthdayestimator_collision_probability(people) -> f64 { if people < 2 { return 0.0 } if people > 365 { return 1.0 } return 1.0 - pow(2.718281828, 0.0 - people * (people - 1) * 1.0 / 730.0) }
+fn birthdayestimator_no_collision_probability(people) -> f64 { if people < 2 { return 1.0 } if people > 365 { return 0.0 } return pow(2.718281828, 0.0 - people * (people - 1) * 1.0 / 730.0) }
+fn birthdayestimator_expected_matching_pairs(people) -> f64 { if people < 2 { return 0.0 } return people * (people - 1) * 1.0 / 730.0 }
+fn birthdayestimator_people_needed_for_probability(probability) -> i64 { if probability <= 0.0 { return 0 } if probability >= 1.0 { return 366 } if probability <= 0.1 { return 10 } if probability <= 0.25 { return 15 } if probability <= 0.5 { return 23 } if probability <= 0.75 { return 32 } if probability <= 0.9 { return 41 } if probability <= 0.99 { return 57 } return 70 }
+fn birthdayestimator_probability_shares_your_birthday(other_people) -> f64 { if other_people <= 0 { return 0.0 } return 1.0 - pow(364.0 / 365.0, other_people) }
+fn birthdayestimator_expected_people_sharing_your_birthday(other_people) -> f64 { if other_people <= 0 { return 0.0 } return other_people * 1.0 / 365.0 }
+fn birthdayestimator_days_until_next_birthday(today_day, birthday_day) -> i64 { if today_day < 1 { return -1 } if today_day > 365 { return -1 } if birthday_day < 1 { return -1 } if birthday_day > 365 { return -1 } if birthday_day >= today_day { return birthday_day - today_day } return 365 - today_day + birthday_day }
+fn birthdayestimator_age_in_years(birth_year, current_year, birthday_passed) -> i64 { if birth_year <= 0 { return -1 } if current_year < birth_year { return -1 } if birthday_passed < 0 { return -1 } if birthday_passed > 1 { return -1 } if current_year == birth_year { return 0 } return current_year - birth_year - (1 - birthday_passed) }
+fn birthdayestimator_estimated_days_alive(age_years) -> f64 { if age_years < 0 { return 0.0 } return age_years * 1.0 * 365.2425 }
+fn birthdayestimator_collision_label(probability) { if probability < 0.1 { return "unlikely" } if probability < 0.5 { return "possible" } if probability < 0.9 { return "likely" } return "almost certain" }

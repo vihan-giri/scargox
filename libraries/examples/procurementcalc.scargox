@@ -1,0 +1,4 @@
+import "procurementcalc"
+print(procurementcalc_landed_cost_per_unit(250.0, 1000, 15000.0, 10.0, 18.0))
+print(procurementcalc_economic_order_quantity(12000, 500.0, 24.0))
+print(procurementcalc_supplier_score(80, 90, 70))

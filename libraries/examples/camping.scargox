@@ -1,0 +1,4 @@
+import "camping"
+print("Water litres for 4 people, 3 days:", camping_water_needed(4, 3))
+print("Tents for 7 people, 3 per tent:", camping_tents_needed(7, 3))
+print("Hike hours for 15 km and 600 m gain:", camping_hike_hours(15, 600))

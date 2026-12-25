@@ -1,0 +1,4 @@
+import "accountingscheduler"
+print(accountingscheduler_installment_amount(120000, 9, 24))
+print(accountingscheduler_late_fee(50000, 0.05, 12))
+print(accountingscheduler_aging_bucket(45))

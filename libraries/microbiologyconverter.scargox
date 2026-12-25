@@ -1,0 +1,11 @@
+// microbiology converter helpers: dilutions, CFU counts, OD, inoculum, growth and media estimates
+fn microbiologyconverter_cfu_per_ml(colonies, volume_ml, dilution_factor) -> f64 { if colonies < 0 { return 0.0 } if volume_ml <= 0 { return 0.0 } if dilution_factor <= 0 { return 0.0 } return colonies * dilution_factor / volume_ml }
+fn microbiologyconverter_dilution_factor(initial_volume_ml, final_volume_ml) -> f64 { if initial_volume_ml <= 0 { return 0.0 } if final_volume_ml <= 0 { return 0.0 } return final_volume_ml / initial_volume_ml }
+fn microbiologyconverter_serial_dilution_total(single_dilution_factor, steps) -> f64 { if single_dilution_factor <= 0 { return 0.0 } if steps < 0 { return 0.0 } return pow(single_dilution_factor, steps) }
+fn microbiologyconverter_cells_from_od600(od600, cells_per_od_per_ml) -> f64 { if od600 < 0 { return 0.0 } if cells_per_od_per_ml <= 0 { return 0.0 } return od600 * cells_per_od_per_ml }
+fn microbiologyconverter_inoculum_volume_ml(target_cells_per_ml, final_volume_ml, stock_cells_per_ml) -> f64 { if target_cells_per_ml < 0 { return 0.0 } if final_volume_ml <= 0 { return 0.0 } if stock_cells_per_ml <= 0 { return 0.0 } return target_cells_per_ml * final_volume_ml / stock_cells_per_ml }
+fn microbiologyconverter_cells_after_generations(initial_cells, generations) -> f64 { if initial_cells < 0 { return 0.0 } if generations < 0 { return 0.0 } return initial_cells * pow(2.0, generations) }
+fn microbiologyconverter_multiplicity_of_infection(virus_pfu, host_cells) -> f64 { if virus_pfu < 0 { return 0.0 } if host_cells <= 0 { return 0.0 } return virus_pfu / host_cells }
+fn microbiologyconverter_mcfarland_cells_per_ml(mcfarland_standard) -> f64 { if mcfarland_standard < 0 { return 0.0 } return mcfarland_standard * 300000000.0 }
+fn microbiologyconverter_antibiotic_stock_volume_ml(target_mg_per_l, final_volume_l, stock_mg_per_ml) -> f64 { if target_mg_per_l < 0 { return 0.0 } if final_volume_l <= 0 { return 0.0 } if stock_mg_per_ml <= 0 { return 0.0 } return target_mg_per_l * final_volume_l / stock_mg_per_ml }
+fn microbiologyconverter_agar_grams(volume_l, percent_wv) -> f64 { if volume_l <= 0 { return 0.0 } if percent_wv < 0 { return 0.0 } return volume_l * percent_wv * 10.0 }

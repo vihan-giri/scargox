@@ -1,0 +1,11 @@
+// Pediatrics checker helpers: weight-based dosing, Holliday-Segar fluids, BSA, BMI, airway sizing, defibrillation, dehydration and corrected age estimates
+fn pediatricschecker_weight_based_dose_mg(weight_kg, dose_mg_per_kg, max_dose_mg) -> f64 { if weight_kg <= 0 { return 0.0 } if dose_mg_per_kg <= 0 { return 0.0 } if max_dose_mg <= 0 { return weight_kg * dose_mg_per_kg } if weight_kg * dose_mg_per_kg > max_dose_mg { return max_dose_mg } return weight_kg * dose_mg_per_kg }
+fn pediatricschecker_maintenance_fluid_ml_per_hour(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if weight_kg <= 10 { return weight_kg * 4.0 } if weight_kg <= 20 { return 40.0 + (weight_kg - 10.0) * 2.0 } return 60.0 + (weight_kg - 20.0) * 1.0 }
+fn pediatricschecker_maintenance_fluid_ml_per_day(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if weight_kg <= 10 { return weight_kg * 100.0 } if weight_kg <= 20 { return 1000.0 + (weight_kg - 10.0) * 50.0 } return 1500.0 + (weight_kg - 20.0) * 20.0 }
+fn pediatricschecker_body_surface_area_m2(height_cm, weight_kg) -> f64 { if height_cm <= 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } return sqrt(height_cm * weight_kg / 3600.0) }
+fn pediatricschecker_bmi(weight_kg, height_cm) -> f64 { if weight_kg <= 0 { return 0.0 } if height_cm <= 0 { return 0.0 } return weight_kg / pow(height_cm / 100.0, 2.0) }
+fn pediatricschecker_expected_weight_kg(age_years) -> f64 { if age_years < 1 { return 0.0 } if age_years > 10 { return 0.0 } return 2.0 * age_years + 8.0 }
+fn pediatricschecker_ett_size_mm(age_years) -> f64 { if age_years < 1 { return 0.0 } return age_years / 4.0 + 4.0 }
+fn pediatricschecker_ett_depth_cm(age_years) -> f64 { if age_years < 1 { return 0.0 } return age_years / 2.0 + 12.0 }
+fn pediatricschecker_defibrillation_joules(weight_kg, joules_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if joules_per_kg <= 0 { return 0.0 } if joules_per_kg > 4 { return weight_kg * 4.0 } return weight_kg * joules_per_kg }
+fn pediatricschecker_dehydration_deficit_ml(weight_kg, dehydration_percent) -> f64 { if weight_kg <= 0 { return 0.0 } if dehydration_percent <= 0 { return 0.0 } if dehydration_percent > 15 { return weight_kg * 15.0 * 10.0 } return weight_kg * dehydration_percent * 10.0 }

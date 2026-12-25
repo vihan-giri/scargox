@@ -1,0 +1,4 @@
+import "hydraulicsplanner"
+print(hydraulicsplanner_flow_rate_lpm(3.0, 25.0))
+print(hydraulicsplanner_pump_power_kw(40.0, 160.0, 85.0))
+print(hydraulicsplanner_cylinder_force_kn(100.0, 160.0))

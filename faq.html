@@ -134,7 +134,7 @@
           "name": "Is Scargox faster than Rust or Python?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "In measured tests Scargox wins some and loses some. Startup measured 0.53 ms vs Rust 1.47 ms and the hello binary is 1,240 bytes vs Rust 289,760 bytes, but libraries (40 vs Rust's roughly 150,000 crates) and safety proof (no lifetimes or thread-safety proof) are far behind. The honest comparison page lists wins and losses with scope."
+            "text": "In measured tests Scargox wins some and loses some. Startup measured 0.53 ms vs Rust 1.47 ms and the hello binary is 1,240 bytes vs Rust 289,760 bytes, but libraries (853 vs Rust's roughly 150,000 crates) and safety proof (no lifetimes or thread-safety proof) are far behind. The honest comparison page lists wins and losses with scope."
           }
         },
         {
@@ -203,7 +203,7 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute)}footer 
 <h2>Which platforms does Scargox support?</h2>
 <p>Native Linux x86_64 is the main target. Scargox can also generate Windows .exe programs, macOS programs, ARM64/ARM32 binaries and Android APKs; Windows and macOS are subsets today and there is no WebAssembly target yet.</p>
 <h2>Is Scargox faster than Rust or Python?</h2>
-<p>In measured tests Scargox wins some and loses some. Startup measured 0.53 ms vs Rust 1.47 ms and the hello binary is 1,240 bytes vs Rust 289,760 bytes, but libraries (40 vs Rust's roughly 150,000 crates) and safety proof (no lifetimes or thread-safety proof) are far behind. The honest comparison page lists wins and losses with scope.</p>
+<p>In measured tests Scargox wins some and loses some. Startup measured 0.53 ms vs Rust 1.47 ms and the hello binary is 1,240 bytes vs Rust 289,760 bytes, but libraries (853 vs Rust's roughly 150,000 crates) and safety proof (no lifetimes or thread-safety proof) are far behind. The honest comparison page lists wins and losses with scope.</p>
 <h2>Does Scargox need Python or a C compiler?</h2>
 <p>No. The compiler is written in Scargox and emits machine code directly. No Python, no C compiler and no external linker are needed for the normal native build.</p>
 <h2>Can Scargox train an AI model?</h2>

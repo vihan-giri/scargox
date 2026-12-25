@@ -1,0 +1,13 @@
+import "sewing"
+print(sewing_fabric_metres(4, 1.5))
+print(sewing_fabric_metres_with_waste(4, 1.5, 10))
+print(sewing_seam_allowance_total_cm(6, 1.5))
+print(sewing_stitches_per_cm_from_inch(10))
+print(sewing_stitches_per_inch_from_cm(4))
+print(sewing_total_stitches(50, 4))
+print(sewing_button_spacing_cm(30, 6))
+print(sewing_thread_estimate_metres(8))
+print(sewing_size_name(38))
+print(sewing_fabric_metres(0, 1.5))
+print(sewing_button_spacing_cm(30, 1))
+print(sewing_size_name(0))

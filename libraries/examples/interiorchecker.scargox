@@ -1,0 +1,4 @@
+import "interiorchecker"
+print(interiorchecker_room_area_sqm(5.0, 4.0))
+print(interiorchecker_walkway_rating(interiorchecker_walkway_clearance_cm(180.0, 85.0)))
+print(interiorchecker_wall_paint_litres(40.0, 2, 10.0))

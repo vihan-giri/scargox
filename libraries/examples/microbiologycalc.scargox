@@ -1,0 +1,4 @@
+import "microbiologycalc"
+print(microbiologycalc_cfu_per_ml(85, 0.00001, 0.1))
+print(microbiologycalc_od600_to_cells_per_ml(0.5))
+print(microbiologycalc_generation_time_minutes(180, 9))

@@ -1,0 +1,11 @@
+// Logistics calculation helpers for volumetric weight, freight cost, delivery time, fuel, warehouse use and reordering
+fn logisticscalc_volumetric_weight_kg(length_cm, width_cm, height_cm, divisor) -> f64 { if length_cm <= 0 { return 0.0 } if width_cm <= 0 { return 0.0 } if height_cm <= 0 { return 0.0 } if divisor <= 0 { return 0.0 } return length_cm * width_cm * height_cm * 1.0 / divisor }
+fn logisticscalc_chargeable_weight_kg(actual_kg, volumetric_kg) -> f64 { if actual_kg < 0 { return 0.0 } if volumetric_kg < 0 { return 0.0 } if volumetric_kg > actual_kg { return volumetric_kg * 1.0 } return actual_kg * 1.0 }
+fn logisticscalc_freight_cost(base_fee, rate_per_kg, weight_kg) -> f64 { if base_fee < 0 { return 0.0 } if rate_per_kg < 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } return base_fee + rate_per_kg * weight_kg * 1.0 }
+fn logisticscalc_cost_per_km(total_cost, distance_km) -> f64 { if total_cost < 0 { return 0.0 } if distance_km <= 0 { return 0.0 } return total_cost * 1.0 / distance_km }
+fn logisticscalc_delivery_time_hours(distance_km, avg_speed_kmh, handling_hours) -> f64 { if distance_km < 0 { return 0.0 } if avg_speed_kmh <= 0 { return 0.0 } if handling_hours < 0 { return 0.0 } return distance_km * 1.0 / avg_speed_kmh + handling_hours }
+fn logisticscalc_fuel_needed_litres(distance_km, litres_per_100km) -> f64 { if distance_km < 0 { return 0.0 } if litres_per_100km < 0 { return 0.0 } return distance_km * litres_per_100km * 1.0 / 100.0 }
+fn logisticscalc_warehouse_utilization_percent(used_space, total_space) -> f64 { if used_space < 0 { return 0.0 } if total_space <= 0 { return 0.0 } return used_space * 100.0 / total_space }
+fn logisticscalc_reorder_point_units(daily_demand, lead_time_days, safety_stock) -> f64 { if daily_demand < 0 { return 0.0 } if lead_time_days < 0 { return 0.0 } if safety_stock < 0 { return 0.0 } return daily_demand * lead_time_days * 1.0 + safety_stock }
+fn logisticscalc_total_units_loaded(pallets, units_per_pallet) -> i64 { if pallets < 0 { return 0 } if units_per_pallet < 0 { return 0 } return pallets * units_per_pallet }
+fn logisticscalc_shipment_density_kg_per_cubic_meter(weight_kg, volume_cubic_meters) -> f64 { if weight_kg < 0 { return 0.0 } if volume_cubic_meters <= 0 { return 0.0 } return weight_kg * 1.0 / volume_cubic_meters }

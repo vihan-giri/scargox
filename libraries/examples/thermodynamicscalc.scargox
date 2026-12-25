@@ -1,0 +1,4 @@
+import "thermodynamicscalc"
+print(thermodynamicscalc_ideal_gas_pressure(1.0, 0.0245, 298.0))
+print(thermodynamicscalc_carnot_efficiency(600.0, 300.0))
+print(thermodynamicscalc_sensible_heat(2.0, 4186.0, 10.0))

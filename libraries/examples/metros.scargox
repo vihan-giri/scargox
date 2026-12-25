@@ -1,0 +1,4 @@
+import "metros"
+print("Travel minutes for 15 km at 30 km/h:", metros_travel_minutes(15, 30))
+print("Journey minutes, fare and peak hour:", metros_journey_minutes(11, 2, 30), metros_fare_by_stations(11), metros_is_peak_hour(9))
+print("Trains per hour and capacity:", metros_trains_per_hour(5), metros_capacity_per_hour(1000, 5))

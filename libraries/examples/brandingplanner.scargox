@@ -1,0 +1,4 @@
+import "brandingplanner"
+print(brandingplanner_brand_awareness_percent(340, 500))
+print(brandingplanner_net_promoter_score(220, 80, 500))
+print(brandingplanner_brand_health_grade(72))

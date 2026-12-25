@@ -1,0 +1,4 @@
+import "chemistry"
+print("pH of 0.001 M acid:", chemistry_ph(0.001), "acid?", chemistry_is_acid(chemistry_ph(0.001)))
+print("molarity:", chemistry_molarity(0.5, 2.0), "moles in 36g water-ish:", chemistry_moles_from_mass(36.0, 18.0), "yield %:", chemistry_percent_yield(45.0, 50.0))
+print(chemistry_element_name("Fe"), chemistry_atomic_mass("Fe"), "pressure atm:", chemistry_ideal_gas_pressure(1.0, chemistry_celsius_to_kelvin(25.0), 24.5))

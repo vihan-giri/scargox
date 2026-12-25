@@ -1,0 +1,11 @@
+// Budgeting calc helpers: 50/30/20 rule, savings rate, emergency fund, envelope and goal planning
+fn budgetingcalc_needs_amount(monthly_income) -> f64 { if monthly_income <= 0 { return 0.0 } return monthly_income * 0.5 }
+fn budgetingcalc_wants_amount(monthly_income) -> f64 { if monthly_income <= 0 { return 0.0 } return monthly_income * 0.3 }
+fn budgetingcalc_savings_amount(monthly_income) -> f64 { if monthly_income <= 0 { return 0.0 } return monthly_income * 0.2 }
+fn budgetingcalc_savings_rate(monthly_income, monthly_saved) -> f64 { if monthly_income <= 0 { return 0.0 } if monthly_saved <= 0 { return 0.0 } return monthly_saved * 100.0 / monthly_income }
+fn budgetingcalc_monthly_surplus(monthly_income, monthly_expenses) -> f64 { if monthly_income <= 0 { return 0.0 } if monthly_expenses < 0 { return 0.0 } return monthly_income - monthly_expenses }
+fn budgetingcalc_emergency_fund_target(monthly_essential_expenses, months) -> f64 { if monthly_essential_expenses <= 0 { return 0.0 } if months <= 0 { return 0.0 } return monthly_essential_expenses * months }
+fn budgetingcalc_months_to_goal(goal_amount, monthly_saving) -> f64 { if goal_amount <= 0 { return 0.0 } if monthly_saving <= 0 { return 0.0 } return goal_amount * 1.0 / monthly_saving }
+fn budgetingcalc_daily_allowance(monthly_budget, days_in_month) -> f64 { if monthly_budget <= 0 { return 0.0 } if days_in_month <= 0 { return 0.0 } return monthly_budget * 1.0 / days_in_month }
+fn budgetingcalc_expense_ratio(monthly_income, category_expense) -> f64 { if monthly_income <= 0 { return 0.0 } if category_expense < 0 { return 0.0 } return category_expense * 100.0 / monthly_income }
+fn budgetingcalc_budget_health(monthly_income, monthly_expenses) { if monthly_income <= 0 { return "no income" } if monthly_expenses < 0 { return "invalid" } if monthly_expenses < monthly_income * 0.8 { return "healthy" } if monthly_expenses <= monthly_income { return "tight" } return "overspending" }

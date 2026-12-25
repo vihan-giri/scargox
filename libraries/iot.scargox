@@ -1,0 +1,10 @@
+// iot library: sensor readings and interval, data MB per day/month (1 MB = 1000000 bytes), approximate battery days from sleep/active current and duty cycle, duty cycle and online percent, and total message cost; invalid inputs return 0 or 0.0
+fn iot_readings_per_day(interval_minutes) -> f64 { if interval_minutes <= 0 { return 0.0 } return 1440.0 / interval_minutes }
+fn iot_sensor_interval_minutes(readings_per_day) -> f64 { if readings_per_day <= 0 { return 0.0 } return 1440.0 / readings_per_day }
+fn iot_data_mb_per_day(readings_per_day, bytes_per_reading) -> f64 { if readings_per_day <= 0 || bytes_per_reading <= 0 { return 0.0 } return readings_per_day * bytes_per_reading * 1.0 / 1000000.0 }
+fn iot_data_mb_per_month(data_mb_per_day, days) -> f64 { if data_mb_per_day <= 0 || days <= 0 { return 0.0 } return data_mb_per_day * days * 1.0 }
+fn iot_battery_days_sleep_only(capacity_mah, sleep_current_ma) -> f64 { if capacity_mah <= 0 || sleep_current_ma <= 0 { return 0.0 } return capacity_mah * 1.0 / (sleep_current_ma * 24.0) }
+fn iot_battery_days(capacity_mah, sleep_current_ma, active_current_ma, duty_cycle_percent) -> f64 { if capacity_mah <= 0 || sleep_current_ma < 0 || active_current_ma < 0 { return 0.0 } if duty_cycle_percent < 0 || duty_cycle_percent > 100 { return 0.0 } let average_ma = sleep_current_ma * (100.0 - duty_cycle_percent) / 100.0 + active_current_ma * duty_cycle_percent / 100.0 if average_ma <= 0 { return 0.0 } return capacity_mah * 1.0 / (average_ma * 24.0) }
+fn iot_duty_cycle_percent(active_seconds, period_seconds) -> f64 { if active_seconds < 0 || period_seconds <= 0 || active_seconds > period_seconds { return 0.0 } return active_seconds * 100.0 / period_seconds }
+fn iot_device_online_percent(online_hours, total_hours) -> f64 { if online_hours < 0 || total_hours <= 0 || online_hours > total_hours { return 0.0 } return online_hours * 100.0 / total_hours }
+fn iot_message_cost_total(message_count, cost_per_message) -> f64 { if message_count < 0 || cost_per_message < 0 { return 0.0 } return message_count * cost_per_message * 1.0 }

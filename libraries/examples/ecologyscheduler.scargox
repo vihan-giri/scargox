@@ -1,0 +1,4 @@
+import "ecologyscheduler"
+print(ecologyscheduler_visits_needed_for_detection(0.3, 0.95))
+print(ecologyscheduler_trap_nights(40, 7, 0.9))
+print(ecologyscheduler_transect_coverage_percent(500.0, 10.0, 12, 80.0))

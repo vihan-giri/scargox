@@ -1,0 +1,4 @@
+import "particlecalc"
+print(particlecalc_momentum_gev_c(10.0, 0.938272))
+print(particlecalc_de_broglie_wavelength_pm(1.0))
+print(particlecalc_larmor_radius_m(10.0, 1.0, 1.5))

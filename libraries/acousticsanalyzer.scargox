@@ -1,0 +1,11 @@
+// Acoustics analyzer helpers: sound speed, wavelength, Sabine reverberation, room modes, Helmholtz resonance, intensity and delay
+fn acousticsanalyzer_speed_of_sound_ms(temp_c) -> f64 { if temp_c <= -273.15 { return 0.0 } return 331.3 + 0.606 * temp_c }
+fn acousticsanalyzer_wavelength_m(freq_hz, temp_c) -> f64 { if freq_hz <= 0 { return 0.0 } if temp_c <= -273.15 { return 0.0 } return (331.3 + 0.606 * temp_c) / freq_hz }
+fn acousticsanalyzer_sabine_reverb_time_s(volume_m3, absorption_sabins) -> f64 { if volume_m3 <= 0 { return 0.0 } if absorption_sabins <= 0 { return 0.0 } return 0.161 * volume_m3 / absorption_sabins }
+fn acousticsanalyzer_absorption_sabins(surface_m2, absorption_coefficient) -> f64 { if surface_m2 <= 0 { return 0.0 } if absorption_coefficient < 0 { return 0.0 } if absorption_coefficient > 1 { return surface_m2 } return surface_m2 * absorption_coefficient }
+fn acousticsanalyzer_axial_room_mode_hz(room_length_m, mode_order, temp_c) -> f64 { if room_length_m <= 0 { return 0.0 } if mode_order <= 0 { return 0.0 } if temp_c <= -273.15 { return 0.0 } return mode_order * (331.3 + 0.606 * temp_c) / (2.0 * room_length_m) }
+fn acousticsanalyzer_helmholtz_resonance_hz(neck_area_m2, cavity_volume_m3, neck_length_m, temp_c) -> f64 { if neck_area_m2 <= 0 { return 0.0 } if cavity_volume_m3 <= 0 { return 0.0 } if neck_length_m <= 0 { return 0.0 } if temp_c <= -273.15 { return 0.0 } return (331.3 + 0.606 * temp_c) / 6.28318 * sqrt(neck_area_m2 / (cavity_volume_m3 * neck_length_m)) }
+fn acousticsanalyzer_intensity_w_m2(power_w, distance_m) -> f64 { if power_w < 0 { return 0.0 } if distance_m <= 0 { return 0.0 } return power_w / (12.56636 * distance_m * distance_m) }
+fn acousticsanalyzer_schroeder_frequency_hz(reverb_time_s, volume_m3) -> f64 { if reverb_time_s <= 0 { return 0.0 } if volume_m3 <= 0 { return 0.0 } return 2000.0 * sqrt(reverb_time_s / volume_m3) }
+fn acousticsanalyzer_propagation_delay_ms(distance_m, temp_c) -> f64 { if distance_m < 0 { return 0.0 } if temp_c <= -273.15 { return 0.0 } return distance_m * 1000.0 / (331.3 + 0.606 * temp_c) }
+fn acousticsanalyzer_first_comb_notch_hz(path_difference_m, temp_c) -> f64 { if path_difference_m <= 0 { return 0.0 } if temp_c <= -273.15 { return 0.0 } return (331.3 + 0.606 * temp_c) / (2.0 * path_difference_m) }

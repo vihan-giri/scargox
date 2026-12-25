@@ -1,0 +1,4 @@
+import "pharmacytracker"
+print(pharmacytracker_days_supply(90, 2))
+print(pharmacytracker_adherence_percent(84, 90))
+print(pharmacytracker_refill_in_days(18, 2, 3))

@@ -1,0 +1,4 @@
+import "htmltools"
+print(htmltools_escape_text("Fish & Chips <tasty>"), htmltools_unescape_text("Fish &amp; Chips"))
+print(htmltools_make_tag("p", "Hello <World>"), htmltools_make_link("https://example.com", "Visit"), htmltools_make_image("cat.png", "A cat"))
+print(htmltools_page_title("<html><head><title>My Page</title></head><body><p>One</p><p class=\"x\">Two</p></body></html>"), htmltools_count_tags("<p>One</p><p class=\"x\">Two</p><pre>no</pre>", "p"), htmltools_strip_tags("<p>Hello <b>World</b></p>"), htmltools_attribute_value("<a href=\"https://example.com\">x</a>", "href"), htmltools_is_valid_tag("h1"))

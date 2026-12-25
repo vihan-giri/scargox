@@ -1,0 +1,117 @@
+// asciicharts library: text bar, column and sparkline charts from numbers
+fn asciicharts_bar(value: i64, max_value: i64, width: i64) -> str {
+    if width <= 0 { return "" }
+    if width > 200 { width = 200 }
+    filled = 0
+    if max_value > 0 && value > 0 {
+        if value > max_value { value = max_value }
+        filled = floor(value * 1.0 * width / max_value + 0.5) as i64
+    }
+    if filled > width { filled = width }
+    asciicharts_r_text = ""
+    for i in 1 to width {
+        if i <= filled { asciicharts_r_text = asciicharts_r_text + "#" } else { asciicharts_r_text = asciicharts_r_text + "-" }
+    }
+    return asciicharts_r_text
+}
+fn asciicharts_percent_bar(percent: i64, width: i64) -> str {
+    if percent < 0 { percent = 0 }
+    if percent > 100 { percent = 100 }
+    return "[" + asciicharts_bar(percent, 100, width) + "] " + (floor(percent) as i64) + "%"
+}
+fn asciicharts_bar_with_label(label: str, value: i64, max_value: i64, width: i64) -> str {
+    if len(trim(label)) == 0 { label = "value" }
+    return label + " |" + asciicharts_bar(value, max_value, width) + "| " + value
+}
+fn asciicharts_value_count(csv: str) -> i64 {
+    if len(trim(csv)) == 0 { return 0 }
+    return count(csv, ",") + 1
+}
+fn asciicharts_value_at(csv: str, wanted: i64) -> i64 {
+    if wanted < 0 || len(trim(csv)) == 0 { return 0 }
+    idx = 0
+    start = 0
+    for i in 0..len(csv) {
+        if csv[i] == 44 {
+            if idx == wanted { return parse_int(trim(substr(csv, start, i - start))) }
+            idx = idx + 1
+            start = i + 1
+        }
+    }
+    if idx == wanted { return parse_int(trim(substr(csv, start, len(csv) - start))) }
+    return 0
+}
+fn asciicharts_max_value(csv: str) -> i64 {
+    n = asciicharts_value_count(csv)
+    if n == 0 { return 0 }
+    best = asciicharts_value_at(csv, 0)
+    for i in 1 to n - 1 {
+        v = asciicharts_value_at(csv, i)
+        if v > best { best = v }
+    }
+    return best
+}
+fn asciicharts_min_value(csv: str) -> i64 {
+    n = asciicharts_value_count(csv)
+    if n == 0 { return 0 }
+    best = asciicharts_value_at(csv, 0)
+    for i in 1 to n - 1 {
+        v = asciicharts_value_at(csv, i)
+        if v < best { best = v }
+    }
+    return best
+}
+fn asciicharts_sparkline(csv: str) -> str {
+    n = asciicharts_value_count(csv)
+    if n == 0 { return "" }
+    lo = asciicharts_min_value(csv)
+    hi = asciicharts_max_value(csv)
+    asciicharts_marks_text = "._-=+*#"
+    asciicharts_r_text = ""
+    for i in 0 to n - 1 {
+        level = 3
+        if hi > lo {
+            level = floor((asciicharts_value_at(csv, i) - lo) * 1.0 * 6 / (hi - lo) + 0.5) as i64
+        }
+        asciicharts_r_text = asciicharts_r_text + substr(asciicharts_marks_text, level, 1)
+    }
+    return asciicharts_r_text
+}
+fn asciicharts_bars(csv: str, width: i64) -> str {
+    n = asciicharts_value_count(csv)
+    if n == 0 || width <= 0 { return "" }
+    hi = asciicharts_max_value(csv)
+    asciicharts_r_text = ""
+    for i in 0 to n - 1 {
+        v = asciicharts_value_at(csv, i)
+        if i > 0 { asciicharts_r_text = asciicharts_r_text + "\n" }
+        asciicharts_r_text = asciicharts_r_text + v + " |" + asciicharts_bar(v, hi, width) + "|"
+    }
+    return asciicharts_r_text
+}
+fn asciicharts_column_chart(csv: str, height: i64) -> str {
+    n = asciicharts_value_count(csv)
+    if n == 0 || height <= 0 { return "" }
+    if height > 50 { height = 50 }
+    lo = asciicharts_min_value(csv)
+    hi = asciicharts_max_value(csv)
+    asciicharts_r_text = ""
+    row = height - 1
+    while row >= 0 {
+        for i in 0 to n - 1 {
+            level = height - 1
+            if hi > lo {
+                level = floor((asciicharts_value_at(csv, i) - lo) * 1.0 * (height - 1) / (hi - lo) + 0.5) as i64
+            }
+            if i > 0 { asciicharts_r_text = asciicharts_r_text + " " }
+            if level >= row { asciicharts_r_text = asciicharts_r_text + "*" } else { asciicharts_r_text = asciicharts_r_text + " " }
+        }
+        asciicharts_r_text = asciicharts_r_text + "\n"
+        row = row - 1
+    }
+    for i in 0 to n - 1 {
+        if i > 0 { asciicharts_r_text = asciicharts_r_text + "-" }
+        asciicharts_r_text = asciicharts_r_text + "-"
+    }
+    return asciicharts_r_text
+}

@@ -1,0 +1,11 @@
+// Robotics analyzer helpers: joint torque, gearing, motor and wheel speed, encoder resolution, reach, power, and battery runtime estimates
+fn roboticsanalyzer_joint_torque_nm(force_n, arm_m) -> f64 { if force_n < 0 { return 0.0 } if arm_m <= 0 { return 0.0 } return force_n * arm_m }
+fn roboticsanalyzer_gear_ratio(driver_teeth, driven_teeth) -> f64 { if driver_teeth <= 0 { return 0.0 } if driven_teeth <= 0 { return 0.0 } return driven_teeth * 1.0 / driver_teeth }
+fn roboticsanalyzer_rpm_to_rad_per_sec(rpm) -> f64 { if rpm < 0 { return 0.0 } return rpm * 2.0 * 3.14159265 / 60.0 }
+fn roboticsanalyzer_wheel_speed_mps(rpm, diameter_m) -> f64 { if rpm < 0 { return 0.0 } if diameter_m <= 0 { return 0.0 } return 3.14159265 * diameter_m * rpm / 60.0 }
+fn roboticsanalyzer_encoder_degrees_per_tick(ticks_per_rev) -> f64 { if ticks_per_rev <= 0 { return 0.0 } return 360.0 / ticks_per_rev }
+fn roboticsanalyzer_reach_distance_m(x_m, y_m) -> f64 { return sqrt(x_m * x_m + y_m * y_m) }
+fn roboticsanalyzer_joint_power_w(torque_nm, rad_per_sec) -> f64 { if torque_nm < 0 { return 0.0 } if rad_per_sec < 0 { return 0.0 } return torque_nm * rad_per_sec }
+fn roboticsanalyzer_battery_runtime_hours(capacity_wh, load_w) -> f64 { if capacity_wh <= 0 { return 0.0 } if load_w <= 0 { return 0.0 } return capacity_wh * 1.0 / load_w }
+fn roboticsanalyzer_steps_per_degree(steps_per_rev, microsteps) -> f64 { if steps_per_rev <= 0 { return 0.0 } if microsteps <= 0 { return 0.0 } return steps_per_rev * microsteps / 360.0 }
+fn roboticsanalyzer_load_status(utilization_percent) { if utilization_percent < 0 { return "invalid" } if utilization_percent < 70 { return "safe" } if utilization_percent <= 100 { return "near limit" } return "overloaded" }

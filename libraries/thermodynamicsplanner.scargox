@@ -1,0 +1,11 @@
+// Thermodynamics planner helpers for heat, gas, cycle efficiency, and phase-change estimates
+fn thermodynamicsplanner_ideal_gas_pressure(moles, temp_k, volume_l) -> f64 { if moles <= 0 { return 0.0 } if temp_k <= 0 { return 0.0 } if volume_l <= 0 { return 0.0 } return moles * 8.314 * temp_k / (volume_l / 1000.0) / 1000.0 }
+fn thermodynamicsplanner_sensible_heat_kj(mass_kg, specific_heat_kj_kgk, delta_t_k) -> f64 { if mass_kg <= 0 { return 0.0 } if specific_heat_kj_kgk <= 0 { return 0.0 } return mass_kg * specific_heat_kj_kgk * delta_t_k }
+fn thermodynamicsplanner_latent_heat_kj(mass_kg, latent_heat_kj_kg) -> f64 { if mass_kg <= 0 { return 0.0 } if latent_heat_kj_kg <= 0 { return 0.0 } return mass_kg * latent_heat_kj_kg }
+fn thermodynamicsplanner_carnot_efficiency(hot_k, cold_k) -> f64 { if hot_k <= 0 { return 0.0 } if cold_k < 0 { return 0.0 } if cold_k >= hot_k { return 0.0 } return 1.0 - cold_k * 1.0 / hot_k }
+fn thermodynamicsplanner_cop_heat_pump(hot_k, cold_k) -> f64 { if hot_k <= 0 { return 0.0 } if cold_k < 0 { return 0.0 } if hot_k <= cold_k { return 0.0 } return hot_k * 1.0 / (hot_k - cold_k) }
+fn thermodynamicsplanner_adiabatic_final_temp(temp1_k, volume1, volume2, gamma) -> f64 { if temp1_k <= 0 { return 0.0 } if volume1 <= 0 { return 0.0 } if volume2 <= 0 { return 0.0 } if gamma <= 1 { return 0.0 } return temp1_k * pow(volume1 * 1.0 / volume2, gamma - 1.0) }
+fn thermodynamicsplanner_heat_conduction_w(k_w_mk, area_m2, delta_t_k, thickness_m) -> f64 { if k_w_mk <= 0 { return 0.0 } if area_m2 <= 0 { return 0.0 } if thickness_m <= 0 { return 0.0 } return k_w_mk * area_m2 * delta_t_k / thickness_m }
+fn thermodynamicsplanner_stefan_boltzmann_w(emissivity, area_m2, temp_k) -> f64 { if emissivity <= 0 { return 0.0 } if emissivity > 1 { return 0.0 } if area_m2 <= 0 { return 0.0 } if temp_k <= 0 { return 0.0 } return emissivity * 0.0000000567 * area_m2 * pow(temp_k, 4.0) }
+fn thermodynamicsplanner_entropy_change_kj_k(heat_kj, temp_k) -> f64 { if temp_k <= 0 { return 0.0 } return heat_kj * 1.0 / temp_k }
+fn thermodynamicsplanner_work_output_kj(heat_input_kj, efficiency) -> f64 { if heat_input_kj <= 0 { return 0.0 } if efficiency <= 0 { return 0.0 } if efficiency > 1 { return 0.0 } return heat_input_kj * efficiency }

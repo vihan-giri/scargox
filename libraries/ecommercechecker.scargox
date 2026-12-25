@@ -1,0 +1,11 @@
+// Ecommerce checker helpers: conversion, cart abandonment, order value, checkout, refunds, discounts, stock and store health.
+fn ecommercechecker_conversion_rate_percent(orders, visitors) -> f64 { if visitors <= 0 { return 0.0 } if orders < 0 { return 0.0 } return orders * 100.0 / visitors }
+fn ecommercechecker_cart_abandonment_percent(carts_created, orders) -> f64 { if carts_created <= 0 { return 0.0 } if orders < 0 { return 0.0 } if orders > carts_created { return 0.0 } return (carts_created - orders) * 100.0 / carts_created }
+fn ecommercechecker_average_order_value(revenue, orders) -> f64 { if orders <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / orders }
+fn ecommercechecker_revenue_per_visitor(revenue, visitors) -> f64 { if visitors <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / visitors }
+fn ecommercechecker_checkout_completion_percent(completed, started) -> f64 { if started <= 0 { return 0.0 } if completed < 0 { return 0.0 } if completed > started { return 100.0 } return completed * 100.0 / started }
+fn ecommercechecker_refund_rate_percent(refunds, orders) -> f64 { if orders <= 0 { return 0.0 } if refunds < 0 { return 0.0 } return refunds * 100.0 / orders }
+fn ecommercechecker_discount_percent(list_price, sale_price) -> f64 { if list_price <= 0 { return 0.0 } if sale_price < 0 { return 0.0 } if sale_price > list_price { return 0.0 } return (list_price - sale_price) * 100.0 / list_price }
+fn ecommercechecker_shipping_cost_percent(shipping_cost, revenue) -> f64 { if revenue <= 0 { return 0.0 } if shipping_cost < 0 { return 0.0 } return shipping_cost * 100.0 / revenue }
+fn ecommercechecker_stock_days_left(stock_units, daily_sales) -> f64 { if daily_sales <= 0 { return 0.0 } if stock_units < 0 { return 0.0 } return stock_units * 1.0 / daily_sales }
+fn ecommercechecker_store_rating(score) { if score >= 80 { return "excellent" } if score >= 60 { return "good" } if score >= 40 { return "average" } return "needs work" }

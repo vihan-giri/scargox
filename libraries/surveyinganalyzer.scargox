@@ -1,0 +1,11 @@
+// Surveying analyzer helpers for slope reduction, grades, curvature, stadia distance, and traverse closure checks.
+fn surveyinganalyzer_horizontal_distance(slope_distance_m, vertical_difference_m) -> f64 { if slope_distance_m <= 0 { return 0.0 } if abs(vertical_difference_m) >= slope_distance_m { return 0.0 } return sqrt(slope_distance_m * slope_distance_m - vertical_difference_m * vertical_difference_m) }
+fn surveyinganalyzer_slope_distance(horizontal_distance_m, vertical_difference_m) -> f64 { if horizontal_distance_m < 0 { return 0.0 } return sqrt(horizontal_distance_m * horizontal_distance_m + vertical_difference_m * vertical_difference_m) }
+fn surveyinganalyzer_grade_percent(rise_m, horizontal_run_m) -> f64 { if horizontal_run_m <= 0 { return 0.0 } return rise_m * 100.0 / horizontal_run_m }
+fn surveyinganalyzer_elevation_from_grade(start_elevation_m, grade_percent, distance_m) -> f64 { if distance_m < 0 { return start_elevation_m * 1.0 } return start_elevation_m + grade_percent * distance_m / 100.0 }
+fn surveyinganalyzer_earth_curvature_correction_m(distance_km) -> f64 { if distance_km < 0 { return 0.0 } return 0.0785 * distance_km * distance_km }
+fn surveyinganalyzer_combined_curvature_refraction_m(distance_km) -> f64 { if distance_km < 0 { return 0.0 } return 0.0 - 0.0673 * distance_km * distance_km }
+fn surveyinganalyzer_stadia_distance_m(staff_intercept_m, stadia_constant) -> f64 { if staff_intercept_m < 0 { return 0.0 } if stadia_constant <= 0 { return 0.0 } return staff_intercept_m * stadia_constant * 1.0 }
+fn surveyinganalyzer_traverse_closure_error_m(latitude_misclosure_m, departure_misclosure_m) -> f64 { return sqrt(latitude_misclosure_m * latitude_misclosure_m + departure_misclosure_m * departure_misclosure_m) }
+fn surveyinganalyzer_relative_precision_denominator(traverse_length_m, closure_error_m) -> i64 { if traverse_length_m <= 0 { return 0 } if closure_error_m <= 0 { return 0 } return floor(traverse_length_m / closure_error_m) }
+fn surveyinganalyzer_azimuth_quadrant(azimuth_degrees) { if azimuth_degrees < 0 { return "Invalid azimuth" } if azimuth_degrees >= 360 { return "Invalid azimuth" } if azimuth_degrees < 90 { return "NE" } if azimuth_degrees < 180 { return "SE" } if azimuth_degrees < 270 { return "SW" } return "NW" }

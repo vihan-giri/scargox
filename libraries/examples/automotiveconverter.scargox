@@ -1,0 +1,4 @@
+import "automotiveconverter"
+print(automotiveconverter_mpg_to_l_per_100km(30))
+print(automotiveconverter_horsepower_to_kw(200))
+print(automotiveconverter_psi_to_bar(32))

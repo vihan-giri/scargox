@@ -1,0 +1,11 @@
+// Particle converter helpers: size unit and mesh conversion, sphere volume and surface, particle mass and count, specific surface area, Stokes settling velocity, and aerodynamic diameter
+fn particleconverter_micron_to_nanometer(microns) -> f64 { if microns < 0 { return 0.0 } return microns * 1000.0 }
+fn particleconverter_mesh_to_micron_approx(mesh) -> f64 { if mesh <= 0 { return 0.0 } return 15000.0 / mesh }
+fn particleconverter_micron_to_mesh_approx(microns) -> i64 { if microns <= 0 { return 0 } return floor(15000.0 / microns) }
+fn particleconverter_sphere_volume_um3(diameter_um) -> f64 { if diameter_um <= 0 { return 0.0 } return 0.5235987756 * pow(diameter_um, 3) }
+fn particleconverter_sphere_surface_um2(diameter_um) -> f64 { if diameter_um <= 0 { return 0.0 } return 3.1415926536 * pow(diameter_um, 2) }
+fn particleconverter_mass_per_particle_mg(diameter_um, density_g_cm3) -> f64 { if diameter_um <= 0 { return 0.0 } if density_g_cm3 <= 0 { return 0.0 } return 0.5235987756 * pow(diameter_um, 3) * density_g_cm3 * 0.000000001 }
+fn particleconverter_particles_per_gram(diameter_um, density_g_cm3) -> f64 { if diameter_um <= 0 { return 0.0 } if density_g_cm3 <= 0 { return 0.0 } return 1.0 / (0.5235987756 * pow(diameter_um, 3) * density_g_cm3 * 0.000000000001) }
+fn particleconverter_specific_surface_m2_per_g(diameter_um, density_g_cm3) -> f64 { if diameter_um <= 0 { return 0.0 } if density_g_cm3 <= 0 { return 0.0 } return 6.0 / (density_g_cm3 * diameter_um) }
+fn particleconverter_stokes_settling_m_per_s(diameter_um, particle_density_kg_m3, fluid_density_kg_m3, viscosity_pa_s) -> f64 { if diameter_um <= 0 { return 0.0 } if viscosity_pa_s <= 0 { return 0.0 } if particle_density_kg_m3 <= fluid_density_kg_m3 { return 0.0 } return (particle_density_kg_m3 - fluid_density_kg_m3) * 9.80665 * pow(diameter_um * 0.000001, 2) / (18.0 * viscosity_pa_s) }
+fn particleconverter_aerodynamic_diameter_um(geometric_diameter_um, density_g_cm3, shape_factor) -> f64 { if geometric_diameter_um <= 0 { return 0.0 } if density_g_cm3 <= 0 { return 0.0 } if shape_factor <= 0 { return 0.0 } return geometric_diameter_um * sqrt(density_g_cm3 / shape_factor) }

@@ -1,0 +1,4 @@
+import "aerospaceconverter"
+print(aerospaceconverter_knots_to_kmh(250))
+print(aerospaceconverter_mach_to_ms(0.85, 295))
+print(aerospaceconverter_flight_level_to_feet(350))

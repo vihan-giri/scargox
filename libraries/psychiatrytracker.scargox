@@ -1,0 +1,11 @@
+// Psychiatry tracker helpers: PHQ-9 and GAD-7 scoring, severity bands, treatment response, remission, medication adherence, and reliable change
+fn psychiatrytracker_phq9_percent(score) -> f64 { if score <= 0 { return 0.0 } if score >= 27 { return 100.0 } return score * 100.0 / 27.0 }
+fn psychiatrytracker_phq9_severity(score) { if score < 0 { return "invalid" } if score <= 4 { return "minimal" } if score <= 9 { return "mild" } if score <= 14 { return "moderate" } if score <= 19 { return "moderately severe" } if score <= 27 { return "severe" } return "invalid" }
+fn psychiatrytracker_gad7_percent(score) -> f64 { if score <= 0 { return 0.0 } if score >= 21 { return 100.0 } return score * 100.0 / 21.0 }
+fn psychiatrytracker_gad7_severity(score) { if score < 0 { return "invalid" } if score <= 4 { return "minimal" } if score <= 9 { return "mild" } if score <= 14 { return "moderate" } if score <= 21 { return "severe" } return "invalid" }
+fn psychiatrytracker_symptom_improvement_percent(baseline, current) -> f64 { if baseline <= 0 { return 0.0 } if current < 0 { return 0.0 } return (baseline - current) * 100.0 / baseline }
+fn psychiatrytracker_is_treatment_response(baseline, current) -> i64 { if baseline <= 0 { return 0 } if current < 0 { return 0 } if (baseline - current) * 100 >= baseline * 50 { return 1 } return 0 }
+fn psychiatrytracker_is_phq9_remission(score) -> i64 { if score < 0 { return 0 } if score > 27 { return 0 } if score < 5 { return 1 } return 0 }
+fn psychiatrytracker_medication_adherence_percent(doses_taken, doses_prescribed) -> f64 { if doses_prescribed <= 0 { return 0.0 } if doses_taken <= 0 { return 0.0 } if doses_taken >= doses_prescribed { return 100.0 } return doses_taken * 100.0 / doses_prescribed }
+fn psychiatrytracker_days_of_medication_left(pills_left, pills_per_day) -> i64 { if pills_left <= 0 { return 0 } if pills_per_day <= 0 { return 0 } return floor(pills_left / pills_per_day) }
+fn psychiatrytracker_reliable_change_index(baseline, current, standard_deviation, reliability) -> f64 { if standard_deviation <= 0 { return 0.0 } if reliability < 0 { return 0.0 } if reliability >= 1 { return 0.0 } return (current - baseline) * 1.0 / (standard_deviation * sqrt(2.0 * (1.0 - reliability))) }

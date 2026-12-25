@@ -1,0 +1,4 @@
+import "metallurgy"
+print("Iron melting point C:", metallurgy_melting_point_c("iron"))
+print("Steel density g/cm3:", metallurgy_density(785, 100))
+print("Brinell hardness:", metallurgy_hardness_brinell(3000, 10, 4))

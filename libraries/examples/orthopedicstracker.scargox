@@ -1,0 +1,4 @@
+import "orthopedicstracker"
+print(orthopedicstracker_body_mass_index(70, 1.75))
+print(orthopedicstracker_knee_load_stairs_kg(70))
+print(orthopedicstracker_range_of_motion_percent(110, 135))

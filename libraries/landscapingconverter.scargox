@@ -1,0 +1,11 @@
+// Landscaping converter helpers for area, mulch, soil, gravel, sod, planting, fencing, irrigation, and slope estimates
+fn landscapingconverter_sqft_to_sqm(sqft) -> f64 { if sqft <= 0 { return 0.0 } return sqft * 0.09290304 }
+fn landscapingconverter_sqm_to_sqft(sqm) -> f64 { if sqm <= 0 { return 0.0 } return sqm * 10.7639104 }
+fn landscapingconverter_mulch_cubic_yards(area_sqft, depth_inches) -> f64 { if area_sqft <= 0 { return 0.0 } if depth_inches <= 0 { return 0.0 } return area_sqft * depth_inches / 324.0 }
+fn landscapingconverter_soil_cubic_yards(length_ft, width_ft, depth_inches) -> f64 { if length_ft <= 0 { return 0.0 } if width_ft <= 0 { return 0.0 } if depth_inches <= 0 { return 0.0 } return length_ft * width_ft * depth_inches / 324.0 }
+fn landscapingconverter_gravel_tons(cubic_yards, tons_per_cubic_yard) -> f64 { if cubic_yards <= 0 { return 0.0 } if tons_per_cubic_yard <= 0 { return 0.0 } return cubic_yards * tons_per_cubic_yard }
+fn landscapingconverter_sod_pallets_needed(area_sqft, sqft_per_pallet) -> i64 { if area_sqft <= 0 { return 0 } if sqft_per_pallet <= 0 { return 0 } return floor((area_sqft - 1) / sqft_per_pallet) + 1 }
+fn landscapingconverter_plants_needed(area_sqft, spacing_inches) -> i64 { if area_sqft <= 0 { return 0 } if spacing_inches <= 0 { return 0 } return floor(area_sqft * 144.0 / (spacing_inches * spacing_inches)) }
+fn landscapingconverter_fence_posts_needed(length_ft, spacing_ft) -> i64 { if length_ft <= 0 { return 0 } if spacing_ft <= 0 { return 0 } return floor(length_ft / spacing_ft) + 1 }
+fn landscapingconverter_irrigation_gallons(area_sqft, water_depth_inches) -> f64 { if area_sqft <= 0 { return 0.0 } if water_depth_inches <= 0 { return 0.0 } return area_sqft * water_depth_inches * 0.623377 }
+fn landscapingconverter_slope_percent(rise_ft, run_ft) -> f64 { if run_ft <= 0 { return 0.0 } return rise_ft * 100.0 / run_ft }

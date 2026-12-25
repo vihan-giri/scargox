@@ -1,0 +1,4 @@
+import "neurologyscheduler"
+print(neurologyscheduler_appointment_duration_minutes(30, 3, 2))
+print(neurologyscheduler_wait_days_estimate(120, 16))
+print(neurologyscheduler_triage_priority_label(45, 6))

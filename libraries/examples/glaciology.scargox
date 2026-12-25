@@ -1,0 +1,4 @@
+import "glaciology"
+print("Thickness from 10000 ns radar (m):", glaciology_thickness_from_radar_ns(10000))
+print("Driving stress, 500 m ice, slope 0.02 (Pa):", glaciology_driving_stress_pa(500, 0.02))
+print("Sea-level equivalent of 2850000 km3 ice (m):", glaciology_sea_level_equivalent_m(2850000))

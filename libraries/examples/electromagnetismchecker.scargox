@@ -1,0 +1,4 @@
+import "electromagnetismchecker"
+print(electromagnetismchecker_coulomb_force(0.000001, 0.000002, 0.1))
+print(electromagnetismchecker_magnetic_field_straight_wire(10.0, 0.05))
+print(electromagnetismchecker_resonant_frequency(0.001, 0.000001))

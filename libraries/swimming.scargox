@@ -1,0 +1,9 @@
+// swimming library: pace, speed, laps, calories and stroke helpers
+fn swimming_pace_per_100m(distance_m, seconds) -> f64 { if distance_m <= 0 || seconds <= 0 { return 0.0 } return seconds * 100.0 / distance_m }
+fn swimming_speed_mps(distance_m, seconds) -> f64 { if distance_m <= 0 || seconds <= 0 { return 0.0 } return distance_m * 1.0 / seconds }
+fn swimming_speed_kmh(distance_m, seconds) -> f64 { if distance_m <= 0 || seconds <= 0 { return 0.0 } return distance_m * 3.6 / seconds }
+fn swimming_laps(distance_m, pool_length_m) -> f64 { if distance_m <= 0 || pool_length_m <= 0 { return 0.0 } return ceil(distance_m * 1.0 / pool_length_m) }
+fn swimming_time_seconds(distance_m, pace_per_100m) -> f64 { if distance_m <= 0 || pace_per_100m <= 0 { return 0.0 } return distance_m * pace_per_100m / 100.0 }
+fn swimming_calories(weight_kg, minutes, met) -> f64 { if weight_kg <= 0 || minutes <= 0 { return 0.0 } m = met; if m <= 0 { m = 8.0 } return m * weight_kg * minutes / 60.0 }
+fn swimming_swolf(seconds, strokes) -> f64 { if seconds <= 0 || strokes <= 0 { return 0.0 } return seconds * 1.0 + strokes }
+fn swimming_stroke_rate(strokes, seconds) -> f64 { if strokes <= 0 || seconds <= 0 { return 0.0 } return strokes * 60.0 / seconds }

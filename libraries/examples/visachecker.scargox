@@ -1,0 +1,4 @@
+import "visachecker"
+print(visachecker_funds_needed(14, 120, 20))
+print(visachecker_approval_score(90000, 60000, 250000, 201600, 3))
+print(visachecker_status_label(85))

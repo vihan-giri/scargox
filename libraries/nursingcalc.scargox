@@ -1,0 +1,11 @@
+// Nursing calculation helpers for IV infusions, medication doses, fluids, BMI, BSA, MAP, and urine output
+fn nursingcalc_drip_rate_gtt_per_min(volume_ml, time_min, drop_factor_gtt_per_ml) -> f64 { if volume_ml <= 0.0 { return 0.0 } if time_min <= 0.0 { return 0.0 } if drop_factor_gtt_per_ml <= 0.0 { return 0.0 } return volume_ml * drop_factor_gtt_per_ml / time_min }
+fn nursingcalc_infusion_ml_per_hour(volume_ml, hours) -> f64 { if volume_ml <= 0.0 { return 0.0 } if hours <= 0.0 { return 0.0 } return volume_ml / hours }
+fn nursingcalc_dose_volume_ml(ordered_mg, available_mg, available_ml) -> f64 { if ordered_mg <= 0.0 { return 0.0 } if available_mg <= 0.0 { return 0.0 } if available_ml <= 0.0 { return 0.0 } return ordered_mg * available_ml / available_mg }
+fn nursingcalc_weight_based_dose_mg(mg_per_kg, weight_kg) -> f64 { if mg_per_kg <= 0.0 { return 0.0 } if weight_kg <= 0.0 { return 0.0 } return mg_per_kg * weight_kg }
+fn nursingcalc_maintenance_fluid_ml_per_hour(weight_kg) -> f64 { if weight_kg <= 0.0 { return 0.0 } if weight_kg <= 10.0 { return weight_kg * 4.0 } if weight_kg <= 20.0 { return 40.0 + (weight_kg - 10.0) * 2.0 } return 60.0 + (weight_kg - 20.0) * 1.0 }
+fn nursingcalc_bmi(weight_kg, height_m) -> f64 { if weight_kg <= 0.0 { return 0.0 } if height_m <= 0.0 { return 0.0 } return weight_kg / (height_m * height_m) }
+fn nursingcalc_bmi_category(bmi) { if bmi <= 0.0 { return "invalid" } if bmi < 18.5 { return "underweight" } if bmi < 25.0 { return "normal" } if bmi < 30.0 { return "overweight" } return "obese" }
+fn nursingcalc_body_surface_area_m2(weight_kg, height_cm) -> f64 { if weight_kg <= 0.0 { return 0.0 } if height_cm <= 0.0 { return 0.0 } return sqrt(weight_kg * height_cm / 3600.0) }
+fn nursingcalc_mean_arterial_pressure(systolic_mmhg, diastolic_mmhg) -> f64 { if systolic_mmhg <= 0.0 { return 0.0 } if diastolic_mmhg <= 0.0 { return 0.0 } if diastolic_mmhg > systolic_mmhg { return 0.0 } return (systolic_mmhg + 2.0 * diastolic_mmhg) / 3.0 }
+fn nursingcalc_urine_output_ml_per_kg_hour(volume_ml, weight_kg, hours) -> f64 { if volume_ml < 0.0 { return 0.0 } if weight_kg <= 0.0 { return 0.0 } if hours <= 0.0 { return 0.0 } return volume_ml / (weight_kg * hours) }

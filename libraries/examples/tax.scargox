@@ -1,0 +1,4 @@
+import "tax"
+print(tax_amount(1000, 18), tax_price_with_tax(1000, 18), tax_price_without_tax(1180, 18))
+print(tax_india_new_regime(1000000), tax_india_top_rate(1000000), tax_effective_rate(50000, 1000000))
+print(tax_after_deduction(800000, 50000), tax_take_home(1000000, 50000), tax_half_share(1000, 18), tax_is_taxable(400000, 300000))

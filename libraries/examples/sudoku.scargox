@@ -1,0 +1,4 @@
+import "sudoku"
+print(sudoku_box_number(4, 7), sudoku_cell_index(4, 7), sudoku_row_from_index(43), sudoku_col_from_index(43), sudoku_box_from_index(43), sudoku_is_valid_digit(9))
+print(sudoku_given_count("530070000600195000098000060800060003400803001700020006060000280000419005000080079"), sudoku_is_complete("530070000600195000098000060800060003400803001700020006060000280000419005000080079"), sudoku_is_complete("534678912672195348198342567859761423426853791713924856961537284287419635345286179"), sudoku_difficulty_name(30), sudoku_difficulty_name(40))
+print("invalid:", sudoku_box_number(9, 0), sudoku_cell_index(-1, 0), sudoku_row_from_index(81), sudoku_col_from_index(-1), sudoku_box_from_index(81), sudoku_is_valid_digit(0), sudoku_given_count("123"), sudoku_is_complete("123"), sudoku_difficulty_name(10))

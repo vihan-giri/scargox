@@ -1,0 +1,4 @@
+import "weddingestimator"
+print(weddingestimator_total_estimate(200, 1200, 150000, 250000))
+print(weddingestimator_tables_needed(200, 8))
+print(weddingestimator_monthly_saving_needed(640000, 160000, 8))

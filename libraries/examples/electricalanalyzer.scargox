@@ -1,0 +1,4 @@
+import "electricalanalyzer"
+print(electricalanalyzer_ohms_law_voltage(2.0, 12.0))
+print(electricalanalyzer_capacitor_reactance(1000.0, 0.000001))
+print(electricalanalyzer_three_phase_power(400.0, 10.0, 0.9))

@@ -1,0 +1,4 @@
+import "landscapingcalc"
+print(landscapingcalc_mulch_cubic_yards(500, 3))
+print(landscapingcalc_sod_rolls(1000, 10, 5))
+print(landscapingcalc_fertilizer_lb(5000, 1, 20))

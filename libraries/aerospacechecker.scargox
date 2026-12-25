@@ -1,0 +1,10 @@
+// Aerospace checker helpers: dynamic pressure, lift, drag, Mach, Reynolds, stall speed, thrust-to-weight, specific impulse, and orbital velocity estimates
+fn aerospacechecker_dynamic_pressure(air_density, velocity) -> f64 { if air_density <= 0 { return 0.0 } return 0.5 * air_density * velocity * velocity }
+fn aerospacechecker_lift_force(air_density, velocity, wing_area, lift_coefficient) -> f64 { if air_density <= 0 { return 0.0 } if wing_area <= 0 { return 0.0 } return 0.5 * air_density * velocity * velocity * wing_area * lift_coefficient }
+fn aerospacechecker_drag_force(air_density, velocity, reference_area, drag_coefficient) -> f64 { if air_density <= 0 { return 0.0 } if reference_area <= 0 { return 0.0 } return 0.5 * air_density * velocity * velocity * reference_area * drag_coefficient }
+fn aerospacechecker_mach_number(velocity, speed_of_sound) -> f64 { if speed_of_sound <= 0 { return 0.0 } return velocity * 1.0 / speed_of_sound }
+fn aerospacechecker_reynolds_number(air_density, velocity, chord_length, dynamic_viscosity) -> f64 { if dynamic_viscosity <= 0 { return 0.0 } if chord_length <= 0 { return 0.0 } return air_density * velocity * chord_length * 1.0 / dynamic_viscosity }
+fn aerospacechecker_stall_speed(weight, air_density, wing_area, max_lift_coefficient) -> f64 { if air_density <= 0 { return 0.0 } if wing_area <= 0 { return 0.0 } if max_lift_coefficient <= 0 { return 0.0 } if weight < 0 { return 0.0 } return sqrt(2.0 * weight / (air_density * wing_area * max_lift_coefficient)) }
+fn aerospacechecker_thrust_to_weight(thrust, mass) -> f64 { if mass <= 0 { return 0.0 } return thrust * 1.0 / (mass * 9.80665) }
+fn aerospacechecker_specific_impulse(thrust, mass_flow_rate) -> f64 { if mass_flow_rate <= 0 { return 0.0 } return thrust * 1.0 / (mass_flow_rate * 9.80665) }
+fn aerospacechecker_orbital_velocity(gravitational_parameter, orbit_radius) -> f64 { if orbit_radius <= 0 { return 0.0 } if gravitational_parameter < 0 { return 0.0 } return sqrt(gravitational_parameter * 1.0 / orbit_radius) }

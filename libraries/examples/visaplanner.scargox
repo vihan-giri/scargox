@@ -1,0 +1,4 @@
+import "visaplanner"
+print(visaplanner_total_cost(185, 25, 40, 2))
+print(visaplanner_proof_of_funds(120, 14, 2, 20))
+print(visaplanner_approval_readiness_score(80, 60, 100, 75))

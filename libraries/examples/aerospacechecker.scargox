@@ -1,0 +1,4 @@
+import "aerospacechecker"
+print(aerospacechecker_dynamic_pressure(1.225, 50.0))
+print(aerospacechecker_stall_speed(10000.0, 1.225, 16.0, 1.6))
+print(aerospacechecker_mach_number(250.0, 343.0))

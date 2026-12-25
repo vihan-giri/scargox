@@ -1,0 +1,4 @@
+import "packaging"
+print(packaging_box_volume(30, 20, 10), packaging_surface_area(30, 20, 10), packaging_boxes_needed(95, 12))
+print(packaging_dim_weight(30, 20, 10, 5000), packaging_billable_weight(1.0, 1.2), packaging_fits(10, 30, 20, 30, 20, 10))
+print(packaging_tape_length(30, 20, 10), packaging_fill_percent(4500, 6000))

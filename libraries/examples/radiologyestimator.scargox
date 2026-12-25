@@ -1,0 +1,4 @@
+import "radiologyestimator"
+print(radiologyestimator_effective_dose_from_dlp(radiologyestimator_dose_length_product(10.0, 30.0), 0.014))
+print(radiologyestimator_attenuated_intensity(100.0, 0.5, 0.25))
+print(radiologyestimator_magnification_factor(100.0, 80.0))

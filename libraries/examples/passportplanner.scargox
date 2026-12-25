@@ -1,0 +1,4 @@
+import "passportplanner"
+print(passportplanner_months_until_expiry(2030, 6, 2026, 12))
+print(passportplanner_total_fee(1500, 2000, 300, 200))
+print(passportplanner_status_label(42, 12))

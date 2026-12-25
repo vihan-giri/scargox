@@ -1,0 +1,4 @@
+import "festivalplanner"
+print(festivalplanner_attendance_estimate(5000, 80))
+print(festivalplanner_break_even_tickets(250000, 999, 200))
+print(festivalplanner_staff_needed(4000, 100))

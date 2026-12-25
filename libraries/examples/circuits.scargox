@@ -1,0 +1,4 @@
+import "circuits"
+print("Voltage for 2 A through 6 ohms:", circuits_voltage(2, 6))
+print("Parallel 10 and 10 ohms:", circuits_parallel_resistance(10, 10))
+print("Power at 12 V and 0.5 A:", circuits_power(12, 0.5))

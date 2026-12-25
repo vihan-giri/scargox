@@ -1,0 +1,4 @@
+import "ophthalmologyconverter"
+print(ophthalmologyconverter_spectacle_to_contact_lens_power(-6.0, 12.0))
+print(ophthalmologyconverter_keratometry_radius_mm_to_power(7.8))
+print(ophthalmologyconverter_srk_iol_power(118.5, 23.5, 43.5))

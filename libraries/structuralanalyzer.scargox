@@ -1,0 +1,11 @@
+// Structural analyzer helpers: section properties, stress, deflection, buckling and beam moments
+fn structuralanalyzer_moment_of_inertia_rect(width, depth) -> f64 { if width <= 0 { return 0.0 } if depth <= 0 { return 0.0 } return width * depth * depth * depth / 12.0 }
+fn structuralanalyzer_section_modulus_rect(width, depth) -> f64 { if width <= 0 { return 0.0 } if depth <= 0 { return 0.0 } return width * depth * depth / 6.0 }
+fn structuralanalyzer_bending_stress(bending_moment, section_modulus) -> f64 { if section_modulus <= 0 { return 0.0 } return abs(bending_moment) * 1.0 / section_modulus }
+fn structuralanalyzer_axial_stress(axial_force, cross_section_area) -> f64 { if cross_section_area <= 0 { return 0.0 } return axial_force * 1.0 / cross_section_area }
+fn structuralanalyzer_max_shear_stress_rect(shear_force, width, depth) -> f64 { if width <= 0 { return 0.0 } if depth <= 0 { return 0.0 } return 1.5 * abs(shear_force) / (width * depth) }
+fn structuralanalyzer_midspan_deflection_point_load(point_load, span, elastic_modulus, moment_of_inertia) -> f64 { if span <= 0 { return 0.0 } if elastic_modulus <= 0 { return 0.0 } if moment_of_inertia <= 0 { return 0.0 } return abs(point_load) * span * span * span / (48.0 * elastic_modulus * moment_of_inertia) }
+fn structuralanalyzer_euler_buckling_load(elastic_modulus, moment_of_inertia, effective_length) -> f64 { if elastic_modulus <= 0 { return 0.0 } if moment_of_inertia <= 0 { return 0.0 } if effective_length <= 0 { return 0.0 } return 9.8696044011 * elastic_modulus * moment_of_inertia / (effective_length * effective_length) }
+fn structuralanalyzer_radius_of_gyration(moment_of_inertia, cross_section_area) -> f64 { if moment_of_inertia <= 0 { return 0.0 } if cross_section_area <= 0 { return 0.0 } return sqrt(moment_of_inertia * 1.0 / cross_section_area) }
+fn structuralanalyzer_slenderness_ratio(effective_length, radius_of_gyration) -> f64 { if effective_length <= 0 { return 0.0 } if radius_of_gyration <= 0 { return 0.0 } return effective_length * 1.0 / radius_of_gyration }
+fn structuralanalyzer_max_moment_uniform_load(load_per_length, span) -> f64 { if load_per_length <= 0 { return 0.0 } if span <= 0 { return 0.0 } return load_per_length * span * span / 8.0 }

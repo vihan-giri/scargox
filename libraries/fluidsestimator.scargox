@@ -1,0 +1,11 @@
+// Fluids estimator helpers: flow rates, pipe sizing, Reynolds number, pressure drop, head, velocity, viscosity and pump power estimates
+fn fluidsestimator_flow_rate_m3s(volume_m3, seconds) -> f64 { if volume_m3 < 0.0 || seconds <= 0.0 { return 0.0 } return volume_m3 / seconds }
+fn fluidsestimator_pipe_area_m2(diameter_m) -> f64 { if diameter_m <= 0.0 { return 0.0 } return 3.14159265 * diameter_m * diameter_m / 4.0 }
+fn fluidsestimator_mean_velocity_m_s(flow_m3s, diameter_m) -> f64 { if flow_m3s < 0.0 || diameter_m <= 0.0 { return 0.0 } return flow_m3s / (3.14159265 * diameter_m * diameter_m / 4.0) }
+fn fluidsestimator_reynolds_number(density_kg_m3, velocity_m_s, diameter_m, dynamic_viscosity_pa_s) -> f64 { if density_kg_m3 <= 0.0 || velocity_m_s < 0.0 || diameter_m <= 0.0 || dynamic_viscosity_pa_s <= 0.0 { return 0.0 } return density_kg_m3 * velocity_m_s * diameter_m / dynamic_viscosity_pa_s }
+fn fluidsestimator_kinematic_viscosity_m2_s(dynamic_viscosity_pa_s, density_kg_m3) -> f64 { if dynamic_viscosity_pa_s < 0.0 || density_kg_m3 <= 0.0 { return 0.0 } return dynamic_viscosity_pa_s / density_kg_m3 }
+fn fluidsestimator_darcy_pressure_drop_pa(friction_factor, length_m, diameter_m, density_kg_m3, velocity_m_s) -> f64 { if friction_factor < 0.0 || length_m < 0.0 || diameter_m <= 0.0 || density_kg_m3 <= 0.0 || velocity_m_s < 0.0 { return 0.0 } return friction_factor * (length_m / diameter_m) * (density_kg_m3 * velocity_m_s * velocity_m_s / 2.0) }
+fn fluidsestimator_hydrostatic_pressure_pa(density_kg_m3, depth_m) -> f64 { if density_kg_m3 <= 0.0 || depth_m < 0.0 { return 0.0 } return density_kg_m3 * 9.80665 * depth_m }
+fn fluidsestimator_velocity_head_m(velocity_m_s) -> f64 { if velocity_m_s < 0.0 { return 0.0 } return velocity_m_s * velocity_m_s / (2.0 * 9.80665) }
+fn fluidsestimator_pump_hydraulic_power_w(density_kg_m3, flow_m3s, head_m) -> f64 { if density_kg_m3 <= 0.0 || flow_m3s < 0.0 || head_m < 0.0 { return 0.0 } return density_kg_m3 * 9.80665 * flow_m3s * head_m }
+fn fluidsestimator_torricelli_velocity_m_s(head_m) -> f64 { if head_m < 0.0 { return 0.0 } return sqrt(2.0 * 9.80665 * head_m) }

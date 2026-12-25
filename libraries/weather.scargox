@@ -1,0 +1,105 @@
+// weather library: dew point, heat index, wind chill, wind/rain/UV scales
+fn weather_dew_point_c(temp_c, humidity_percent) -> f64 {
+    // Magnus formula; humidity must be 1..100, temp above -237
+    if humidity_percent <= 0 || humidity_percent > 100 { return 0 }
+    if temp_c <= -237 { return 0 }
+    alpha = 17.27 * temp_c / (237.7 + temp_c) + log(humidity_percent / 100.0)
+    if abs(17.27 - alpha) < 0.0001 { return 0 }
+    return 237.7 * alpha / (17.27 - alpha)
+}
+fn weather_heat_index_c(temp_c, humidity_percent) -> f64 {
+    // Rothfusz regression (worked in Fahrenheit); below 80F feels like actual
+    if humidity_percent < 0 || humidity_percent > 100 { return 0 }
+    t = temp_c * 9.0 / 5.0 + 32.0
+    if t < 80 { return temp_c }
+    r = humidity_percent * 1.0
+    hi = 0 - 42.379 + 2.04901523 * t + 10.14333127 * r - 0.22475541 * t * r
+    hi = hi - 0.00683783 * t * t - 0.05481717 * r * r + 0.00122874 * t * t * r
+    hi = hi + 0.00085282 * t * r * r - 0.00000199 * t * t * r * r
+    return (hi - 32.0) * 5.0 / 9.0
+}
+fn weather_wind_chill_c(temp_c, wind_kmh) -> f64 {
+    // Environment Canada formula; only applies at <=10C and wind >=4.8 km/h
+    if wind_kmh < 0 { return 0 }
+    if temp_c > 10 || wind_kmh < 4.8 { return temp_c }
+    v = pow(wind_kmh, 0.16)
+    return 13.12 + 0.6215 * temp_c - 11.37 * v + 0.3965 * temp_c * v
+}
+fn weather_beaufort_scale(wind_kmh) -> i64 {
+    if wind_kmh < 1 { return 0 }
+    if wind_kmh < 6 { return 1 }
+    if wind_kmh < 12 { return 2 }
+    if wind_kmh < 20 { return 3 }
+    if wind_kmh < 29 { return 4 }
+    if wind_kmh < 39 { return 5 }
+    if wind_kmh < 50 { return 6 }
+    if wind_kmh < 62 { return 7 }
+    if wind_kmh < 75 { return 8 }
+    if wind_kmh < 89 { return 9 }
+    if wind_kmh < 103 { return 10 }
+    if wind_kmh < 118 { return 11 }
+    return 12
+}
+fn weather_beaufort_name(wind_kmh) -> str {
+    if wind_kmh < 0 { return "" }
+    scale = weather_beaufort_scale(wind_kmh)
+    if scale == 0 { return "calm" }
+    if scale == 1 { return "light air" }
+    if scale == 2 { return "light breeze" }
+    if scale == 3 { return "gentle breeze" }
+    if scale == 4 { return "moderate breeze" }
+    if scale == 5 { return "fresh breeze" }
+    if scale == 6 { return "strong breeze" }
+    if scale == 7 { return "near gale" }
+    if scale == 8 { return "gale" }
+    if scale == 9 { return "strong gale" }
+    if scale == 10 { return "storm" }
+    if scale == 11 { return "violent storm" }
+    return "hurricane"
+}
+fn weather_rain_intensity(mm_per_hour) -> str {
+    if mm_per_hour < 0 { return "" }
+    if mm_per_hour == 0 { return "none" }
+    if mm_per_hour < 2.5 { return "light" }
+    if mm_per_hour < 10 { return "moderate" }
+    if mm_per_hour < 50 { return "heavy" }
+    return "violent"
+}
+fn weather_uv_level(uv_index) -> str {
+    if uv_index < 0 { return "" }
+    if uv_index < 3 { return "low" }
+    if uv_index < 6 { return "moderate" }
+    if uv_index < 8 { return "high" }
+    if uv_index < 11 { return "very high" }
+    return "extreme"
+}
+fn weather_comfort_level(temp_c, humidity_percent) -> str {
+    if humidity_percent < 0 || humidity_percent > 100 { return "" }
+    if temp_c < 0 { return "freezing" }
+    if temp_c < 10 { return "cold" }
+    if temp_c < 18 { return "cool" }
+    if temp_c <= 26 {
+        if humidity_percent > 70 { return "muggy" }
+        return "comfortable"
+    }
+    if temp_c <= 32 {
+        if humidity_percent > 70 { return "hot and humid" }
+        return "hot"
+    }
+    return "very hot"
+}
+fn weather_pressure_trend(change_hpa) -> str {
+    // Pressure change over about 3 hours, in hPa
+    if change_hpa >= 2 { return "rising fast" }
+    if change_hpa >= 0.5 { return "rising" }
+    if change_hpa > 0 - 0.5 { return "steady" }
+    if change_hpa > 0 - 2 { return "falling" }
+    return "falling fast"
+}
+fn weather_is_raining(condition: str) -> bool {
+    text = lower(trim(condition))
+    if str_contains(text, "rain") { return true }
+    if str_contains(text, "drizzle") { return true }
+    if str_contains(text, "shower") { return true }
+    return str_contains(text, "thunderstorm")
+}

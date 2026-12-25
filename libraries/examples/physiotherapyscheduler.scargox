@@ -1,0 +1,4 @@
+import "physiotherapyscheduler"
+print(physiotherapyscheduler_slots_per_day(480, 45, 15))
+print(physiotherapyscheduler_total_sessions(6, 3))
+print(physiotherapyscheduler_program_cost(800, 18, 10))

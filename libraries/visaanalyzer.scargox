@@ -1,0 +1,11 @@
+// Visa analyzer helpers: approval rates, stay and overstay days, funds checks, document completeness, eligibility scoring, and processing estimates
+fn visaanalyzer_success_rate_percent(approved, total) -> f64 { if total <= 0 { return 0.0 } if approved < 0 { return 0.0 } if approved > total { return 100.0 } return approved * 100.0 / total }
+fn visaanalyzer_rejection_rate_percent(rejected, total) -> f64 { if total <= 0 { return 0.0 } if rejected < 0 { return 0.0 } if rejected > total { return 100.0 } return rejected * 100.0 / total }
+fn visaanalyzer_stay_days_used(entry_day, exit_day) -> i64 { if exit_day < entry_day { return 0 } return exit_day - entry_day + 1 }
+fn visaanalyzer_overstay_days(allowed_days, used_days) -> i64 { if allowed_days < 0 { return 0 } if used_days <= allowed_days { return 0 } return used_days - allowed_days }
+fn visaanalyzer_days_until_expiry(expiry_day, today_day) -> i64 { if expiry_day <= today_day { return 0 } return expiry_day - today_day }
+fn visaanalyzer_funds_per_day(total_funds, trip_days) -> f64 { if trip_days <= 0 { return 0.0 } if total_funds < 0 { return 0.0 } return total_funds * 1.0 / trip_days }
+fn visaanalyzer_required_funds(daily_cost, trip_days, buffer_percent) -> f64 { if daily_cost < 0 { return 0.0 } if trip_days <= 0 { return 0.0 } if buffer_percent < 0 { return daily_cost * trip_days * 1.0 } return daily_cost * trip_days * (1.0 + buffer_percent / 100.0) }
+fn visaanalyzer_funds_shortfall(required_funds, available_funds) -> f64 { if required_funds <= 0 { return 0.0 } if available_funds >= required_funds { return 0.0 } if available_funds < 0 { return required_funds * 1.0 } return required_funds - available_funds }
+fn visaanalyzer_document_completeness_percent(documents_have, documents_required) -> f64 { if documents_required <= 0 { return 100.0 } if documents_have < 0 { return 0.0 } if documents_have > documents_required { return 100.0 } return documents_have * 100.0 / documents_required }
+fn visaanalyzer_eligibility_score(finances_score, travel_history_score, documents_score) -> f64 { if finances_score < 0 { return 0.0 } if travel_history_score < 0 { return 0.0 } if documents_score < 0 { return 0.0 } if finances_score * 0.4 + travel_history_score * 0.3 + documents_score * 0.3 > 100.0 { return 100.0 } return finances_score * 0.4 + travel_history_score * 0.3 + documents_score * 0.3 }

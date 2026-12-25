@@ -1,0 +1,26 @@
+// birds library: wingspan class, flight-speed conversions, egg incubation, migration, beak type and dawn chorus
+// table note: species values are rough/typical (penguin = emperor, eagle = bald; dawn-chorus hour is a rough spring temperate local hour and varies with season and latitude); unknown species return the invalid value
+fn birds_wingspan_class(wingspan_cm: f64) -> str { if wingspan_cm <= 0 { return "" } if wingspan_cm < 20 { return "tiny" } if wingspan_cm < 50 { return "small" } if wingspan_cm < 120 { return "medium" } if wingspan_cm < 250 { return "large" } return "huge" }
+fn birds_speed_kmh_to_mph(kmh: f64) -> f64 { if kmh < 0 { return 0.0 } return kmh * 0.621371 }
+fn birds_speed_mph_to_kmh(mph: f64) -> f64 { if mph < 0 { return 0.0 } return mph * 1.609344 }
+fn birds_speed_kmh_to_ms(kmh: f64) -> f64 { if kmh < 0 { return 0.0 } return kmh / 3.6 }
+fn birds_egg_incubation_days(species: str) -> i64 { let birds_s_text = lower(trim(species)); if birds_s_text == "chicken" { return 21 } if birds_s_text == "duck" { return 28 } if birds_s_text == "robin" { return 13 } if birds_s_text == "hummingbird" { return 16 } if birds_s_text == "pigeon" { return 18 } if birds_s_text == "eagle" { return 35 } if birds_s_text == "ostrich" { return 42 } if birds_s_text == "penguin" { return 64 } return 0 }
+fn birds_is_migratory(species: str) -> bool { let birds_s_text = lower(trim(species)); if birds_s_text == "swallow" || birds_s_text == "swift" || birds_s_text == "stork" || birds_s_text == "cuckoo" { return true } return false }
+fn birds_beak_type(species: str) -> str { let birds_s_text = lower(trim(species)); if birds_s_text == "eagle" || birds_s_text == "parrot" { return "hooked" } if birds_s_text == "duck" { return "flat" } if birds_s_text == "hummingbird" { return "long slender" } if birds_s_text == "sparrow" { return "conical" } if birds_s_text == "pelican" { return "pouched" } if birds_s_text == "woodpecker" { return "chisel" } if birds_s_text == "crow" { return "pointed" } return "" }
+fn birds_dawn_chorus_hour(species: str) -> i64 { let birds_s_text = lower(trim(species)); if birds_s_text == "robin" { return 4 } if birds_s_text == "blackbird" || birds_s_text == "wren" || birds_s_text == "cuckoo" || birds_s_text == "swallow" { return 5 } if birds_s_text == "sparrow" || birds_s_text == "crow" || birds_s_text == "pigeon" { return 6 } return 0 }
+
+fn birds_wing_loading(mass_kg, wing_area_m2) -> f64 { if mass_kg <= 0.0 || wing_area_m2 <= 0.0 { return 0.0 } return mass_kg * 9.81 / wing_area_m2 }
+
+fn birds_aspect_ratio(wingspan_m, wing_area_m2) -> f64 { if wingspan_m <= 0.0 || wing_area_m2 <= 0.0 { return 0.0 } return wingspan_m * wingspan_m / wing_area_m2 }
+
+fn birds_lift_n(speed_ms, wing_area_m2, lift_coeff) -> f64 { if speed_ms < 0.0 || wing_area_m2 <= 0.0 || lift_coeff <= 0.0 { return 0.0 } return 0.5 * 1.225 * speed_ms * speed_ms * wing_area_m2 * lift_coeff }
+
+fn birds_stall_speed_ms(mass_kg, wing_area_m2, max_lift_coeff) -> f64 { if mass_kg <= 0.0 || wing_area_m2 <= 0.0 || max_lift_coeff <= 0.0 { return 0.0 } return sqrt(2.0 * mass_kg * 9.81 / (1.225 * wing_area_m2 * max_lift_coeff)) }
+
+fn birds_migration_days(distance_km, speed_kmh, hours_per_day) -> f64 { if distance_km < 0.0 || speed_kmh <= 0.0 || hours_per_day <= 0.0 || hours_per_day > 24.0 { return 0.0 } return distance_km / (speed_kmh * hours_per_day) }
+
+fn birds_flap_frequency_hz(mass_kg) -> f64 { if mass_kg <= 0.0 { return 0.0 } return 3.87 * pow(mass_kg, 0.0 - 0.33) }
+
+fn birds_bmr_kcal_day(mass_kg, is_passerine) -> f64 { if mass_kg <= 0.0 { return 0.0 } if is_passerine != 0 { return 129.0 * pow(mass_kg, 0.724) } return 78.3 * pow(mass_kg, 0.723) }
+
+fn birds_is_flightless(name: str) -> bool { n = lower(trim(name)); if len(n) == 0 { return false } return str_contains(n, "penguin") || str_contains(n, "ostrich") || str_contains(n, "emu") || str_contains(n, "kiwi") || str_contains(n, "cassowary") || str_contains(n, "rhea") || str_contains(n, "moa") || str_contains(n, "kakapo") || str_contains(n, "weka") || str_contains(n, "takahe") }

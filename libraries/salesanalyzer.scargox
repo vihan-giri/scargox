@@ -1,0 +1,11 @@
+// Sales analyzer helpers: conversion, win rate, deal size, quota, pipeline, velocity, growth, forecast and commission
+fn salesanalyzer_conversion_rate_percent(won, leads) -> f64 { if leads <= 0 { return 0.0 } if won < 0 { return 0.0 } return won * 100.0 / leads }
+fn salesanalyzer_win_rate_percent(won, closed) -> f64 { if closed <= 0 { return 0.0 } if won < 0 { return 0.0 } return won * 100.0 / closed }
+fn salesanalyzer_average_deal_size(revenue, deals) -> f64 { if deals <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / deals }
+fn salesanalyzer_quota_attainment_percent(actual, quota) -> f64 { if quota <= 0 { return 0.0 } if actual < 0 { return 0.0 } return actual * 100.0 / quota }
+fn salesanalyzer_pipeline_coverage(pipeline_value, target) -> f64 { if target <= 0 { return 0.0 } if pipeline_value < 0 { return 0.0 } return pipeline_value * 1.0 / target }
+fn salesanalyzer_sales_velocity(deals, average_deal, win_rate_percent, cycle_days) -> f64 { if cycle_days <= 0 { return 0.0 } if deals < 0 { return 0.0 } if average_deal < 0 { return 0.0 } if win_rate_percent < 0 { return 0.0 } return deals * average_deal * win_rate_percent / 100.0 / cycle_days }
+fn salesanalyzer_revenue_growth_percent(current, previous) -> f64 { if previous <= 0 { return 0.0 } if current < 0 { return 0.0 } return (current - previous) * 100.0 / previous }
+fn salesanalyzer_forecast_revenue(pipeline_value, win_rate_percent) -> f64 { if pipeline_value < 0 { return 0.0 } if win_rate_percent < 0 { return 0.0 } if win_rate_percent > 100 { return pipeline_value * 1.0 } return pipeline_value * win_rate_percent / 100.0 }
+fn salesanalyzer_commission_amount(revenue, commission_percent) -> f64 { if revenue < 0 { return 0.0 } if commission_percent < 0 { return 0.0 } return revenue * commission_percent / 100.0 }
+fn salesanalyzer_performance_band(attainment_percent) { if attainment_percent < 0 { return "Invalid" } if attainment_percent >= 100 { return "Exceeded quota" } if attainment_percent >= 80 { return "Near quota" } if attainment_percent >= 50 { return "Below quota" } return "At risk" }

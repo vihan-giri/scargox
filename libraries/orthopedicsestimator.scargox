@@ -1,0 +1,11 @@
+// Orthopedics estimator helpers: joint load, bone density, disability scores, traction, tourniquet and compartment pressure estimates
+fn orthopedicsestimator_knee_joint_load_kg(body_weight_kg, activity_factor) -> f64 { if body_weight_kg <= 0 { return 0.0 } if activity_factor <= 0 { return 0.0 } return body_weight_kg * activity_factor }
+fn orthopedicsestimator_t_score(measured_bmd, young_mean_bmd, sd) -> f64 { if sd <= 0 { return 0.0 } if measured_bmd < 0 { return 0.0 } return (measured_bmd - young_mean_bmd) / sd }
+fn orthopedicsestimator_dash_score(sum_of_items, items_answered) -> f64 { if items_answered <= 0 { return 0.0 } if sum_of_items < items_answered { return 0.0 } return ((sum_of_items * 1.0 / items_answered) - 1.0) * 25.0 }
+fn orthopedicsestimator_oswestry_disability_percent(total_score, sections_answered) -> f64 { if sections_answered <= 0 { return 0.0 } if total_score < 0 { return 0.0 } return total_score * 100.0 / (5.0 * sections_answered) }
+fn orthopedicsestimator_femur_length_cm(height_cm) -> f64 { if height_cm <= 0 { return 0.0 } return height_cm * 0.2674 }
+fn orthopedicsestimator_skeletal_traction_weight_kg(body_weight_kg) -> f64 { if body_weight_kg <= 0 { return 0.0 } if body_weight_kg > 150 { return 15.0 } return body_weight_kg * 0.1 }
+fn orthopedicsestimator_tourniquet_pressure_mmhg(systolic_mmhg, limb_code) -> f64 { if systolic_mmhg <= 0 { return 0.0 } if limb_code == 1 { return systolic_mmhg + 100.0 } if limb_code == 2 { return systolic_mmhg + 150.0 } return 0.0 }
+fn orthopedicsestimator_compartment_delta_pressure_mmhg(diastolic_mmhg, compartment_mmhg) -> f64 { if diastolic_mmhg <= 0 { return 0.0 } if compartment_mmhg < 0 { return 0.0 } return diastolic_mmhg - compartment_mmhg }
+fn orthopedicsestimator_rom_deficit_percent(normal_degrees, measured_degrees) -> f64 { if normal_degrees <= 0 { return 0.0 } if measured_degrees < 0 { return 0.0 } if measured_degrees >= normal_degrees { return 0.0 } return (normal_degrees - measured_degrees) * 100.0 / normal_degrees }
+fn orthopedicsestimator_bone_density_category(t_score) { if t_score >= -1.0 { return "normal" } if t_score >= -2.5 { return "osteopenia" } return "osteoporosis" }

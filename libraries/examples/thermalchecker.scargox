@@ -1,0 +1,4 @@
+import "thermalchecker"
+print(thermalchecker_junction_temperature(25, 10, 2.5))
+print(thermalchecker_required_heatsink_resistance(125, 40, 15, 0.5))
+print(thermalchecker_heat_convection_w(10, 0.05, 30))

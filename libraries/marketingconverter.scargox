@@ -1,0 +1,11 @@
+// Marketing converter helpers: ad cost, click, conversion, and return metrics.
+fn marketingconverter_cpc(cost, clicks) -> f64 { if cost < 0 { return 0.0 } if clicks <= 0 { return 0.0 } return cost * 1.0 / clicks }
+fn marketingconverter_cpm(cost, impressions) -> f64 { if cost < 0 { return 0.0 } if impressions <= 0 { return 0.0 } return cost * 1000.0 / impressions }
+fn marketingconverter_ctr_percent(clicks, impressions) -> f64 { if clicks < 0 { return 0.0 } if impressions <= 0 { return 0.0 } return clicks * 100.0 / impressions }
+fn marketingconverter_conversion_rate_percent(conversions, clicks) -> f64 { if conversions < 0 { return 0.0 } if clicks <= 0 { return 0.0 } return conversions * 100.0 / clicks }
+fn marketingconverter_cpa(cost, conversions) -> f64 { if cost < 0 { return 0.0 } if conversions <= 0 { return 0.0 } return cost * 1.0 / conversions }
+fn marketingconverter_roas(revenue, cost) -> f64 { if revenue < 0 { return 0.0 } if cost <= 0 { return 0.0 } return revenue * 1.0 / cost }
+fn marketingconverter_roi_percent(revenue, cost) -> f64 { if revenue < 0 { return 0.0 } if cost <= 0 { return 0.0 } return (revenue - cost) * 100.0 / cost }
+fn marketingconverter_clicks_from_budget(budget, cpc) -> f64 { if budget < 0 { return 0.0 } if cpc <= 0 { return 0.0 } return floor(budget * 1.0 / cpc) }
+fn marketingconverter_revenue_per_click(revenue, clicks) -> f64 { if revenue < 0 { return 0.0 } if clicks <= 0 { return 0.0 } return revenue * 1.0 / clicks }
+fn marketingconverter_performance_label(roas) { if roas < 0 { return "invalid" } if roas < 1.0 { return "loss" } if roas < 2.0 { return "break-even to modest" } return "strong" }

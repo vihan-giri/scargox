@@ -1,0 +1,4 @@
+import "hospitality"
+print(hospitality_room_bill(2500, 3, 12), hospitality_occupancy_percent(45, 60), hospitality_revpar(2500, 75))
+print(hospitality_tip_amount(1200, 10), hospitality_split_bill(1500, 4), hospitality_rooms_needed(7, 2))
+print(hospitality_discounted_stay(2500, 3, 20), hospitality_rating_label(4.7))

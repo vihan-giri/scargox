@@ -1,0 +1,4 @@
+import "surgeryscheduler"
+print(surgeryscheduler_block_utilization_percent(420, 480))
+print(surgeryscheduler_cases_fit(480, 90, 30))
+print(surgeryscheduler_estimated_finish_minute(480, 360, 4, 30))

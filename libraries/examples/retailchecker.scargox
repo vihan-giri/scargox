@@ -1,0 +1,4 @@
+import "retailchecker"
+print(retailchecker_discount_percent(999.0, 749.0))
+print(retailchecker_final_price(749.0, 10.0, 18.0))
+print(retailchecker_stock_status(4, 10))

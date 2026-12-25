@@ -1,0 +1,9 @@
+// signals library: frequency, wavelength, decibel and filter helpers
+fn signals_period(freq_hz) -> f64 { if freq_hz <= 0 { return 0.0 } return 1.0 / freq_hz }
+fn signals_angular_frequency(freq_hz) -> f64 { if freq_hz < 0 { return 0.0 } return 2.0 * 3.141592653589793 * freq_hz }
+fn signals_wavelength(speed, freq_hz) -> f64 { if speed <= 0 || freq_hz <= 0 { return 0.0 } return speed / freq_hz }
+fn signals_nyquist_rate(max_freq_hz) -> f64 { if max_freq_hz <= 0 { return 0.0 } return 2.0 * max_freq_hz }
+fn signals_power_db(ratio) -> f64 { if ratio <= 0 { return 0.0 } return 10.0 * log(ratio) / log(10.0) }
+fn signals_db_to_power_ratio(db) -> f64 { return pow(10.0, db / 10.0) }
+fn signals_snr_db(signal_power, noise_power) -> f64 { if signal_power <= 0 || noise_power <= 0 { return 0.0 } return 10.0 * log(signal_power / noise_power) / log(10.0) }
+fn signals_rc_cutoff(resistance_ohms, capacitance_farads) -> f64 { if resistance_ohms <= 0 || capacitance_farads <= 0 { return 0.0 } return 1.0 / (2.0 * 3.141592653589793 * resistance_ohms * capacitance_farads) }

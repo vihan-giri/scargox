@@ -1,0 +1,4 @@
+import "panchang"
+print(panchang_tithi_name(11))
+print(panchang_nakshatra_name(4))
+print(panchang_is_ekadashi(99))

@@ -1,0 +1,4 @@
+import "deck"
+print(deck_card_name(0), deck_card_code(12), deck_card_name(25))
+print(deck_is_red(13), deck_is_face_card(11), deck_blackjack_value(0), deck_cards_left(5))
+print(deck_card_name(51), deck_card_code(51), deck_blackjack_value(51))

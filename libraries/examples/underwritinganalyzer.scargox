@@ -1,0 +1,4 @@
+import "underwritinganalyzer"
+print(underwritinganalyzer_combined_ratio_percent(650000, 250000, 1000000))
+print(underwritinganalyzer_pure_premium_per_exposure(0.05, 20000))
+print(underwritinganalyzer_risk_band(90))

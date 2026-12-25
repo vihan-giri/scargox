@@ -1,0 +1,4 @@
+import "thermodynamicsestimator"
+print(thermodynamicsestimator_ideal_gas_pressure(1.0, 298.15, 0.024))
+print(thermodynamicsestimator_carnot_efficiency(600.0, 300.0))
+print(thermodynamicsestimator_heat_conduction_watts(0.8, 10.0, 20.0, 0.2))

@@ -1,0 +1,25 @@
+// drones library: approximate flight time from battery capacity and hover current, theoretical range from speed and time, altitude category helper (altitude rules vary by country and drone class - always check local rules), payload percent and remaining payload, wind limit name and wind safety check, approximate photo spacing from footprint and overlap; all estimates vary with wind, payload, temperature, battery age and flying style
+fn drones_flight_time_minutes(battery_mah, hover_current_amps) -> f64 { if battery_mah <= 0 { return 0.0 } if hover_current_amps <= 0 { return 0.0 } return battery_mah * 60.0 / (1000.0 * hover_current_amps) }
+fn drones_flight_time_with_reserve_minutes(battery_mah, hover_current_amps, reserve_percent) -> f64 { if battery_mah <= 0 { return 0.0 } if hover_current_amps <= 0 { return 0.0 } if reserve_percent < 0 { return 0.0 } if reserve_percent >= 100 { return 0.0 } return drones_flight_time_minutes(battery_mah, hover_current_amps) * (100.0 - reserve_percent) / 100.0 }
+fn drones_range_km(speed_kmh, flight_minutes) -> f64 { if speed_kmh <= 0 { return 0.0 } if flight_minutes <= 0 { return 0.0 } return speed_kmh * flight_minutes / 60.0 }
+fn drones_altitude_category(metres) -> str { if metres < 0 { return "" } if metres > 10000 { return "" } if metres == 0 { return "ground" } if metres <= 15 { return "low" } if metres <= 50 { return "medium" } if metres <= 120 { return "high" } return "very high - check local rules" }
+fn drones_payload_percent(payload_kg, max_takeoff_kg) -> f64 { if payload_kg < 0 { return 0.0 } if max_takeoff_kg <= 0 { return 0.0 } if payload_kg > max_takeoff_kg { return 0.0 } return payload_kg * 100.0 / max_takeoff_kg }
+fn drones_payload_remaining_kg(payload_kg, max_payload_kg) -> f64 { if payload_kg < 0 { return 0.0 } if max_payload_kg <= 0 { return 0.0 } if payload_kg > max_payload_kg { return 0.0 } return max_payload_kg - payload_kg }
+fn drones_wind_limit_name(wind_kmh) -> str { if wind_kmh < 0 { return "" } if wind_kmh > 200 { return "" } if wind_kmh <= 10 { return "calm" } if wind_kmh <= 20 { return "light" } if wind_kmh <= 30 { return "moderate" } if wind_kmh <= 40 { return "strong" } return "very strong - check drone manual" }
+fn drones_is_wind_safe(wind_kmh, limit_kmh) -> bool { if wind_kmh < 0 { return false } if limit_kmh <= 0 { return false } return wind_kmh <= limit_kmh }
+fn drones_photo_spacing_metres(footprint_width_m, overlap_percent) -> f64 { if footprint_width_m <= 0 { return 0.0 } if overlap_percent < 0 { return 0.0 } if overlap_percent >= 100 { return 0.0 } return footprint_width_m * (100.0 - overlap_percent) / 100.0 }
+fn drones_photo_count_approx(transect_length_m, spacing_m) -> i64 { if transect_length_m <= 0 { return 0 } if spacing_m <= 0 { return 0 } return ceil(transect_length_m * 1.0 / spacing_m) as i64 }
+
+fn drones_battery_wh(capacity_mah, voltage) { if capacity_mah <= 0 || voltage <= 0 { return 0.0 } return capacity_mah * 1.0 * voltage / 1000.0 }
+
+fn drones_hover_power_w(weight_kg, rotor_count, rotor_diameter_m) { if weight_kg <= 0 || rotor_count <= 0 || rotor_diameter_m <= 0 { return 0.0 } thrust = weight_kg * 9.81; radius = rotor_diameter_m / 2.0; disk_area = rotor_count * 3.14159265 * radius * radius; induced = sqrt(thrust / (2.0 * 1.225 * disk_area)); return thrust * induced / 0.7 }
+
+fn drones_thrust_to_weight(max_thrust_n, weight_kg) { if max_thrust_n <= 0 || weight_kg <= 0 { return 0.0 } return max_thrust_n / (weight_kg * 9.81) }
+
+fn drones_max_payload_kg(max_thrust_n, drone_weight_kg, min_thrust_ratio) { if max_thrust_n <= 0 || drone_weight_kg < 0 || min_thrust_ratio <= 0 { return 0.0 } payload = max_thrust_n / (9.81 * min_thrust_ratio) - drone_weight_kg; if payload < 0 { return 0.0 } return payload }
+
+fn drones_ground_sample_distance_cm(altitude_m, sensor_width_mm, focal_length_mm, image_width_px) { if altitude_m <= 0 || sensor_width_mm <= 0 || focal_length_mm <= 0 || image_width_px <= 0 { return 0.0 } return altitude_m * sensor_width_mm * 100.0 / (focal_length_mm * image_width_px) }
+
+fn drones_prop_tip_speed_ms(prop_diameter_m, rpm) { if prop_diameter_m <= 0 || rpm <= 0 { return 0.0 } return 3.14159265 * prop_diameter_m * rpm / 60.0 }
+
+fn drones_climb_time_seconds(current_altitude_m, target_altitude_m, climb_rate_ms) { if climb_rate_ms <= 0 { return 0.0 } return abs(target_altitude_m - current_altitude_m) * 1.0 / climb_rate_ms }

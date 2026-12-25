@@ -1,0 +1,11 @@
+// Electronics scheduler helpers: task utilization, rate-monotonic bound, slack, timer ticks, PWM duty, watchdog timeout and jitter estimates
+fn electronicsscheduler_task_utilization_percent(execution_ms, period_ms) -> f64 { if execution_ms < 0.0 { return 0.0 } if period_ms <= 0.0 { return 0.0 } return execution_ms * 100.0 / period_ms }
+fn electronicsscheduler_rm_utilization_bound_percent(task_count) -> f64 { if task_count <= 0.0 { return 0.0 } return task_count * (pow(2.0, 1.0 / task_count) - 1.0) * 100.0 }
+fn electronicsscheduler_edf_feasible(total_utilization_percent) -> i64 { if total_utilization_percent < 0.0 { return 0 } if total_utilization_percent <= 100.0 { return 1 } return 0 }
+fn electronicsscheduler_response_time_ms(wcet_ms, blocking_ms, interference_ms) -> f64 { if wcet_ms < 0.0 { return 0.0 } if blocking_ms < 0.0 { return 0.0 } if interference_ms < 0.0 { return 0.0 } return wcet_ms + blocking_ms + interference_ms }
+fn electronicsscheduler_deadline_slack_ms(deadline_ms, wcet_ms, blocking_ms) -> f64 { if deadline_ms <= 0.0 { return 0.0 } if wcet_ms < 0.0 { return 0.0 } if blocking_ms < 0.0 { return 0.0 } return deadline_ms - wcet_ms - blocking_ms }
+fn electronicsscheduler_timer_tick_period_ms(clock_hz, prescaler) -> f64 { if clock_hz <= 0.0 { return 0.0 } if prescaler <= 0.0 { return 0.0 } return prescaler * 1000.0 / clock_hz }
+fn electronicsscheduler_timer_reload_counts(clock_hz, prescaler, desired_ms) -> f64 { if clock_hz <= 0.0 { return 0.0 } if prescaler <= 0.0 { return 0.0 } if desired_ms <= 0.0 { return 0.0 } return floor(clock_hz * desired_ms / (prescaler * 1000.0)) }
+fn electronicsscheduler_pwm_duty_percent(on_ms, period_ms) -> f64 { if on_ms < 0.0 { return 0.0 } if period_ms <= 0.0 { return 0.0 } if on_ms > period_ms { return 100.0 } return on_ms * 100.0 / period_ms }
+fn electronicsscheduler_watchdog_timeout_ms(clock_hz, prescaler, reload_counts) -> f64 { if clock_hz <= 0.0 { return 0.0 } if prescaler <= 0.0 { return 0.0 } if reload_counts <= 0.0 { return 0.0 } return prescaler * reload_counts * 1000.0 / clock_hz }
+fn electronicsscheduler_jitter_percent(actual_ms, expected_ms) -> f64 { if actual_ms < 0.0 { return 0.0 } if expected_ms <= 0.0 { return 0.0 } return abs(actual_ms - expected_ms) * 100.0 / expected_ms }

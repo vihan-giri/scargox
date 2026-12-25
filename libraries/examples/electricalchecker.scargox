@@ -1,0 +1,4 @@
+import "electricalchecker"
+print(electricalchecker_voltage_drop_volts(16, 25, 2.5))
+print(electricalchecker_breaker_size_amps(13))
+print(electricalchecker_insulation_status(2.4))

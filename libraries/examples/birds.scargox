@@ -1,0 +1,9 @@
+import "birds"
+print("wingspan 11cm:", birds_wingspan_class(11), "65cm:", birds_wingspan_class(65), "210cm:", birds_wingspan_class(210), "320cm:", birds_wingspan_class(320))
+print("100 km/h mph:", birds_speed_kmh_to_mph(100), "60 mph km/h:", birds_speed_mph_to_kmh(60), "36 km/h m/s:", birds_speed_kmh_to_ms(36))
+print("incubation chicken days:", birds_egg_incubation_days("Chicken"), "penguin days:", birds_egg_incubation_days("penguin"), "migratory swallow:", birds_is_migratory("swallow"), "sparrow:", birds_is_migratory("sparrow"))
+print("beak eagle:", birds_beak_type("eagle"), "duck:", birds_beak_type("duck"), "dawn robin hour:", birds_dawn_chorus_hour("robin"), "sparrow hour:", birds_dawn_chorus_hour("sparrow"))
+print("invalid:", birds_wingspan_class(0), birds_speed_kmh_to_mph(-10), birds_egg_incubation_days("dragon"), birds_is_migratory("dragon"), birds_beak_type("dragon"), birds_dawn_chorus_hour("dragon"))
+print(birds_wing_loading(0.3, 0.06), birds_aspect_ratio(0.65, 0.06), birds_stall_speed_ms(0.3, 0.06, 1.6))
+print(birds_migration_days(3000.0, 50.0, 8.0), birds_flap_frequency_hz(0.3), birds_bmr_kcal_day(0.03, 1))
+print(birds_lift_n(10.0, 0.06, 1.0), birds_is_flightless("Emperor Penguin"), birds_is_flightless("sparrow"))

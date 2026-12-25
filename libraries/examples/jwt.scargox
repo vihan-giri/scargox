@@ -1,0 +1,5 @@
+import "jwt"
+token = jwt_make_unsigned_token("vihan", "scargox", 1700000000, 1700003600)
+print(token)
+print(jwt_header_json(token), jwt_payload_json(token))
+print(jwt_claim_text(token, "sub"), jwt_claim_number(token, "exp"), jwt_is_valid_shape(token), jwt_is_expired(token, 1700001000), jwt_base64url_decode(jwt_base64url_encode("hello jwt")))

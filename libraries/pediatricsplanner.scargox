@@ -1,0 +1,11 @@
+// Pediatrics planner helpers: expected weight, Holliday-Segar maintenance fluids, BSA, BMI, weight-based dosing, fluid bolus, ETT size and systolic BP estimates
+fn pediatricsplanner_expected_weight_kg(age_years) -> f64 { if age_years < 1.0 { return 0.0 } if age_years > 10.0 { return 0.0 } return age_years * 2.0 + 8.0 }
+fn pediatricsplanner_maintenance_fluid_ml_per_hour(weight_kg) -> f64 { if weight_kg <= 0.0 { return 0.0 } if weight_kg <= 10.0 { return weight_kg * 4.0 } if weight_kg <= 20.0 { return 40.0 + (weight_kg - 10.0) * 2.0 } return 60.0 + (weight_kg - 20.0) * 1.0 }
+fn pediatricsplanner_maintenance_fluid_ml_per_day(weight_kg) -> f64 { if weight_kg <= 0.0 { return 0.0 } if weight_kg <= 10.0 { return weight_kg * 100.0 } if weight_kg <= 20.0 { return 1000.0 + (weight_kg - 10.0) * 50.0 } return 1500.0 + (weight_kg - 20.0) * 20.0 }
+fn pediatricsplanner_body_surface_area_m2(height_cm, weight_kg) -> f64 { if height_cm <= 0.0 { return 0.0 } if weight_kg <= 0.0 { return 0.0 } return sqrt(height_cm * weight_kg / 3600.0) }
+fn pediatricsplanner_bmi(weight_kg, height_m) -> f64 { if weight_kg <= 0.0 { return 0.0 } if height_m <= 0.0 { return 0.0 } return weight_kg / (height_m * height_m) }
+fn pediatricsplanner_drug_dose_mg(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0.0 { return 0.0 } if mg_per_kg <= 0.0 { return 0.0 } return weight_kg * mg_per_kg }
+fn pediatricsplanner_dose_volume_ml(dose_mg, concentration_mg_per_ml) -> f64 { if dose_mg <= 0.0 { return 0.0 } if concentration_mg_per_ml <= 0.0 { return 0.0 } return dose_mg / concentration_mg_per_ml }
+fn pediatricsplanner_fluid_bolus_ml(weight_kg) -> f64 { if weight_kg <= 0.0 { return 0.0 } return weight_kg * 20.0 }
+fn pediatricsplanner_ett_size_mm(age_years) -> f64 { if age_years < 1.0 { return 0.0 } return age_years / 4.0 + 4.0 }
+fn pediatricsplanner_expected_systolic_bp_mmhg(age_years) -> f64 { if age_years < 1.0 { return 0.0 } if age_years > 10.0 { return 0.0 } return 90.0 + age_years * 2.0 }

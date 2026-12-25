@@ -1,0 +1,4 @@
+import "brandingconverter"
+print(brandingconverter_brand_recall_rate(340, 500))
+print(brandingconverter_net_promoter_score(62, 18))
+print(brandingconverter_logo_scaled_height(400, 120, 200))

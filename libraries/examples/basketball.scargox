@@ -1,0 +1,4 @@
+import "basketball"
+print(basketball_points_from_shots(8, 4, 6), basketball_field_goal_percent(12, 20))
+print(basketball_effective_fg_percent(12, 4, 20), basketball_true_shooting_percent(34, 20, 6))
+print(basketball_points_per_game(680, 20), basketball_is_triple_double(24, 11, 10))

@@ -1,0 +1,11 @@
+// Passport converter helpers: photo size, DPI/pixels, head ratio, file size and validity conversions for passport applications
+fn passportconverter_mm_to_inches(mm) -> f64 { if mm <= 0 { return 0.0 } return mm * 1.0 / 25.4 }
+fn passportconverter_inches_to_mm(inches) -> f64 { if inches <= 0 { return 0.0 } return inches * 25.4 }
+fn passportconverter_mm_to_pixels(mm, dpi) -> i64 { if mm <= 0 { return 0 } if dpi <= 0 { return 0 } return floor(mm * 1.0 / 25.4 * dpi) }
+fn passportconverter_pixels_to_mm(pixels, dpi) -> f64 { if pixels <= 0 { return 0.0 } if dpi <= 0 { return 0.0 } return pixels * 25.4 / dpi }
+fn passportconverter_photo_aspect_ratio(width_mm, height_mm) -> f64 { if width_mm <= 0 { return 0.0 } if height_mm <= 0 { return 0.0 } return width_mm * 1.0 / height_mm }
+fn passportconverter_head_height_percent(head_mm, photo_height_mm) -> f64 { if head_mm <= 0 { return 0.0 } if photo_height_mm <= 0 { return 0.0 } if head_mm > photo_height_mm { return 100.0 } return head_mm * 100.0 / photo_height_mm }
+fn passportconverter_is_icao_35x45(width_mm, height_mm) -> i64 { if width_mm <= 0 { return 0 } if height_mm <= 0 { return 0 } if abs(width_mm - 35.0) <= 0.5 { if abs(height_mm - 45.0) <= 0.5 { return 1 } } return 0 }
+fn passportconverter_estimated_jpeg_kb(width_px, height_px, bytes_per_pixel) -> f64 { if width_px <= 0 { return 0.0 } if height_px <= 0 { return 0.0 } if bytes_per_pixel <= 0 { return 0.0 } return width_px * height_px * bytes_per_pixel / 1024.0 }
+fn passportconverter_expiry_year(issue_year, validity_years) -> i64 { if issue_year <= 0 { return 0 } if validity_years <= 0 { return 0 } return floor(issue_year + validity_years) }
+fn passportconverter_size_label(width_mm, height_mm) { if width_mm <= 0 { return "invalid size" } if height_mm <= 0 { return "invalid size" } if abs(width_mm - 35.0) <= 0.5 { if abs(height_mm - 45.0) <= 0.5 { return "ICAO 35x45 mm" } } if abs(width_mm - 50.8) <= 0.5 { if abs(height_mm - 50.8) <= 0.5 { return "US 2x2 inch" } } return "custom passport photo size" }

@@ -1,0 +1,4 @@
+import "dentistry"
+print("DMFT", dentistry_dmft(2, 1, 3), dentistry_dmft_severity(6))
+print("Plaque %", dentistry_plaque_percent(18, 112), "pocket", dentistry_pocket_category(4))
+print("FDI 36 valid", dentistry_is_valid_fdi(36), "quadrant", dentistry_fdi_quadrant(36), "lidocaine cartridges for 70kg", dentistry_lidocaine_max_cartridges(70))

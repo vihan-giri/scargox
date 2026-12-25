@@ -1,0 +1,4 @@
+import "electromagnetismcalc"
+print(electromagnetismcalc_coulomb_force(0.000001, 0.000002, 0.1))
+print(electromagnetismcalc_capacitance_parallel_plate(0.01, 0.001, 4.0))
+print(electromagnetismcalc_resonant_frequency(0.001, 0.000001))

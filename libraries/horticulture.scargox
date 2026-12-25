@@ -1,0 +1,9 @@
+// horticulture library: planting, watering, feeding and light helpers for growers
+fn horticulture_plant_count(area_m2, spacing_m) -> i64 { if area_m2 <= 0 || spacing_m <= 0 { return 0 } n = floor(area_m2 * 1.0 / (spacing_m * spacing_m)); return n as i64 }
+fn horticulture_water_liters(area_m2, depth_mm) -> f64 { if area_m2 <= 0 || depth_mm <= 0 { return 0.0 } return area_m2 * depth_mm * 1.0 }
+fn horticulture_fertilizer_kg(area_m2, grams_per_m2) -> f64 { if area_m2 <= 0 || grams_per_m2 <= 0 { return 0.0 } return area_m2 * grams_per_m2 / 1000.0 }
+fn horticulture_growing_degree_days(tmax_c, tmin_c, base_c) -> f64 { avg = (tmax_c + tmin_c) / 2.0; if avg <= base_c { return 0.0 } return avg - base_c }
+fn horticulture_pot_soil_liters(diameter_cm, height_cm) -> f64 { if diameter_cm <= 0 || height_cm <= 0 { return 0.0 } r = diameter_cm / 2.0; return 3.14159265358979 * r * r * height_cm / 1000.0 }
+fn horticulture_seeds_needed(area_m2, spacing_cm, germination_percent) -> i64 { if area_m2 <= 0 || spacing_cm <= 0 || germination_percent <= 0 || germination_percent > 100 { return 0 } spacing_m = spacing_cm / 100.0; plants = area_m2 * 1.0 / (spacing_m * spacing_m); n = ceil(plants * 100.0 / germination_percent); return n as i64 }
+fn horticulture_daily_light_integral(ppfd, hours) -> f64 { if ppfd <= 0 || hours <= 0 || hours > 24 { return 0.0 } return ppfd * hours * 3600.0 / 1000000.0 }
+fn horticulture_soil_ph_status(ph) -> str { if ph < 0 || ph > 14 { return "" } if ph < 6.5 { return "acidic" } if ph <= 7.5 { return "neutral" } return "alkaline" }

@@ -1,0 +1,11 @@
+// Materials checker helpers: stress, strain, modulus, hardness, density, thermal expansion and strength checks
+fn materialschecker_stress_mpa(load_n, area_mm2) -> f64 { if area_mm2 <= 0 { return 0.0 } return load_n * 1.0 / area_mm2 }
+fn materialschecker_strain(extension_mm, original_mm) -> f64 { if original_mm <= 0 { return 0.0 } return extension_mm * 1.0 / original_mm }
+fn materialschecker_youngs_modulus_gpa(stress_mpa, strain) -> f64 { if strain <= 0 { return 0.0 } return stress_mpa * 1.0 / strain / 1000.0 }
+fn materialschecker_safety_factor(ultimate_mpa, working_mpa) -> f64 { if working_mpa <= 0 { return 0.0 } if ultimate_mpa <= 0 { return 0.0 } return ultimate_mpa * 1.0 / working_mpa }
+fn materialschecker_brinell_hardness(load_kgf, ball_mm, indent_mm) -> f64 { if load_kgf <= 0 { return 0.0 } if ball_mm <= 0 { return 0.0 } if indent_mm <= 0 { return 0.0 } if indent_mm >= ball_mm { return 0.0 } return 2.0 * load_kgf / (3.14159 * ball_mm * (ball_mm - sqrt(ball_mm * ball_mm - indent_mm * indent_mm))) }
+fn materialschecker_density_kg_m3(mass_kg, volume_m3) -> f64 { if volume_m3 <= 0 { return 0.0 } if mass_kg < 0 { return 0.0 } return mass_kg * 1.0 / volume_m3 }
+fn materialschecker_thermal_expansion_mm(length_mm, alpha_per_c, delta_c) -> f64 { if length_mm <= 0 { return 0.0 } if alpha_per_c < 0 { return 0.0 } return length_mm * alpha_per_c * delta_c }
+fn materialschecker_bending_stress_mpa(moment_nmm, distance_mm, inertia_mm4) -> f64 { if inertia_mm4 <= 0 { return 0.0 } return moment_nmm * distance_mm * 1.0 / inertia_mm4 }
+fn materialschecker_elongation_percent(original_mm, final_mm) -> f64 { if original_mm <= 0 { return 0.0 } if final_mm < original_mm { return 0.0 } return (final_mm - original_mm) * 100.0 / original_mm }
+fn materialschecker_strength_grade(ultimate_mpa) { if ultimate_mpa >= 800 { return "high strength" } if ultimate_mpa >= 400 { return "medium strength" } if ultimate_mpa > 0 { return "low strength" } return "invalid" }

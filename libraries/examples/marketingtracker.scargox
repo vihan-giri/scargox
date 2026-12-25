@@ -1,0 +1,4 @@
+import "marketingtracker"
+print(marketingtracker_ctr_percent(50000, 1250))
+print(marketingtracker_roas(45000, 12000))
+print(marketingtracker_cost_per_conversion(12000, 150))

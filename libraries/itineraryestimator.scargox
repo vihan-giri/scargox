@@ -1,0 +1,11 @@
+// Itinerary estimator helpers: trip cost, daily budget, travel time, pace and lodging estimates
+fn itineraryestimator_total_trip_cost(flight, hotel_per_night, nights, food_per_day, days, activities) -> f64 { if nights < 0 { return 0.0 } if days < 0 { return 0.0 } return flight + hotel_per_night * nights + food_per_day * days + activities }
+fn itineraryestimator_daily_budget(total_budget, days) -> f64 { if days <= 0 { return 0.0 } if total_budget < 0 { return 0.0 } return total_budget * 1.0 / days }
+fn itineraryestimator_days_affordable(budget, daily_cost) -> i64 { if daily_cost <= 0 { return 0 } if budget < 0 { return 0 } return floor(budget * 1.0 / daily_cost) }
+fn itineraryestimator_travel_hours(distance_km, speed_kmh) -> f64 { if speed_kmh <= 0 { return 0.0 } if distance_km < 0 { return 0.0 } return distance_km * 1.0 / speed_kmh }
+fn itineraryestimator_stops_per_day(total_stops, days) -> f64 { if days <= 0 { return 0.0 } if total_stops < 0 { return 0.0 } return total_stops * 1.0 / days }
+fn itineraryestimator_pace_score(stops_per_day, hours_per_stop, travel_hours_per_day) -> f64 { if stops_per_day < 0 { return 0.0 } if hours_per_stop < 0 { return 0.0 } if travel_hours_per_day < 0 { return 0.0 } return stops_per_day * hours_per_stop + travel_hours_per_day }
+fn itineraryestimator_pace_label(busy_hours_per_day) { if busy_hours_per_day < 0 { return "invalid" } if busy_hours_per_day <= 6 { return "relaxed" } if busy_hours_per_day <= 10 { return "balanced" } if busy_hours_per_day <= 13 { return "busy" } return "exhausting" }
+fn itineraryestimator_hotel_cost_with_tax(per_night, nights, tax_percent) -> f64 { if nights < 0 { return 0.0 } if per_night < 0 { return 0.0 } if tax_percent < 0 { return 0.0 } return per_night * nights * (1.0 + tax_percent * 1.0 / 100) }
+fn itineraryestimator_buffer_amount(estimated_cost, buffer_percent) -> f64 { if estimated_cost < 0 { return 0.0 } if buffer_percent < 0 { return 0.0 } return estimated_cost * buffer_percent * 1.0 / 100 }
+fn itineraryestimator_cost_per_person(total_cost, people) -> f64 { if people <= 0 { return 0.0 } if total_cost < 0 { return 0.0 } return total_cost * 1.0 / people }

@@ -1,0 +1,11 @@
+// structures library: beam, column and stress helpers for structural engineering
+// Units: keep them consistent (e.g. newtons, metres, pascals, m^4 for inertia).
+// Invalid input (non-positive span, area, inertia or modulus) returns 0.
+fn structures_beam_max_moment_uniform(load_per_length, span) -> f64 { if load_per_length < 0 || span <= 0 { return 0.0 } return load_per_length * span * span / 8.0 }
+fn structures_beam_max_shear_uniform(load_per_length, span) -> f64 { if load_per_length < 0 || span <= 0 { return 0.0 } return load_per_length * span / 2.0 }
+fn structures_beam_max_moment_point(load, span) -> f64 { if load < 0 || span <= 0 { return 0.0 } return load * span / 4.0 }
+fn structures_beam_deflection_uniform(load_per_length, span, modulus, inertia) -> f64 { if load_per_length < 0 || span <= 0 || modulus <= 0 || inertia <= 0 { return 0.0 } return 5.0 * load_per_length * span * span * span * span / (384.0 * modulus * inertia) }
+fn structures_cantilever_tip_deflection(load, length, modulus, inertia) -> f64 { if load < 0 || length <= 0 || modulus <= 0 || inertia <= 0 { return 0.0 } return load * length * length * length / (3.0 * modulus * inertia) }
+fn structures_axial_stress(force, area) -> f64 { if area <= 0 { return 0.0 } return force * 1.0 / area }
+fn structures_bending_stress(moment, distance_from_neutral, inertia) -> f64 { if distance_from_neutral < 0 || inertia <= 0 { return 0.0 } return moment * distance_from_neutral / inertia }
+fn structures_column_buckling_load(modulus, inertia, effective_length) -> f64 { if modulus <= 0 || inertia <= 0 || effective_length <= 0 { return 0.0 } return 3.14159265358979 * 3.14159265358979 * modulus * inertia / (effective_length * effective_length) }

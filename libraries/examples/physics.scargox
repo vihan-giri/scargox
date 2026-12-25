@@ -1,0 +1,4 @@
+import "physics"
+print(physics_speed(100, 20), physics_force(10, 5), physics_weight(10))
+print(physics_kinetic_energy(2, 3), physics_momentum(2, 3), physics_pressure(100, 4))
+print(physics_density(1000, 2), physics_voltage(2, 12), physics_speed(10, 0))

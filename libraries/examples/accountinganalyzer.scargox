@@ -1,0 +1,4 @@
+import "accountinganalyzer"
+print(accountinganalyzer_current_ratio(500000, 250000))
+print(accountinganalyzer_gross_margin_percent(1000000, 600000))
+print(accountinganalyzer_break_even_units(120000, 500, 300))

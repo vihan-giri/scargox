@@ -1,0 +1,11 @@
+// Nursing planner helpers for staffing ratios, required nurses, nursing hours per patient day, coverage, workload, IV drip rates, breaks, and overtime
+fn nursingplanner_patients_per_nurse(patients, nurses) -> f64 { if patients < 0 { return 0.0 } if nurses <= 0 { return 0.0 } return patients * 1.0 / nurses }
+fn nursingplanner_required_nurses(patients, max_patients_per_nurse) -> i64 { if patients <= 0 { return 0 } if max_patients_per_nurse <= 0 { return 0 } return floor((patients - 1) * 1.0 / max_patients_per_nurse) + 1 }
+fn nursingplanner_hours_per_patient_day(total_nursing_hours, patient_days) -> f64 { if total_nursing_hours < 0 { return 0.0 } if patient_days <= 0 { return 0.0 } return total_nursing_hours * 1.0 / patient_days }
+fn nursingplanner_coverage_percent(scheduled_nurses, required_nurses) -> f64 { if scheduled_nurses < 0 { return 0.0 } if required_nurses <= 0 { return 0.0 } return scheduled_nurses * 100.0 / required_nurses }
+fn nursingplanner_workload_score(patients, average_acuity, nurses) -> f64 { if patients < 0 { return 0.0 } if average_acuity < 0 { return 0.0 } if nurses <= 0 { return 0.0 } return patients * average_acuity * 1.0 / nurses }
+fn nursingplanner_iv_rate_ml_per_hour(volume_ml, infusion_hours) -> f64 { if volume_ml < 0 { return 0.0 } if infusion_hours <= 0 { return 0.0 } return volume_ml * 1.0 / infusion_hours }
+fn nursingplanner_drops_per_minute(volume_ml, infusion_hours, drop_factor) -> f64 { if volume_ml < 0 { return 0.0 } if infusion_hours <= 0 { return 0.0 } if drop_factor <= 0 { return 0.0 } return volume_ml * drop_factor * 1.0 / (infusion_hours * 60.0) }
+fn nursingplanner_break_minutes(shift_hours, break_minutes_per_hour) -> i64 { if shift_hours <= 0 { return 0 } if break_minutes_per_hour < 0 { return 0 } return floor(shift_hours * break_minutes_per_hour) }
+fn nursingplanner_overtime_hours(hours_worked, scheduled_hours) -> f64 { if hours_worked < 0 { return 0.0 } if scheduled_hours < 0 { return 0.0 } if hours_worked <= scheduled_hours { return 0.0 } return hours_worked - scheduled_hours }
+fn nursingplanner_staffing_status(coverage_percent) { if coverage_percent < 0 { return "invalid" } if coverage_percent < 90 { return "understaffed" } if coverage_percent <= 110 { return "adequate" } return "overstaffed" }

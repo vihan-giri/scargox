@@ -1,0 +1,6 @@
+import "solar"
+print(solar_panel_watts_needed(12, 5), solar_daily_units(3), solar_monthly_savings(12, 8))
+print(solar_payback_years(180000, 2880), solar_roof_area_sqft(3), solar_battery_ah(2400, 24))
+print(solar_inverter_watts(2000), solar_co2_saved_kg(360), solar_panel_watts_needed(0, 5))
+print("Daily kWh from 550W panel:", solar_daily_energy_kwh(550, 5, 80), "panels for 10 kWh/day:", solar_panels_needed(10, 550, 5, 80))
+print("CO2 saved kg/year:", solar_co2_saved_kg_yearly(10, 0.82))

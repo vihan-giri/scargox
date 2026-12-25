@@ -1,0 +1,4 @@
+import "parentingplanner"
+print(parentingplanner_daily_milk_ml(5.0))
+print(parentingplanner_sleep_hours_needed(4))
+print(parentingplanner_education_fund_future_value(5000.0, 8.0, 15))

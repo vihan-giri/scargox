@@ -1,0 +1,11 @@
+// Pediatrics converter helpers: weight, height, temperature, dosing, fluids, BMI and BSA estimates for children
+fn pediatricsconverter_lb_to_kg(lb) -> f64 { if lb <= 0 { return 0.0 } return lb * 0.45359237 }
+fn pediatricsconverter_kg_to_lb(kg) -> f64 { if kg <= 0 { return 0.0 } return kg * 2.20462262 }
+fn pediatricsconverter_inch_to_cm(inches) -> f64 { if inches <= 0 { return 0.0 } return inches * 2.54 }
+fn pediatricsconverter_cm_to_inch(cm) -> f64 { if cm <= 0 { return 0.0 } return cm / 2.54 }
+fn pediatricsconverter_fahrenheit_to_celsius(fahrenheit) -> f64 { if fahrenheit <= 0 { return 0.0 } return (fahrenheit - 32.0) * 5.0 / 9.0 }
+fn pediatricsconverter_celsius_to_fahrenheit(celsius) -> f64 { if celsius <= 0 { return 0.0 } return celsius * 9.0 / 5.0 + 32.0 }
+fn pediatricsconverter_total_dose_mg(mg_per_kg, weight_kg) -> f64 { if mg_per_kg <= 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } return mg_per_kg * weight_kg }
+fn pediatricsconverter_maintenance_fluid_ml_per_day(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if weight_kg <= 10 { return weight_kg * 100.0 } if weight_kg <= 20 { return 1000.0 + (weight_kg - 10.0) * 50.0 } return 1500.0 + (weight_kg - 20.0) * 20.0 }
+fn pediatricsconverter_bmi(weight_kg, height_cm) -> f64 { if weight_kg <= 0 { return 0.0 } if height_cm <= 0 { return 0.0 } return weight_kg / pow(height_cm / 100.0, 2) }
+fn pediatricsconverter_bsa_mosteller_m2(weight_kg, height_cm) -> f64 { if weight_kg <= 0 { return 0.0 } if height_cm <= 0 { return 0.0 } return sqrt(height_cm * weight_kg / 3600.0) }

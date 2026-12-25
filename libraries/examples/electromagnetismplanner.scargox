@@ -1,0 +1,4 @@
+import "electromagnetismplanner"
+print(electromagnetismplanner_magnetic_field_straight_wire_t(10.0, 0.05))
+print(electromagnetismplanner_solenoid_inductance_h(500.0, 0.001, 0.1))
+print(electromagnetismplanner_lc_resonant_frequency_hz(0.001, 0.000001))

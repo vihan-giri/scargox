@@ -1,0 +1,11 @@
+// Thermal checker helpers: temperature conversion, heat transfer, thermal resistance, junction temperature, and cooling estimates
+fn thermalchecker_celsius_to_fahrenheit(celsius) -> f64 { if celsius < -273.15 { return -459.67 } return celsius * 9.0 / 5.0 + 32.0 }
+fn thermalchecker_fahrenheit_to_celsius(fahrenheit) -> f64 { if fahrenheit < -459.67 { return -273.15 } return (fahrenheit - 32.0) * 5.0 / 9.0 }
+fn thermalchecker_thermal_resistance(delta_temp_c, power_w) -> f64 { if power_w <= 0 { return 0.0 } return abs(delta_temp_c) * 1.0 / power_w }
+fn thermalchecker_junction_temperature(ambient_c, power_w, thermal_resistance_c_per_w) -> f64 { if power_w < 0 { return ambient_c * 1.0 } if thermal_resistance_c_per_w < 0 { return ambient_c * 1.0 } return ambient_c + power_w * thermal_resistance_c_per_w }
+fn thermalchecker_heat_conduction_w(conductivity_w_per_mk, area_m2, delta_temp_c, thickness_m) -> f64 { if conductivity_w_per_mk <= 0 { return 0.0 } if area_m2 <= 0 { return 0.0 } if thickness_m <= 0 { return 0.0 } return conductivity_w_per_mk * area_m2 * abs(delta_temp_c) / thickness_m }
+fn thermalchecker_heat_convection_w(coeff_w_per_m2k, area_m2, delta_temp_c) -> f64 { if coeff_w_per_m2k <= 0 { return 0.0 } if area_m2 <= 0 { return 0.0 } return coeff_w_per_m2k * area_m2 * abs(delta_temp_c) }
+fn thermalchecker_radiative_heat_w(emissivity, area_m2, hot_c, cold_c) -> f64 { if emissivity <= 0 { return 0.0 } if emissivity > 1 { return 0.0 } if area_m2 <= 0 { return 0.0 } if hot_c < -273.15 { return 0.0 } if cold_c < -273.15 { return 0.0 } return emissivity * 0.0000000567 * area_m2 * (pow(hot_c + 273.15, 4) - pow(cold_c + 273.15, 4)) }
+fn thermalchecker_required_heatsink_resistance(max_junction_c, ambient_c, power_w, junction_to_case_c_per_w) -> f64 { if power_w <= 0 { return 0.0 } if max_junction_c <= ambient_c { return 0.0 } if junction_to_case_c_per_w < 0 { return 0.0 } return (max_junction_c - ambient_c) / power_w - junction_to_case_c_per_w }
+fn thermalchecker_thermal_time_constant_s(thermal_resistance_c_per_w, heat_capacity_j_per_c) -> f64 { if thermal_resistance_c_per_w <= 0 { return 0.0 } if heat_capacity_j_per_c <= 0 { return 0.0 } return thermal_resistance_c_per_w * heat_capacity_j_per_c }
+fn thermalchecker_safety_margin_c(max_temp_c, actual_temp_c) -> f64 { return max_temp_c * 1.0 - actual_temp_c }

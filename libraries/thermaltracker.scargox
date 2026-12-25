@@ -1,0 +1,11 @@
+// Thermal tracker helpers: temperature conversion, dew point, heat transfer, expansion, heating energy and cooling estimates
+fn thermaltracker_celsius_to_fahrenheit(celsius) -> f64 { return celsius * 9.0 / 5.0 + 32.0 }
+fn thermaltracker_fahrenheit_to_celsius(fahrenheit) -> f64 { return (fahrenheit - 32.0) * 5.0 / 9.0 }
+fn thermaltracker_dew_point_approx(temp_c, humidity_percent) -> f64 { if humidity_percent <= 0.0 { return 0.0 } if humidity_percent > 100.0 { return 0.0 } return temp_c - (100.0 - humidity_percent) / 5.0 }
+fn thermaltracker_thermal_expansion_m(length_m, alpha_per_c, delta_c) -> f64 { if length_m < 0.0 { return 0.0 } if alpha_per_c < 0.0 { return 0.0 } return length_m * alpha_per_c * delta_c }
+fn thermaltracker_conduction_heat_watts(conductivity, area_m2, delta_c, thickness_m) -> f64 { if conductivity < 0.0 { return 0.0 } if area_m2 < 0.0 { return 0.0 } if thickness_m <= 0.0 { return 0.0 } return conductivity * area_m2 * delta_c / thickness_m }
+fn thermaltracker_convection_heat_watts(coefficient, area_m2, delta_c) -> f64 { if coefficient < 0.0 { return 0.0 } if area_m2 < 0.0 { return 0.0 } return coefficient * area_m2 * delta_c }
+fn thermaltracker_radiation_heat_watts(emissivity, area_m2, temp_k) -> f64 { if emissivity < 0.0 { return 0.0 } if emissivity > 1.0 { return 0.0 } if area_m2 < 0.0 { return 0.0 } if temp_k < 0.0 { return 0.0 } return emissivity * area_m2 * 0.0000000567 * pow(temp_k, 4.0) }
+fn thermaltracker_thermal_resistance(thickness_m, conductivity, area_m2) -> f64 { if thickness_m < 0.0 { return 0.0 } if conductivity <= 0.0 { return 0.0 } if area_m2 <= 0.0 { return 0.0 } return thickness_m / (conductivity * area_m2) }
+fn thermaltracker_heating_energy_kwh(mass_kg, specific_heat_j_kg_c, delta_c) -> f64 { if mass_kg < 0.0 { return 0.0 } if specific_heat_j_kg_c < 0.0 { return 0.0 } return mass_kg * specific_heat_j_kg_c * abs(delta_c) / 3600000.0 }
+fn thermaltracker_temperature_after_cooling(initial_c, ambient_c, hours, half_life_hours) -> f64 { if hours < 0.0 { return 0.0 } if half_life_hours <= 0.0 { return 0.0 } return ambient_c + (initial_c - ambient_c) * pow(0.5, hours / half_life_hours) }

@@ -1,0 +1,4 @@
+import "biochemistrycalc"
+print(biochemistrycalc_michaelis_menten_velocity(100.0, 2.0, 1.0))
+print(biochemistrycalc_hill_saturation(40.0, 26.0, 2.8))
+print(biochemistrycalc_dna_melting_temp_c(10, 12))

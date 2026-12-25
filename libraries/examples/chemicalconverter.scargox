@@ -1,0 +1,4 @@
+import "chemicalconverter"
+print(chemicalconverter_efficiency_percent(1200, 60))
+print(chemicalconverter_space_velocity_per_hour(900, 1.8))
+print(chemicalconverter_operating_state(420, 300))

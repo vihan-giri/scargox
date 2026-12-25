@@ -1,0 +1,11 @@
+// Marketing scheduler helpers: posting intervals, campaign volume, engagement, reach decay, slot scoring and frequency checks.
+fn marketingscheduler_optimal_interval_hours(posts_per_day) -> f64 { if posts_per_day <= 0 { return 0.0 } return 24.0 / posts_per_day }
+fn marketingscheduler_total_posts_in_campaign(days, posts_per_day) -> i64 { if days <= 0 { return 0 } if posts_per_day <= 0 { return 0 } return days * posts_per_day }
+fn marketingscheduler_days_needed_for_goal(goal_posts, posts_per_day) -> f64 { if goal_posts <= 0 { return 0.0 } if posts_per_day <= 0 { return 0.0 } return goal_posts * 1.0 / posts_per_day }
+fn marketingscheduler_engagement_rate_percent(likes, comments, shares, followers) -> f64 { if followers <= 0 { return 0.0 } if likes < 0 { return 0.0 } if comments < 0 { return 0.0 } if shares < 0 { return 0.0 } return (likes + comments + shares) * 100.0 / followers }
+fn marketingscheduler_estimated_reach(followers, reach_percent) -> f64 { if followers <= 0 { return 0.0 } if reach_percent <= 0 { return 0.0 } if reach_percent > 100 { return followers * 1.0 } return followers * reach_percent / 100.0 }
+fn marketingscheduler_click_through_rate_percent(clicks, impressions) -> f64 { if impressions <= 0 { return 0.0 } if clicks < 0 { return 0.0 } if clicks > impressions { return 100.0 } return clicks * 100.0 / impressions }
+fn marketingscheduler_cost_per_scheduled_post(total_budget, total_posts) -> f64 { if total_posts <= 0 { return 0.0 } if total_budget < 0 { return 0.0 } return total_budget * 1.0 / total_posts }
+fn marketingscheduler_reach_remaining_percent(hours_since_post, half_life_hours) -> f64 { if half_life_hours <= 0 { return 0.0 } if hours_since_post < 0 { return 0.0 } return 100.0 * pow(0.5, hours_since_post * 1.0 / half_life_hours) }
+fn marketingscheduler_slot_score(audience_active_percent, competing_posts) -> f64 { if audience_active_percent <= 0 { return 0.0 } if competing_posts < 0 { return 0.0 } if audience_active_percent > 100 { return 100.0 / (1.0 + competing_posts * 0.1) } return audience_active_percent * 1.0 / (1.0 + competing_posts * 0.1) }
+fn marketingscheduler_posting_frequency_status(posts_per_day) { if posts_per_day <= 0 { return "no posts scheduled" } if posts_per_day <= 2 { return "healthy frequency" } if posts_per_day <= 5 { return "high frequency" } return "risk of audience fatigue" }

@@ -1,0 +1,4 @@
+import "festivalconverter"
+print(festivalconverter_countdown_full_weeks(45))
+print(festivalconverter_day_of_year(10, 31))
+print(festivalconverter_group_ticket_total(499.0, 4, 10.0))

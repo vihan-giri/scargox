@@ -1,0 +1,4 @@
+import "travel"
+print("Delhi to Jaipur km", travel_distance_km(28.61, 77.21, 26.91, 75.79), "miles", travel_km_to_miles(280))
+print("280 km at 70 km/h hours", travel_time_hours(280, 70), "arrival hour from 9", travel_arrival_hour(9, 280, 70), "fuel litres", travel_fuel_litres(280, 14), "fuel cost", travel_fuel_cost(280, 14, 95))
+print("hotel 3 nights", travel_hotel_cost(3, 2000, 12), "budget per day", travel_budget_per_day(15000, 5), "split by 4", travel_split_cost(8000, 4), "extra baggage kg", travel_baggage_extra_kg(23, 15))

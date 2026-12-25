@@ -1,0 +1,11 @@
+// cleaningtracker: cleaning schedule, time, dilution, supply and progress helpers
+fn cleaningtracker_minutes_per_room(total_minutes, rooms) -> f64 { if rooms <= 0 { return 0.0 } if total_minutes < 0 { return 0.0 } return total_minutes * 1.0 / rooms }
+fn cleaningtracker_estimated_minutes(area_sqft, sqft_per_minute, extra_minutes) -> f64 { if area_sqft < 0 { return 0.0 } if sqft_per_minute <= 0 { return 0.0 } if extra_minutes < 0 { return 0.0 } return area_sqft * 1.0 / sqft_per_minute + extra_minutes }
+fn cleaningtracker_dilution_concentrate_ml(total_ml, dilution_ratio) -> f64 { if total_ml <= 0 { return 0.0 } if dilution_ratio <= 0 { return 0.0 } return total_ml * 1.0 / (dilution_ratio + 1.0) }
+fn cleaningtracker_dilution_water_ml(total_ml, dilution_ratio) -> f64 { if total_ml <= 0 { return 0.0 } if dilution_ratio <= 0 { return 0.0 } return total_ml * dilution_ratio * 1.0 / (dilution_ratio + 1.0) }
+fn cleaningtracker_days_until_due(days_since_cleaned, interval_days) -> i64 { if days_since_cleaned < 0 { return 0 } if interval_days <= 0 { return 0 } return interval_days - days_since_cleaned }
+fn cleaningtracker_completion_percent(tasks_done, tasks_total) -> f64 { if tasks_total <= 0 { return 0.0 } if tasks_done < 0 { return 0.0 } if tasks_done > tasks_total { return 100.0 } return tasks_done * 100.0 / tasks_total }
+fn cleaningtracker_supplies_cost_per_cleaning(bottle_price, uses_per_bottle, cloths_used, cloth_price) -> f64 { if uses_per_bottle <= 0 { return 0.0 } if bottle_price < 0 { return 0.0 } if cloths_used < 0 { return 0.0 } if cloth_price < 0 { return 0.0 } return bottle_price * 1.0 / uses_per_bottle + cloths_used * cloth_price }
+fn cleaningtracker_cleans_per_month(interval_days) -> f64 { if interval_days <= 0 { return 0.0 } return 30.44 / interval_days }
+fn cleaningtracker_streak_score(current_streak_days, missed_days) -> i64 { if current_streak_days < 0 { return 0 } if missed_days < 0 { return 0 } if missed_days >= current_streak_days { return 0 } return current_streak_days - missed_days }
+fn cleaningtracker_status_label(days_until_due) { if days_until_due < 0 { return "overdue" } if days_until_due == 0 { return "due today" } if days_until_due <= 2 { return "due soon" } return "on track" }

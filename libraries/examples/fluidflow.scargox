@@ -1,0 +1,4 @@
+import "fluidflow"
+print("flow m3/s", fluidflow_flow_rate(12.0, 60.0))
+print("velocity m/s", fluidflow_velocity(0.02, 0.1), "laminar", fluidflow_is_laminar(fluidflow_reynolds(1000.0, 2.546, 0.1, 0.001)))
+print("pressure Pa", fluidflow_hydrostatic_pressure(1000.0, 10.0), "jet m/s", fluidflow_torricelli_speed(5.0))

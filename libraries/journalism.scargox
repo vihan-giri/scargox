@@ -1,0 +1,9 @@
+// journalism library: reading time, headline, byline, slug, quote and fact-check helpers
+fn journalism_reading_minutes(words, words_per_minute) { if words <= 0 || words_per_minute <= 0 { return 0 } return (words + words_per_minute - 1) / words_per_minute }
+fn journalism_headline_ok(headline: str, max_words) -> bool { if max_words <= 0 { return false } n = count_words(trim(headline)); return n >= 1 && n <= max_words }
+fn journalism_byline(name: str, city: str) -> str { n = trim(name); c = trim(city); if len(n) == 0 { return "" } if len(c) == 0 { return "By " + n } return "By " + n + ", " + upper(c) }
+fn journalism_slug(headline: str) -> str { s = lower(trim(headline)); r = ""; last_dash = true; for i in 0..len(s) { c = s[i]; if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) { r = r + chr(c); last_dash = false } elif !last_dash { r = r + "-"; last_dash = true } } if len(r) > 0 && r[len(r) - 1] == 45 { r = substr(r, 0, len(r) - 1) } return r }
+fn journalism_quote_percent(quoted_words, total_words) -> f64 { if total_words <= 0 || quoted_words <= 0 { return 0.0 } q = quoted_words; if q > total_words { q = total_words } return floor(q * 1000.0 / total_words + 0.5) / 10.0 }
+fn journalism_fact_check_percent(verified_claims, total_claims) -> f64 { if total_claims <= 0 || verified_claims <= 0 { return 0.0 } v = verified_claims; if v > total_claims { v = total_claims } return floor(v * 1000.0 / total_claims + 0.5) / 10.0 }
+fn journalism_words_per_paragraph(total_words, paragraphs) -> f64 { if total_words <= 0 || paragraphs <= 0 { return 0.0 } return floor(total_words * 10.0 / paragraphs + 0.5) / 10.0 }
+fn journalism_corrections_per_100(corrections, articles) -> f64 { if articles <= 0 || corrections <= 0 { return 0.0 } return floor(corrections * 1000.0 / articles + 0.5) / 10.0 }

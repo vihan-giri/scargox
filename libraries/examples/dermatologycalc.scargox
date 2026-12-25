@@ -1,0 +1,4 @@
+import "dermatologycalc"
+print(dermatologycalc_bsa_mosteller(170, 70))
+print(dermatologycalc_scorad(40, 9, 10))
+print(dermatologycalc_dlqi_band(14))

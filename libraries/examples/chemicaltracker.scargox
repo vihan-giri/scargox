@@ -1,0 +1,4 @@
+import "chemicaltracker"
+print(chemicaltracker_days_of_supply(50.0, 2.5))
+print(chemicaltracker_dilution_stock_volume(10.0, 1.0, 5.0))
+print(chemicaltracker_expiry_status(14))

@@ -1,0 +1,4 @@
+import "dietetics"
+print(dietetics_bmi(70.0, 1.75), dietetics_bmi_category(dietetics_bmi(70.0, 1.75)))
+print(dietetics_tdee(dietetics_bmr(70.0, 175.0, 30.0, 1), 3), dietetics_calories_from_macros(100.0, 200.0, 50.0))
+print(dietetics_protein_target_g(70.0, 1.6), dietetics_water_liters(70.0), dietetics_ideal_weight_kg(175.0, 1))

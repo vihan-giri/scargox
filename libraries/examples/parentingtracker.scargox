@@ -1,0 +1,4 @@
+import "parentingtracker"
+print(parentingtracker_child_bmi(16.0, 100.0))
+print(parentingtracker_milk_ml_per_feed(6.0, 8))
+print(parentingtracker_fever_status(38.4))

@@ -1,0 +1,4 @@
+import "nursingconverter"
+print(nursingconverter_mg_to_mcg(0.5))
+print(nursingconverter_dose_volume_ml(250, 500, 5))
+print(nursingconverter_iv_drip_rate_gtt_per_min(1000, 8, 15))

@@ -1,0 +1,10 @@
+// Biology calc helpers: DNA content, Hardy-Weinberg, growth, PCR and dilution estimates
+fn biologycalc_gc_content_percent(g_count, c_count, total_bases) -> f64 { if total_bases <= 0 { return 0.0 } if g_count < 0 { return 0.0 } if c_count < 0 { return 0.0 } if g_count + c_count > total_bases { return 0.0 } return (g_count + c_count) * 100.0 / total_bases }
+fn biologycalc_hardy_weinberg_carrier_percent(q) -> f64 { if q < 0 { return 0.0 } if q > 1 { return 0.0 } return 2.0 * (1.0 - q) * q * 100.0 }
+fn biologycalc_dna_melting_temp_c(at_count, gc_count) -> f64 { if at_count < 0 { return 0.0 } if gc_count < 0 { return 0.0 } if at_count + gc_count <= 0 { return 0.0 } return 2.0 * at_count + 4.0 * gc_count }
+fn biologycalc_generation_time_minutes(total_minutes, generations) -> f64 { if total_minutes <= 0 { return 0.0 } if generations <= 0 { return 0.0 } return total_minutes * 1.0 / generations }
+fn biologycalc_cells_after_generations(initial_cells, generations) -> f64 { if initial_cells <= 0 { return 0.0 } if generations < 0 { return 0.0 } return initial_cells * pow(2.0, generations) }
+fn biologycalc_dilution_final_concentration(stock_conc, stock_volume_ml, final_volume_ml) -> f64 { if stock_conc < 0 { return 0.0 } if stock_volume_ml <= 0 { return 0.0 } if final_volume_ml <= 0 { return 0.0 } if stock_volume_ml > final_volume_ml { return 0.0 } return stock_conc * stock_volume_ml / final_volume_ml }
+fn biologycalc_pcr_copies(initial_copies, cycles, efficiency) -> f64 { if initial_copies <= 0 { return 0.0 } if cycles < 0 { return 0.0 } if efficiency < 0 { return 0.0 } if efficiency > 1 { return 0.0 } return initial_copies * pow(1.0 + efficiency, cycles) }
+fn biologycalc_molecular_weight_dna_da(base_pairs) -> f64 { if base_pairs <= 0 { return 0.0 } return base_pairs * 660.0 }
+fn biologycalc_population_growth(start_population, growth_rate, years) -> f64 { if start_population <= 0 { return 0.0 } if growth_rate <= -1 { return 0.0 } if years < 0 { return 0.0 } return start_population * pow(1.0 + growth_rate, years) }

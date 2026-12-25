@@ -1,0 +1,9 @@
+// forestry library: tree volume, basal area, stocking, carbon and harvest helpers
+fn forestry_basal_area_m2(dbh_cm) -> f64 { if dbh_cm <= 0 { return 0.0 } r = dbh_cm / 200.0; return 3.141592653589793 * r * r }
+fn forestry_tree_volume_m3(dbh_cm, height_m, form_factor) -> f64 { if dbh_cm <= 0 || height_m <= 0 || form_factor <= 0 || form_factor > 1 { return 0.0 } r = dbh_cm / 200.0; return 3.141592653589793 * r * r * height_m * form_factor }
+fn forestry_board_feet_doyle(dbh_inches, log_length_ft) -> f64 { if dbh_inches <= 4 || log_length_ft <= 0 { return 0.0 } d = dbh_inches - 4.0; return d * d * log_length_ft / 16.0 }
+fn forestry_trees_per_hectare(spacing_m) -> f64 { if spacing_m <= 0 { return 0.0 } return 10000.0 / (spacing_m * spacing_m) }
+fn forestry_carbon_kg(dbh_cm, height_m) -> f64 { if dbh_cm <= 0 || height_m <= 0 { return 0.0 } r = dbh_cm / 200.0; volume = 3.141592653589793 * r * r * height_m * 0.45; return volume * 550.0 * 0.5 }
+fn forestry_stand_basal_area_m2_per_ha(tree_count, avg_dbh_cm, area_ha) -> f64 { if tree_count <= 0 || avg_dbh_cm <= 0 || area_ha <= 0 { return 0.0 } r = avg_dbh_cm / 200.0; return tree_count * 3.141592653589793 * r * r / area_ha }
+fn forestry_canopy_cover_percent(crown_diameter_m, trees_per_ha) -> f64 { if crown_diameter_m <= 0 || trees_per_ha <= 0 { return 0.0 } r = crown_diameter_m / 2.0; cover = 3.141592653589793 * r * r * trees_per_ha / 100.0; if cover > 100.0 { return 100.0 } return cover }
+fn forestry_annual_allowable_cut_m3(total_volume_m3, annual_growth_percent) -> f64 { if total_volume_m3 <= 0 || annual_growth_percent <= 0 { return 0.0 } return total_volume_m3 * annual_growth_percent / 100.0 }

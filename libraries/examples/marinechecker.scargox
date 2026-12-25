@@ -1,0 +1,4 @@
+import "marinechecker"
+print(marinechecker_hull_speed_knots(36))
+print(marinechecker_displacement_tonnes(100, 16, 6, 0.7))
+print(marinechecker_stability_rating(0.45))

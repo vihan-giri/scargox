@@ -1,0 +1,4 @@
+import "miningconverter"
+print(miningconverter_oz_per_short_ton_to_grams_per_tonne(0.15))
+print(miningconverter_contained_metal_kg(100000, 2.5))
+print(miningconverter_recovered_metal_kg(100000, 2.5, 92))

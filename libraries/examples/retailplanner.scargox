@@ -1,0 +1,4 @@
+import "retailplanner"
+print(retailplanner_sales_per_sqft(250000, 5000))
+print(retailplanner_open_to_buy(120000, 8000, 45000, 60000, 10000))
+print(retailplanner_weeks_of_supply(840, 120))

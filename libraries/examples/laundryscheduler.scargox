@@ -1,0 +1,4 @@
+import "laundryscheduler"
+print(laundryscheduler_load_count(17, 7))
+print(laundryscheduler_finish_minutes(540, 3, 55, 10))
+print(laundryscheduler_energy_kwh(3, 0.5, 55))

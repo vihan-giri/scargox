@@ -1,0 +1,4 @@
+import "eldercarecalc"
+print(eldercarecalc_creatinine_clearance_ml_min(78, 65, 1.2, 0.85))
+print(eldercarecalc_daily_protein_need_g(65, 1.2))
+print(eldercarecalc_braden_risk_category(13))

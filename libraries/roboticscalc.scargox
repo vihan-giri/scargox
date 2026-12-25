@@ -1,0 +1,11 @@
+// Robotics calc helpers: wheel speed, differential drive, gears, encoders, torque, stopping distance and battery runtime
+fn roboticscalc_wheel_angular_speed(linear_speed_mps, wheel_radius_m) -> f64 { if wheel_radius_m <= 0 { return 0.0 } return linear_speed_mps * 1.0 / wheel_radius_m }
+fn roboticscalc_wheel_rpm(linear_speed_mps, wheel_radius_m) -> f64 { if wheel_radius_m <= 0 { return 0.0 } return linear_speed_mps * 60.0 / (2.0 * 3.1415926535 * wheel_radius_m) }
+fn roboticscalc_differential_linear_velocity(right_wheel_mps, left_wheel_mps) -> f64 { return (right_wheel_mps + left_wheel_mps) * 1.0 / 2.0 }
+fn roboticscalc_differential_angular_velocity(right_wheel_mps, left_wheel_mps, wheelbase_m) -> f64 { if wheelbase_m <= 0 { return 0.0 } return (right_wheel_mps - left_wheel_mps) * 1.0 / wheelbase_m }
+fn roboticscalc_gear_output_rpm(input_rpm, gear_ratio) -> f64 { if gear_ratio <= 0 { return 0.0 } return input_rpm * 1.0 / gear_ratio }
+fn roboticscalc_gear_output_torque(input_torque_nm, gear_ratio, efficiency) -> f64 { if gear_ratio <= 0 { return 0.0 } if efficiency <= 0 { return 0.0 } if efficiency > 1 { return input_torque_nm * gear_ratio * 1.0 } return input_torque_nm * gear_ratio * efficiency }
+fn roboticscalc_encoder_ticks_per_meter(ticks_per_rev, wheel_radius_m) -> f64 { if ticks_per_rev <= 0 { return 0.0 } if wheel_radius_m <= 0 { return 0.0 } return ticks_per_rev * 1.0 / (2.0 * 3.1415926535 * wheel_radius_m) }
+fn roboticscalc_distance_from_encoder_ticks(ticks, ticks_per_rev, wheel_radius_m) -> f64 { if ticks_per_rev <= 0 { return 0.0 } if wheel_radius_m <= 0 { return 0.0 } return ticks * 2.0 * 3.1415926535 * wheel_radius_m / ticks_per_rev }
+fn roboticscalc_arm_torque_nm(payload_kg, arm_length_m) -> f64 { if payload_kg < 0 { return 0.0 } if arm_length_m < 0 { return 0.0 } return payload_kg * 9.80665 * arm_length_m }
+fn roboticscalc_battery_runtime_hours(capacity_ah, voltage_v, efficiency, power_w) -> f64 { if capacity_ah <= 0 { return 0.0 } if voltage_v <= 0 { return 0.0 } if efficiency <= 0 { return 0.0 } if power_w <= 0 { return 0.0 } if efficiency > 1 { return capacity_ah * voltage_v * 1.0 / power_w } return capacity_ah * voltage_v * efficiency / power_w }

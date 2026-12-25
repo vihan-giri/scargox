@@ -1,0 +1,4 @@
+import "radiologyconverter"
+print(radiologyconverter_mci_to_mbq(20.0))
+print(radiologyconverter_dlp_to_effective_dose_msv(800.0, 0.014))
+print(radiologyconverter_decayed_activity(740.0, 6.0, 6.0))

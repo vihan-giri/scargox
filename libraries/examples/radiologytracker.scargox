@@ -1,0 +1,4 @@
+import "radiologytracker"
+print(radiologytracker_effective_dose_from_dlp(radiologytracker_dose_length_product(12.0, 40.0), 0.015))
+print(radiologytracker_contrast_volume_ml(70.0, 600.0, 350.0))
+print(radiologytracker_dose_status(16.0, 20.0))

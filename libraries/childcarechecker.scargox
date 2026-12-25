@@ -1,0 +1,11 @@
+// Childcare checker helpers for staff ratios, room capacity, supplies, fees, and safety checklist scoring.
+fn childcarechecker_required_caregivers(children, max_per_caregiver) -> i64 { if children <= 0 { return 0 } if max_per_caregiver <= 0 { return 0 } return floor((children + max_per_caregiver - 1) / max_per_caregiver) }
+fn childcarechecker_children_per_caregiver(children, caregivers) -> f64 { if children < 0 { return 0.0 } if caregivers <= 0 { return 0.0 } return children * 1.0 / caregivers }
+fn childcarechecker_spare_places(children, caregivers, max_per_caregiver) -> i64 { if children < 0 { return 0 } if caregivers <= 0 { return 0 } if max_per_caregiver <= 0 { return 0 } return caregivers * max_per_caregiver - children }
+fn childcarechecker_max_children_by_area(area_sq_ft, sq_ft_per_child) -> i64 { if area_sq_ft <= 0 { return 0 } if sq_ft_per_child <= 0 { return 0 } return floor(area_sq_ft * 1.0 / sq_ft_per_child) }
+fn childcarechecker_room_occupancy_percent(children, room_capacity) -> f64 { if children < 0 { return 0.0 } if room_capacity <= 0 { return 0.0 } return children * 100.0 / room_capacity }
+fn childcarechecker_diapers_needed_per_day(infants, hours_open) -> i64 { if infants <= 0 { return 0 } if hours_open <= 0 { return 0 } return infants * floor((hours_open + 1) / 2) }
+fn childcarechecker_meal_portions_needed(children, meals_per_child, waste_percent) -> i64 { if children <= 0 { return 0 } if meals_per_child <= 0 { return 0 } if waste_percent < 0 { return 0 } return floor(children * meals_per_child * (1.0 + waste_percent / 100.0) + 0.9999) }
+fn childcarechecker_fee_per_child_monthly(total_monthly_cost, children) -> f64 { if total_monthly_cost < 0 { return 0.0 } if children <= 0 { return 0.0 } return total_monthly_cost * 1.0 / children }
+fn childcarechecker_safety_checklist_score_percent(passed_checks, total_checks) -> f64 { if passed_checks < 0 { return 0.0 } if total_checks <= 0 { return 0.0 } if passed_checks > total_checks { return 100.0 } return passed_checks * 100.0 / total_checks }
+fn childcarechecker_nap_mats_needed(children, percent_napping) -> i64 { if children <= 0 { return 0 } if percent_napping <= 0 { return 0 } if percent_napping > 100 { return children } return floor(children * percent_napping / 100.0 + 0.9999) }

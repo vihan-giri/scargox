@@ -1,0 +1,11 @@
+// Fluids calc helpers: Reynolds number, pressure, flow rate, head loss, drag and open-channel flow (SI units)
+fn fluidscalc_reynolds_number(density, velocity, diameter, dynamic_viscosity) -> f64 { if density <= 0 { return 0.0 } if diameter <= 0 { return 0.0 } if dynamic_viscosity <= 0 { return 0.0 } return density * abs(velocity) * diameter / dynamic_viscosity }
+fn fluidscalc_flow_regime(reynolds) { if reynolds < 0 { return "invalid" } if reynolds < 2300 { return "laminar" } if reynolds < 4000 { return "transitional" } return "turbulent" }
+fn fluidscalc_dynamic_pressure(density, velocity) -> f64 { if density <= 0 { return 0.0 } return 0.5 * density * velocity * velocity }
+fn fluidscalc_hydrostatic_pressure(density, depth) -> f64 { if density <= 0 { return 0.0 } if depth < 0 { return 0.0 } return density * 9.80665 * depth }
+fn fluidscalc_flow_rate(velocity, diameter) -> f64 { if diameter <= 0 { return 0.0 } return velocity * 3.141592653589793 * diameter * diameter / 4.0 }
+fn fluidscalc_velocity_from_flow_rate(flow_rate, diameter) -> f64 { if diameter <= 0 { return 0.0 } return 4.0 * flow_rate / (3.141592653589793 * diameter * diameter) }
+fn fluidscalc_darcy_head_loss(friction_factor, length, diameter, velocity) -> f64 { if friction_factor < 0 { return 0.0 } if length < 0 { return 0.0 } if diameter <= 0 { return 0.0 } return friction_factor * (length / diameter) * (velocity * velocity / (2.0 * 9.80665)) }
+fn fluidscalc_manning_velocity(roughness, hydraulic_radius, slope) -> f64 { if roughness <= 0 { return 0.0 } if hydraulic_radius < 0 { return 0.0 } if slope < 0 { return 0.0 } return (1.0 / roughness) * pow(hydraulic_radius, 0.6666666666666666) * sqrt(slope) }
+fn fluidscalc_drag_force(drag_coefficient, density, velocity, area) -> f64 { if drag_coefficient < 0 { return 0.0 } if density <= 0 { return 0.0 } if area < 0 { return 0.0 } return drag_coefficient * 0.5 * density * velocity * abs(velocity) * area }
+fn fluidscalc_mach_number(velocity, temperature_celsius) -> f64 { if temperature_celsius <= -273.15 { return 0.0 } let speed_of_sound = 331.3 * sqrt(1.0 + temperature_celsius / 273.15) if speed_of_sound <= 0 { return 0.0 } return abs(velocity) / speed_of_sound }

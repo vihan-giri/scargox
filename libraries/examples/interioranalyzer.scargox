@@ -1,0 +1,4 @@
+import "interioranalyzer"
+print(interioranalyzer_room_area(5.0, 4.0))
+print(interioranalyzer_paint_liters(42.0, 10.0, 2.0))
+print(interioranalyzer_comfort_label(12.0))

@@ -1,0 +1,4 @@
+import "fishing"
+print("40 cm fish, K=1.0, grams:", fishing_weight_from_length_grams(40.0, 1.0))
+print("Drag for 9 kg line (kg):", fishing_drag_setting_kg(9.0), "keeper 35cm/min30:", fishing_is_keeper(35.0, 30.0))
+print("Catch rate 12 fish in 4 hours:", fishing_catch_rate_per_hour(12.0, 4.0), "per hour")

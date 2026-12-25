@@ -1,0 +1,4 @@
+import "weddingchecker"
+print(weddingchecker_budget_per_guest(500000, 200))
+print(weddingchecker_tables_needed(180, 8))
+print(weddingchecker_venue_fits(180, 200))

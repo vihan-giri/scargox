@@ -1,0 +1,4 @@
+import "aerospacetracker"
+print(aerospacetracker_orbital_velocity_km_s(420.0))
+print(aerospacetracker_orbital_period_minutes(420.0))
+print(aerospacetracker_doppler_shift_hz(437.5, 7.0))

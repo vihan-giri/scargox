@@ -1,0 +1,4 @@
+import "wholesalescheduler"
+print(wholesalescheduler_fill_rate_percent(4750, 5000))
+print(wholesalescheduler_pickers_needed_for_shift(12000, 150, 8))
+print(wholesalescheduler_days_of_stock_cover(9000, 600))

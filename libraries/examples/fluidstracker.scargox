@@ -1,0 +1,4 @@
+import "fluidstracker"
+print(fluidstracker_daily_goal_ml(70.0, 35.0))
+print(fluidstracker_intake_percent(1800.0, 2450.0))
+print(fluidstracker_hydration_status(73.5))

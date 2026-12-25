@@ -1,0 +1,11 @@
+// Quantum converter helpers: photon energy, wavelength, frequency, flux, de Broglie wavelength, detector responsivity/EQE, Grover iterations, and spectral bands
+fn quantumconverter_photon_energy_ev(wavelength_nm) -> f64 { if wavelength_nm <= 0 { return 0.0 } return 1239.841984 / wavelength_nm }
+fn quantumconverter_wavelength_nm_from_energy_ev(energy_ev) -> f64 { if energy_ev <= 0 { return 0.0 } return 1239.841984 / energy_ev }
+fn quantumconverter_frequency_thz(wavelength_nm) -> f64 { if wavelength_nm <= 0 { return 0.0 } return 299792.458 / wavelength_nm }
+fn quantumconverter_wavenumber_per_cm(wavelength_nm) -> f64 { if wavelength_nm <= 0 { return 0.0 } return 10000000.0 / wavelength_nm }
+fn quantumconverter_photon_flux_per_second(power_watts, wavelength_nm) -> f64 { if power_watts < 0 { return 0.0 } if wavelength_nm <= 0 { return 0.0 } return power_watts * wavelength_nm * 5.034116 * pow(10, 15) }
+fn quantumconverter_de_broglie_wavelength_nm(electron_energy_ev) -> f64 { if electron_energy_ev <= 0 { return 0.0 } return 1.226968 / sqrt(electron_energy_ev) }
+fn quantumconverter_responsivity_a_per_w(eqe_percent, wavelength_nm) -> f64 { if eqe_percent < 0 { return 0.0 } if wavelength_nm <= 0 { return 0.0 } return eqe_percent / 100.0 * wavelength_nm / 1239.841984 }
+fn quantumconverter_eqe_percent(responsivity_a_per_w, wavelength_nm) -> f64 { if responsivity_a_per_w < 0 { return 0.0 } if wavelength_nm <= 0 { return 0.0 } return responsivity_a_per_w * 1239.841984 / wavelength_nm * 100.0 }
+fn quantumconverter_grover_iterations(search_items) -> f64 { if search_items <= 0 { return 0.0 } return floor(0.785398163 * sqrt(search_items)) }
+fn quantumconverter_spectral_band(wavelength_nm) { if wavelength_nm <= 0 { return "invalid" } if wavelength_nm < 10 { return "x-ray" } if wavelength_nm < 400 { return "ultraviolet" } if wavelength_nm < 750 { return "visible" } if wavelength_nm < 2500 { return "near-infrared" } if wavelength_nm < 25000 { return "mid-infrared" } return "far-infrared" }

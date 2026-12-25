@@ -1,0 +1,11 @@
+// Thermodynamics calc helpers: ideal gas, heat, efficiency, entropy and expansion estimates.
+fn thermodynamicscalc_ideal_gas_pressure(moles, volume_m3, temp_k) -> f64 { if moles < 0 { return 0.0 } if volume_m3 <= 0 { return 0.0 } if temp_k < 0 { return 0.0 } return moles * 8.314 * temp_k / volume_m3 }
+fn thermodynamicscalc_ideal_gas_volume(moles, pressure_pa, temp_k) -> f64 { if moles < 0 { return 0.0 } if pressure_pa <= 0 { return 0.0 } if temp_k < 0 { return 0.0 } return moles * 8.314 * temp_k / pressure_pa }
+fn thermodynamicscalc_sensible_heat(mass_kg, specific_heat_j_kg_k, delta_temp_k) -> f64 { if mass_kg < 0 { return 0.0 } if specific_heat_j_kg_k < 0 { return 0.0 } return mass_kg * specific_heat_j_kg_k * delta_temp_k }
+fn thermodynamicscalc_latent_heat(mass_kg, latent_heat_j_kg) -> f64 { if mass_kg < 0 { return 0.0 } if latent_heat_j_kg < 0 { return 0.0 } return mass_kg * latent_heat_j_kg }
+fn thermodynamicscalc_carnot_efficiency(hot_temp_k, cold_temp_k) -> f64 { if hot_temp_k <= 0 { return 0.0 } if cold_temp_k < 0 { return 0.0 } if cold_temp_k >= hot_temp_k { return 0.0 } return 1.0 - cold_temp_k / hot_temp_k }
+fn thermodynamicscalc_heat_engine_work(heat_in_j, efficiency) -> f64 { if heat_in_j < 0 { return 0.0 } if efficiency < 0 { return 0.0 } if efficiency > 1 { return 0.0 } return heat_in_j * efficiency }
+fn thermodynamicscalc_cop_refrigerator(cold_temp_k, hot_temp_k) -> f64 { if cold_temp_k < 0 { return 0.0 } if hot_temp_k <= cold_temp_k { return 0.0 } return cold_temp_k / (hot_temp_k - cold_temp_k) }
+fn thermodynamicscalc_entropy_change(heat_j, temp_k) -> f64 { if temp_k <= 0 { return 0.0 } return heat_j / temp_k }
+fn thermodynamicscalc_linear_expansion(length_m, alpha_per_k, delta_temp_k) -> f64 { if length_m < 0 { return 0.0 } if alpha_per_k < 0 { return 0.0 } return length_m * alpha_per_k * delta_temp_k }
+fn thermodynamicscalc_adiabatic_final_temp(initial_temp_k, initial_volume, final_volume, gamma) -> f64 { if initial_temp_k < 0 { return 0.0 } if initial_volume <= 0 { return 0.0 } if final_volume <= 0 { return 0.0 } if gamma <= 1 { return 0.0 } return initial_temp_k * pow(initial_volume / final_volume, gamma - 1.0) }

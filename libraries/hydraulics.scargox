@@ -1,0 +1,9 @@
+// hydraulics library: pressure, flow, cylinder and pump calculations in SI units
+fn hydraulics_pressure(force_n, area_m2) -> f64 { if force_n < 0.0 || area_m2 <= 0.0 { return 0.0 } return force_n / area_m2 }
+fn hydraulics_force(pressure_pa, area_m2) -> f64 { if pressure_pa < 0.0 || area_m2 <= 0.0 { return 0.0 } return pressure_pa * area_m2 }
+fn hydraulics_cylinder_area(diameter_m) -> f64 { if diameter_m <= 0.0 { return 0.0 } return 3.141592653589793 * diameter_m * diameter_m / 4.0 }
+fn hydraulics_flow_rate(area_m2, velocity_mps) -> f64 { if area_m2 <= 0.0 || velocity_mps < 0.0 { return 0.0 } return area_m2 * velocity_mps }
+fn hydraulics_velocity(flow_m3s, area_m2) -> f64 { if flow_m3s < 0.0 || area_m2 <= 0.0 { return 0.0 } return flow_m3s / area_m2 }
+fn hydraulics_hydrostatic_pressure(density_kg_m3, depth_m) -> f64 { if density_kg_m3 <= 0.0 || depth_m < 0.0 { return 0.0 } return density_kg_m3 * 9.81 * depth_m }
+fn hydraulics_pump_power(pressure_pa, flow_m3s, efficiency) -> f64 { if pressure_pa < 0.0 || flow_m3s < 0.0 || efficiency <= 0.0 || efficiency > 1.0 { return 0.0 } return pressure_pa * flow_m3s / efficiency }
+fn hydraulics_reynolds(density_kg_m3, velocity_mps, diameter_m, viscosity_pa_s) -> f64 { if density_kg_m3 <= 0.0 || velocity_mps < 0.0 || diameter_m <= 0.0 || viscosity_pa_s <= 0.0 { return 0.0 } return density_kg_m3 * velocity_mps * diameter_m / viscosity_pa_s }

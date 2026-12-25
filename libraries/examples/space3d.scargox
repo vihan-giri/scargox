@@ -1,0 +1,4 @@
+import "space3d"
+print(space3d_distance(0, 0, 0, 3, 4, 0), space3d_length(2, 3, 6), space3d_dot_product(1, 2, 3, 4, 5, 6))
+print(space3d_cross_x(1, 0, 0, 0, 1, 0), space3d_cross_y(1, 0, 0, 0, 1, 0), space3d_cross_z(1, 0, 0, 0, 1, 0), space3d_manhattan_distance(0, 0, 0, 1, 2, 3))
+print(space3d_sphere_volume(3), space3d_point_inside_sphere(1, 1, 1, 0, 0, 0, 2), space3d_point_inside_box(5, 5, 5, 0, 0, 0, 10, 10, 10))

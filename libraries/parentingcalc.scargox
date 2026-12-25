@@ -1,0 +1,11 @@
+// Parenting calc helpers: infant feeding amounts, child BMI, predicted adult height, sleep and screen-time guides, age in months, formula scoops, and diaper costs.
+fn parentingcalc_daily_milk_ml(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 150.0 }
+fn parentingcalc_feeds_per_day(interval_hours) -> f64 { if interval_hours <= 0 { return 0.0 } if interval_hours > 24 { return 0.0 } return 24.0 / interval_hours }
+fn parentingcalc_ml_per_feed(weight_kg, feeds_per_day) -> f64 { if weight_kg <= 0 { return 0.0 } if feeds_per_day <= 0 { return 0.0 } return weight_kg * 150.0 / feeds_per_day }
+fn parentingcalc_child_bmi(weight_kg, height_cm) -> f64 { if weight_kg <= 0 { return 0.0 } if height_cm <= 0 { return 0.0 } return weight_kg * 10000.0 / (height_cm * height_cm) }
+fn parentingcalc_mid_parental_height_cm(father_cm, mother_cm, is_boy) -> f64 { if father_cm <= 0 { return 0.0 } if mother_cm <= 0 { return 0.0 } if is_boy == 1 { return (father_cm + mother_cm + 13.0) / 2.0 } return (father_cm + mother_cm - 13.0) / 2.0 }
+fn parentingcalc_recommended_sleep_hours(age_months) -> f64 { if age_months < 0 { return 0.0 } if age_months < 3 { return 16.0 } if age_months < 12 { return 14.0 } if age_months < 36 { return 12.5 } if age_months < 72 { return 11.0 } if age_months < 156 { return 10.0 } if age_months < 216 { return 9.0 } return 8.0 }
+fn parentingcalc_screen_time_limit_minutes(age_years) -> i64 { if age_years < 0 { return 0 } if age_years < 2 { return 0 } if age_years < 5 { return 60 } if age_years < 12 { return 120 } return 180 }
+fn parentingcalc_age_in_months(birth_year, birth_month, current_year, current_month) -> i64 { if birth_month < 1 { return 0 } if birth_month > 12 { return 0 } if current_month < 1 { return 0 } if current_month > 12 { return 0 } if current_year < birth_year { return 0 } return (current_year - birth_year) * 12 + (current_month - birth_month) }
+fn parentingcalc_formula_scoops_per_feed(ml_per_feed, ml_per_scoop) -> f64 { if ml_per_feed <= 0 { return 0.0 } if ml_per_scoop <= 0 { return 0.0 } return floor((ml_per_feed - 0.001) / ml_per_scoop) + 1.0 }
+fn parentingcalc_diaper_cost_per_month(diapers_per_day, cost_each) -> f64 { if diapers_per_day <= 0 { return 0.0 } if cost_each <= 0 { return 0.0 } return diapers_per_day * cost_each * 30.0 }

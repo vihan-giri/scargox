@@ -1,0 +1,4 @@
+import "quantumestimator"
+print(quantumestimator_shots_for_precision(0.25, 0.01))
+print(quantumestimator_confidence_half_width(0.5, 10000.0, 1.96))
+print(quantumestimator_amplitude_estimation_queries(0.001))

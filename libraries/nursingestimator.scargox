@@ -1,0 +1,11 @@
+// Nursing estimator helpers: IV drip and infusion rates, weight-based dosing, body surface area, maintenance fluids, urine output, and mean arterial pressure
+fn nursingestimator_drip_rate_drops_per_min(volume_ml, hours, drop_factor) -> f64 { if volume_ml <= 0 { return 0.0 } if hours <= 0 { return 0.0 } if drop_factor <= 0 { return 0.0 } return volume_ml * drop_factor / (hours * 60.0) }
+fn nursingestimator_infusion_ml_per_hour(volume_ml, hours) -> f64 { if volume_ml <= 0 { return 0.0 } if hours <= 0 { return 0.0 } return volume_ml * 1.0 / hours }
+fn nursingestimator_dose_mg_per_kg(total_mg, weight_kg) -> f64 { if total_mg <= 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } return total_mg * 1.0 / weight_kg }
+fn nursingestimator_total_dose_mg(dose_mg_per_kg, weight_kg) -> f64 { if dose_mg_per_kg <= 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } return dose_mg_per_kg * weight_kg * 1.0 }
+fn nursingestimator_body_surface_area_m2(height_cm, weight_kg) -> f64 { if height_cm <= 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } return sqrt(height_cm * weight_kg / 3600.0) }
+fn nursingestimator_maintenance_fluid_ml_per_hour(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if weight_kg <= 10 { return weight_kg * 4.0 } if weight_kg <= 20 { return 40.0 + (weight_kg - 10.0) * 2.0 } return 60.0 + (weight_kg - 20.0) * 1.0 }
+fn nursingestimator_urine_output_ml_per_kg_hour(volume_ml, weight_kg, hours) -> f64 { if volume_ml < 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } if hours <= 0 { return 0.0 } return volume_ml * 1.0 / (weight_kg * hours) }
+fn nursingestimator_mean_arterial_pressure(systolic, diastolic) -> f64 { if systolic <= 0 { return 0.0 } if diastolic <= 0 { return 0.0 } if diastolic > systolic { return 0.0 } return (systolic + 2.0 * diastolic) / 3.0 }
+fn nursingestimator_infusion_duration_hours(volume_ml, rate_ml_per_hour) -> f64 { if volume_ml <= 0 { return 0.0 } if rate_ml_per_hour <= 0 { return 0.0 } return volume_ml * 1.0 / rate_ml_per_hour }
+fn nursingestimator_clarks_rule_child_dose_mg(adult_dose_mg, child_weight_lb) -> f64 { if adult_dose_mg <= 0 { return 0.0 } if child_weight_lb <= 0 { return 0.0 } return adult_dose_mg * child_weight_lb / 150.0 }

@@ -1,0 +1,4 @@
+import "brandinganalyzer"
+print(brandinganalyzer_awareness_percent(420, 1000))
+print(brandinganalyzer_net_promoter_score(310, 90, 500))
+print(brandinganalyzer_health_grade(brandinganalyzer_brand_equity_score(72, 68, 80, 64)))

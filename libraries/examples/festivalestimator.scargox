@@ -1,0 +1,4 @@
+import "festivalestimator"
+print(festivalestimator_attendance_estimate(10000, 80))
+print(festivalestimator_break_even_tickets(500000, 999, 199))
+print(festivalestimator_crowd_safety_rating(8000, 4000))

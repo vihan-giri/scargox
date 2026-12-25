@@ -1,0 +1,4 @@
+import "eldercaretracker"
+print(eldercaretracker_medication_adherence_percent(27, 30))
+print(eldercaretracker_medication_days_remaining(45, 3))
+print(eldercaretracker_blood_pressure_category(128, 82))

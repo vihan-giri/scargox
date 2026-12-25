@@ -1,0 +1,11 @@
+// Structural engineering unit conversions between imperial and metric for stress, force, moment, pressure, length, and section properties
+fn structuralconverter_psi_to_mpa(psi) -> f64 { return psi * 0.00689476 }
+fn structuralconverter_mpa_to_psi(mpa) -> f64 { return mpa * 145.037738 }
+fn structuralconverter_ksi_to_mpa(ksi) -> f64 { return ksi * 6.89476 }
+fn structuralconverter_kips_to_kn(kips) -> f64 { return kips * 4.44822162 }
+fn structuralconverter_kip_feet_to_kn_meters(kip_feet) -> f64 { return kip_feet * 1.35581795 }
+fn structuralconverter_psf_to_kpa(psf) -> f64 { return psf * 0.047880259 }
+fn structuralconverter_pounds_per_foot_to_kn_per_meter(plf) -> f64 { return plf * 0.014593903 }
+fn structuralconverter_inches_to_mm(inches) -> f64 { if inches < 0 { return 0.0 } return inches * 25.4 }
+fn structuralconverter_cubic_inches_to_cubic_mm(cubic_inches) -> f64 { if cubic_inches < 0 { return 0.0 } return cubic_inches * 16387.064 }
+fn structuralconverter_inches4_to_mm4(inches4) -> f64 { if inches4 < 0 { return 0.0 } return inches4 * 416231.4256 }

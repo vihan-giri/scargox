@@ -1,0 +1,11 @@
+// Astrophysics analyzer helpers: luminosity, flux, orbits, blackbody radiation, and stellar limits
+fn astrophysicsanalyzer_luminosity_watts(flux_w_per_m2, distance_m) -> f64 { if flux_w_per_m2 < 0 { return 0.0 } if distance_m <= 0 { return 0.0 } return 4.0 * 3.141592653589793 * distance_m * distance_m * flux_w_per_m2 }
+fn astrophysicsanalyzer_flux_at_distance(luminosity_watts, distance_m) -> f64 { if luminosity_watts < 0 { return 0.0 } if distance_m <= 0 { return 0.0 } return luminosity_watts / (4.0 * 3.141592653589793 * distance_m * distance_m) }
+fn astrophysicsanalyzer_escape_velocity(mass_kg, radius_m) -> f64 { if mass_kg <= 0 { return 0.0 } if radius_m <= 0 { return 0.0 } return sqrt(2.0 * 0.000000000066743 * mass_kg / radius_m) }
+fn astrophysicsanalyzer_circular_orbit_velocity(mass_kg, radius_m) -> f64 { if mass_kg <= 0 { return 0.0 } if radius_m <= 0 { return 0.0 } return sqrt(0.000000000066743 * mass_kg / radius_m) }
+fn astrophysicsanalyzer_orbital_period_seconds(semi_major_axis_m, mass_kg) -> f64 { if semi_major_axis_m <= 0 { return 0.0 } if mass_kg <= 0 { return 0.0 } return 2.0 * 3.141592653589793 * sqrt(pow(semi_major_axis_m, 3.0) / (0.000000000066743 * mass_kg)) }
+fn astrophysicsanalyzer_schwarzschild_radius_m(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 2.0 * 0.000000000066743 * mass_kg / (299792458.0 * 299792458.0) }
+fn astrophysicsanalyzer_wien_peak_wavelength_m(temperature_k) -> f64 { if temperature_k <= 0 { return 0.0 } return 0.002897771955 / temperature_k }
+fn astrophysicsanalyzer_blackbody_flux(temperature_k) -> f64 { if temperature_k < 0 { return 0.0 } return 0.00000005670374419 * pow(temperature_k, 4.0) }
+fn astrophysicsanalyzer_eddington_luminosity_watts(mass_solar) -> f64 { if mass_solar <= 0 { return 0.0 } return 12600000000000000000000000000000.0 * mass_solar }
+fn astrophysicsanalyzer_main_sequence_lifetime_years(mass_solar) -> f64 { if mass_solar <= 0 { return 0.0 } return 10000000000.0 * pow(mass_solar, -2.5) }

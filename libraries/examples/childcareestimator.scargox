@@ -1,0 +1,4 @@
+import "childcareestimator"
+print(childcareestimator_weekly_cost(8, 5, 12.5))
+print(childcareestimator_staff_needed(23, 8))
+print(childcareestimator_meal_cost(20, 2, 3.5, 5))

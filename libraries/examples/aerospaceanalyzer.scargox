@@ -1,0 +1,4 @@
+import "aerospaceanalyzer"
+print(aerospaceanalyzer_lift_force(1.225, 70.0, 16.2, 0.5))
+print(aerospaceanalyzer_stall_speed(12000.0, 1.225, 16.2, 1.6))
+print(aerospaceanalyzer_orbital_velocity(398600.0, 6778.0))

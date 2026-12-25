@@ -1,0 +1,10 @@
+// Fluids tracker helpers: daily hydration goals, intake progress, fluid balance, body-mass deficit, and sweat rate estimates.
+fn fluidstracker_daily_goal_ml(weight_kg, ml_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if ml_per_kg <= 0 { return 0.0 } return weight_kg * ml_per_kg }
+fn fluidstracker_intake_percent(intake_ml, goal_ml) -> f64 { if goal_ml <= 0 { return 0.0 } if intake_ml <= 0 { return 0.0 } return intake_ml * 100.0 / goal_ml }
+fn fluidstracker_remaining_ml(intake_ml, goal_ml) -> f64 { if goal_ml <= 0 { return 0.0 } if intake_ml < 0 { return goal_ml } if intake_ml >= goal_ml { return 0.0 } return goal_ml - intake_ml }
+fn fluidstracker_ml_to_cups(ml) -> f64 { if ml <= 0 { return 0.0 } return ml / 240.0 }
+fn fluidstracker_cups_to_ml(cups) -> f64 { if cups <= 0 { return 0.0 } return cups * 240.0 }
+fn fluidstracker_balance_ml(intake_ml, output_ml) -> f64 { if intake_ml < 0 { return 0.0 } if output_ml < 0 { return 0.0 } return intake_ml - output_ml }
+fn fluidstracker_deficit_percent(weight_before_kg, weight_after_kg) -> f64 { if weight_before_kg <= 0 { return 0.0 } if weight_after_kg <= 0 { return 0.0 } if weight_after_kg >= weight_before_kg { return 0.0 } return (weight_before_kg - weight_after_kg) * 100.0 / weight_before_kg }
+fn fluidstracker_sweat_rate_ml_per_hour(weight_before_kg, weight_after_kg, intake_ml, urine_ml, hours) -> f64 { if hours <= 0 { return 0.0 } if weight_before_kg <= 0 { return 0.0 } if weight_after_kg <= 0 { return 0.0 } if intake_ml < 0 { return 0.0 } if urine_ml < 0 { return 0.0 } if (weight_before_kg - weight_after_kg) * 1000.0 + intake_ml - urine_ml <= 0 { return 0.0 } return ((weight_before_kg - weight_after_kg) * 1000.0 + intake_ml - urine_ml) / hours }
+fn fluidstracker_hydration_status(intake_percent) { if intake_percent < 0 { return "invalid" } if intake_percent < 50.0 { return "low - drink more water" } if intake_percent < 80.0 { return "fair - keep drinking" } if intake_percent < 100.0 { return "good - almost at goal" } return "goal reached" }

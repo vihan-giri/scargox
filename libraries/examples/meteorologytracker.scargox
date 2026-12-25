@@ -1,0 +1,4 @@
+import "meteorologytracker"
+print(meteorologytracker_wind_chill_c(-5.0, 30.0))
+print(meteorologytracker_dew_point_c(30.0, 60.0))
+print(meteorologytracker_beaufort_scale(45.0))

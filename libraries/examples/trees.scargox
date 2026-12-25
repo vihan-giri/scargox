@@ -1,0 +1,4 @@
+import "trees"
+print("Perfect tree height 3 nodes/leaves:", trees_nodes_perfect(3), trees_leaves_perfect(3))
+print("Min height for 100 nodes, edges:", trees_height_min(100), trees_edges(100))
+print("Ternary tree height 2 max nodes, 15 is perfect count:", trees_max_nodes_ary(3, 2), trees_is_perfect_count(15))

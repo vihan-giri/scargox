@@ -1,0 +1,11 @@
+// Ecommerce tracker helpers for conversion, revenue, acquisition, returns, margin, and inventory estimates.
+fn ecommercetracker_conversion_rate_percent(orders, visitors) -> f64 { if visitors <= 0 { return 0.0 } if orders < 0 { return 0.0 } return orders * 100.0 / visitors }
+fn ecommercetracker_average_order_value(revenue, orders) -> f64 { if orders <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / orders }
+fn ecommercetracker_cart_abandonment_rate_percent(started_checkouts, completed_orders) -> f64 { if started_checkouts <= 0 { return 0.0 } if completed_orders < 0 { return 0.0 } if completed_orders > started_checkouts { return 0.0 } return (started_checkouts - completed_orders) * 100.0 / started_checkouts }
+fn ecommercetracker_revenue_per_visitor(revenue, visitors) -> f64 { if visitors <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / visitors }
+fn ecommercetracker_customer_acquisition_cost(ad_spend, new_customers) -> f64 { if new_customers <= 0 { return 0.0 } if ad_spend < 0 { return 0.0 } return ad_spend * 1.0 / new_customers }
+fn ecommercetracker_return_rate_percent(returned_orders, total_orders) -> f64 { if total_orders <= 0 { return 0.0 } if returned_orders < 0 { return 0.0 } if returned_orders > total_orders { return 100.0 } return returned_orders * 100.0 / total_orders }
+fn ecommercetracker_gross_margin_percent(revenue, product_cost) -> f64 { if revenue <= 0 { return 0.0 } if product_cost < 0 { return 0.0 } return (revenue - product_cost) * 100.0 / revenue }
+fn ecommercetracker_estimated_monthly_revenue(daily_orders, average_order_value) -> f64 { if daily_orders < 0 { return 0.0 } if average_order_value < 0 { return 0.0 } return daily_orders * average_order_value * 30.0 }
+fn ecommercetracker_inventory_days_remaining(stock_units, daily_units_sold) -> f64 { if daily_units_sold <= 0 { return 0.0 } if stock_units < 0 { return 0.0 } return stock_units * 1.0 / daily_units_sold }
+fn ecommercetracker_repeat_purchase_rate_percent(repeat_customers, total_customers) -> f64 { if total_customers <= 0 { return 0.0 } if repeat_customers < 0 { return 0.0 } if repeat_customers > total_customers { return 100.0 } return repeat_customers * 100.0 / total_customers }

@@ -1,0 +1,4 @@
+import "optics"
+print(optics_focal_length_from_power(2), optics_power_from_focal_length(0.25), optics_lens_image_distance(10, 30), optics_magnification(30, 15))
+print(optics_f_number(50, 25), optics_aperture_diameter(50, 2), optics_refractive_index(149896229), optics_snell_sin_refracted(1, 1.5, 0.75))
+print(optics_is_total_internal_reflection(1.5, 1, 0.8), optics_light_travel_time(299792458, 1))

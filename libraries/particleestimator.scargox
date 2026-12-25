@@ -1,0 +1,11 @@
+// Particle estimator helpers: relativistic momentum, energy, de Broglie wavelength, decay length, survival, and particle-count estimates.
+fn particleestimator_relativistic_gamma(beta) -> f64 { if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return 1.0 / sqrt(1.0 - beta * beta) }
+fn particleestimator_momentum_mev_c(mass_mev, beta) -> f64 { if mass_mev <= 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return mass_mev * beta / sqrt(1.0 - beta * beta) }
+fn particleestimator_kinetic_energy_mev(mass_mev, beta) -> f64 { if mass_mev <= 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return mass_mev * (1.0 / sqrt(1.0 - beta * beta) - 1.0) }
+fn particleestimator_total_energy_mev(mass_mev, beta) -> f64 { if mass_mev <= 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return mass_mev / sqrt(1.0 - beta * beta) }
+fn particleestimator_beta_from_momentum(mass_mev, momentum_mev_c) -> f64 { if mass_mev <= 0.0 { return 0.0 } if momentum_mev_c < 0.0 { return 0.0 } return momentum_mev_c / sqrt(momentum_mev_c * momentum_mev_c + mass_mev * mass_mev) }
+fn particleestimator_de_broglie_wavelength_pm(momentum_mev_c) -> f64 { if momentum_mev_c <= 0.0 { return 0.0 } return 1.23984198 / momentum_mev_c }
+fn particleestimator_invariant_mass_mev(total_energy_mev, total_momentum_mev_c) -> f64 { if total_energy_mev <= 0.0 { return 0.0 } if abs(total_momentum_mev_c) >= total_energy_mev { return 0.0 } return sqrt(total_energy_mev * total_energy_mev - total_momentum_mev_c * total_momentum_mev_c) }
+fn particleestimator_decay_length_mm(lifetime_ns, beta) -> f64 { if lifetime_ns <= 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return 299.792458 * lifetime_ns * beta / sqrt(1.0 - beta * beta) }
+fn particleestimator_survival_fraction(elapsed, half_life) -> f64 { if elapsed < 0.0 { return 0.0 } if half_life <= 0.0 { return 0.0 } return pow(0.5, elapsed / half_life) }
+fn particleestimator_count_uncertainty_percent(count) -> f64 { if count <= 0.0 { return 0.0 } return 100.0 / sqrt(count) }

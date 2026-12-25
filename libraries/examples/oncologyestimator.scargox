@@ -1,0 +1,4 @@
+import "oncologyestimator"
+print(oncologyestimator_bsa_mosteller(170.0, 70.0))
+print(oncologyestimator_carboplatin_dose_mg(5.0, 80.0))
+print(oncologyestimator_tumor_volume_cm3(4.0, 3.0, 2.5))

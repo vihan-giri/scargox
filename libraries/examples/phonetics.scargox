@@ -1,0 +1,4 @@
+import "phonetics"
+print(phonetics_soundex("Robert"), phonetics_soundex("Rupert"), phonetics_soundex_match("Robert", "Rupert"))
+print(phonetics_syllable_count("beautiful"), phonetics_vowel_count("phonetics"), phonetics_consonant_count("phonetics"))
+print(phonetics_rhyme_key("cake"), phonetics_nato("cat"))

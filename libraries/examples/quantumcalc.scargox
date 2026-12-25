@@ -1,0 +1,4 @@
+import "quantumcalc"
+print(quantumcalc_photon_energy_ev(500))
+print(quantumcalc_electron_de_broglie_pm(100))
+print(quantumcalc_grover_iterations(1000000))

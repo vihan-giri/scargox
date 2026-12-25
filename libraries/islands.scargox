@@ -1,0 +1,9 @@
+// islands library: island area, coastline, density, ferry, freshwater lens and sea-level helpers
+fn islands_area_from_radius(radius_km) -> f64 { if radius_km <= 0 { return 0.0 } return 3.14159265358979 * radius_km * radius_km }
+fn islands_radius_from_area(area_km2) -> f64 { if area_km2 <= 0 { return 0.0 } return sqrt(area_km2 / 3.14159265358979) }
+fn islands_coastline_estimate(area_km2) -> f64 { if area_km2 <= 0 { return 0.0 } return 2.0 * sqrt(3.14159265358979 * area_km2) }
+fn islands_population_density(population, area_km2) -> f64 { if population < 0 || area_km2 <= 0 { return 0.0 } return population * 1.0 / area_km2 }
+fn islands_ferry_hours(distance_km, speed_kmh) -> f64 { if distance_km < 0 || speed_kmh <= 0 { return 0.0 } return distance_km * 1.0 / speed_kmh }
+fn islands_freshwater_lens_depth_m(head_above_sea_m) -> f64 { if head_above_sea_m <= 0 { return 0.0 } return 40.0 * head_above_sea_m }
+fn islands_land_remaining_km2(area_km2, elevation_m, sea_rise_m) -> f64 { if area_km2 <= 0 || elevation_m <= 0 { return 0.0 } if sea_rise_m <= 0 { return area_km2 * 1.0 } if sea_rise_m >= elevation_m { return 0.0 } return area_km2 * (1.0 - sea_rise_m * 1.0 / elevation_m) }
+fn islands_archipelago_density(island_count, sea_area_km2) -> f64 { if island_count < 0 || sea_area_km2 <= 0 { return 0.0 } return island_count * 1000.0 / sea_area_km2 }

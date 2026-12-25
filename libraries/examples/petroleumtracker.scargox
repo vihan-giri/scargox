@@ -1,0 +1,4 @@
+import "petroleumtracker"
+print(petroleumtracker_barrels_from_gallons(4200.0))
+print(petroleumtracker_api_gravity(0.85))
+print(petroleumtracker_days_of_supply(500000.0, 20000.0))

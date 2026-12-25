@@ -1,0 +1,4 @@
+import "parentingestimator"
+print(parentingestimator_childcare_cost_per_month(15.0, 40.0))
+print(parentingestimator_bottle_ounces_per_feeding(6.0, 6.0))
+print(parentingestimator_college_savings_monthly(100000.0, 18.0, 6.0))

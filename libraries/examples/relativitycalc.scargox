@@ -1,0 +1,4 @@
+import "relativitycalc"
+print(relativitycalc_lorentz_factor(0.8))
+print(relativitycalc_time_dilation(10.0, 0.8))
+print(relativitycalc_velocity_addition(150000000.0, 150000000.0))

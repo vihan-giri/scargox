@@ -1,0 +1,9 @@
+// packaging library: box volume, surface area, dimensional/billable weight, fit checks and packing counts
+fn packaging_box_volume(length, width, height) { if length <= 0 || width <= 0 || height <= 0 { return 0 } return length * width * height }
+fn packaging_surface_area(length, width, height) { if length <= 0 || width <= 0 || height <= 0 { return 0 } return 2 * (length * width + length * height + width * height) }
+fn packaging_boxes_needed(items, per_box) { if items <= 0 || per_box <= 0 { return 0 } return (items + per_box - 1) / per_box }
+fn packaging_dim_weight(length, width, height, divisor) -> f64 { if length <= 0 || width <= 0 || height <= 0 || divisor <= 0 { return 0.0 } return length * width * height * 1.0 / divisor }
+fn packaging_billable_weight(actual_weight, dim_weight) -> f64 { if actual_weight < 0 || dim_weight < 0 { return 0.0 } if actual_weight >= dim_weight { return actual_weight * 1.0 } return dim_weight * 1.0 }
+fn packaging_fits(item_l, item_w, item_h, box_l, box_w, box_h) -> bool { if item_l <= 0 || item_w <= 0 || item_h <= 0 || box_l <= 0 || box_w <= 0 || box_h <= 0 { return false } i_lo = min(item_l, min(item_w, item_h)); i_hi = max(item_l, max(item_w, item_h)); i_mid = item_l + item_w + item_h - i_lo - i_hi; b_lo = min(box_l, min(box_w, box_h)); b_hi = max(box_l, max(box_w, box_h)); b_mid = box_l + box_w + box_h - b_lo - b_hi; return i_lo <= b_lo && i_mid <= b_mid && i_hi <= b_hi }
+fn packaging_tape_length(length, width, height) { if length <= 0 || width <= 0 || height <= 0 { return 0 } return 2 * (length + height) + 2 * (width + height) }
+fn packaging_fill_percent(used_volume, box_volume) -> f64 { if used_volume < 0 || box_volume <= 0 { return 0.0 } pct = used_volume * 100.0 / box_volume; if pct > 100.0 { return 100.0 } return pct }

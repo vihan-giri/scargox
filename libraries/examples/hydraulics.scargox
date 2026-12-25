@@ -1,0 +1,4 @@
+import "hydraulics"
+print("Pressure Pa:", hydraulics_pressure(1000.0, 0.01))
+print("Cylinder area m2:", hydraulics_cylinder_area(0.1), "Hydrostatic Pa at 10m:", hydraulics_hydrostatic_pressure(1000.0, 10.0))
+print("Pump power W:", hydraulics_pump_power(100000.0, hydraulics_flow_rate(0.01, 2.0), 0.8))

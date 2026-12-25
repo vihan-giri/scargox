@@ -1,0 +1,11 @@
+// Astrophysics converter helpers for distances, stellar sizes, redshift, photon energy, and thermal energy
+fn astrophysicsconverter_parsecs_to_light_years(parsecs) -> f64 { if parsecs < 0 { return 0.0 } return parsecs * 3.261563777 }
+fn astrophysicsconverter_light_years_to_parsecs(light_years) -> f64 { if light_years < 0 { return 0.0 } return light_years / 3.261563777 }
+fn astrophysicsconverter_au_to_km(au) -> f64 { if au < 0 { return 0.0 } return au * 149597870.7 }
+fn astrophysicsconverter_km_to_au(km) -> f64 { if km < 0 { return 0.0 } return km / 149597870.7 }
+fn astrophysicsconverter_solar_radii_to_km(solar_radii) -> f64 { if solar_radii < 0 { return 0.0 } return solar_radii * 695700.0 }
+fn astrophysicsconverter_redshift_to_recessional_velocity_km_s(redshift) -> f64 { if redshift < 0 { return 0.0 } return 299792.458 * redshift / (1.0 + redshift) }
+fn astrophysicsconverter_distance_modulus_to_parsecs(distance_modulus) -> f64 { return pow(10.0, (distance_modulus + 5.0) / 5.0) }
+fn astrophysicsconverter_wavelength_nm_to_photon_energy_ev(wavelength_nm) -> f64 { if wavelength_nm <= 0 { return 0.0 } return 1239.841984 / wavelength_nm }
+fn astrophysicsconverter_kelvin_to_thermal_energy_ev(kelvin) -> f64 { if kelvin < 0 { return 0.0 } return kelvin * 0.00008617333262 }
+fn astrophysicsconverter_solar_masses_to_schwarzschild_radius_km(solar_masses) -> f64 { if solar_masses < 0 { return 0.0 } return solar_masses * 2.953250077 }

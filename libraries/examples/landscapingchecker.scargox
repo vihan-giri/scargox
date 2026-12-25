@@ -1,0 +1,4 @@
+import "landscapingchecker"
+print(landscapingchecker_slope_percent(1.5, 50))
+print(landscapingchecker_mulch_depth_verdict(3))
+print(landscapingchecker_sprinkler_heads_needed(2000, 15))

@@ -1,0 +1,4 @@
+import "veterinary"
+print("Resting kcal for 10 kg dog:", veterinary_resting_energy_kcal(10), "maintenance x1.6:", veterinary_maintenance_energy_kcal(10, 1.6))
+print("Dose mg:", veterinary_drug_dose_mg(10, 5), "volume ml at 50 mg/ml:", veterinary_dose_volume_ml(10, 5, 50), "fluids ml/hour:", veterinary_fluid_rate_ml_per_hour(10, 60))
+print("Deficit ml at 5%:", veterinary_dehydration_deficit_ml(10, 5), "5-year dog in human years:", veterinary_dog_age_human_years(5), "BCS 8:", veterinary_body_condition_category(8))

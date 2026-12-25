@@ -1,0 +1,4 @@
+import "ceramics"
+print("Shrinkage %:", ceramics_shrinkage_percent(100, 88))
+print("Wet size for 90 mm fired at 12% shrinkage:", ceramics_wet_size_for_fired_mm(90, 12))
+print("Glaze feldspar in 500 g batch at 40%:", ceramics_glaze_ingredient_grams(500, 40))

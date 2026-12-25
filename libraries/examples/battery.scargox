@@ -1,0 +1,7 @@
+import "battery"
+print(battery_backup_hours(100, 12, 200))
+print(battery_usable_wh(100, 12, 50))
+print(battery_backup_hours(100, 12, 0))
+print(battery_percent(2500, 5000), battery_energy_wh(5000, 3.7), battery_runtime_hours(5000, 500))
+print(battery_charge_time_hours(5000, 1000, 80), battery_remaining_mah(5000, 40), battery_health_percent(4500, 5000))
+print(battery_is_low(15), battery_status(15), battery_status(98))

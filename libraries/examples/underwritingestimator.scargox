@@ -1,0 +1,4 @@
+import "underwritingestimator"
+print(underwritingestimator_debt_to_income_ratio(18000, 75000))
+print(underwritingestimator_premium_estimate(5000000, 8.5, 25))
+print(underwritingestimator_expected_loss(2000000, 2.5, 45))

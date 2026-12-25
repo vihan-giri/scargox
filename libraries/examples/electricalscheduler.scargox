@@ -1,0 +1,4 @@
+import "electricalscheduler"
+print(electricalscheduler_saving_off_peak(2000, 3, 0.35, 0.12))
+print(electricalscheduler_max_simultaneous_loads(5000, 1200))
+print(electricalscheduler_battery_runtime_hours(10000, 800, 80))

@@ -1,0 +1,11 @@
+// Surveying tracker helpers: levelling, slope and gradient corrections, tacheometry, traverse closure and misclosure checks
+fn surveyingtracker_reduced_level(benchmark_rl, backsight, foresight) -> f64 { if backsight < 0 { return benchmark_rl } if foresight < 0 { return benchmark_rl } return benchmark_rl + backsight - foresight }
+fn surveyingtracker_slope_distance(horizontal_distance, rise) -> f64 { if horizontal_distance <= 0 { return 0.0 } return sqrt(horizontal_distance * horizontal_distance + rise * rise) }
+fn surveyingtracker_horizontal_from_slope(slope_distance, rise) -> f64 { if slope_distance <= 0 { return 0.0 } if abs(rise) >= slope_distance { return 0.0 } return sqrt(slope_distance * slope_distance - rise * rise) }
+fn surveyingtracker_gradient_percent(rise, run) -> f64 { if run <= 0 { return 0.0 } return rise * 100.0 / run }
+fn surveyingtracker_elevation_at_grade(start_rl, gradient_percent, distance) -> f64 { if distance < 0 { return start_rl } return start_rl + gradient_percent * distance / 100.0 }
+fn surveyingtracker_tacheometric_distance(staff_intercept, multiplying_constant, additive_constant) -> f64 { if staff_intercept <= 0 { return 0.0 } if multiplying_constant <= 0 { return 0.0 } return multiplying_constant * staff_intercept + additive_constant }
+fn surveyingtracker_closure_error(latitude_error, departure_error) -> f64 { return sqrt(latitude_error * latitude_error + departure_error * departure_error) }
+fn surveyingtracker_relative_precision(total_distance, closure_error) -> f64 { if total_distance <= 0 { return 0.0 } if closure_error <= 0 { return 0.0 } return total_distance / closure_error }
+fn surveyingtracker_allowable_level_misclosure_mm(distance_km) -> f64 { if distance_km <= 0 { return 0.0 } return 12.0 * sqrt(distance_km) }
+fn surveyingtracker_bearing_quadrant(azimuth_degrees) { if azimuth_degrees < 0 { return "invalid" } if azimuth_degrees >= 360 { return "invalid" } if azimuth_degrees < 90 { return "NE" } if azimuth_degrees < 180 { return "SE" } if azimuth_degrees < 270 { return "SW" } return "NW" }

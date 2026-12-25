@@ -1,0 +1,4 @@
+import "auditingtracker"
+print(auditingtracker_materiality_amount(2000000, 5))
+print(auditingtracker_projected_misstatement(1200, 80000, 1000000))
+print(auditingtracker_detection_risk_percent(5, 80, 50))

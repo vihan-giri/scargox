@@ -1,0 +1,4 @@
+import "biologyanalyzer"
+print(biologyanalyzer_growth_rate(100.0, 400.0, 6.0))
+print(biologyanalyzer_gc_percent(30.0, 25.0, 100.0))
+print(biologyanalyzer_michaelis_menten(100.0, 5.0, 2.5))

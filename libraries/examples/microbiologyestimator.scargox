@@ -1,0 +1,4 @@
+import "microbiologyestimator"
+print(microbiologyestimator_cfu_per_ml(85, 0.1, 0.0001))
+print(microbiologyestimator_projected_cells(1000000, 120, 20))
+print(microbiologyestimator_growth_phase_from_od600(0.6))

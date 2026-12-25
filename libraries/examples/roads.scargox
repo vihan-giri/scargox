@@ -1,0 +1,4 @@
+import "roads"
+print("Travel hours for 240 km at 60 km/h:", roads_travel_time_hours(240, 60))
+print("Fuel litres and cost for 300 km at 15 km/l, 100 per litre:", roads_fuel_needed_litres(300, 15), roads_fuel_cost(300, 15, 100))
+print("Stopping distance at 72 km/h (1s reaction, friction 0.7):", roads_stopping_distance_m(72, 1, 0.7))

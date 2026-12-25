@@ -1,0 +1,11 @@
+// probability library: chances, odds, combinations and binomial probability
+fn probability_is_valid(p) -> bool { return p >= 0.0 && p <= 1.0 }
+fn probability_of(favourable, total) -> f64 { if total <= 0 || favourable < 0 || favourable > total { return 0.0 } return favourable * 1.0 / total }
+fn probability_percent(p) -> f64 { if !probability_is_valid(p) { return 0.0 } return p * 100.0 }
+fn probability_not(p) -> f64 { if !probability_is_valid(p) { return 0.0 } return 1.0 - p }
+fn probability_both(p, q) -> f64 { if !probability_is_valid(p) || !probability_is_valid(q) { return 0.0 } return p * q }
+fn probability_either(p, q) -> f64 { if !probability_is_valid(p) || !probability_is_valid(q) { return 0.0 } return p + q - p * q }
+fn probability_odds(p) -> f64 { if p < 0.0 || p >= 1.0 { return 0.0 } return p / (1.0 - p) }
+fn probability_from_odds(odds) -> f64 { if odds < 0.0 { return 0.0 } return odds / (1.0 + odds) }
+fn probability_choose(n, k) -> f64 { if n < 0 || k < 0 || k > n { return 0.0 } if k > n - k { k = n - k } if k == 0 { return 1.0 } r = 1.0; for i in 1 to k { r = r * (n - k + i) * 1.0 / i } return r }
+fn probability_binomial(trials, successes, p) -> f64 { if trials < 0 || successes < 0 || successes > trials || !probability_is_valid(p) { return 0.0 } return probability_choose(trials, successes) * pow(p, successes) * pow(1.0 - p, trials - successes) }

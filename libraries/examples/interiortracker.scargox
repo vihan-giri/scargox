@@ -1,0 +1,4 @@
+import "interiortracker"
+print(interiortracker_room_area_sqft(12, 10))
+print(interiortracker_paint_litres(352, 2, 100))
+print(interiortracker_progress_percent(7, 10))

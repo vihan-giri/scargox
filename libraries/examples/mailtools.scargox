@@ -1,0 +1,4 @@
+import "mailtools"
+print(mailtools_is_valid("Vihan+news@Gmail.com"), mailtools_clean_address("Vihan+news@Gmail.com"), mailtools_plus_tag("vihan+news@gmail.com"))
+print(mailtools_local_part("vihan@gmail.com"), mailtools_domain("vihan@Gmail.com"), mailtools_top_level_domain("vihan@gmail.co.in"), mailtools_mask("vihan@gmail.com"))
+print(mailtools_extract_address("Vihan <Vihan@Gmail.com>"), mailtools_reply_subject("Hello"), mailtools_count_addresses("a@x.com, b@y.com; c@z.com"))

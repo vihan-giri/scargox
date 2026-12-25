@@ -1,0 +1,4 @@
+import "salesanalyzer"
+print(salesanalyzer_conversion_rate_percent(25, 200))
+print(salesanalyzer_quota_attainment_percent(450000, 500000))
+print(salesanalyzer_forecast_revenue(1200000, 30))

@@ -1,0 +1,11 @@
+// Neurology planner helpers for clinic capacity, follow-up timing, symptom diaries, medication supply, and assessment scores
+fn neurologyplanner_patients_per_day(total_patients, clinic_days) -> f64 { if total_patients < 0.0 { return 0.0 } if clinic_days <= 0.0 { return 0.0 } return total_patients * 1.0 / clinic_days }
+fn neurologyplanner_appointment_slots(clinic_minutes, minutes_per_patient) -> f64 { if clinic_minutes < 0.0 { return 0.0 } if minutes_per_patient <= 0.0 { return 0.0 } return floor(clinic_minutes * 1.0 / minutes_per_patient) }
+fn neurologyplanner_wait_weeks(wait_days) -> f64 { if wait_days < 0.0 { return 0.0 } return wait_days * 1.0 / 7.0 }
+fn neurologyplanner_follow_up_due_day(last_visit_day, interval_days) -> i64 { if last_visit_day < 0 { return 0 } if interval_days < 0 { return 0 } return last_visit_day + interval_days }
+fn neurologyplanner_overdue_days(today_day, due_day) -> i64 { if today_day < 0 { return 0 } if due_day < 0 { return 0 } if today_day <= due_day { return 0 } return today_day - due_day }
+fn neurologyplanner_seizures_per_month(seizures, diary_days) -> f64 { if seizures < 0.0 { return 0.0 } if diary_days <= 0.0 { return 0.0 } return seizures * 30.0 / diary_days }
+fn neurologyplanner_headache_days_percent(headache_days, total_days) -> f64 { if headache_days < 0.0 { return 0.0 } if total_days <= 0.0 { return 0.0 } if headache_days > total_days { return 100.0 } return headache_days * 100.0 / total_days }
+fn neurologyplanner_medication_days_left(tablets_left, tablets_per_day) -> f64 { if tablets_left < 0.0 { return 0.0 } if tablets_per_day <= 0.0 { return 0.0 } return tablets_left * 1.0 / tablets_per_day }
+fn neurologyplanner_score_percent(score, max_score) -> f64 { if score < 0.0 { return 0.0 } if max_score <= 0.0 { return 0.0 } if score > max_score { return 100.0 } return score * 100.0 / max_score }
+fn neurologyplanner_visit_priority(overdue_days, symptom_score) { if overdue_days < 0 { return "check inputs" } if symptom_score < 0.0 { return "check inputs" } if symptom_score > 10.0 { return "check inputs" } if symptom_score >= 8.0 { return "urgent review" } if overdue_days >= 30 { return "book soon" } return "routine" }

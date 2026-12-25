@@ -1,0 +1,4 @@
+import "study"
+print(study_percent(85, 100), study_grade_letter(85), study_gpa_point(85), study_is_pass(85, 100, 40))
+print(study_marks_needed(60, 100, 90), study_pomodoro_sessions(130), study_break_minutes(100))
+print(study_reading_minutes(5000, 200), study_topics_per_day(20, 6))

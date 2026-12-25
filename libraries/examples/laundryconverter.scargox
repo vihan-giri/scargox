@@ -1,0 +1,4 @@
+import "laundryconverter"
+print(laundryconverter_kg_to_pounds(7.0))
+print(laundryconverter_fahrenheit_to_celsius(104.0))
+print(laundryconverter_loads_needed(18.0, 7.0))

@@ -1,0 +1,11 @@
+// Wholesale converter helpers: unit and case pricing, markup and margin, bulk discounts, pallet quantities, break-even units, and inventory turnover for wholesale trade.
+fn wholesaleconverter_unit_cost(total_cost, units) -> f64 { if total_cost < 0 { return 0.0 } if units <= 0 { return 0.0 } return total_cost * 1.0 / units }
+fn wholesaleconverter_markup_price(cost, markup_percent) -> f64 { if cost < 0 { return 0.0 } if markup_percent < 0 { return 0.0 } return cost * (1.0 + markup_percent / 100.0) }
+fn wholesaleconverter_margin_percent(price, cost) -> f64 { if price <= 0 { return 0.0 } if cost < 0 { return 0.0 } return (price - cost) * 100.0 / price }
+fn wholesaleconverter_bulk_total_price(unit_price, quantity, discount_percent) -> f64 { if unit_price < 0 { return 0.0 } if quantity <= 0 { return 0.0 } if discount_percent < 0 { return 0.0 } if discount_percent > 100 { return 0.0 } return unit_price * quantity * (1.0 - discount_percent / 100.0) }
+fn wholesaleconverter_case_price(unit_price, units_per_case) -> f64 { if unit_price < 0 { return 0.0 } if units_per_case <= 0 { return 0.0 } return unit_price * units_per_case }
+fn wholesaleconverter_cases_needed(total_units, units_per_case) -> i64 { if total_units <= 0 { return 0 } if units_per_case <= 0 { return 0 } return (total_units + units_per_case - 1) / units_per_case }
+fn wholesaleconverter_pallet_units(cases_per_pallet, units_per_case) -> i64 { if cases_per_pallet <= 0 { return 0 } if units_per_case <= 0 { return 0 } return cases_per_pallet * units_per_case }
+fn wholesaleconverter_profit_per_case(case_price, case_cost) -> f64 { if case_price < 0 { return 0.0 } if case_cost < 0 { return 0.0 } return case_price - case_cost }
+fn wholesaleconverter_break_even_units(fixed_cost, price, variable_cost) -> f64 { if fixed_cost < 0 { return 0.0 } if price <= variable_cost { return 0.0 } return fixed_cost * 1.0 / (price - variable_cost) }
+fn wholesaleconverter_inventory_turnover(cost_of_goods_sold, average_inventory) -> f64 { if cost_of_goods_sold < 0 { return 0.0 } if average_inventory <= 0 { return 0.0 } return cost_of_goods_sold * 1.0 / average_inventory }

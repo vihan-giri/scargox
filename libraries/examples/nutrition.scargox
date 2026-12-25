@@ -1,0 +1,4 @@
+import "nutrition"
+print(nutrition_bmi(70, 175), nutrition_bmi_category(nutrition_bmi(70, 175)), nutrition_calories(30, 50, 10))
+print(nutrition_bmr(70, 175, 30, "male"), nutrition_tdee(nutrition_bmr(70, 175, 30, "male"), 3))
+print(nutrition_protein_need(70), nutrition_water_litres(70), nutrition_fiber_need(2000), nutrition_sugar_teaspoons(12))

@@ -1,0 +1,4 @@
+import "rivers"
+print("Discharge m3/s:", rivers_discharge(20, 2, 1.5))
+print("Manning velocity m/s:", rivers_manning_velocity(rivers_hydraulic_radius(20, 2), 0.001, 0.035))
+print("Travel time hours:", rivers_travel_time_hours(36, 1.0))

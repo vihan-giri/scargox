@@ -1,0 +1,11 @@
+// Acoustics checker helpers: sound speed, wavelength, RT60, room modes, critical distance and absorption estimates
+fn acousticschecker_speed_of_sound(temp_c) -> f64 { if temp_c < -50.0 { return 0.0 } if temp_c > 60.0 { return 0.0 } return 331.3 + 0.606 * temp_c }
+fn acousticschecker_wavelength_m(frequency_hz, temp_c) -> f64 { if frequency_hz <= 0.0 { return 0.0 } if temp_c < -50.0 { return 0.0 } return (331.3 + 0.606 * temp_c) / frequency_hz }
+fn acousticschecker_delay_ms(distance_m, temp_c) -> f64 { if distance_m < 0.0 { return 0.0 } if temp_c < -50.0 { return 0.0 } return distance_m * 1000.0 / (331.3 + 0.606 * temp_c) }
+fn acousticschecker_rt60_sabine(volume_m3, absorption_sabins) -> f64 { if volume_m3 <= 0.0 { return 0.0 } if absorption_sabins <= 0.0 { return 0.0 } return 0.161 * volume_m3 / absorption_sabins }
+fn acousticschecker_required_absorption(volume_m3, target_rt60_s) -> f64 { if volume_m3 <= 0.0 { return 0.0 } if target_rt60_s <= 0.0 { return 0.0 } return 0.161 * volume_m3 / target_rt60_s }
+fn acousticschecker_mean_absorption_coefficient(absorption_sabins, surface_area_m2) -> f64 { if absorption_sabins < 0.0 { return 0.0 } if surface_area_m2 <= 0.0 { return 0.0 } return absorption_sabins / surface_area_m2 }
+fn acousticschecker_axial_mode_hz(room_length_m, mode_number, temp_c) -> f64 { if room_length_m <= 0.0 { return 0.0 } if mode_number <= 0.0 { return 0.0 } if temp_c < -50.0 { return 0.0 } return mode_number * (331.3 + 0.606 * temp_c) / (2.0 * room_length_m) }
+fn acousticschecker_schroeder_frequency_hz(rt60_s, volume_m3) -> f64 { if rt60_s <= 0.0 { return 0.0 } if volume_m3 <= 0.0 { return 0.0 } return 2000.0 * sqrt(rt60_s / volume_m3) }
+fn acousticschecker_critical_distance_m(directivity_q, volume_m3, rt60_s) -> f64 { if directivity_q <= 0.0 { return 0.0 } if volume_m3 <= 0.0 { return 0.0 } if rt60_s <= 0.0 { return 0.0 } return 0.057 * sqrt(directivity_q * volume_m3 / rt60_s) }
+fn acousticschecker_octave_band_upper_hz(center_hz) -> f64 { if center_hz <= 0.0 { return 0.0 } return center_hz * sqrt(2.0) }

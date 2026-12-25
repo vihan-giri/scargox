@@ -1,0 +1,4 @@
+import "barcode"
+print(barcode_make_ean13("590123412345"), barcode_is_valid_ean13("5901234123457"), barcode_format_ean13("5901234123457"))
+print(barcode_type_name("036000291452"), barcode_is_valid_upca("036000291452"), barcode_is_valid_ean8("96385074"))
+print(barcode_clean(" 5901-2341 23457 "), barcode_ean13_check_digit("590123412345"), barcode_is_valid_ean13("123"))

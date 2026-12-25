@@ -1,0 +1,4 @@
+import "brandingcalc"
+print(brandingcalc_net_promoter_score(420, 90, 600))
+print(brandingcalc_share_of_voice(12500, 50000))
+print(brandingcalc_royalty_relief_value(10000000, 5, 25, 10, 10))

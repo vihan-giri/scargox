@@ -1,0 +1,4 @@
+import "laundrychecker"
+print(laundrychecker_detergent_ml(4.5, 1.0, 1.0))
+print(laundrychecker_cost_per_load(0.5, 8.0, 50.0, 0.05, 35.0, 0.4))
+print(laundrychecker_load_status(5.0, 7.0))

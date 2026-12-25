@@ -1,0 +1,4 @@
+import "vibration"
+print("Natural frequency Hz", vibration_natural_frequency_hz(10000, 10))
+print("Period s", vibration_period_seconds(50), "Damping ratio", vibration_damping_ratio(20, 10000, 10))
+print("Peak acceleration m/s2", vibration_peak_acceleration_m_s2(0.001, 50))

@@ -1,0 +1,22 @@
+// shipping library: volumetric and chargeable weight, delivery day estimates, COD fees, package girth, and boxes needed
+fn shipping_volumetric_weight(length_cm, width_cm, height_cm) -> f64 { if length_cm <= 0 || width_cm <= 0 || height_cm <= 0 { return 0.0 } return length_cm * width_cm * height_cm / 5000.0 }
+fn shipping_chargeable_weight(actual_kg, length_cm, width_cm, height_cm) -> f64 { if actual_kg <= 0 || length_cm <= 0 || width_cm <= 0 || height_cm <= 0 { return 0.0 } return max(actual_kg * 1.0, shipping_volumetric_weight(length_cm, width_cm, height_cm)) }
+fn shipping_delivery_days(distance_km) -> i64 { if distance_km <= 0 { return 0 } if distance_km <= 50 { return 1 } if distance_km <= 300 { return 2 } if distance_km <= 800 { return 3 } if distance_km <= 1500 { return 5 } return 7 }
+fn shipping_delivery_name(days) -> str { if days <= 0 { return "" } if days <= 1 { return "express" } if days <= 3 { return "fast" } if days <= 7 { return "standard" } return "slow" }
+fn shipping_cod_fee(amount, percent) -> f64 { if amount < 0 || percent < 0 || percent > 100 { return 0.0 } return amount * percent / 100.0 }
+fn shipping_package_girth(width_cm, height_cm) -> f64 { if width_cm <= 0 || height_cm <= 0 { return 0.0 } return 2.0 * (width_cm + height_cm) }
+fn shipping_length_plus_girth(length_cm, width_cm, height_cm) -> f64 { if length_cm <= 0 || width_cm <= 0 || height_cm <= 0 { return 0.0 } return length_cm + shipping_package_girth(width_cm, height_cm) }
+fn shipping_boxes_needed(total_items, items_per_box) -> i64 { if total_items <= 0 || items_per_box <= 0 { return 0 } return ceil(total_items * 1.0 / items_per_box) as i64 }
+fn shipping_cost_by_weight(weight_kg, rate_per_kg) -> f64 { if weight_kg <= 0 || rate_per_kg < 0 { return 0.0 } return weight_kg * rate_per_kg }
+
+fn shipping_volumetric_weight_kg(length_cm, width_cm, height_cm) -> f64 { if length_cm <= 0 || width_cm <= 0 || height_cm <= 0 { return 0.0 } return length_cm * width_cm * height_cm * 1.0 / 5000.0 }
+
+fn shipping_billable_weight_kg(actual_kg, volumetric_kg) -> f64 { a = actual_kg * 1.0; v = volumetric_kg * 1.0; if a < 0.0 { a = 0.0 } if v < 0.0 { v = 0.0 } if a > v { return a } return v }
+
+fn shipping_cost(base_fee, per_kg_rate, weight_kg) -> f64 { if base_fee < 0 || per_kg_rate < 0 || weight_kg <= 0 { return 0.0 } return base_fee * 1.0 + per_kg_rate * ceil(weight_kg * 1.0) }
+
+fn shipping_insurance_fee(declared_value, rate_percent) -> f64 { if declared_value <= 0 || rate_percent < 0 { return 0.0 } return declared_value * rate_percent * 1.0 / 100.0 }
+
+fn shipping_is_oversized(length_cm, width_cm, height_cm, max_side_cm) -> bool { if max_side_cm <= 0 || length_cm <= 0 || width_cm <= 0 || height_cm <= 0 { return false } return length_cm > max_side_cm || width_cm > max_side_cm || height_cm > max_side_cm }
+
+fn shipping_discounted_cost(cost, discount_percent) -> f64 { if cost <= 0 { return 0.0 } d = discount_percent * 1.0; if d < 0.0 { d = 0.0 } if d > 100.0 { d = 100.0 } return cost * (100.0 - d) / 100.0 }

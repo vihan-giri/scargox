@@ -1,0 +1,4 @@
+import "visatracker"
+print(visatracker_processing_progress_percent(18, 30))
+print(visatracker_validity_remaining_percent(180, 45))
+print(visatracker_status_label(60))

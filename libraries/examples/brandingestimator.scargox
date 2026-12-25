@@ -1,0 +1,4 @@
+import "brandingestimator"
+print(brandingestimator_brand_value(500000, 2.5))
+print(brandingestimator_share_of_voice(350, 1000))
+print(brandingestimator_brand_strength_label(brandingestimator_brand_health_index(72, 68, 80, 64)))

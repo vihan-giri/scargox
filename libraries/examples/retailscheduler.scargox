@@ -1,0 +1,4 @@
+import "retailscheduler"
+print(retailscheduler_staff_needed(240, 30))
+print(retailscheduler_labor_cost(8, 7.5, 18.0))
+print(retailscheduler_coverage_status(8, 8))

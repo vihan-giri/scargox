@@ -1,0 +1,4 @@
+import "orthopedicsscheduler"
+print(orthopedicsscheduler_cases_per_or_block(480, 105, 30))
+print(orthopedicsscheduler_waitlist_clearance_weeks(180, 18, 6))
+print(orthopedicsscheduler_urgency_window_label(84))

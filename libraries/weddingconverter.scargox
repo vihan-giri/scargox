@@ -1,0 +1,11 @@
+// Wedding converter helpers: guests to tables, bottles, cake, food, venue area, budget, dress sizes, ring size and invitations
+fn weddingconverter_tables_needed(guests, seats_per_table) -> i64 { if guests <= 0 { return 0 } if seats_per_table <= 0 { return 0 } return floor((guests - 1) / seats_per_table) + 1 }
+fn weddingconverter_bottles_needed(guests, drinks_per_guest, drinks_per_bottle) -> i64 { if guests <= 0 { return 0 } if drinks_per_guest <= 0 { return 0 } if drinks_per_bottle <= 0 { return 0 } return floor((guests * drinks_per_guest - 1) / drinks_per_bottle) + 1 }
+fn weddingconverter_cake_servings_needed(guests, serving_factor) -> i64 { if guests <= 0 { return 0 } if serving_factor <= 0 { return 0 } return floor(guests * serving_factor + 0.999) }
+fn weddingconverter_food_kg(guests, grams_per_guest) -> f64 { if guests <= 0 { return 0.0 } if grams_per_guest <= 0 { return 0.0 } return guests * grams_per_guest * 1.0 / 1000.0 }
+fn weddingconverter_venue_area_sqm(guests, sqm_per_guest) -> f64 { if guests <= 0 { return 0.0 } if sqm_per_guest <= 0 { return 0.0 } return guests * sqm_per_guest * 1.0 }
+fn weddingconverter_budget_per_guest(total_budget, guests) -> f64 { if total_budget <= 0 { return 0.0 } if guests <= 0 { return 0.0 } return total_budget * 1.0 / guests }
+fn weddingconverter_us_dress_to_eu(us_size) -> i64 { if us_size < 0 { return 0 } return us_size + 32 }
+fn weddingconverter_us_dress_to_uk(us_size) -> i64 { if us_size < 0 { return 0 } return us_size + 4 }
+fn weddingconverter_ring_circumference_mm(diameter_mm) -> f64 { if diameter_mm <= 0 { return 0.0 } return 3.14159265 * diameter_mm }
+fn weddingconverter_invitation_cards(households, spare_percent) -> i64 { if households <= 0 { return 0 } if spare_percent < 0 { return households } return floor(households * (1.0 + spare_percent / 100.0) + 0.999) }

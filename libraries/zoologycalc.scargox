@@ -1,0 +1,11 @@
+// Zoology calc helpers: Kleiber metabolic rate, allometric heart rate, surface area, mark-recapture, logistic growth, fish condition, wing loading, density, diversity and size class
+fn zoologycalc_basal_metabolic_rate_kcal_day(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 70.0 * pow(mass_kg, 0.75) }
+fn zoologycalc_resting_heart_rate_bpm(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 241.0 / pow(mass_kg, 0.25) }
+fn zoologycalc_surface_area_cm2(mass_g, meeh_k) -> f64 { if mass_g <= 0 { return 0.0 } if meeh_k <= 0 { return 0.0 } return meeh_k * pow(mass_g, 0.6666667) }
+fn zoologycalc_lincoln_petersen_population(marked, captured, recaptured) -> f64 { if marked <= 0 { return 0.0 } if captured <= 0 { return 0.0 } if recaptured <= 0 { return 0.0 } return marked * 1.0 * captured / recaptured }
+fn zoologycalc_logistic_next_population(population, growth_rate, carrying_capacity) -> f64 { if population < 0 { return 0.0 } if carrying_capacity <= 0 { return 0.0 } return population + growth_rate * population * (1.0 - population * 1.0 / carrying_capacity) }
+fn zoologycalc_fulton_condition_factor(mass_g, length_cm) -> f64 { if mass_g <= 0 { return 0.0 } if length_cm <= 0 { return 0.0 } return 100.0 * mass_g / pow(length_cm, 3.0) }
+fn zoologycalc_wing_loading_kg_per_m2(mass_kg, wing_area_m2) -> f64 { if mass_kg <= 0 { return 0.0 } if wing_area_m2 <= 0 { return 0.0 } return mass_kg * 1.0 / wing_area_m2 }
+fn zoologycalc_species_density_per_km2(count, area_km2) -> f64 { if count < 0 { return 0.0 } if area_km2 <= 0 { return 0.0 } return count * 1.0 / area_km2 }
+fn zoologycalc_simpson_diversity_two_species(proportion) -> f64 { if proportion < 0.0 { return 0.0 } if proportion > 1.0 { return 0.0 } return 1.0 - (proportion * proportion + (1.0 - proportion) * (1.0 - proportion)) }
+fn zoologycalc_size_class(mass_kg) { if mass_kg <= 0 { return "invalid" } if mass_kg < 0.01 { return "tiny" } if mass_kg < 1.0 { return "small" } if mass_kg < 50.0 { return "medium" } if mass_kg < 500.0 { return "large" } return "very large" }

@@ -1,0 +1,4 @@
+import "warehousinganalyzer"
+print(warehousinganalyzer_storage_utilization_percent(850, 1000))
+print(warehousinganalyzer_days_of_inventory_on_hand(12000, 400))
+print(warehousinganalyzer_cost_per_order(500000, 25000))

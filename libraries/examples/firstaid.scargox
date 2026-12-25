@@ -1,0 +1,4 @@
+import "firstaid"
+print("CPR rate 110 ok:", firstaid_cpr_rate_ok(110), "depth 5.5cm ok:", firstaid_cpr_depth_ok(5.5))
+print("Glasgow 4/5/6:", firstaid_glasgow_score(4, 5, 6), "shock index 90/120:", firstaid_shock_index(90, 120))
+print("MAP 120/80:", firstaid_mean_arterial_pressure(120, 80), "Parkland 70kg 20% burn ml:", firstaid_parkland_fluid_ml(70, 20), "fever 38.9C:", firstaid_fever_level(38.9))

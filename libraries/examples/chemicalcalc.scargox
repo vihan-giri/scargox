@@ -1,0 +1,4 @@
+import "chemicalcalc"
+print(chemicalcalc_moles_from_mass(58.44, 58.44))
+print(chemicalcalc_molarity(0.5, 0.25))
+print(chemicalcalc_ideal_gas_volume_l(1.0, 273.15, 1.0))

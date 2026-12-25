@@ -1,0 +1,4 @@
+import "cleaningscheduler"
+print(cleaningscheduler_cleaning_minutes(120, 2))
+print(cleaningscheduler_monthly_cost(1500, 7))
+print(cleaningscheduler_urgency_label(5))

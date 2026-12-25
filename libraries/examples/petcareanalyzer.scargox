@@ -1,0 +1,4 @@
+import "petcareanalyzer"
+print(petcareanalyzer_daily_energy_kcal(10.0, 1.6))
+print(petcareanalyzer_ideal_weight_kg(12.0, 7.0))
+print(petcareanalyzer_temperature_status(38.6))

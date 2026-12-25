@@ -1,0 +1,4 @@
+import "auditingchecker"
+print(auditingchecker_materiality(5000000, 5))
+print(auditingchecker_detection_risk(0.05, 0.8, 0.5))
+print(auditingchecker_misstatement_verdict(42000, 50000))

@@ -1,0 +1,9 @@
+// telemetry library: event rates, error rates, Apdex, EWMA smoothing, SLO burn rate, sampling and histogram buckets
+fn telemetry_rate_per_second(events, seconds) -> f64 { if events < 0 || seconds <= 0 { return 0.0 } return events * 1.0 / seconds }
+fn telemetry_error_rate_percent(errors, total) -> f64 { if errors < 0 || total <= 0 { return 0.0 } if errors >= total { return 100.0 } return errors * 100.0 / total }
+fn telemetry_apdex(satisfied, tolerating, total) -> f64 { if satisfied < 0 || tolerating < 0 || total <= 0 { return 0.0 } score = (satisfied + tolerating * 0.5) * 1.0 / total; if score > 1.0 { return 1.0 } return score }
+fn telemetry_ewma(previous, current, alpha) -> f64 { a = alpha; if a < 0.0 { a = 0.0 } if a > 1.0 { a = 1.0 } return a * current + (1.0 - a) * previous }
+fn telemetry_slo_burn_rate(error_rate_percent, allowed_error_percent) -> f64 { if error_rate_percent < 0 || allowed_error_percent <= 0 { return 0.0 } return error_rate_percent * 1.0 / allowed_error_percent }
+fn telemetry_latency_budget_percent(average_ms, budget_ms) -> f64 { if average_ms < 0 || budget_ms <= 0 { return 0.0 } return average_ms * 100.0 / budget_ms }
+fn telemetry_should_sample(event_id, sample_percent) -> bool { if sample_percent <= 0 { return false } if sample_percent >= 100 { return true } bucket = abs(event_id) % 100; return bucket < sample_percent }
+fn telemetry_histogram_bucket_start(value, bucket_width) -> f64 { if value < 0 || bucket_width <= 0 { return 0.0 } return floor(value * 1.0 / bucket_width) * bucket_width }

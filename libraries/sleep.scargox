@@ -1,0 +1,22 @@
+// sleep library: sleep cycles, wake time, sleep debt, naps, caffeine, score and recommended hours
+// All values are rough estimates for general information only, not medical advice.
+fn sleep_cycles_from_hours(hours) -> f64 { if hours <= 0 || hours > 24 { return 0.0 } return hours / 1.5 }
+fn sleep_hours_for_cycles(cycles) -> f64 { if cycles <= 0 || cycles > 10 { return 0.0 } return cycles * 1.5 + 14.0 / 60.0 }
+fn sleep_wake_time(bedtime_hour: i64, bedtime_minute: i64, cycles: i64) -> str { if bedtime_hour < 0 || bedtime_hour > 23 || bedtime_minute < 0 || bedtime_minute > 59 || cycles <= 0 || cycles > 10 { return "" } total = bedtime_hour * 60 + bedtime_minute + 14 + cycles * 90; while total >= 1440 { total = total - 1440 } h = floor(total * 1.0 / 60.0) as i64; m = total - h * 60; return chr(48 + floor(h * 1.0 / 10.0) as i64) + chr(48 + h - floor(h * 1.0 / 10.0) as i64 * 10) + ":" + chr(48 + floor(m * 1.0 / 10.0) as i64) + chr(48 + m - floor(m * 1.0 / 10.0) as i64 * 10) }
+fn sleep_debt_hours(target_hours, actual_hours, nights) -> f64 { if target_hours <= 0 || target_hours > 24 || actual_hours < 0 || actual_hours > 24 || nights <= 0 { return 0.0 } return max(0.0, target_hours - actual_hours) * nights }
+fn sleep_nap_quality_name(minutes) -> str { if minutes <= 0 || minutes > 180 { return "" } if minutes < 5 { return "too short" } if minutes <= 20 { return "power nap" } if minutes <= 30 { return "refreshing nap" } if minutes <= 60 { return "groggy nap" } if minutes <= 90 { return "full-cycle nap" } return "long nap" }
+fn sleep_caffeine_remaining_mg(caffeine_mg, hours_since) -> f64 { if caffeine_mg <= 0 || hours_since < 0 { return 0.0 } return caffeine_mg * pow(0.5, hours_since / 5.0) }
+fn sleep_score(duration_hours, efficiency_percent) -> f64 { if duration_hours <= 0 || duration_hours > 24 || efficiency_percent < 0 || efficiency_percent > 100 { return 0.0 } return min(duration_hours / 8.0, 1.0) * 70.0 + efficiency_percent / 100.0 * 30.0 }
+fn sleep_recommended_hours_name(age_group: str) -> str { sleep_g_text = lower(trim(age_group)); if sleep_g_text == "infant" { return "12-16 hours" } if sleep_g_text == "toddler" { return "11-14 hours" } if sleep_g_text == "preschool" { return "10-13 hours" } if sleep_g_text == "school" { return "9-12 hours" } if sleep_g_text == "teen" { return "8-10 hours" } if sleep_g_text == "adult" { return "7-9 hours" } if sleep_g_text == "senior" { return "7-8 hours" } return "" }
+
+fn sleep_recommended_hours(age_years) -> f64 { if age_years < 0 || age_years > 130 { return 0.0 } if age_years < 1 { return 14.0 } if age_years < 3 { return 12.0 } if age_years < 6 { return 11.0 } if age_years < 13 { return 10.0 } if age_years < 18 { return 9.0 } if age_years < 65 { return 8.0 } return 7.5 }
+
+fn sleep_full_cycles(hours_slept) -> f64 { if hours_slept <= 0 || hours_slept > 24 { return 0.0 } return floor(hours_slept / 1.5) }
+
+fn sleep_bedtime_hour(wake_hour, hours_needed) -> f64 { if wake_hour < 0 || wake_hour >= 24 || hours_needed <= 0 || hours_needed > 24 { return 0.0 } t = wake_hour - hours_needed; while t < 0 { t = t + 24.0 } while t >= 24 { t = t - 24.0 } return t }
+
+fn sleep_wake_hour(bedtime_hour, hours_slept) -> f64 { if bedtime_hour < 0 || bedtime_hour >= 24 || hours_slept <= 0 || hours_slept > 24 { return 0.0 } t = bedtime_hour + hours_slept; while t >= 24 { t = t - 24.0 } return t }
+
+fn sleep_efficiency_percent(hours_asleep, hours_in_bed) -> f64 { if hours_asleep < 0 || hours_in_bed <= 0 || hours_in_bed > 24 { return 0.0 } p = hours_asleep * 100.0 / hours_in_bed; if p > 100.0 { return 100.0 } return p }
+
+fn sleep_quality_label(efficiency_percent) -> str { if efficiency_percent < 0 || efficiency_percent > 100 { return "" } if efficiency_percent >= 90 { return "excellent" } if efficiency_percent >= 85 { return "good" } if efficiency_percent >= 75 { return "fair" } return "poor" }

@@ -1,0 +1,4 @@
+import "oncologycalc"
+print(oncologycalc_bsa_mosteller(170, 70))
+print(oncologycalc_carboplatin_calvert_mg(5, 80))
+print(oncologycalc_recist_percent_change(120, 84))

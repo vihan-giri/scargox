@@ -1,0 +1,4 @@
+import "psychiatryconverter"
+print(psychiatryconverter_haloperidol_to_chlorpromazine(4))
+print(psychiatryconverter_lorazepam_to_diazepam(2))
+print(psychiatryconverter_sertraline_to_fluoxetine(100))

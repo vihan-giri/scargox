@@ -1,0 +1,4 @@
+import "salesscheduler"
+print(salesscheduler_daily_calls_needed(500, 20))
+print(salesscheduler_required_calls_for_meetings(40, 8))
+print(salesscheduler_quota_pace_percent(45000, 100000, 10, 22))

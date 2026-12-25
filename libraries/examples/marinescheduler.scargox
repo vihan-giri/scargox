@@ -1,0 +1,4 @@
+import "marinescheduler"
+print(marinescheduler_voyage_hours(1200, 15))
+print(marinescheduler_fuel_tonnes(80, 30))
+print(marinescheduler_schedule_slack_status(5))

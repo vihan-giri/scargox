@@ -1,0 +1,11 @@
+// Accounting tracker helpers: net income, profit margins, liquidity and leverage ratios, turnover, receivable days, working capital, break-even units, and straight-line depreciation.
+fn accountingtracker_net_income(revenue, expenses) -> f64 { if revenue < 0 { return 0.0 } if expenses < 0 { return 0.0 } return revenue * 1.0 - expenses }
+fn accountingtracker_gross_profit_margin_percent(gross_profit, revenue) -> f64 { if revenue <= 0 { return 0.0 } return gross_profit * 100.0 / revenue }
+fn accountingtracker_current_ratio(current_assets, current_liabilities) -> f64 { if current_liabilities <= 0 { return 0.0 } if current_assets < 0 { return 0.0 } return current_assets * 1.0 / current_liabilities }
+fn accountingtracker_debt_to_equity_ratio(total_liabilities, equity) -> f64 { if equity <= 0 { return 0.0 } if total_liabilities < 0 { return 0.0 } return total_liabilities * 1.0 / equity }
+fn accountingtracker_return_on_assets_percent(net_income, total_assets) -> f64 { if total_assets <= 0 { return 0.0 } return net_income * 100.0 / total_assets }
+fn accountingtracker_inventory_turnover(cost_of_goods_sold, average_inventory) -> f64 { if average_inventory <= 0 { return 0.0 } if cost_of_goods_sold < 0 { return 0.0 } return cost_of_goods_sold * 1.0 / average_inventory }
+fn accountingtracker_accounts_receivable_days(receivables, annual_revenue) -> f64 { if annual_revenue <= 0 { return 0.0 } if receivables < 0 { return 0.0 } return receivables * 365.0 / annual_revenue }
+fn accountingtracker_working_capital(current_assets, current_liabilities) -> f64 { if current_assets < 0 { return 0.0 } if current_liabilities < 0 { return 0.0 } return current_assets * 1.0 - current_liabilities }
+fn accountingtracker_break_even_units(fixed_costs, price_per_unit, variable_cost_per_unit) -> f64 { if fixed_costs < 0 { return 0.0 } if price_per_unit <= variable_cost_per_unit { return 0.0 } return fixed_costs * 1.0 / (price_per_unit - variable_cost_per_unit) }
+fn accountingtracker_straight_line_depreciation(cost, salvage_value, useful_life_years) -> f64 { if useful_life_years <= 0 { return 0.0 } if cost < salvage_value { return 0.0 } if salvage_value < 0 { return 0.0 } return (cost - salvage_value) * 1.0 / useful_life_years }

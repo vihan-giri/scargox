@@ -1,0 +1,4 @@
+import "auditingcalc"
+print(auditingcalc_materiality_from_benchmark(50000000, 1))
+print(auditingcalc_monetary_unit_sample_size(20000000, 400000, 3.0))
+print(auditingcalc_detection_risk_needed_percent(5, 80, 50))

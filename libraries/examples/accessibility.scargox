@@ -1,0 +1,4 @@
+import "accessibility"
+print(accessibility_contrast_ratio(0, 0, 0, 255, 255, 255), accessibility_wcag_level(4.6, 0), accessibility_best_text_on(255, 255, 255))
+print(accessibility_touch_target_ok(48, 48), accessibility_scaled_font_size(16, 150), accessibility_alt_text_ok("A red bicycle by the gate"))
+print(accessibility_reading_time_minutes("one two three four five six seven eight nine ten", 5))

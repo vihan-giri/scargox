@@ -1,0 +1,4 @@
+import "surgeryanalyzer"
+print(surgeryanalyzer_blood_volume_ml(70, 1.75, 1))
+print(surgeryanalyzer_estimated_blood_loss_ml(4824, 42, 36))
+print(surgeryanalyzer_surgical_apgar_total(450, 68, 72))

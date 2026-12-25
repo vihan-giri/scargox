@@ -1,0 +1,11 @@
+// Surveying converter helpers for distances, areas, angles, grades, and bearings
+fn surveyingconverter_meters_to_feet(meters) -> f64 { if meters < 0 { return 0.0 } return meters * 3.280839895 }
+fn surveyingconverter_feet_to_meters(feet) -> f64 { if feet < 0 { return 0.0 } return feet * 0.3048 }
+fn surveyingconverter_chains_to_meters(chains) -> f64 { if chains < 0 { return 0.0 } return chains * 20.1168 }
+fn surveyingconverter_links_to_meters(links) -> f64 { if links < 0 { return 0.0 } return links * 0.201168 }
+fn surveyingconverter_acres_to_square_meters(acres) -> f64 { if acres < 0 { return 0.0 } return acres * 4046.8564224 }
+fn surveyingconverter_square_meters_to_acres(square_meters) -> f64 { if square_meters < 0 { return 0.0 } return square_meters / 4046.8564224 }
+fn surveyingconverter_hectares_to_acres(hectares) -> f64 { if hectares < 0 { return 0.0 } return hectares * 2.4710538147 }
+fn surveyingconverter_decimal_degrees_to_arcseconds(degrees) -> f64 { if degrees < 0 { return 0.0 } if degrees > 360 { return 0.0 } return degrees * 3600.0 }
+fn surveyingconverter_grade_percent(rise, run) -> f64 { if run <= 0 { return 0.0 } return rise * 100.0 / run }
+fn surveyingconverter_slope_distance_meters(horizontal, vertical) -> f64 { if horizontal < 0 { return 0.0 } return sqrt(horizontal * horizontal + vertical * vertical) }

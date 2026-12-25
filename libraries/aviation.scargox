@@ -1,0 +1,11 @@
+// aviation library: flight speeds, altitudes, time, fuel and airport codes
+fn aviation_knots_to_kmh(knots) -> f64 { if knots < 0 { return 0.0 } return knots * 1.852 }
+fn aviation_kmh_to_knots(kmh) -> f64 { if kmh < 0 { return 0.0 } return kmh / 1.852 }
+fn aviation_feet_to_meters(feet) -> f64 { return feet * 0.3048 }
+fn aviation_meters_to_feet(meters) -> f64 { return meters / 0.3048 }
+fn aviation_flight_time_hours(distance_km, speed_kmh) -> f64 { if distance_km < 0 || speed_kmh <= 0 { return 0.0 } return distance_km / speed_kmh }
+fn aviation_fuel_needed_liters(distance_km, speed_kmh, burn_liters_per_hour) -> f64 { if distance_km < 0 || speed_kmh <= 0 || burn_liters_per_hour < 0 { return 0.0 } return distance_km / speed_kmh * burn_liters_per_hour }
+fn aviation_mach_to_kmh_at_sea_level(mach) -> f64 { if mach < 0 { return 0.0 } return mach * 1225.0 }
+fn aviation_flight_level(feet) -> i64 { if feet < 0 { return 0 } return floor(feet / 100.0) as i64 }
+fn aviation_pressure_altitude_feet(altitude_feet, pressure_hpa) -> f64 { if pressure_hpa <= 0 { return 0.0 } return altitude_feet + (1013.25 - pressure_hpa) * 27.0 }
+fn aviation_is_valid_airport_code(code: str) -> bool { aviation_c_text = upper(trim(code)); if len(aviation_c_text) != 3 { return false } for i in 0..3 { if aviation_c_text[i] < 65 || aviation_c_text[i] > 90 { return false } } return true }

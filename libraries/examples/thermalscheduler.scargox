@@ -1,0 +1,4 @@
+import "thermalscheduler"
+print(thermalscheduler_steady_state_temp_c(25.0, 15.0, 2.5))
+print(thermalscheduler_max_sustained_power_w(95.0, 25.0, 2.5))
+print(thermalscheduler_safe_frequency_mhz(3200.0, 85.0, 75.0, 95.0))

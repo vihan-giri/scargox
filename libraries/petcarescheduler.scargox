@@ -1,0 +1,11 @@
+// Pet care scheduler helpers for feeding, walks, medication, grooming, boarding, hydration and vaccine timing
+fn petcarescheduler_daily_food_grams(weight_kg, grams_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if grams_per_kg <= 0 { return 0.0 } return weight_kg * grams_per_kg }
+fn petcarescheduler_food_per_meal_grams(daily_grams, meals_per_day) -> f64 { if daily_grams <= 0 { return 0.0 } if meals_per_day <= 0 { return 0.0 } return daily_grams * 1.0 / meals_per_day }
+fn petcarescheduler_daily_water_ml(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 50.0 }
+fn petcarescheduler_minutes_per_walk(total_daily_minutes, walks_per_day) -> f64 { if total_daily_minutes <= 0 { return 0.0 } if walks_per_day <= 0 { return 0.0 } return total_daily_minutes * 1.0 / walks_per_day }
+fn petcarescheduler_weekly_exercise_minutes(minutes_per_day) -> i64 { if minutes_per_day <= 0 { return 0 } return minutes_per_day * 7 }
+fn petcarescheduler_next_dose_day(current_day, interval_days) -> i64 { if current_day < 0 { return 0 } if interval_days <= 0 { return current_day } return current_day + interval_days }
+fn petcarescheduler_doses_needed(days, doses_per_day) -> i64 { if days <= 0 { return 0 } if doses_per_day <= 0 { return 0 } return days * doses_per_day }
+fn petcarescheduler_grooming_cost_per_year(cost_per_session, weeks_between_sessions) -> f64 { if cost_per_session <= 0 { return 0.0 } if weeks_between_sessions <= 0 { return 0.0 } return cost_per_session * 52.0 / weeks_between_sessions }
+fn petcarescheduler_boarding_cost(days, price_per_day, discount_percent) -> f64 { if days <= 0 { return 0.0 } if price_per_day <= 0 { return 0.0 } if discount_percent < 0 { return days * price_per_day * 1.0 } if discount_percent > 100 { return 0.0 } return days * price_per_day * (100.0 - discount_percent) / 100.0 }
+fn petcarescheduler_vaccine_due_in_days(last_vaccine_day, interval_days, today) -> i64 { if last_vaccine_day < 0 { return 0 } if interval_days <= 0 { return 0 } if today < 0 { return 0 } return last_vaccine_day + interval_days - today }

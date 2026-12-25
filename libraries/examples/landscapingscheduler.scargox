@@ -1,0 +1,4 @@
+import "landscapingscheduler"
+print(landscapingscheduler_jobs_per_day(9, 1.5, 20))
+print(landscapingscheduler_visits_per_season(30, 14))
+print(landscapingscheduler_backlog_clear_days(24, 8, 5))

@@ -1,0 +1,4 @@
+import "psychiatrycalc"
+print(psychiatrycalc_phq9_severity(16))
+print(psychiatrycalc_percent_symptom_reduction(24, 10))
+print(psychiatrycalc_corrected_qt_bazett_ms(400, 75))

@@ -1,0 +1,11 @@
+// Dermatology converter helpers: body surface area, sunscreen and topical dosing, UV exposure, concentrations, lesion area, and severity scores.
+fn dermatologyconverter_body_surface_area_m2(height_cm, weight_kg) -> f64 { if height_cm <= 0.0 { return 0.0 } if weight_kg <= 0.0 { return 0.0 } return sqrt(height_cm * weight_kg / 3600.0) }
+fn dermatologyconverter_sunscreen_grams_for_bsa(bsa_m2, mg_per_cm2) -> f64 { if bsa_m2 <= 0.0 { return 0.0 } if mg_per_cm2 <= 0.0 { return 0.0 } return bsa_m2 * mg_per_cm2 * 10.0 }
+fn dermatologyconverter_effective_spf(labeled_spf, applied_mg_per_cm2) -> f64 { if labeled_spf < 1.0 { return 0.0 } if applied_mg_per_cm2 <= 0.0 { return 1.0 } return pow(labeled_spf, applied_mg_per_cm2 / 2.0) }
+fn dermatologyconverter_minutes_to_med(uv_index, med_joules_per_m2) -> f64 { if uv_index <= 0.0 { return 0.0 } if med_joules_per_m2 <= 0.0 { return 0.0 } return med_joules_per_m2 / (uv_index * 0.025) / 60.0 }
+fn dermatologyconverter_percent_to_mg_per_gram(percent) -> f64 { if percent < 0.0 { return 0.0 } return percent * 10.0 }
+fn dermatologyconverter_ratio_denominator_to_percent(denominator) -> f64 { if denominator <= 0.0 { return 0.0 } return 100.0 / denominator }
+fn dermatologyconverter_fingertip_units_to_grams(fingertip_units) -> f64 { if fingertip_units < 0.0 { return 0.0 } return fingertip_units * 0.5 }
+fn dermatologyconverter_lesion_area_cm2(length_cm, width_cm) -> f64 { if length_cm <= 0.0 { return 0.0 } if width_cm <= 0.0 { return 0.0 } return 3.14159265 * length_cm * width_cm / 4.0 }
+fn dermatologyconverter_pasi_region_score(severity_sum, area_score, region_weight) -> f64 { if severity_sum < 0.0 { return 0.0 } if severity_sum > 12.0 { return 0.0 } if area_score < 0.0 { return 0.0 } if area_score > 6.0 { return 0.0 } if region_weight <= 0.0 { return 0.0 } if region_weight > 0.4 { return 0.0 } return severity_sum * area_score * region_weight }
+fn dermatologyconverter_dlqi_band(score) { if score < 0 { return "invalid" } if score <= 1 { return "no effect" } if score <= 5 { return "small effect" } if score <= 10 { return "moderate effect" } if score <= 20 { return "very large effect" } if score <= 30 { return "extremely large effect" } return "invalid" }

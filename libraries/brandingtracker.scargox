@@ -1,0 +1,11 @@
+// Branding tracker helpers: awareness, recall, share of voice, sentiment, engagement and campaign ROI estimates
+fn brandingtracker_awareness_percent(aware_people, surveyed_people) -> f64 { if surveyed_people <= 0 { return 0.0 } if aware_people <= 0 { return 0.0 } if aware_people > surveyed_people { return 100.0 } return aware_people * 100.0 / surveyed_people }
+fn brandingtracker_share_of_voice_percent(brand_mentions, total_mentions) -> f64 { if total_mentions <= 0 { return 0.0 } if brand_mentions <= 0 { return 0.0 } if brand_mentions > total_mentions { return 100.0 } return brand_mentions * 100.0 / total_mentions }
+fn brandingtracker_net_sentiment_percent(positive_mentions, negative_mentions, total_mentions) -> f64 { if total_mentions <= 0 { return 0.0 } return (positive_mentions - negative_mentions) * 100.0 / total_mentions }
+fn brandingtracker_engagement_rate_percent(likes, comments, shares, followers) -> f64 { if followers <= 0 { return 0.0 } if likes < 0 { return 0.0 } if comments < 0 { return 0.0 } if shares < 0 { return 0.0 } return (likes + comments + shares) * 100.0 / followers }
+fn brandingtracker_recall_lift_percent(after_percent, before_percent) -> f64 { if before_percent <= 0 { return 0.0 } return (after_percent - before_percent) * 100.0 / before_percent }
+fn brandingtracker_cost_per_mention(spend, mentions) -> f64 { if mentions <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1.0 / mentions }
+fn brandingtracker_campaign_roi_percent(revenue, spend) -> f64 { if spend <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return (revenue - spend) * 100.0 / spend }
+fn brandingtracker_sample_size_needed(margin_percent) -> i64 { if margin_percent <= 0 { return 0 } return floor(9604.0 / (margin_percent * margin_percent)) }
+fn brandingtracker_brand_health_score(awareness_percent, sentiment_percent, engagement_percent) -> f64 { if awareness_percent < 0 { return 0.0 } if engagement_percent < 0 { return 0.0 } return awareness_percent * 0.4 + (sentiment_percent + 100.0) * 0.5 * 0.4 + engagement_percent * 0.2 }
+fn brandingtracker_health_label(score) { if score < 0 { return "unknown" } if score >= 75 { return "strong" } if score >= 50 { return "healthy" } if score >= 30 { return "weak" } return "critical" }

@@ -1,0 +1,4 @@
+import "thermaltracker"
+print(thermaltracker_celsius_to_fahrenheit(30.0))
+print(thermaltracker_conduction_heat_watts(0.8, 10.0, 20.0, 0.2))
+print(thermaltracker_temperature_after_cooling(80.0, 25.0, 2.0, 1.0))

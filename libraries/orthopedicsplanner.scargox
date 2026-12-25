@@ -1,0 +1,11 @@
+// Orthopedics planner helpers: knee joint load, bone density T-score, cartilage contact pressure, joint torque, range-of-motion deficit, crutch sizing, traction weight, rehab load progression and scoliosis Cobb severity
+fn orthopedicsplanner_knee_joint_load_n(body_mass_kg, activity_multiplier) -> f64 { if body_mass_kg <= 0 { return 0.0 } if activity_multiplier <= 0 { return 0.0 } return body_mass_kg * 9.81 * activity_multiplier }
+fn orthopedicsplanner_t_score(bmd, young_mean, standard_deviation) -> f64 { if bmd < 0 { return 0.0 } if standard_deviation <= 0 { return 0.0 } return (bmd - young_mean) * 1.0 / standard_deviation }
+fn orthopedicsplanner_contact_pressure_mpa(force_n, area_mm2) -> f64 { if force_n < 0 { return 0.0 } if area_mm2 <= 0 { return 0.0 } return force_n * 1.0 / area_mm2 }
+fn orthopedicsplanner_joint_torque_nm(force_n, lever_arm_m) -> f64 { if force_n < 0 { return 0.0 } if lever_arm_m < 0 { return 0.0 } return force_n * lever_arm_m }
+fn orthopedicsplanner_rom_deficit_percent(measured_deg, normal_deg) -> f64 { if measured_deg < 0 { return 0.0 } if normal_deg <= 0 { return 0.0 } if measured_deg >= normal_deg { return 0.0 } return (normal_deg - measured_deg) * 100.0 / normal_deg }
+fn orthopedicsplanner_crutch_length_cm(height_cm) -> f64 { if height_cm <= 0 { return 0.0 } return height_cm * 0.77 }
+fn orthopedicsplanner_traction_weight_kg(body_mass_kg, percent_of_body_weight) -> f64 { if body_mass_kg <= 0 { return 0.0 } if percent_of_body_weight < 0 { return 0.0 } return body_mass_kg * percent_of_body_weight / 100.0 }
+fn orthopedicsplanner_rehab_load_kg(start_kg, weekly_increase_percent, weeks) -> f64 { if start_kg < 0 { return 0.0 } if weekly_increase_percent < 0 { return 0.0 } if weeks < 0 { return 0.0 } return start_kg * pow(1.0 + weekly_increase_percent / 100.0, weeks) }
+fn orthopedicsplanner_total_rehab_sessions(weeks, sessions_per_week) -> i64 { if weeks <= 0 { return 0 } if sessions_per_week <= 0 { return 0 } return weeks * sessions_per_week }
+fn orthopedicsplanner_cobb_severity(cobb_deg) { if cobb_deg < 0 { return "invalid" } if cobb_deg < 10 { return "normal" } if cobb_deg < 25 { return "mild" } if cobb_deg < 45 { return "moderate" } return "severe" }

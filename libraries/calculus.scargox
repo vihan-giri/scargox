@@ -1,0 +1,11 @@
+// calculus library: derivatives, integrals, slopes, series and numeric estimates
+fn calculus_derivative_power(coeff, power, x) -> f64 { if power == 0 { return 0.0 } return coeff * power * pow(x, power - 1) }
+fn calculus_integral_power(coeff, power, a, b) -> f64 { if power == 0 - 1 { if a == 0 || b == 0 { return 0.0 } return coeff * (log(abs(b)) - log(abs(a))) } return coeff * 1.0 / (power + 1) * (pow(b, power + 1) - pow(a, power + 1)) }
+fn calculus_slope_between(x1, y1, x2, y2) -> f64 { if x2 == x1 { return 0.0 } return (y2 - y1) * 1.0 / (x2 - x1) }
+fn calculus_tangent_line_y(slope, x0, y0, x) -> f64 { return y0 + slope * (x - x0) }
+fn calculus_critical_point_quadratic(a, b) -> f64 { if a == 0 { return 0.0 } return (0.0 - b) / (2.0 * a) }
+fn calculus_newton_step(x, fx, fprime) -> f64 { if fprime == 0 { return 0.0 } return x - fx * 1.0 / fprime }
+fn calculus_trapezoid_area(y1, y2, width) -> f64 { if width < 0 { return 0.0 } return (y1 + y2) / 2.0 * width }
+fn calculus_simpson_estimate(y0, y_mid, y1, width) -> f64 { if width < 0 { return 0.0 } return width / 6.0 * (y0 + 4.0 * y_mid + y1) }
+fn calculus_exp_series(x, terms) -> f64 { if terms <= 0 { return 0.0 } n = terms; if n > 50 { n = 50 } total = 0.0; term = 1.0; for i in 0..n { total = total + term; term = term * x / (i + 1) } return total }
+fn calculus_geometric_series_sum(first, ratio, terms) -> f64 { if terms <= 0 { return 0.0 } if ratio == 1 { return first * terms } return first * (1.0 - pow(ratio, terms)) / (1.0 - ratio) }

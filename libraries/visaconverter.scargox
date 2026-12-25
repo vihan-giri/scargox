@@ -1,0 +1,11 @@
+// Visa converter helpers: stay-duration conversions, Schengen 90/180 remaining days, fee currency conversion, overstay fines and passport validity checks.
+fn visaconverter_days_to_months(days) -> f64 { if days <= 0 { return 0.0 } return days * 1.0 / 30.44 }
+fn visaconverter_months_to_days(months) -> f64 { if months <= 0 { return 0.0 } return months * 30.44 }
+fn visaconverter_weeks_to_days(weeks) -> i64 { if weeks <= 0 { return 0 } return weeks * 7 }
+fn visaconverter_business_days_to_calendar_days(business_days) -> f64 { if business_days <= 0 { return 0.0 } return business_days * 7.0 / 5.0 }
+fn visaconverter_schengen_remaining_days(days_used_in_180) -> i64 { if days_used_in_180 <= 0 { return 90 } if days_used_in_180 >= 90 { return 0 } return 90 - days_used_in_180 }
+fn visaconverter_days_until_schengen_reset(days_since_first_entry) -> i64 { if days_since_first_entry <= 0 { return 180 } if days_since_first_entry >= 180 { return 0 } return 180 - days_since_first_entry }
+fn visaconverter_fee_in_home_currency(fee, exchange_rate) -> f64 { if fee <= 0 { return 0.0 } if exchange_rate <= 0 { return 0.0 } return fee * exchange_rate }
+fn visaconverter_overstay_fine(days_overstayed, fine_per_day) -> f64 { if days_overstayed <= 0 { return 0.0 } if fine_per_day <= 0 { return 0.0 } return days_overstayed * fine_per_day }
+fn visaconverter_stay_used_percent(days_used, days_allowed) -> f64 { if days_used <= 0 { return 0.0 } if days_allowed <= 0 { return 0.0 } return days_used * 100.0 / days_allowed }
+fn visaconverter_passport_validity_status(months_remaining) { if months_remaining >= 6 { return "valid for most visas" } if months_remaining > 0 { return "renew before applying" } return "expired" }

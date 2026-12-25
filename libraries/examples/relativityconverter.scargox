@@ -1,0 +1,4 @@
+import "relativityconverter"
+print(relativityconverter_lorentz_factor(0.8))
+print(relativityconverter_time_dilation(10.0, 0.8))
+print(relativityconverter_kinetic_energy_joules(1.0, 0.8))

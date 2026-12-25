@@ -1,0 +1,4 @@
+import "itinerarychecker"
+print(itinerarychecker_travel_minutes(240, 60))
+print(itinerarychecker_connection_status(75, 45))
+print(itinerarychecker_total_cost(8500, 3200, 4, 1200, 5))

@@ -1,0 +1,11 @@
+// sequences library: arithmetic, geometric, Fibonacci and other number sequences
+fn sequences_arithmetic_nth(first, diff, n) -> f64 { if n < 1 { return 0 } return first + (n - 1) * diff }
+fn sequences_arithmetic_sum(first, diff, n) -> f64 { if n < 1 { return 0 } total = 0.0; term = first; for i in 1 to n { total = total + term; term = term + diff } return total }
+fn sequences_geometric_nth(first, ratio, n) -> f64 { if n < 1 { return 0 } return first * pow(ratio, n - 1) }
+fn sequences_geometric_sum(first, ratio, n) -> f64 { if n < 1 { return 0 } if ratio == 1 { return first * n } return first * (pow(ratio, n) - 1) / (ratio - 1) }
+fn sequences_fibonacci_nth(n) -> i64 { if n < 0 || n > 90 { return 0 } a = 0; b = 1; for i in 1 to n { t = a + b; a = b; b = t } return a }
+fn sequences_triangular(n) -> i64 { if n < 1 { return 0 } return n * (n + 1) / 2 }
+fn sequences_sum_of_squares(n) -> i64 { if n < 1 { return 0 } total = 0; for i in 1 to n { total = total + i * i } return total }
+fn sequences_collatz_steps(n) -> i64 { if n < 1 { return 0 } steps = 0; x = n; while x > 1 && steps < 10000 { if x % 2 == 0 { x = x / 2 } else { x = 3 * x + 1 } steps = steps + 1 } return steps }
+fn sequences_arithmetic_text(first, diff, count) -> str { if count < 1 || count > 1000 { return "" } sequences_r_text = ""; term = first; for i in 1 to count { if i > 1 { sequences_r_text = sequences_r_text + "," } sequences_r_text = sequences_r_text + term; term = term + diff } return sequences_r_text }
+fn sequences_fibonacci_text(count) -> str { if count < 1 || count > 91 { return "" } sequences_r_text = ""; a = 0; b = 1; for i in 1 to count { if i > 1 { sequences_r_text = sequences_r_text + "," } sequences_r_text = sequences_r_text + a; t = a + b; a = b; b = t } return sequences_r_text }

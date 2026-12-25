@@ -1,0 +1,4 @@
+import "usernames"
+print(usernames_is_valid("vihan.giri42"), usernames_clean("  Vihan Giri! "), usernames_from_name("Vihan", "Giri"))
+print(usernames_suggest("vihan giri", 42), usernames_initials("Vihan Giri"), usernames_strip_number("vihan_42"))
+print(usernames_mention("@Vihan.Giri"), usernames_has_number("vihan42"), usernames_score("vihan.giri42"))

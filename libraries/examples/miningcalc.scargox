@@ -1,0 +1,4 @@
+import "miningcalc"
+print(miningcalc_recovered_metal_tonnes(1000000, 1.2, 88))
+print(miningcalc_cutoff_grade_percent(45, 9000, 88))
+print(miningcalc_mine_life_years(50000000, 5000000))

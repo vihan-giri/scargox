@@ -1,0 +1,4 @@
+import "forestry"
+print("Basal area m2:", forestry_basal_area_m2(40))
+print("Tree volume m3:", forestry_tree_volume_m3(40, 25, 0.45))
+print("Trees per hectare at 3m spacing:", forestry_trees_per_hectare(3))

@@ -1,0 +1,4 @@
+import "roboticsestimator"
+print(roboticsestimator_wheel_distance_m(2048, 2048, 0.05))
+print(roboticsestimator_kalman_gain(0.04, 0.01))
+print(roboticsestimator_inverse_variance_fusion(10.2, 0.04, 10.5, 0.09))

@@ -1,0 +1,4 @@
+import "cardiologyconverter"
+print(cardiologyconverter_mean_arterial_pressure_mmhg(120, 80))
+print(cardiologyconverter_qt_corrected_bazett_ms(400, 1000))
+print(cardiologyconverter_ejection_fraction_percent(120, 50))

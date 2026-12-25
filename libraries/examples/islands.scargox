@@ -1,0 +1,4 @@
+import "islands"
+print("Area km2:", islands_area_from_radius(10), "coastline km:", islands_coastline_estimate(314.159))
+print("Density per km2:", islands_population_density(50000, 100), "ferry hours:", islands_ferry_hours(120, 40))
+print("Freshwater lens m:", islands_freshwater_lens_depth_m(2), "land left km2:", islands_land_remaining_km2(100, 10, 2.5))

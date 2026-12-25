@@ -1,0 +1,4 @@
+import "structuralscheduler"
+print(structuralscheduler_activity_duration_days(1200, 8, 15))
+print(structuralscheduler_concrete_strength_mpa(40, 7))
+print(structuralscheduler_float_status(3))

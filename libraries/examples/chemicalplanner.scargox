@@ -1,0 +1,4 @@
+import "chemicalplanner"
+print(chemicalplanner_moles_from_mass(58.44, 58.44))
+print(chemicalplanner_grams_for_solution(0.5, 2.0, 58.44))
+print(chemicalplanner_percent_yield(8.5, 10.0))

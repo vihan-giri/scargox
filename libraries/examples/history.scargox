@@ -1,0 +1,8 @@
+import "history"
+print("century 2026:", history_century_from_year(2026), "century 1900:", history_century_from_year(1900), "century -44 (BCE):", history_century_from_year(-44), "decade start 1987:", history_decade_start(1987))
+print("years ago 1969 from 2026:", history_years_ago(1969, 2026), "years ago -44 from 2026:", history_years_ago(-44, 2026), "years between -44 and 2026:", history_years_between(-44, 2026))
+print("21st century starts:", history_century_start_year(21), "leap 2024:", history_is_leap_year(2024), "leap 1900:", history_is_leap_year(1900), "leap 2000:", history_is_leap_year(2000))
+print("era -1500:", history_era_name(-1500), "era 800:", history_era_name(800), "era 1969:", history_era_name(1969), "era 2026:", history_era_name(2026))
+print("roman 50:", history_roman_century(50), "roman 1350:", history_roman_century(1350), "roman 1750:", history_roman_century(1750), "roman 1850:", history_roman_century(1850), "roman 2026:", history_roman_century(2026))
+print("generation 1955:", history_generation_name(1955), "generation 1990:", history_generation_name(1990), "generation 2005:", history_generation_name(2005), "generation 2020:", history_generation_name(2020))
+print("invalid:", history_century_from_year(0), history_decade_start(0), history_years_ago(3000, 2026), history_era_name(0), history_roman_century(2500), history_generation_name(1800), history_is_leap_year(0))

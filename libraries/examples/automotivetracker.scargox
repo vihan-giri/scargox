@@ -1,0 +1,4 @@
+import "automotivetracker"
+print(automotivetracker_average_speed_kmh(180.0, 3.0))
+print(automotivetracker_eta_minutes(120.0, 60.0))
+print(automotivetracker_fuel_cost(300.0, 15.0, 105.0))

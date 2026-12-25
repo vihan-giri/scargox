@@ -1,0 +1,4 @@
+import "marineplanner"
+print(marineplanner_passage_hours(720, 12))
+print(marineplanner_fuel_needed_tonnes(60, 24))
+print(marineplanner_under_keel_clearance_m(12.5, 1.8, 10.2))

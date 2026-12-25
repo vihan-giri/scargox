@@ -1,0 +1,24 @@
+// solar library: panel sizing, generation, savings, payback, roof area, battery, inverter and CO2 estimates
+// Approximations: 20% system losses (0.8 factor), about 4 daily units per kW, 30-day month, about 100 sq ft roof per kW, inverter sized at 1.25x load, about 0.82 kg CO2 saved per kWh. Invalid inputs return 0.0.
+fn solar_panel_watts_needed(daily_kwh, sun_hours) -> f64 { if daily_kwh <= 0 || sun_hours <= 0 { return 0.0 } return daily_kwh * 1000.0 / (sun_hours * 0.8) }
+fn solar_daily_units(system_kw) -> f64 { if system_kw <= 0 { return 0.0 } return system_kw * 4.0 }
+fn solar_monthly_savings(daily_units, tariff_per_unit) -> f64 { if daily_units <= 0 || tariff_per_unit <= 0 { return 0.0 } return daily_units * 30.0 * tariff_per_unit }
+fn solar_payback_years(system_cost, monthly_savings) -> f64 { if system_cost <= 0 || monthly_savings <= 0 { return 0.0 } return system_cost * 1.0 / (monthly_savings * 12.0) }
+fn solar_roof_area_sqft(system_kw) -> f64 { if system_kw <= 0 { return 0.0 } return system_kw * 100.0 }
+fn solar_battery_ah(watt_hours, volts) -> f64 { if watt_hours <= 0 || volts <= 0 { return 0.0 } return watt_hours * 1.0 / volts }
+fn solar_inverter_watts(load_watts) -> f64 { if load_watts <= 0 { return 0.0 } return load_watts * 1.25 }
+fn solar_co2_saved_kg(kwh) -> f64 { if kwh <= 0 { return 0.0 } return kwh * 0.82 }
+
+fn solar_daily_energy_kwh(panel_watts, sun_hours, efficiency_percent) -> f64 { if panel_watts <= 0 || sun_hours <= 0 || efficiency_percent <= 0 || efficiency_percent > 100 { return 0.0 } return panel_watts * sun_hours * efficiency_percent / 100.0 / 1000.0 }
+
+fn solar_panels_needed(daily_kwh, panel_watts, sun_hours, efficiency_percent) -> i64 { per_panel = solar_daily_energy_kwh(panel_watts, sun_hours, efficiency_percent); if daily_kwh <= 0 || per_panel <= 0 { return 0 } return ceil(daily_kwh / per_panel) as i64 }
+
+fn solar_battery_kwh(daily_kwh, backup_days, depth_of_discharge_percent) -> f64 { if daily_kwh <= 0 || backup_days <= 0 || depth_of_discharge_percent <= 0 || depth_of_discharge_percent > 100 { return 0.0 } return daily_kwh * backup_days * 100.0 / depth_of_discharge_percent }
+
+fn solar_charge_time_hours(battery_kwh, panel_watts, efficiency_percent) -> f64 { if battery_kwh <= 0 || panel_watts <= 0 || efficiency_percent <= 0 || efficiency_percent > 100 { return 0.0 } return battery_kwh * 1000.0 * 100.0 / (panel_watts * efficiency_percent) }
+
+fn solar_panel_area_m2(panel_watts, efficiency_percent) -> f64 { if panel_watts <= 0 || efficiency_percent <= 0 || efficiency_percent > 100 { return 0.0 } return panel_watts / (1000.0 * efficiency_percent / 100.0) }
+
+fn solar_savings_yearly(daily_kwh, price_per_kwh) -> f64 { if daily_kwh <= 0 || price_per_kwh <= 0 { return 0.0 } return daily_kwh * 365.0 * price_per_kwh }
+
+fn solar_co2_saved_kg_yearly(daily_kwh, kg_per_kwh) -> f64 { if daily_kwh <= 0 || kg_per_kwh <= 0 { return 0.0 } return daily_kwh * 365.0 * kg_per_kwh }

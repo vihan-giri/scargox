@@ -1,0 +1,10 @@
+// Chemical checker helpers: molarity, dilution, yield, absorbance, colligative properties, osmotic pressure and pH class
+fn chemicalchecker_molarity(moles, volume_litres) -> f64 { if moles < 0 { return 0.0 } if volume_litres <= 0 { return 0.0 } return moles * 1.0 / volume_litres }
+fn chemicalchecker_moles_from_mass(mass_grams, molar_mass) -> f64 { if mass_grams < 0 { return 0.0 } if molar_mass <= 0 { return 0.0 } return mass_grams * 1.0 / molar_mass }
+fn chemicalchecker_mass_for_solution(molarity, volume_litres, molar_mass) -> f64 { if molarity < 0 { return 0.0 } if volume_litres <= 0 { return 0.0 } if molar_mass <= 0 { return 0.0 } return molarity * volume_litres * molar_mass }
+fn chemicalchecker_diluted_concentration(stock_concentration, stock_volume, final_volume) -> f64 { if stock_concentration < 0 { return 0.0 } if stock_volume < 0 { return 0.0 } if final_volume <= 0 { return 0.0 } return stock_concentration * stock_volume * 1.0 / final_volume }
+fn chemicalchecker_percent_yield(actual_yield, theoretical_yield) -> f64 { if actual_yield < 0 { return 0.0 } if theoretical_yield <= 0 { return 0.0 } return actual_yield * 100.0 / theoretical_yield }
+fn chemicalchecker_absorbance(molar_absorptivity, concentration, path_length_cm) -> f64 { if molar_absorptivity < 0 { return 0.0 } if concentration < 0 { return 0.0 } if path_length_cm <= 0 { return 0.0 } return molar_absorptivity * concentration * path_length_cm }
+fn chemicalchecker_freezing_point_depression(vant_hoff_factor, kf, molality) -> f64 { if vant_hoff_factor <= 0 { return 0.0 } if kf < 0 { return 0.0 } if molality < 0 { return 0.0 } return vant_hoff_factor * kf * molality }
+fn chemicalchecker_osmotic_pressure_atm(vant_hoff_factor, molarity, temperature_kelvin) -> f64 { if vant_hoff_factor <= 0 { return 0.0 } if molarity < 0 { return 0.0 } if temperature_kelvin <= 0 { return 0.0 } return vant_hoff_factor * molarity * 0.082057 * temperature_kelvin }
+fn chemicalchecker_ph_class(ph) { if ph < 0 { return "invalid" } if ph < 7 { return "acidic" } if ph == 7 { return "neutral" } if ph <= 14 { return "basic" } return "invalid" }

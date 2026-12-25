@@ -1,0 +1,4 @@
+import "investing"
+print("CAGR percent:", investing_cagr_percent(10000, 16105.1, 5))
+print("Dividend yield percent:", investing_dividend_yield_percent(25, 500), "P/E:", investing_pe_ratio(500, 25))
+print("Weight percent:", investing_portfolio_weight_percent(30000, 120000), "Rebalance amount:", investing_rebalance_amount(30000, 120000, 20))

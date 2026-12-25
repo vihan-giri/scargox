@@ -1,0 +1,11 @@
+// Orthopedics converter helpers: length, weight, torque, joint range of motion, leg length discrepancy and bone density T-score conversions
+fn orthopedicsconverter_mm_to_inches(mm) -> f64 { if mm < 0 { return 0.0 } return mm / 25.4 }
+fn orthopedicsconverter_inches_to_mm(inches) -> f64 { if inches < 0 { return 0.0 } return inches * 25.4 }
+fn orthopedicsconverter_kg_to_lb(kg) -> f64 { if kg < 0 { return 0.0 } return kg * 2.2046226218 }
+fn orthopedicsconverter_lb_to_kg(lb) -> f64 { if lb < 0 { return 0.0 } return lb * 0.45359237 }
+fn orthopedicsconverter_nm_to_ft_lb(nm) -> f64 { if nm < 0 { return 0.0 } return nm * 0.7375621493 }
+fn orthopedicsconverter_ft_lb_to_nm(ft_lb) -> f64 { if ft_lb < 0 { return 0.0 } return ft_lb * 1.3558179483 }
+fn orthopedicsconverter_degrees_to_radians(degrees) -> f64 { return degrees * 3.1415926536 / 180.0 }
+fn orthopedicsconverter_rom_percent(measured_deg, normal_deg) -> f64 { if measured_deg < 0 { return 0.0 } if normal_deg <= 0 { return 0.0 } return measured_deg * 100.0 / normal_deg }
+fn orthopedicsconverter_leg_length_discrepancy_percent(shorter_mm, longer_mm) -> f64 { if shorter_mm < 0 { return 0.0 } if longer_mm <= 0 { return 0.0 } if shorter_mm > longer_mm { return 0.0 } return (longer_mm - shorter_mm) * 100.0 / longer_mm }
+fn orthopedicsconverter_t_score(bmd, young_mean_bmd, sd) -> f64 { if bmd <= 0 { return 0.0 } if young_mean_bmd <= 0 { return 0.0 } if sd <= 0 { return 0.0 } return (bmd - young_mean_bmd) / sd }

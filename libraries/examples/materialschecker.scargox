@@ -1,0 +1,4 @@
+import "materialschecker"
+print(materialschecker_stress_mpa(50000, 100))
+print(materialschecker_brinell_hardness(3000, 10, 4.5))
+print(materialschecker_strength_grade(650))

@@ -1,0 +1,9 @@
+// materials library: density, stress, strain and heat helpers for common materials calculations
+fn materials_density(mass_kg, volume_m3) -> f64 { if mass_kg < 0 || volume_m3 <= 0 { return 0.0 } return mass_kg * 1.0 / volume_m3 }
+fn materials_mass(density_kg_m3, volume_m3) -> f64 { if density_kg_m3 < 0 || volume_m3 < 0 { return 0.0 } return density_kg_m3 * volume_m3 * 1.0 }
+fn materials_volume(mass_kg, density_kg_m3) -> f64 { if mass_kg < 0 || density_kg_m3 <= 0 { return 0.0 } return mass_kg * 1.0 / density_kg_m3 }
+fn materials_stress(force_n, area_m2) -> f64 { if area_m2 <= 0 { return 0.0 } return force_n * 1.0 / area_m2 }
+fn materials_strain(change_in_length, original_length) -> f64 { if original_length <= 0 { return 0.0 } return change_in_length * 1.0 / original_length }
+fn materials_youngs_modulus(stress_pa, strain) -> f64 { if strain == 0 { return 0.0 } return stress_pa * 1.0 / strain }
+fn materials_thermal_expansion(length, alpha_per_degree, delta_temp) -> f64 { if length < 0 || alpha_per_degree < 0 { return 0.0 } return length * alpha_per_degree * delta_temp * 1.0 }
+fn materials_heat_conduction(conductivity, area_m2, delta_temp, thickness) -> f64 { if conductivity < 0 || area_m2 < 0 || thickness <= 0 { return 0.0 } return conductivity * area_m2 * delta_temp * 1.0 / thickness }

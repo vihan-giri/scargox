@@ -1,0 +1,11 @@
+// Neurology converter helpers: nerve conduction, EEG frequency, CSF pressure, cerebral perfusion, glucose ratio, and corrected phenytoin estimates
+fn neurologyconverter_nerve_conduction_velocity_m_per_s(distance_mm, latency_ms) -> f64 { if distance_mm <= 0 { return 0.0 } if latency_ms <= 0 { return 0.0 } return distance_mm * 1.0 / latency_ms }
+fn neurologyconverter_eeg_frequency_to_period_ms(frequency_hz) -> f64 { if frequency_hz <= 0 { return 0.0 } return 1000.0 / frequency_hz }
+fn neurologyconverter_eeg_period_ms_to_frequency_hz(period_ms) -> f64 { if period_ms <= 0 { return 0.0 } return 1000.0 / period_ms }
+fn neurologyconverter_opening_pressure_cmh2o_to_mmhg(pressure_cmh2o) -> f64 { if pressure_cmh2o < 0 { return 0.0 } return pressure_cmh2o * 0.7355 }
+fn neurologyconverter_opening_pressure_mmhg_to_cmh2o(pressure_mmhg) -> f64 { if pressure_mmhg < 0 { return 0.0 } return pressure_mmhg * 1.3595 }
+fn neurologyconverter_mean_arterial_pressure_mmhg(systolic_mmhg, diastolic_mmhg) -> f64 { if systolic_mmhg <= 0 { return 0.0 } if diastolic_mmhg <= 0 { return 0.0 } if systolic_mmhg < diastolic_mmhg { return 0.0 } return diastolic_mmhg + (systolic_mmhg - diastolic_mmhg) / 3.0 }
+fn neurologyconverter_cerebral_perfusion_pressure_mmhg(mean_arterial_pressure_mmhg, intracranial_pressure_mmhg) -> f64 { if mean_arterial_pressure_mmhg <= 0 { return 0.0 } if intracranial_pressure_mmhg < 0 { return 0.0 } if intracranial_pressure_mmhg > mean_arterial_pressure_mmhg { return 0.0 } return mean_arterial_pressure_mmhg - intracranial_pressure_mmhg }
+fn neurologyconverter_csf_serum_glucose_ratio(csf_glucose_mg_per_dl, serum_glucose_mg_per_dl) -> f64 { if csf_glucose_mg_per_dl < 0 { return 0.0 } if serum_glucose_mg_per_dl <= 0 { return 0.0 } return csf_glucose_mg_per_dl * 1.0 / serum_glucose_mg_per_dl }
+fn neurologyconverter_corrected_phenytoin_mg_per_l(measured_mg_per_l, albumin_g_per_dl) -> f64 { if measured_mg_per_l < 0 { return 0.0 } if albumin_g_per_dl <= 0 { return 0.0 } return measured_mg_per_l * 1.0 / (0.2 * albumin_g_per_dl + 0.1) }
+fn neurologyconverter_eeg_band_name(frequency_hz) { if frequency_hz <= 0 { return "invalid" } if frequency_hz < 4 { return "delta" } if frequency_hz < 8 { return "theta" } if frequency_hz < 13 { return "alpha" } if frequency_hz < 30 { return "beta" } return "gamma" }

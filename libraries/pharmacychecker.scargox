@@ -1,0 +1,11 @@
+// Pharmacy checker helpers: days supply, dosing, renal function, body size, infusion rates and adherence
+fn pharmacychecker_days_supply(quantity, tablets_per_day) -> f64 { if quantity < 0 { return 0.0 } if tablets_per_day <= 0 { return 0.0 } return quantity * 1.0 / tablets_per_day }
+fn pharmacychecker_tablets_needed(tablets_per_day, days) -> i64 { if tablets_per_day <= 0 { return 0 } if days <= 0 { return 0 } return tablets_per_day * days }
+fn pharmacychecker_dose_per_kg(total_dose_mg, weight_kg) -> f64 { if total_dose_mg < 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } return total_dose_mg * 1.0 / weight_kg }
+fn pharmacychecker_cockcroft_gault_crcl(age_years, weight_kg, serum_creatinine, sex_factor) -> f64 { if age_years < 0 { return 0.0 } if age_years >= 140 { return 0.0 } if weight_kg <= 0 { return 0.0 } if serum_creatinine <= 0 { return 0.0 } if sex_factor <= 0 { return 0.0 } return (140 - age_years) * weight_kg * sex_factor / (72.0 * serum_creatinine) }
+fn pharmacychecker_bmi(weight_kg, height_m) -> f64 { if weight_kg <= 0 { return 0.0 } if height_m <= 0 { return 0.0 } return weight_kg * 1.0 / (height_m * height_m) }
+fn pharmacychecker_bsa_mosteller(height_cm, weight_kg) -> f64 { if height_cm <= 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } return sqrt(height_cm * weight_kg / 3600.0) }
+fn pharmacychecker_infusion_rate_ml_per_hour(volume_ml, hours) -> f64 { if volume_ml < 0 { return 0.0 } if hours <= 0 { return 0.0 } return volume_ml * 1.0 / hours }
+fn pharmacychecker_drip_rate_gtt_per_min(volume_ml, drop_factor, minutes) -> f64 { if volume_ml < 0 { return 0.0 } if drop_factor <= 0 { return 0.0 } if minutes <= 0 { return 0.0 } return volume_ml * drop_factor * 1.0 / minutes }
+fn pharmacychecker_adherence_percent(days_covered, period_days) -> f64 { if days_covered < 0 { return 0.0 } if period_days <= 0 { return 0.0 } if days_covered > period_days { return 100.0 } return days_covered * 100.0 / period_days }
+fn pharmacychecker_adherence_rating(percent) { if percent < 0 { return "invalid" } if percent >= 90 { return "excellent" } if percent >= 80 { return "good" } if percent >= 50 { return "fair" } return "poor" }

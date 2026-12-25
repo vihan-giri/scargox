@@ -1,0 +1,4 @@
+import "genetics"
+print(genetics_is_valid_dna("ATGCGT"), genetics_clean_dna("atg cgt!"), genetics_complement("ATGCGT"), genetics_reverse_complement("ATGCGT"))
+print(genetics_gc_percent("ATGCGT"), genetics_count_base("ATGCGT", "G"), genetics_transcribe("ATGCGT"), genetics_translate_codon("ATG"))
+print(genetics_mutation_count("ATGCGT", "ATGCTT"), genetics_melting_temp("ATGCGT"))

@@ -1,0 +1,4 @@
+import "psychiatryscheduler"
+print(psychiatryscheduler_slots_per_day(420, 45, 15))
+print(psychiatryscheduler_bookings_needed_for_target(20, 0.2))
+print(psychiatryscheduler_urgency_label(psychiatryscheduler_priority_score(8, 7, 12)))

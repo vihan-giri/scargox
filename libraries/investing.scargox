@@ -1,0 +1,42 @@
+// investing library: CAGR, yield, valuation, risk and portfolio helpers
+// Rates and returns are percents (12 means 12%). Invalid inputs return 0.
+// These are textbook formulas, not financial advice.
+fn investing_cagr_percent(start_value, end_value, years) -> f64 {
+    // Compound annual growth rate over the given number of years.
+    if start_value <= 0 || end_value < 0 || years <= 0 { return 0 }
+    if end_value == 0 { return 0 - 100.0 }
+    return (pow(end_value * 1.0 / start_value, 1.0 / years) - 1.0) * 100.0
+}
+fn investing_dividend_yield_percent(annual_dividend_per_share, share_price) -> f64 {
+    if annual_dividend_per_share < 0 || share_price <= 0 { return 0 }
+    return annual_dividend_per_share * 100.0 / share_price
+}
+fn investing_pe_ratio(share_price, earnings_per_share) -> f64 {
+    // Price-to-earnings ratio; 0 when earnings are not positive.
+    if share_price < 0 || earnings_per_share <= 0 { return 0 }
+    return share_price * 1.0 / earnings_per_share
+}
+fn investing_portfolio_weight_percent(holding_value, total_value) -> f64 {
+    if holding_value < 0 || total_value <= 0 { return 0 }
+    return holding_value * 100.0 / total_value
+}
+fn investing_real_return_percent(nominal_return_percent, inflation_percent) -> f64 {
+    // Inflation-adjusted return: (1 + nominal) / (1 + inflation) - 1.
+    if nominal_return_percent <= 0 - 100.0 || inflation_percent <= 0 - 100.0 { return 0 }
+    return ((1.0 + nominal_return_percent / 100.0) / (1.0 + inflation_percent / 100.0) - 1.0) * 100.0
+}
+fn investing_drawdown_percent(peak_value, current_value) -> f64 {
+    // Fall from a peak as a positive percent; 0 at or above the peak.
+    if peak_value <= 0 || current_value < 0 || current_value >= peak_value { return 0 }
+    return (peak_value - current_value) * 100.0 / peak_value
+}
+fn investing_sharpe_ratio(return_percent, risk_free_percent, volatility_percent) -> f64 {
+    // Excess return per unit of volatility.
+    if volatility_percent <= 0 { return 0 }
+    return (return_percent - risk_free_percent) * 1.0 / volatility_percent
+}
+fn investing_rebalance_amount(current_value, total_value, target_percent) -> f64 {
+    // Positive means buy this amount, negative means sell this amount.
+    if current_value < 0 || total_value <= 0 || target_percent < 0 || target_percent > 100 { return 0 }
+    return total_value * target_percent / 100.0 - current_value
+}

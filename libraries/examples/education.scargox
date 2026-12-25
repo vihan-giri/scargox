@@ -1,0 +1,4 @@
+import "education"
+print("Percentage:", education_percentage(450, 500), "Grade:", education_grade_letter(90))
+print("GPA:", education_gpa_from_percent(85), "CGPA 8.5 as percent:", education_cgpa_to_percent(8.5))
+print("Classes needed for 75% attendance:", education_classes_needed_for_attendance(30, 50, 75), "Reading minutes:", education_reading_time_minutes(3000, 200))

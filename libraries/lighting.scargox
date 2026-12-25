@@ -1,0 +1,9 @@
+// lighting library: lux, lumens, fixtures, efficacy and running-cost helpers
+fn lighting_lux(lumens, area_m2) -> f64 { if lumens < 0.0 || area_m2 <= 0.0 { return 0.0 } return lumens / area_m2 }
+fn lighting_lumens_needed(target_lux, area_m2) -> f64 { if target_lux < 0.0 || area_m2 < 0.0 { return 0.0 } return target_lux * area_m2 }
+fn lighting_fixtures_needed(target_lux, area_m2, lumens_per_fixture) -> i64 { if target_lux <= 0.0 || area_m2 <= 0.0 || lumens_per_fixture <= 0.0 { return 0 } return ceil(target_lux * area_m2 / lumens_per_fixture) as i64 }
+fn lighting_illuminance_at_distance(candela, distance_m) -> f64 { if candela < 0.0 || distance_m <= 0.0 { return 0.0 } return candela / (distance_m * distance_m) }
+fn lighting_watts_needed(lumens, efficacy_lm_per_w) -> f64 { if lumens < 0.0 || efficacy_lm_per_w <= 0.0 { return 0.0 } return lumens / efficacy_lm_per_w }
+fn lighting_efficacy(lumens, watts) -> f64 { if lumens < 0.0 || watts <= 0.0 { return 0.0 } return lumens / watts }
+fn lighting_annual_cost(watts, hours_per_day, days, price_per_kwh) -> f64 { if watts < 0.0 || hours_per_day < 0.0 || hours_per_day > 24.0 || days < 0.0 || price_per_kwh < 0.0 { return 0.0 } return watts * hours_per_day * days / 1000.0 * price_per_kwh }
+fn lighting_color_temp_name(kelvin) -> str { if kelvin <= 0 { return "" } if kelvin <= 2700 { return "warm white" } if kelvin <= 3500 { return "warm neutral" } if kelvin <= 4500 { return "neutral white" } if kelvin <= 5500 { return "daylight white" } return "cool daylight" }

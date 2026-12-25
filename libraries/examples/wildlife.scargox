@@ -1,0 +1,4 @@
+import "wildlife"
+print("Elephant BMR watts", wildlife_basal_metabolic_rate(4000))
+print("Tiger population in 5 years", wildlife_population_growth(100, 5, 5))
+print("Status of 180 animals", wildlife_conservation_status(180))

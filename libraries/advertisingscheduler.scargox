@@ -1,0 +1,11 @@
+// Advertising scheduler helpers: daily budgets, spot capacity, CPM, share of voice, pacing, reach frequency and daypart labels.
+fn advertisingscheduler_daily_budget(total_budget, days) -> f64 { if total_budget < 0 { return 0.0 } if days <= 0 { return 0.0 } return total_budget * 1.0 / days }
+fn advertisingscheduler_spots_per_day(operating_hours, spot_minutes) -> i64 { if operating_hours <= 0 { return 0 } if operating_hours > 24 { return 0 } if spot_minutes <= 0 { return 0 } return floor(operating_hours * 60.0 / spot_minutes) }
+fn advertisingscheduler_max_spots_for_budget(budget, cost_per_spot) -> i64 { if budget < 0 { return 0 } if cost_per_spot <= 0 { return 0 } return floor(budget * 1.0 / cost_per_spot) }
+fn advertisingscheduler_cpm(total_cost, impressions) -> f64 { if total_cost < 0 { return 0.0 } if impressions <= 0 { return 0.0 } return total_cost * 1000.0 / impressions }
+fn advertisingscheduler_share_of_voice_percent(my_spots, total_spots) -> f64 { if my_spots < 0 { return 0.0 } if total_spots <= 0 { return 0.0 } if my_spots > total_spots { return 100.0 } return my_spots * 100.0 / total_spots }
+fn advertisingscheduler_pacing_percent(spent, total_budget, elapsed_days, total_days) -> f64 { if spent < 0 { return 0.0 } if total_budget <= 0 { return 0.0 } if elapsed_days <= 0 { return 0.0 } if total_days <= 0 { return 0.0 } return (spent * 1.0 / total_budget) / (elapsed_days * 1.0 / total_days) * 100.0 }
+fn advertisingscheduler_days_remaining(remaining_budget, daily_spend) -> f64 { if remaining_budget < 0 { return 0.0 } if daily_spend <= 0 { return 0.0 } return remaining_budget * 1.0 / daily_spend }
+fn advertisingscheduler_frequency(impressions, unique_reach) -> f64 { if impressions < 0 { return 0.0 } if unique_reach <= 0 { return 0.0 } return impressions * 1.0 / unique_reach }
+fn advertisingscheduler_impressions_needed(target_reach, target_frequency) -> f64 { if target_reach < 0 { return 0.0 } if target_frequency < 0 { return 0.0 } return target_reach * 1.0 * target_frequency }
+fn advertisingscheduler_daypart_label(hour) { if hour < 0 { return "invalid" } if hour >= 24 { return "invalid" } if hour < 6 { return "overnight" } if hour < 10 { return "morning drive" } if hour < 15 { return "midday" } if hour < 19 { return "afternoon drive" } return "prime time" }

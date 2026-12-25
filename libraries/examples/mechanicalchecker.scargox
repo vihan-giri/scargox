@@ -1,0 +1,4 @@
+import "mechanicalchecker"
+print(mechanicalchecker_axial_stress_mpa(50000, 250))
+print(mechanicalchecker_factor_of_safety(250, 200))
+print(mechanicalchecker_cantilever_deflection_mm(1000, 2000, 200000, 8000000))

@@ -1,0 +1,10 @@
+// Itinerary calculation helpers: travel time, budgets, pacing, buffers, arrival times, and trip costs
+fn itinerarycalc_travel_time_hours(distance_km, speed_kmh) -> f64 { if distance_km < 0 { return 0.0 } if speed_kmh <= 0 { return 0.0 } return distance_km * 1.0 / speed_kmh }
+fn itinerarycalc_total_trip_cost(transport_cost, lodging_per_night, nights, food_per_day, days) -> f64 { if transport_cost < 0 { return 0.0 } if lodging_per_night < 0 { return 0.0 } if nights < 0 { return 0.0 } if food_per_day < 0 { return 0.0 } if days < 0 { return 0.0 } return transport_cost + lodging_per_night * nights + food_per_day * days }
+fn itinerarycalc_daily_budget(total_budget, days) -> f64 { if total_budget < 0 { return 0.0 } if days <= 0 { return 0.0 } return total_budget * 1.0 / days }
+fn itinerarycalc_buffered_minutes(travel_minutes, buffer_percent) -> f64 { if travel_minutes < 0 { return 0.0 } if buffer_percent < 0 { return travel_minutes * 1.0 } return travel_minutes * (1.0 + buffer_percent / 100.0) }
+fn itinerarycalc_arrival_hour(departure_hour, travel_hours) -> f64 { if departure_hour < 0 { return 0.0 } if travel_hours < 0 { return 0.0 } let total = departure_hour + travel_hours return total - floor(total / 24.0) * 24.0 }
+fn itinerarycalc_days_needed(stops, stops_per_day) -> i64 { if stops <= 0 { return 0 } if stops_per_day <= 0 { return 0 } let exact = stops * 1.0 / stops_per_day if exact == floor(exact) { return floor(exact) } return floor(exact) + 1 }
+fn itinerarycalc_lodging_nights(days) -> i64 { if days <= 1 { return 0 } return days - 1 }
+fn itinerarycalc_fuel_cost(distance_km, litres_per_100km, price_per_litre) -> f64 { if distance_km < 0 { return 0.0 } if litres_per_100km < 0 { return 0.0 } if price_per_litre < 0 { return 0.0 } return distance_km / 100.0 * litres_per_100km * price_per_litre }
+fn itinerarycalc_pace_label(stops_per_day) { if stops_per_day <= 0 { return "no stops planned" } if stops_per_day <= 2 { return "relaxed" } if stops_per_day <= 4 { return "balanced" } return "packed" }

@@ -1,0 +1,4 @@
+import "physiotherapycalc"
+print(physiotherapycalc_rom_percent_of_normal(120, 150))
+print(physiotherapycalc_karvonen_target_heart_rate(40, 65, 60))
+print(physiotherapycalc_predicted_six_minute_walk_female_m(55, 162, 68))

@@ -1,0 +1,4 @@
+import "zoologyestimator"
+print(zoologyestimator_basal_metabolic_rate_kcal_day(20.0))
+print(zoologyestimator_stride_speed_mps(1.8, 0.9))
+print(zoologyestimator_annual_offspring(4, 2))

@@ -1,0 +1,4 @@
+import "climbing"
+print("fall factor", climbing_fall_factor(4, 20), "low", climbing_is_low_fall_factor(0.2))
+print("rope m", climbing_rope_needed(25, 5), "quickdraws", climbing_quickdraws_needed(25, 3))
+print("grade 6b+", climbing_french_score("6b+"), "kcal", climbing_calories(70, 60, 2), "hang ratio", climbing_hangboard_ratio(14, 70))

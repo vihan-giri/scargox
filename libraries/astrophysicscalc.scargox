@@ -1,0 +1,11 @@
+// Astrophysics calculation helpers: escape and orbital velocity, Kepler period, Schwarzschild radius, stellar luminosity, Wien peak, Hubble flow, habitable zone, and main-sequence lifetime
+fn astrophysicscalc_escape_velocity_km_s(mass_kg, radius_m) -> f64 { if mass_kg <= 0 { return 0.0 } if radius_m <= 0 { return 0.0 } return sqrt(2.0 * 0.000000000066743 * mass_kg / radius_m) / 1000.0 }
+fn astrophysicscalc_circular_orbit_velocity_km_s(mass_kg, radius_m) -> f64 { if mass_kg <= 0 { return 0.0 } if radius_m <= 0 { return 0.0 } return sqrt(0.000000000066743 * mass_kg / radius_m) / 1000.0 }
+fn astrophysicscalc_orbital_period_days(semi_major_axis_au, star_mass_solar) -> f64 { if semi_major_axis_au <= 0 { return 0.0 } if star_mass_solar <= 0 { return 0.0 } return 365.25 * sqrt(semi_major_axis_au * semi_major_axis_au * semi_major_axis_au / star_mass_solar) }
+fn astrophysicscalc_schwarzschild_radius_km(mass_solar) -> f64 { if mass_solar <= 0 { return 0.0 } return 2.95325 * mass_solar }
+fn astrophysicscalc_luminosity_solar(radius_solar, temperature_k) -> f64 { if radius_solar <= 0 { return 0.0 } if temperature_k <= 0 { return 0.0 } return radius_solar * radius_solar * pow(temperature_k / 5778.0, 4) }
+fn astrophysicscalc_peak_wavelength_nm(temperature_k) -> f64 { if temperature_k <= 0 { return 0.0 } return 2897771.955 / temperature_k }
+fn astrophysicscalc_hubble_velocity_km_s(distance_mpc) -> f64 { if distance_mpc < 0 { return 0.0 } return 70.0 * distance_mpc }
+fn astrophysicscalc_habitable_zone_inner_au(luminosity_solar) -> f64 { if luminosity_solar <= 0 { return 0.0 } return sqrt(luminosity_solar / 1.1) }
+fn astrophysicscalc_habitable_zone_outer_au(luminosity_solar) -> f64 { if luminosity_solar <= 0 { return 0.0 } return sqrt(luminosity_solar / 0.53) }
+fn astrophysicscalc_main_sequence_lifetime_years(mass_solar) -> f64 { if mass_solar <= 0 { return 0.0 } return 10000000000.0 * pow(mass_solar, -2.5) }

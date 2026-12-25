@@ -1,0 +1,6 @@
+import "sleep"
+print("cycles in 7.5h:", sleep_cycles_from_hours(7.5), "wake after 5 cycles from 23:00:", sleep_wake_time(23, 0, 5))
+print("debt:", sleep_debt_hours(8.0, 6.5, 4), "nap:", sleep_nap_quality_name(20), "caffeine left:", sleep_caffeine_remaining_mg(200.0, 5.0), "score:", sleep_score(7.5, 90.0), "adult:", sleep_recommended_hours_name("adult"))
+print("invalid:", sleep_cycles_from_hours(-1), sleep_wake_time(25, 0, 5), sleep_recommended_hours_name("robot"))
+print(sleep_bedtime_hour(7, 8), sleep_wake_hour(23, 8), sleep_debt_hours(8, 6.5, 5))
+print(sleep_efficiency_percent(7.5, 8), sleep_quality_label(93.75), sleep_quality_label(70))

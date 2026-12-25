@@ -1,0 +1,4 @@
+import "logisticsplanner"
+print(logisticsplanner_eoq_units(12000, 500, 24))
+print(logisticsplanner_reorder_point_units(40, 7, 90))
+print(logisticsplanner_delivery_time_hours(320, 55, 8, 12))

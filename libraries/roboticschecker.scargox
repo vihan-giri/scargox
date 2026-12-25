@@ -1,0 +1,11 @@
+// Robotics checker helpers: payload safety factor, torque margin, reach use, repeatability, encoder resolution, gear ratio, cycle time, battery runtime, motor power and safety status
+fn roboticschecker_payload_safety_factor(rated_payload_kg, actual_payload_kg) -> f64 { if rated_payload_kg <= 0 { return 0.0 } if actual_payload_kg <= 0 { return 0.0 } return rated_payload_kg * 1.0 / actual_payload_kg }
+fn roboticschecker_joint_torque_margin_percent(required_torque_nm, rated_torque_nm) -> f64 { if rated_torque_nm <= 0 { return 0.0 } if required_torque_nm < 0 { return 0.0 } return (rated_torque_nm - required_torque_nm) * 100.0 / rated_torque_nm }
+fn roboticschecker_reach_utilization_percent(distance_mm, max_reach_mm) -> f64 { if max_reach_mm <= 0 { return 0.0 } if distance_mm < 0 { return 0.0 } return distance_mm * 100.0 / max_reach_mm }
+fn roboticschecker_repeatability_error_mm(measured_mm, target_mm) -> f64 { return abs(measured_mm - target_mm) * 1.0 }
+fn roboticschecker_encoder_resolution_deg(counts_per_revolution) -> f64 { if counts_per_revolution <= 0 { return 0.0 } return 360.0 / counts_per_revolution }
+fn roboticschecker_gear_ratio(output_teeth, input_teeth) -> f64 { if input_teeth <= 0 { return 0.0 } if output_teeth <= 0 { return 0.0 } return output_teeth * 1.0 / input_teeth }
+fn roboticschecker_cycle_time_seconds(distance_m, speed_m_per_second, dwell_seconds) -> f64 { if speed_m_per_second <= 0 { return 0.0 } if distance_m < 0 { return 0.0 } if dwell_seconds < 0 { return 0.0 } return distance_m * 1.0 / speed_m_per_second + dwell_seconds }
+fn roboticschecker_battery_runtime_hours(capacity_wh, average_power_w) -> f64 { if capacity_wh <= 0 { return 0.0 } if average_power_w <= 0 { return 0.0 } return capacity_wh * 1.0 / average_power_w }
+fn roboticschecker_motor_power_watts(torque_nm, speed_rpm) -> f64 { if torque_nm < 0 { return 0.0 } if speed_rpm < 0 { return 0.0 } return torque_nm * speed_rpm * 2.0 * 3.1415926535 / 60.0 }
+fn roboticschecker_safety_status(safety_factor) { if safety_factor <= 0 { return "INVALID" } if safety_factor >= 2 { return "SAFE" } if safety_factor >= 1.25 { return "MARGINAL" } return "UNSAFE" }

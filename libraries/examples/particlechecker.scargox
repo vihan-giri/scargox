@@ -1,0 +1,4 @@
+import "particlechecker"
+print(particlechecker_kinetic_energy_joules(0.001, 100.0))
+print(particlechecker_relativistic_gamma(150000000.0, 299792458.0))
+print(particlechecker_decay_remaining(1000.0, 3600.0, 7200.0))

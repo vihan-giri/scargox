@@ -1,0 +1,4 @@
+import "investingscheduler"
+print(investingscheduler_sip_future_value(10000, 12, 10))
+print(investingscheduler_monthly_needed_for_target(1000000, 12, 10))
+print(investingscheduler_schedule_status(15000, 60000))

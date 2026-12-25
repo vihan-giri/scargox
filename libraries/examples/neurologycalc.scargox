@@ -1,0 +1,4 @@
+import "neurologycalc"
+print(neurologycalc_glasgow_coma_total(3, 4, 5))
+print(neurologycalc_cerebral_perfusion_pressure(90, 15))
+print(neurologycalc_hemorrhage_volume_abc2(4, 3, 2))

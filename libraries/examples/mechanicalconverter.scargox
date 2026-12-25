@@ -1,0 +1,4 @@
+import "mechanicalconverter"
+print(mechanicalconverter_torque_nm(200, 0.5))
+print(mechanicalconverter_power_w(100, 1500))
+print(mechanicalconverter_output_rpm(3000, 20, 60))

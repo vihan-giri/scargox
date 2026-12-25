@@ -1,0 +1,4 @@
+import "festivalchecker"
+print(festivalchecker_days_until(300, 359))
+print(festivalchecker_capacity_used_percent(8500, 10000))
+print(festivalchecker_toilets_needed(8500, 150))

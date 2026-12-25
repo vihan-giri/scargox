@@ -1,0 +1,4 @@
+import "aquaculture"
+print("Pond liters", aquaculture_pond_volume_liters(20, 10, 1.5), "biomass kg", aquaculture_biomass_kg(1000, 250))
+print("Daily feed kg", aquaculture_daily_feed_kg(250, 3), "FCR", aquaculture_feed_conversion_ratio(300, 200))
+print("Survival %", aquaculture_survival_rate_percent(920, 1000), "DO saturation mg/L", aquaculture_dissolved_oxygen_saturation_mg_l(25))

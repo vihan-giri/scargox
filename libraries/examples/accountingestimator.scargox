@@ -1,0 +1,4 @@
+import "accountingestimator"
+print(accountingestimator_net_margin_percent(25000, 200000))
+print(accountingestimator_break_even_units(50000, 120, 70))
+print(accountingestimator_depreciation_straight_line(100000, 10000, 9))

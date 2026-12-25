@@ -1,0 +1,11 @@
+// Parenting converter helpers: child age, weight, height, temperature, feeding, pregnancy, BMI, diaper and shoe size conversions
+fn parentingconverter_months_to_years(months) -> f64 { if months < 0 { return 0.0 } return months * 1.0 / 12.0 }
+fn parentingconverter_pounds_to_kg(pounds) -> f64 { if pounds < 0 { return 0.0 } return pounds * 0.453592 }
+fn parentingconverter_inches_to_cm(inches) -> f64 { if inches < 0 { return 0.0 } return inches * 2.54 }
+fn parentingconverter_fahrenheit_to_celsius(fahrenheit) -> f64 { if fahrenheit < -459.67 { return -273.15 } return (fahrenheit - 32.0) * 5.0 / 9.0 }
+fn parentingconverter_fluid_ounces_to_ml(ounces) -> f64 { if ounces < 0 { return 0.0 } return ounces * 29.5735 }
+fn parentingconverter_pregnancy_days_remaining(weeks_pregnant) -> i64 { if weeks_pregnant < 0 { return 280 } if weeks_pregnant >= 40 { return 0 } return floor(280.0 - weeks_pregnant * 7.0) }
+fn parentingconverter_daily_milk_ml_estimate(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if weight_kg * 150.0 > 960.0 { return 960.0 } return weight_kg * 150.0 }
+fn parentingconverter_child_bmi(weight_kg, height_cm) -> f64 { if weight_kg <= 0 { return 0.0 } if height_cm <= 0 { return 0.0 } return weight_kg * 10000.0 / (height_cm * height_cm) }
+fn parentingconverter_diaper_size_for_weight(weight_kg) { if weight_kg <= 0 { return "invalid weight" } if weight_kg < 5.0 { return "Size 1" } if weight_kg < 8.0 { return "Size 2" } if weight_kg < 11.0 { return "Size 3" } if weight_kg < 14.0 { return "Size 4" } if weight_kg < 17.0 { return "Size 5" } return "Size 6" }
+fn parentingconverter_foot_cm_to_toddler_shoe_us(foot_cm) -> f64 { if foot_cm < 9.0 { return 0.0 } if foot_cm > 18.0 { return 0.0 } return foot_cm * 3.0 / 2.54 - 9.7 }

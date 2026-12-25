@@ -1,0 +1,11 @@
+// trig library: angles, sine, cosine, tangent and right-triangle helpers
+fn trig_pi() -> f64 { return 3.141592653589793 }
+fn trig_degrees_to_radians(degrees) -> f64 { return degrees * 3.141592653589793 / 180.0 }
+fn trig_radians_to_degrees(radians) -> f64 { return radians * 180.0 / 3.141592653589793 }
+fn trig_normalize_degrees(degrees) -> f64 { r = degrees - floor(degrees / 360.0) * 360.0; if r >= 360.0 { r = r - 360.0 } if r < 0.0 { r = r + 360.0 } return r }
+fn trig_sin_radians(radians) -> f64 { x = radians - floor(radians / 6.283185307179586 + 0.5) * 6.283185307179586; term = x; total = x; for n in 1 to 9 { term = term * (0.0 - x * x) / ((2.0 * n) * (2.0 * n + 1.0)); total = total + term } return total }
+fn trig_cos_radians(radians) -> f64 { x = radians - floor(radians / 6.283185307179586 + 0.5) * 6.283185307179586; term = 1.0; total = 1.0; for n in 1 to 9 { term = term * (0.0 - x * x) / ((2.0 * n - 1.0) * (2.0 * n)); total = total + term } return total }
+fn trig_sin_degrees(degrees) -> f64 { return trig_sin_radians(trig_degrees_to_radians(trig_normalize_degrees(degrees))) }
+fn trig_cos_degrees(degrees) -> f64 { return trig_cos_radians(trig_degrees_to_radians(trig_normalize_degrees(degrees))) }
+fn trig_tan_degrees(degrees) -> f64 { c = trig_cos_degrees(degrees); if abs(c) < 0.000000001 { return 0.0 } return trig_sin_degrees(degrees) / c }
+fn trig_hypotenuse(a, b) -> f64 { return sqrt(a * a + b * b) }

@@ -1,0 +1,4 @@
+import "dentistryscheduler"
+print(dentistryscheduler_slots_per_day(480, 45, 5))
+print(dentistryscheduler_chair_utilization_percent(360, 480))
+print(dentistryscheduler_urgency_label(85))

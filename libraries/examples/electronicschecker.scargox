@@ -1,0 +1,4 @@
+import "electronicschecker"
+print(electronicschecker_ohms_law_current(12.0, 470.0))
+print(electronicschecker_led_series_resistor(5.0, 2.0, 0.02))
+print(electronicschecker_rc_cutoff_frequency(1000.0, 0.000001))

@@ -1,0 +1,4 @@
+import "auditingplanner"
+print(auditingplanner_materiality(2000000, 5))
+print(auditingplanner_monetary_sample_size(5000000, 3.0, 100000))
+print(auditingplanner_detection_risk(0.05, 0.8, 0.5))

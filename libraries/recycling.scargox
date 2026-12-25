@@ -1,0 +1,60 @@
+// recycling library: recycling rates, savings estimates and scrap value
+// Material codes for recycling_co2_saved_kg: 1 plastic, 2 paper/cardboard,
+// 3 glass, 4 aluminium, 5 steel. Savings factors are common approximate
+// lifecycle estimates (kg CO2e saved per kg recycled instead of virgin
+// material), not exact figures for any one facility. Invalid input
+// (negative amounts, zero totals, unknown codes) returns 0 or false.
+fn recycling_rate_percent(recycled_kg, total_kg) -> f64 {
+    // Share of total waste that was recycled, as a percent 0 to 100.
+    if recycled_kg <= 0 || total_kg <= 0 { return 0 }
+    rate = recycled_kg * 100.0 / total_kg
+    if rate > 100.0 { return 100.0 }
+    return rate
+}
+fn recycling_contamination_percent(contaminated_kg, total_kg) -> f64 {
+    // Share of a recycling load that is contamination, percent 0 to 100.
+    if contaminated_kg <= 0 || total_kg <= 0 { return 0 }
+    rate = contaminated_kg * 100.0 / total_kg
+    if rate > 100.0 { return 100.0 }
+    return rate
+}
+fn recycling_co2_saved_kg(material_code, kg) -> f64 {
+    // Approximate kg of CO2e saved by recycling kg of the material.
+    if kg <= 0 { return 0 }
+    factor = 0.0
+    if material_code == 1 { factor = 1.5 }
+    elif material_code == 2 { factor = 0.9 }
+    elif material_code == 3 { factor = 0.3 }
+    elif material_code == 4 { factor = 9.0 }
+    elif material_code == 5 { factor = 1.5 }
+    else { return 0 }
+    return kg * factor
+}
+fn recycling_trees_saved(paper_kg) -> f64 {
+    // About 17 trees are saved per tonne of recycled paper.
+    if paper_kg <= 0 { return 0 }
+    return paper_kg * 17.0 / 1000.0
+}
+fn recycling_water_saved_litres(paper_kg) -> f64 {
+    // About 26500 litres of water saved per tonne of recycled paper.
+    if paper_kg <= 0 { return 0 }
+    return paper_kg * 26.5
+}
+fn recycling_scrap_value(kg, price_per_kg, contamination_percent) -> f64 {
+    // Value of a scrap load after deducting the contaminated share.
+    if kg <= 0 || price_per_kg <= 0 { return 0 }
+    bad = contamination_percent * 1.0
+    if bad < 0 { bad = 0 }
+    if bad > 100.0 { bad = 100.0 }
+    return kg * price_per_kg * (100.0 - bad) / 100.0
+}
+fn recycling_pickups_needed(total_kg, bin_capacity_kg) -> i64 {
+    // Whole bin pickups needed to clear total_kg (rounds up).
+    if total_kg <= 0 || bin_capacity_kg <= 0 { return 0 }
+    return ceil(total_kg * 1.0 / bin_capacity_kg) as i64
+}
+fn recycling_is_commonly_recyclable(resin_code) -> bool {
+    // Plastic resin codes 1 (PET), 2 (HDPE) and 5 (PP) are the ones
+    // most commonly accepted in curbside recycling; others usually are not.
+    return resin_code == 1 || resin_code == 2 || resin_code == 5
+}

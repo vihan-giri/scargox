@@ -1,0 +1,11 @@
+// Retail tracker helpers: conversion, basket value, sell-through, inventory turnover, shrinkage and footfall forecasts for store performance tracking.
+fn retailtracker_conversion_rate_pct(buyers, visitors) -> f64 { if visitors <= 0 { return 0.0 } if buyers < 0 { return 0.0 } return buyers * 100.0 / visitors }
+fn retailtracker_sales_per_square_foot(revenue, area_sqft) -> f64 { if area_sqft <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / area_sqft }
+fn retailtracker_average_basket_value(revenue, transactions) -> f64 { if transactions <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / transactions }
+fn retailtracker_sell_through_pct(units_sold, units_received) -> f64 { if units_received <= 0 { return 0.0 } if units_sold < 0 { return 0.0 } return units_sold * 100.0 / units_received }
+fn retailtracker_inventory_turnover(cost_of_goods_sold, average_inventory_value) -> f64 { if average_inventory_value <= 0 { return 0.0 } if cost_of_goods_sold < 0 { return 0.0 } return cost_of_goods_sold * 1.0 / average_inventory_value }
+fn retailtracker_shrinkage_pct(book_inventory, counted_inventory) -> f64 { if book_inventory <= 0 { return 0.0 } if counted_inventory < 0 { return 0.0 } return (book_inventory - counted_inventory) * 100.0 / book_inventory }
+fn retailtracker_units_per_transaction(units_sold, transactions) -> f64 { if transactions <= 0 { return 0.0 } if units_sold < 0 { return 0.0 } return units_sold * 1.0 / transactions }
+fn retailtracker_revenue_per_visitor(revenue, visitors) -> f64 { if visitors <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / visitors }
+fn retailtracker_markdown_pct(original_price, sale_price) -> f64 { if original_price <= 0 { return 0.0 } if sale_price < 0 { return 0.0 } return (original_price - sale_price) * 100.0 / original_price }
+fn retailtracker_forecast_footfall(current_visitors, monthly_growth_pct, months) -> f64 { if current_visitors < 0 { return 0.0 } if months < 0 { return 0.0 } if monthly_growth_pct <= -100 { return 0.0 } return current_visitors * pow(1.0 + monthly_growth_pct / 100.0, months) }

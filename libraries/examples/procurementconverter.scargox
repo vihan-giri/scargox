@@ -1,0 +1,4 @@
+import "procurementconverter"
+print(procurementconverter_landed_cost_per_unit(50.0, 1000, 2500.0, 5.0))
+print(procurementconverter_cases_needed(1250, 24))
+print(procurementconverter_early_payment_annual_rate(2.0, 10, 30))

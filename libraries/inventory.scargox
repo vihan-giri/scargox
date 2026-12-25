@@ -1,0 +1,11 @@
+// inventory library: stock levels, reorder, value and storage helpers
+fn inventory_stock_value(quantity, unit_price) -> f64 { if quantity <= 0 || unit_price <= 0 { return 0.0 } return quantity * unit_price * 1.0 }
+fn inventory_is_low_stock(quantity, reorder_point) -> bool { if reorder_point < 0 { return false } return quantity <= reorder_point }
+fn inventory_status(quantity, reorder_point) -> str { if quantity <= 0 { return "out of stock" } if reorder_point >= 0 && quantity <= reorder_point { return "low stock" } return "in stock" }
+fn inventory_reorder_quantity(quantity, reorder_point, target_quantity) -> f64 { if target_quantity <= 0 || quantity > reorder_point || target_quantity <= quantity { return 0.0 } return (target_quantity - quantity) * 1.0 }
+fn inventory_days_left(quantity, daily_sales) -> f64 { if quantity <= 0 || daily_sales <= 0 { return 0.0 } return floor(quantity * 1.0 / daily_sales) }
+fn inventory_turnover(units_sold, average_stock) -> f64 { if units_sold <= 0 || average_stock <= 0 { return 0.0 } return units_sold * 1.0 / average_stock }
+fn inventory_margin_percent(cost_price, selling_price) -> f64 { if cost_price < 0 || selling_price <= 0 { return 0.0 } return (selling_price - cost_price) * 100.0 / selling_price }
+fn inventory_usable_quantity(quantity, wastage_percent) -> f64 { if quantity <= 0 || wastage_percent < 0 || wastage_percent > 100 { return 0.0 } return floor(quantity * (100.0 - wastage_percent) / 100.0) }
+fn inventory_boxes_needed(quantity, items_per_box) -> f64 { if quantity <= 0 || items_per_box <= 0 { return 0.0 } return ceil(quantity * 1.0 / items_per_box) }
+fn inventory_fill_percent(quantity, capacity) -> f64 { if quantity <= 0 || capacity <= 0 { return 0.0 } result = quantity * 100.0 / capacity; if result > 100.0 { return 100.0 } return result }

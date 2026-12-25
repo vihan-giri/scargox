@@ -1,0 +1,4 @@
+import "traffic"
+print("Flow at 20 veh/km and 50 km/h (veh/h):", traffic_flow_vehicles_per_hour(20, 50))
+print("Headway at 1200 veh/h (s) and spacing at 20 veh/km (m):", traffic_headway_seconds(1200), traffic_spacing_metres(20))
+print("Webster cycle for 12s lost time, Y=0.6 (s):", traffic_webster_cycle_seconds(12, 0.6), "level of service at 27s delay:", traffic_level_of_service(27))

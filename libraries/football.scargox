@@ -1,0 +1,9 @@
+// football library: points, goal difference, per-game rates, percentages, league zone and xG conversion helpers
+fn football_points(wins, draws) -> i64 { if wins < 0 || draws < 0 { return 0 } return wins * 3 + draws }
+fn football_goal_difference(goals_for, goals_against) -> i64 { if goals_for < 0 || goals_against < 0 { return 0 } return goals_for - goals_against }
+fn football_points_per_game(points, games) -> f64 { if points < 0 || games <= 0 { return 0.0 } return points * 1.0 / games }
+fn football_win_percent(wins, games) -> f64 { if wins < 0 || games <= 0 || wins > games { return 0.0 } return wins * 100.0 / games }
+fn football_clean_sheet_percent(clean_sheets, games) -> f64 { if clean_sheets < 0 || games <= 0 || clean_sheets > games { return 0.0 } return clean_sheets * 100.0 / games }
+fn football_goals_per_game(goals, games) -> f64 { if goals < 0 || games <= 0 { return 0.0 } return goals * 1.0 / games }
+fn football_league_zone(position, total) -> str { if position < 1 || total < 1 || position > total { return "" } if position == 1 { return "champions" } if position <= 4 { return "champions league" } if position > total - 3 { return "relegation" } if position <= 6 { return "europa league" } return "mid-table" }
+fn football_xg_conversion_percent(goals, xg) -> f64 { if goals < 0 || xg <= 0 { return 0.0 } return goals * 100.0 / xg }

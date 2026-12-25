@@ -1,0 +1,4 @@
+import "cleaningplanner"
+print(cleaningplanner_minutes_for_area(120, 40))
+print(cleaningplanner_chemical_ml(5, 9))
+print(cleaningplanner_monthly_cost(800, 3))

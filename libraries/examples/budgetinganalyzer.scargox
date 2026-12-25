@@ -1,0 +1,4 @@
+import "budgetinganalyzer"
+print(budgetinganalyzer_monthly_savings(5000, 3600))
+print(budgetinganalyzer_savings_rate_percent(5000, 3600))
+print(budgetinganalyzer_budget_health_label(28))

@@ -1,0 +1,4 @@
+import "sequences"
+print(sequences_arithmetic_nth(2, 3, 5), sequences_arithmetic_sum(1, 1, 10), sequences_geometric_nth(3, 2, 5), sequences_geometric_sum(3, 2, 5))
+print(sequences_fibonacci_nth(10), sequences_triangular(10), sequences_sum_of_squares(5), sequences_collatz_steps(27))
+print(sequences_arithmetic_text(2, 3, 5), sequences_fibonacci_text(8))

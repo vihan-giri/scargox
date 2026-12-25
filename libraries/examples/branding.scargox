@@ -1,0 +1,4 @@
+import "branding"
+print(branding_initials("Vihan Labs"), branding_slug("Vihan Labs!"), branding_handle("Vihan Labs"), branding_hashtag("code without limits"))
+print(branding_name_score("Scargox"), branding_tagline_ok("Code without limits for everyone"))
+print(branding_luminance(255, 255, 255), branding_text_on(20, 20, 40), branding_text_on(240, 240, 200))

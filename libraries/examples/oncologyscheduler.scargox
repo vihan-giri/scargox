@@ -1,0 +1,4 @@
+import "oncologyscheduler"
+print(oncologyscheduler_total_treatment_days(6, 21, 7))
+print(oncologyscheduler_patients_per_day(12, 10, 3.5))
+print(oncologyscheduler_radiation_fractions(60, 2))

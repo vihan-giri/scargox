@@ -1,0 +1,11 @@
+// nursingtracker: nursing/breastfeeding session tracking helpers for feeds, output, intake and growth checks
+fn nursingtracker_feeds_per_day(total_feeds, days) -> f64 { if days <= 0 { return 0.0 } if total_feeds < 0 { return 0.0 } return total_feeds * 1.0 / days }
+fn nursingtracker_avg_feed_minutes(total_minutes, feeds) -> f64 { if feeds <= 0 { return 0.0 } if total_minutes < 0 { return 0.0 } return total_minutes * 1.0 / feeds }
+fn nursingtracker_total_minutes_today(left_minutes, right_minutes) -> f64 { if left_minutes < 0 { return 0.0 } if right_minutes < 0 { return 0.0 } return left_minutes * 1.0 + right_minutes }
+fn nursingtracker_side_balance_percent(left_minutes, right_minutes) -> f64 { if left_minutes < 0 { return 0.0 } if right_minutes < 0 { return 0.0 } if left_minutes + right_minutes <= 0 { return 0.0 } return abs(left_minutes - right_minutes) * 100.0 / (left_minutes + right_minutes) }
+fn nursingtracker_hours_between_feeds(feeds_per_day) -> f64 { if feeds_per_day <= 0 { return 0.0 } return 24.0 / feeds_per_day }
+fn nursingtracker_est_intake_ml(feed_minutes, ml_per_minute) -> f64 { if feed_minutes < 0 { return 0.0 } if ml_per_minute <= 0 { return 0.0 } return feed_minutes * ml_per_minute * 1.0 }
+fn nursingtracker_daily_intake_ml_per_kg(total_ml, baby_weight_kg) -> f64 { if baby_weight_kg <= 0 { return 0.0 } if total_ml < 0 { return 0.0 } return total_ml * 1.0 / baby_weight_kg }
+fn nursingtracker_wet_diapers_expected(age_days) -> i64 { if age_days < 0 { return 0 } if age_days <= 1 { return 1 } if age_days <= 2 { return 2 } if age_days <= 3 { return 3 } if age_days <= 4 { return 4 } if age_days <= 5 { return 5 } return 6 }
+fn nursingtracker_weight_change_percent(birth_weight_kg, current_weight_kg) -> f64 { if birth_weight_kg <= 0 { return 0.0 } if current_weight_kg < 0 { return 0.0 } return (current_weight_kg - birth_weight_kg) * 100.0 / birth_weight_kg }
+fn nursingtracker_feed_status(feeds_per_day, wet_diapers) { if feeds_per_day < 0 { return "invalid" } if wet_diapers < 0 { return "invalid" } if feeds_per_day >= 8 { if wet_diapers >= 6 { return "on track" } return "check output" } return "feed more often" }

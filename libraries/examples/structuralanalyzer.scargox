@@ -1,0 +1,4 @@
+import "structuralanalyzer"
+print(structuralanalyzer_moment_of_inertia_rect(0.3, 0.6))
+print(structuralanalyzer_midspan_deflection_point_load(50000.0, 6.0, 200000000000.0, 0.000054))
+print(structuralanalyzer_euler_buckling_load(200000000000.0, 0.000054, 4.0))

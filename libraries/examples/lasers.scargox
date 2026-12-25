@@ -1,0 +1,4 @@
+import "lasers"
+print("532 nm photon eV and THz:", lasers_photon_energy_ev(532), lasers_frequency_thz(532))
+print("5 W in 2 mm spot W/cm2, area mm2:", lasers_irradiance_w_per_cm2(5, 2), lasers_spot_area_mm2(2))
+print("pulse mJ, peak W, fluence J/cm2:", lasers_pulse_energy_mj(10, 1000), lasers_peak_power_w(10, 10), lasers_fluence_j_per_cm2(10, 2))

@@ -1,0 +1,4 @@
+import "weather"
+print(weather_dew_point_c(30, 70), weather_heat_index_c(32, 70), weather_wind_chill_c(0 - 5, 30))
+print(weather_beaufort_scale(55), weather_beaufort_name(55), weather_rain_intensity(12), weather_uv_level(8))
+print(weather_comfort_level(24, 50), weather_pressure_trend(0 - 2.5), weather_is_raining("Light Rain"))

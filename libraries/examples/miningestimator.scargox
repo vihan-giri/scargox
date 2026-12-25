@@ -1,0 +1,4 @@
+import "miningestimator"
+print(miningestimator_ore_tonnage(12000, 2.7))
+print(miningestimator_cutoff_grade_percent(45, 50, 90))
+print(miningestimator_mine_life_years(8500000, 500000))

@@ -1,0 +1,4 @@
+import "evolutionchecker"
+print(evolutionchecker_allele_frequency(30, 100))
+print(evolutionchecker_heterozygote_frequency(0.3))
+print(evolutionchecker_readiness_label(18, 16))

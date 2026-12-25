@@ -1,0 +1,11 @@
+// Wedding planner helpers: budget totals, catering and seating estimates, invitations, cake and drinks quantities
+fn weddingplanner_total_budget(venue, catering, decor, attire, other) -> f64 { if venue < 0 { return 0.0 } if catering < 0 { return 0.0 } if decor < 0 { return 0.0 } if attire < 0 { return 0.0 } if other < 0 { return 0.0 } return venue + catering + decor + attire + other }
+fn weddingplanner_catering_cost(guests, cost_per_plate) -> f64 { if guests <= 0 { return 0.0 } if cost_per_plate < 0 { return 0.0 } return guests * cost_per_plate * 1.0 }
+fn weddingplanner_tables_needed(guests, seats_per_table) -> i64 { if guests <= 0 { return 0 } if seats_per_table <= 0 { return 0 } return floor((guests - 1) * 1.0 / seats_per_table) + 1 }
+fn weddingplanner_chairs_with_buffer(guests, buffer_percent) -> i64 { if guests <= 0 { return 0 } if buffer_percent < 0 { return 0 } return floor(guests * (100.0 + buffer_percent) / 100.0 + 0.9999) }
+fn weddingplanner_budget_remaining(total_budget, amount_spent) -> f64 { if total_budget < 0 { return 0.0 } if amount_spent < 0 { return 0.0 } return total_budget - amount_spent }
+fn weddingplanner_cost_per_guest(total_cost, guests) -> f64 { if total_cost < 0 { return 0.0 } if guests <= 0 { return 0.0 } return total_cost * 1.0 / guests }
+fn weddingplanner_contingency_amount(budget, percent) -> f64 { if budget < 0 { return 0.0 } if percent < 0 { return 0.0 } if percent > 100 { return 0.0 } return budget * percent / 100.0 }
+fn weddingplanner_invitations_needed(households, extra_percent) -> i64 { if households <= 0 { return 0 } if extra_percent < 0 { return 0 } return floor(households * (100.0 + extra_percent) / 100.0 + 0.9999) }
+fn weddingplanner_cake_weight_kg(guests, grams_per_guest) -> f64 { if guests <= 0 { return 0.0 } if grams_per_guest <= 0 { return 0.0 } return guests * grams_per_guest / 1000.0 }
+fn weddingplanner_bottles_needed(guests, drinks_per_guest, servings_per_bottle) -> i64 { if guests <= 0 { return 0 } if drinks_per_guest <= 0 { return 0 } if servings_per_bottle <= 0 { return 0 } return floor((guests * drinks_per_guest - 1) * 1.0 / servings_per_bottle) + 1 }

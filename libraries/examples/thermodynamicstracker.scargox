@@ -1,0 +1,4 @@
+import "thermodynamicstracker"
+print(thermodynamicstracker_ideal_gas_pressure_pa(1.0, 300.0, 0.025))
+print(thermodynamicstracker_carnot_efficiency_percent(600.0, 300.0))
+print(thermodynamicstracker_heat_energy_joules(2.0, 4186.0, 10.0))

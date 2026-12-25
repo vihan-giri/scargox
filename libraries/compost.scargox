@@ -1,0 +1,9 @@
+// compost library: C:N ratio, moisture balance, pile volume and heat phase helpers
+fn compost_cn_ratio(carbon_kg, nitrogen_kg) -> f64 { if carbon_kg < 0 || nitrogen_kg <= 0 { return 0.0 } return carbon_kg * 1.0 / nitrogen_kg }
+fn compost_moisture_percent(wet_kg, dry_kg) -> f64 { if wet_kg <= 0 || dry_kg < 0 || dry_kg > wet_kg { return 0.0 } return (wet_kg - dry_kg) * 100.0 / wet_kg }
+fn compost_water_to_add(pile_kg, current_moisture_pct, target_moisture_pct) -> f64 { if pile_kg <= 0 || current_moisture_pct < 0 || current_moisture_pct >= 100 || target_moisture_pct <= current_moisture_pct || target_moisture_pct >= 100 { return 0.0 } dry = pile_kg * (100.0 - current_moisture_pct) / 100.0; return dry * 100.0 / (100.0 - target_moisture_pct) - pile_kg }
+fn compost_dry_browns_to_add(pile_kg, current_moisture_pct, target_moisture_pct) -> f64 { if pile_kg <= 0 || current_moisture_pct <= 0 || current_moisture_pct > 100 || target_moisture_pct <= 0 || target_moisture_pct >= current_moisture_pct { return 0.0 } water = pile_kg * current_moisture_pct / 100.0; return water * 100.0 / target_moisture_pct - pile_kg }
+fn compost_pile_volume_litres(length_m, width_m, height_m) -> f64 { if length_m <= 0 || width_m <= 0 || height_m <= 0 { return 0.0 } return length_m * width_m * height_m * 1000.0 }
+fn compost_finished_mass(start_kg, reduction_pct) -> f64 { if start_kg <= 0 || reduction_pct < 0 || reduction_pct > 100 { return 0.0 } return start_kg * (100.0 - reduction_pct) / 100.0 }
+fn compost_nitrogen_needed(carbon_kg, target_cn_ratio) -> f64 { if carbon_kg <= 0 || target_cn_ratio <= 0 { return 0.0 } return carbon_kg * 1.0 / target_cn_ratio }
+fn compost_heat_phase(temp_c) -> str { if temp_c < -50 || temp_c > 100 { return "" } if temp_c < 20 { return "cold" } if temp_c < 40 { return "mesophilic" } if temp_c <= 65 { return "thermophilic" } return "too hot" }

@@ -1,0 +1,11 @@
+// Radiology planner helpers for exam scheduling, scanner capacity, contrast volume, magnification, and dose estimates.
+fn radiologyplanner_slots_per_day(available_minutes, slot_minutes) -> i64 { if available_minutes <= 0 { return 0 } if slot_minutes <= 0 { return 0 } return floor(available_minutes * 1.0 / slot_minutes) }
+fn radiologyplanner_effective_slot_minutes(scan_minutes, turnover_minutes) -> f64 { if scan_minutes < 0 { return 0.0 } if turnover_minutes < 0 { return 0.0 } return scan_minutes * 1.0 + turnover_minutes }
+fn radiologyplanner_utilization_percent(booked_slots, total_slots) -> f64 { if booked_slots < 0 { return 0.0 } if total_slots <= 0 { return 0.0 } return booked_slots * 100.0 / total_slots }
+fn radiologyplanner_waiting_days(backlog_exams, exams_per_day) -> f64 { if backlog_exams < 0 { return 0.0 } if exams_per_day <= 0 { return 0.0 } return backlog_exams * 1.0 / exams_per_day }
+fn radiologyplanner_exams_per_hour(exams, hours) -> f64 { if exams < 0 { return 0.0 } if hours <= 0 { return 0.0 } return exams * 1.0 / hours }
+fn radiologyplanner_contrast_volume_ml(weight_kg, dose_ml_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if dose_ml_per_kg <= 0 { return 0.0 } return weight_kg * dose_ml_per_kg * 1.0 }
+fn radiologyplanner_dose_length_product(ctdi_vol_mgy, scan_length_cm) -> f64 { if ctdi_vol_mgy < 0 { return 0.0 } if scan_length_cm <= 0 { return 0.0 } return ctdi_vol_mgy * scan_length_cm * 1.0 }
+fn radiologyplanner_effective_dose_msv(dlp, k_factor) -> f64 { if dlp < 0 { return 0.0 } if k_factor <= 0 { return 0.0 } return dlp * k_factor * 1.0 }
+fn radiologyplanner_magnification_factor(source_to_image_cm, source_to_object_cm) -> f64 { if source_to_image_cm <= 0 { return 0.0 } if source_to_object_cm <= 0 { return 0.0 } return source_to_image_cm * 1.0 / source_to_object_cm }
+fn radiologyplanner_bookings_for_target(target_completed, no_show_percent) -> f64 { if target_completed <= 0 { return 0.0 } if no_show_percent < 0 { return 0.0 } if no_show_percent >= 100 { return 0.0 } return target_completed * 100.0 / (100.0 - no_show_percent) }

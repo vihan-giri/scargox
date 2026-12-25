@@ -1,0 +1,4 @@
+import "weddingtracker"
+print(weddingtracker_budget_per_guest(500000, 250))
+print(weddingtracker_expected_attendance(180, 70, 60))
+print(weddingtracker_tables_needed(230, 8))

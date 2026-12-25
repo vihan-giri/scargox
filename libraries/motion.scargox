@@ -1,0 +1,10 @@
+// motion library: easing, animation interpolation and basic kinematics helpers
+fn motion_clamp01(progress) -> f64 { if progress < 0.0 { return 0.0 } if progress > 1.0 { return 1.0 } return progress }
+fn motion_lerp(start, end, progress) -> f64 { return start + (end - start) * motion_clamp01(progress) }
+fn motion_ease_in(progress) -> f64 { c = motion_clamp01(progress); return c * c }
+fn motion_ease_out(progress) -> f64 { c = motion_clamp01(progress); u = 1.0 - c; return 1.0 - u * u }
+fn motion_ease_in_out(progress) -> f64 { c = motion_clamp01(progress); if c < 0.5 { return 2.0 * c * c } u = 2.0 - 2.0 * c; return 1.0 - u * u / 2.0 }
+fn motion_smoothstep(progress) -> f64 { c = motion_clamp01(progress); return c * c * (3.0 - 2.0 * c) }
+fn motion_position(start, velocity, acceleration, seconds) -> f64 { if seconds < 0.0 { return start } return start + velocity * seconds + 0.5 * acceleration * seconds * seconds }
+fn motion_velocity_after(velocity, acceleration, seconds) -> f64 { if seconds < 0.0 { return velocity } return velocity + acceleration * seconds }
+fn motion_speed(distance, seconds) -> f64 { if seconds <= 0.0 { return 0.0 } return abs(distance) / seconds }

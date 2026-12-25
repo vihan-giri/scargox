@@ -1,0 +1,11 @@
+// cooking library: recipe scaling, kitchen measures, oven and doneness helpers
+fn cooking_scale_amount(amount, from_servings, to_servings) -> f64 { if amount < 0 || from_servings <= 0 || to_servings <= 0 { return 0.0 } return amount * to_servings / from_servings }
+fn cooking_cups_to_ml(cups) -> f64 { if cups < 0 { return 0.0 } return cups * 236.588 }
+fn cooking_ml_to_cups(ml) -> f64 { if ml < 0 { return 0.0 } return ml / 236.588 }
+fn cooking_grams_to_ounces(grams) -> f64 { if grams < 0 { return 0.0 } return grams / 28.3495 }
+fn cooking_tablespoons_to_ml(tablespoons) -> f64 { if tablespoons < 0 { return 0.0 } return tablespoons * 14.7868 }
+fn cooking_gas_mark(celsius) -> i64 { if celsius < 120 { return 0 } mark = floor((celsius - 140.0) / 13.75 + 0.5) + 1; if mark < 1 { return 1 } if mark > 9 { return 9 } return mark as i64 }
+fn cooking_time_text(total_minutes) -> str { mins = floor(total_minutes * 1.0) as i64; if mins < 0 { return "" } hours = mins / 60; rest = mins % 60; if hours > 0 { return "" + hours + "h " + rest + "m" } return "" + rest + "m" }
+fn cooking_rice_water_cups(rice_cups) -> f64 { if rice_cups < 0 { return 0.0 } return rice_cups * 1.5 }
+fn cooking_is_safe_temperature(celsius, food: str) -> bool { name = lower(trim(food)); if name == "chicken" || name == "turkey" { return celsius >= 74 } if name == "beef" || name == "pork" || name == "fish" || name == "lamb" { return celsius >= 63 } return false }
+fn cooking_egg_boil_minutes(doneness: str) -> i64 { name = lower(trim(doneness)); if name == "soft" { return 6 } if name == "medium" { return 8 } if name == "hard" { return 11 } return 0 }

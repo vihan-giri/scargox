@@ -1,0 +1,4 @@
+import "quantumchecker"
+print(quantumchecker_norm_deviation(0.70710678, 0.70710678))
+print(quantumchecker_shot_noise(0.5, 10000))
+print(quantumchecker_grover_iterations(1000000))

@@ -1,0 +1,4 @@
+import "accountingconverter"
+print(accountingconverter_current_ratio(500000, 250000))
+print(accountingconverter_straight_line_depreciation(100000, 10000, 9))
+print(accountingconverter_cash_collected_from_customers(800000, 120000, 150000))

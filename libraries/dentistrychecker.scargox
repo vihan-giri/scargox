@@ -1,0 +1,11 @@
+// Dentistry checker helpers: DMFT, plaque and bleeding indices, attachment level, bone loss, Bolton ratio, anaesthetic limit, file diameter and ANB angle
+fn dentistrychecker_dmft_total(decayed, missing, filled) -> i64 { if decayed < 0 { return 0 } if missing < 0 { return 0 } if filled < 0 { return 0 } return decayed + missing + filled }
+fn dentistrychecker_plaque_index(total_score, sites) -> f64 { if sites <= 0 { return 0.0 } if total_score < 0 { return 0.0 } return total_score * 1.0 / sites }
+fn dentistrychecker_bleeding_percent(bleeding_sites, total_sites) -> f64 { if total_sites <= 0 { return 0.0 } if bleeding_sites < 0 { return 0.0 } if bleeding_sites > total_sites { return 100.0 } return bleeding_sites * 100.0 / total_sites }
+fn dentistrychecker_clinical_attachment_level(probing_depth_mm, recession_mm) -> f64 { if probing_depth_mm < 0 { return 0.0 } if recession_mm < 0 { return 0.0 } return probing_depth_mm + recession_mm }
+fn dentistrychecker_probing_depth_label(depth_mm) { if depth_mm < 0 { return "invalid" } if depth_mm <= 3 { return "healthy" } if depth_mm <= 5 { return "moderate pocket" } return "deep pocket" }
+fn dentistrychecker_bone_loss_percent(bone_loss_mm, root_length_mm) -> f64 { if root_length_mm <= 0 { return 0.0 } if bone_loss_mm < 0 { return 0.0 } if bone_loss_mm > root_length_mm { return 100.0 } return bone_loss_mm * 100.0 / root_length_mm }
+fn dentistrychecker_bolton_anterior_ratio(lower_sum_mm, upper_sum_mm) -> f64 { if upper_sum_mm <= 0 { return 0.0 } if lower_sum_mm < 0 { return 0.0 } return lower_sum_mm * 100.0 / upper_sum_mm }
+fn dentistrychecker_lidocaine_max_cartridges(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 7.0 / 36.0 }
+fn dentistrychecker_file_diameter_at_length(iso_size, taper, length_mm) -> f64 { if iso_size <= 0 { return 0.0 } if taper < 0 { return 0.0 } if length_mm < 0 { return 0.0 } return iso_size * 1.0 / 100.0 + taper * length_mm }
+fn dentistrychecker_anb_angle(sna_degrees, snb_degrees) -> f64 { if sna_degrees <= 0 { return 0.0 } if snb_degrees <= 0 { return 0.0 } return sna_degrees - snb_degrees }

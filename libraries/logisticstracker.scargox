@@ -1,0 +1,11 @@
+// Logistics tracker helpers: ETA, route progress, speed, fuel, cost, volumetric weight, delays and on-time performance.
+fn logisticstracker_eta_hours(distance_km, speed_kmh) -> f64 { if distance_km < 0 { return 0.0 } if speed_kmh <= 0 { return 0.0 } return distance_km * 1.0 / speed_kmh }
+fn logisticstracker_progress_percent(completed_km, total_km) -> f64 { if total_km <= 0 { return 0.0 } if completed_km <= 0 { return 0.0 } if completed_km >= total_km { return 100.0 } return completed_km * 100.0 / total_km }
+fn logisticstracker_remaining_km(total_km, completed_km) -> f64 { if total_km <= 0 { return 0.0 } if completed_km <= 0 { return total_km * 1.0 } if completed_km >= total_km { return 0.0 } return (total_km - completed_km) * 1.0 }
+fn logisticstracker_average_speed_kmh(distance_km, hours) -> f64 { if distance_km < 0 { return 0.0 } if hours <= 0 { return 0.0 } return distance_km * 1.0 / hours }
+fn logisticstracker_fuel_needed_liters(distance_km, km_per_liter) -> f64 { if distance_km < 0 { return 0.0 } if km_per_liter <= 0 { return 0.0 } return distance_km * 1.0 / km_per_liter }
+fn logisticstracker_cost_per_km(total_cost, distance_km) -> f64 { if total_cost < 0 { return 0.0 } if distance_km <= 0 { return 0.0 } return total_cost * 1.0 / distance_km }
+fn logisticstracker_volumetric_weight_kg(length_cm, width_cm, height_cm) -> f64 { if length_cm <= 0 { return 0.0 } if width_cm <= 0 { return 0.0 } if height_cm <= 0 { return 0.0 } return length_cm * width_cm * height_cm * 1.0 / 5000.0 }
+fn logisticstracker_delay_minutes(planned_minutes, actual_minutes) -> f64 { if planned_minutes < 0 { return 0.0 } if actual_minutes <= planned_minutes { return 0.0 } return (actual_minutes - planned_minutes) * 1.0 }
+fn logisticstracker_on_time_percent(on_time_deliveries, total_deliveries) -> f64 { if total_deliveries <= 0 { return 0.0 } if on_time_deliveries <= 0 { return 0.0 } if on_time_deliveries >= total_deliveries { return 100.0 } return on_time_deliveries * 100.0 / total_deliveries }
+fn logisticstracker_stop_time_hours(stops, minutes_per_stop) -> f64 { if stops <= 0 { return 0.0 } if minutes_per_stop <= 0 { return 0.0 } return stops * minutes_per_stop * 1.0 / 60.0 }

@@ -1,0 +1,4 @@
+import "automotivecalc"
+print(automotivecalc_fuel_efficiency_km_per_litre(450, 30))
+print(automotivecalc_engine_displacement_cc(86, 86, 4))
+print(automotivecalc_braking_distance_m(80, 0.7))

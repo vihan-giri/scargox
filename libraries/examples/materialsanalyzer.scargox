@@ -1,0 +1,4 @@
+import "materialsanalyzer"
+print(materialsanalyzer_stress_mpa(50000, 100))
+print(materialsanalyzer_vickers_hardness(1, 0.2))
+print(materialsanalyzer_fracture_toughness_mpa_sqrt_m(1.12, 200, 0.005))

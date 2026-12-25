@@ -1,0 +1,11 @@
+// Relativity converter helpers: beta, Lorentz factor, time dilation, length contraction, energy, momentum, Doppler shift, and velocity addition (c = 299792458 m/s)
+fn relativityconverter_velocity_to_beta(velocity_ms) -> f64 { if velocity_ms < 0.0 { return 0.0 } if velocity_ms >= 299792458.0 { return 0.0 } return velocity_ms / 299792458.0 }
+fn relativityconverter_beta_to_velocity(beta) -> f64 { if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return beta * 299792458.0 }
+fn relativityconverter_lorentz_factor(beta) -> f64 { if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return 1.0 / sqrt(1.0 - beta * beta) }
+fn relativityconverter_time_dilation(proper_time_s, beta) -> f64 { if proper_time_s < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return proper_time_s / sqrt(1.0 - beta * beta) }
+fn relativityconverter_length_contraction(proper_length_m, beta) -> f64 { if proper_length_m < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return proper_length_m * sqrt(1.0 - beta * beta) }
+fn relativityconverter_rest_energy_joules(rest_mass_kg) -> f64 { if rest_mass_kg < 0.0 { return 0.0 } return rest_mass_kg * 299792458.0 * 299792458.0 }
+fn relativityconverter_total_energy_joules(rest_mass_kg, beta) -> f64 { if rest_mass_kg < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return rest_mass_kg * 299792458.0 * 299792458.0 / sqrt(1.0 - beta * beta) }
+fn relativityconverter_kinetic_energy_joules(rest_mass_kg, beta) -> f64 { if rest_mass_kg < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return (1.0 / sqrt(1.0 - beta * beta) - 1.0) * rest_mass_kg * 299792458.0 * 299792458.0 }
+fn relativityconverter_relativistic_momentum(rest_mass_kg, beta) -> f64 { if rest_mass_kg < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return rest_mass_kg * beta * 299792458.0 / sqrt(1.0 - beta * beta) }
+fn relativityconverter_doppler_factor_approaching(beta) -> f64 { if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return sqrt((1.0 + beta) / (1.0 - beta)) }

@@ -1,0 +1,4 @@
+import "wholesaleestimator"
+print(wholesaleestimator_landed_cost_per_unit(120, 8000, 10, 500))
+print(wholesaleestimator_price_for_margin(150, 30))
+print(wholesaleestimator_order_total(500, 214.29, 10, 18))

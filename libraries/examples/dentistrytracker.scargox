@@ -1,0 +1,4 @@
+import "dentistrytracker"
+print(dentistrytracker_dmft_index(2, 1, 3))
+print(dentistrytracker_plaque_percent(18, 112))
+print(dentistrytracker_gum_health_label(22))

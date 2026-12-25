@@ -1,0 +1,9 @@
+// podcast library: episode file size, playback time at speed, chapters, download time, loudness and season totals (approx)
+fn podcast_episode_file_mb(minutes, bitrate_kbps) -> f64 { if minutes <= 0 || bitrate_kbps <= 0 { return 0.0 } return minutes * 60.0 * bitrate_kbps / 8.0 / 1000.0 }
+fn podcast_playback_minutes(minutes, speed) -> f64 { if minutes <= 0 || speed <= 0 || speed > 4 { return 0.0 } return minutes * 1.0 / speed }
+fn podcast_time_saved_minutes(minutes, speed) -> f64 { if minutes <= 0 || speed <= 0 || speed > 4 { return 0.0 } return max(0.0, minutes * 1.0 - minutes * 1.0 / speed) }
+fn podcast_chapters_approx(minutes, chapter_every_minutes) -> i64 { if minutes <= 0 || chapter_every_minutes <= 0 { return 0 } return ceil(minutes * 1.0 / chapter_every_minutes) as i64 }
+fn podcast_download_seconds(file_mb, speed_mbps) -> f64 { if file_mb <= 0 || speed_mbps <= 0 { return 0.0 } return file_mb * 8.0 / speed_mbps }
+fn podcast_loudness_name(lufs) -> str { if lufs > 0 || lufs < -60 { return "" } if lufs >= -14 { return "loud" } if lufs >= -16 { return "podcast standard" } if lufs >= -19 { return "quiet" } if lufs >= -23 { return "broadcast quiet" } return "very quiet" }
+fn podcast_season_total_minutes(episodes, avg_minutes) -> f64 { if episodes <= 0 || avg_minutes <= 0 { return 0.0 } return episodes * avg_minutes * 1.0 }
+fn podcast_episode_length_name(minutes) -> str { if minutes <= 0 { return "" } if minutes < 15 { return "short" } if minutes < 30 { return "standard" } if minutes < 60 { return "long" } return "extra long" }

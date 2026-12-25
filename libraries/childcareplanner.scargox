@@ -1,0 +1,11 @@
+// Childcare planner helpers: staffing ratios, tuition costs, supplies, capacity, waitlists, subsidies and age groups
+fn childcareplanner_staff_needed(children, children_per_staff) -> i64 { if children <= 0 { return 0 } if children_per_staff <= 0 { return 0 } return floor((children + children_per_staff - 1) / children_per_staff) }
+fn childcareplanner_total_weekly_cost(children, weekly_rate_per_child, supplies_per_child) -> f64 { if children <= 0 { return 0.0 } if weekly_rate_per_child < 0 { return 0.0 } if supplies_per_child < 0 { return 0.0 } return children * (weekly_rate_per_child + supplies_per_child) }
+fn childcareplanner_cost_per_child(total_cost, children) -> f64 { if children <= 0 { return 0.0 } if total_cost < 0 { return 0.0 } return total_cost * 1.0 / children }
+fn childcareplanner_monthly_tuition(daily_rate, days_per_week) -> f64 { if daily_rate < 0 { return 0.0 } if days_per_week <= 0 { return 0.0 } if days_per_week > 7 { return 0.0 } return daily_rate * days_per_week * 52.0 / 12.0 }
+fn childcareplanner_diaper_estimate(infants, diapers_per_day, days) -> i64 { if infants <= 0 { return 0 } if diapers_per_day <= 0 { return 0 } if days <= 0 { return 0 } return floor(infants * diapers_per_day * days) }
+fn childcareplanner_meals_needed(children, meals_per_day, days) -> i64 { if children <= 0 { return 0 } if meals_per_day <= 0 { return 0 } if days <= 0 { return 0 } return floor(children * meals_per_day * days) }
+fn childcareplanner_room_capacity(area_sqft, sqft_per_child) -> i64 { if area_sqft <= 0 { return 0 } if sqft_per_child <= 0 { return 0 } return floor(area_sqft / sqft_per_child) }
+fn childcareplanner_waitlist_wait_months(position_in_line, openings_per_month) -> f64 { if position_in_line <= 0 { return 0.0 } if openings_per_month <= 0 { return 0.0 } return position_in_line * 1.0 / openings_per_month }
+fn childcareplanner_subsidy_parent_share(total_cost, subsidy_percent) -> f64 { if total_cost < 0 { return 0.0 } if subsidy_percent < 0 { return total_cost } if subsidy_percent >= 100 { return 0.0 } return total_cost * (100.0 - subsidy_percent) / 100.0 }
+fn childcareplanner_age_group(age_months) { if age_months < 0 { return "invalid" } if age_months < 12 { return "infant" } if age_months < 36 { return "toddler" } if age_months < 60 { return "preschool" } return "school age" }

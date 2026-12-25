@@ -1,0 +1,4 @@
+import "meteorologycalc"
+print(meteorologycalc_dew_point_c(30.0, 60.0))
+print(meteorologycalc_wind_chill_c(-5.0, 30.0))
+print(meteorologycalc_cloud_base_m(28.0, 18.0))

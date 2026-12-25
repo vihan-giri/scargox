@@ -1,0 +1,4 @@
+import "eldercareanalyzer"
+print(eldercareanalyzer_creatinine_clearance(78, 62, 1.1, 0.85))
+print(eldercareanalyzer_frailty_index(9, 36))
+print(eldercareanalyzer_daily_hydration_ml(62))

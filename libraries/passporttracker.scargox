@@ -1,0 +1,11 @@
+// Passport tracker helpers: expiry countdowns, six-month-rule checks, application progress, processing estimates, blank pages and renewal costs.
+fn passporttracker_days_until_expiry(expiry_day_number, today_day_number) -> i64 { return expiry_day_number - today_day_number }
+fn passporttracker_expiry_status_code(days_left) -> i64 { if days_left < 0 { return 0 } if days_left <= 180 { return 1 } return 2 }
+fn passporttracker_months_validity_remaining(days_left) -> f64 { if days_left <= 0 { return 0.0 } return days_left * 1.0 / 30.44 }
+fn passporttracker_meets_six_month_rule(days_left) -> i64 { if days_left >= 180 { return 1 } return 0 }
+fn passporttracker_processing_progress_percent(completed_steps, total_steps) -> f64 { if total_steps <= 0 { return 0.0 } if completed_steps <= 0 { return 0.0 } if completed_steps >= total_steps { return 100.0 } return completed_steps * 100.0 / total_steps }
+fn passporttracker_estimated_days_remaining(total_estimated_days, days_elapsed) -> f64 { if total_estimated_days <= 0 { return 0.0 } if days_elapsed < 0 { return total_estimated_days * 1.0 } if days_elapsed >= total_estimated_days { return 0.0 } return (total_estimated_days - days_elapsed) * 1.0 }
+fn passporttracker_is_overdue(days_elapsed, expected_days) -> i64 { if expected_days <= 0 { return 0 } if days_elapsed > expected_days { return 1 } return 0 }
+fn passporttracker_blank_pages_remaining(total_pages, used_pages) -> i64 { if total_pages <= 0 { return 0 } if used_pages < 0 { return total_pages } if used_pages >= total_pages { return 0 } return total_pages - used_pages }
+fn passporttracker_renewal_cost_per_year(fee, validity_years) -> f64 { if fee < 0 { return 0.0 } if validity_years <= 0 { return 0.0 } return fee * 1.0 / validity_years }
+fn passporttracker_pages_needed_for_trip(countries, pages_per_country) -> i64 { if countries <= 0 { return 0 } if pages_per_country <= 0 { return 0 } return countries * pages_per_country }

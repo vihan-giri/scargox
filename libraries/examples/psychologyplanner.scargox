@@ -1,0 +1,4 @@
+import "psychologyplanner"
+print(psychologyplanner_phq9_severity(12))
+print(psychologyplanner_who5_percent(18))
+print(psychologyplanner_reliable_change_index(20, 12, 5.0, 0.85))

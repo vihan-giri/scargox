@@ -1,0 +1,4 @@
+import "rail"
+print(rail_train_label("12951", "Mumbai Rajdhani"), rail_travel_minutes(1384, 92), rail_format_time(545))
+print(rail_seat_berth(7), rail_delay_status(25), rail_is_valid_pnr("8527419630"))
+print(rail_average_speed(300, 200), rail_fare(500, 1.2, 2), rail_braking_distance(72, 1.0))

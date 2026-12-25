@@ -1,0 +1,9 @@
+// tribology library: friction, wear and lubrication helpers
+fn tribology_friction_force(mu, normal_force) { if mu < 0 || normal_force < 0 { return 0.0 } return mu * normal_force }
+fn tribology_friction_coefficient(friction_force, normal_force) { if friction_force < 0 || normal_force <= 0 { return 0.0 } return friction_force * 1.0 / normal_force }
+fn tribology_friction_power(mu, normal_force, velocity) { if mu < 0 || normal_force < 0 || velocity < 0 { return 0.0 } return mu * normal_force * velocity }
+fn tribology_pv_value(pressure, velocity) { if pressure < 0 || velocity < 0 { return 0.0 } return pressure * velocity }
+fn tribology_archard_wear_volume(wear_coefficient, load, sliding_distance, hardness) { if wear_coefficient < 0 || load < 0 || sliding_distance < 0 || hardness <= 0 { return 0.0 } return wear_coefficient * load * sliding_distance * 1.0 / hardness }
+fn tribology_specific_wear_rate(wear_volume, load, sliding_distance) { if wear_volume < 0 || load <= 0 || sliding_distance <= 0 { return 0.0 } return wear_volume * 1.0 / (load * sliding_distance) }
+fn tribology_hersey_number(viscosity, velocity, pressure) { if viscosity < 0 || velocity < 0 || pressure <= 0 { return 0.0 } return viscosity * velocity * 1.0 / pressure }
+fn tribology_lambda_ratio(film_thickness, roughness1, roughness2) { if film_thickness < 0 || roughness1 < 0 || roughness2 < 0 { return 0.0 } composite = sqrt(roughness1 * roughness1 + roughness2 * roughness2); if composite <= 0 { return 0.0 } return film_thickness * 1.0 / composite }

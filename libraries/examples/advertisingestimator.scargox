@@ -1,0 +1,4 @@
+import "advertisingestimator"
+print(advertisingestimator_cpm(500.0, 100000))
+print(advertisingestimator_estimated_impressions(1000.0, 12.5))
+print(advertisingestimator_roas(4500.0, 1000.0))

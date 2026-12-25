@@ -1,0 +1,11 @@
+// accounting analyzer helpers: ratios, margins, turnover, break-even, cash conversion, and solvency estimates
+fn accountinganalyzer_current_ratio(current_assets, current_liabilities) -> f64 { if current_liabilities <= 0 { return 0.0 } return current_assets * 1.0 / current_liabilities }
+fn accountinganalyzer_quick_ratio(current_assets, inventory, current_liabilities) -> f64 { if current_liabilities <= 0 { return 0.0 } if inventory < 0 { return 0.0 } return (current_assets - inventory) * 1.0 / current_liabilities }
+fn accountinganalyzer_gross_margin_percent(revenue, cost_of_goods_sold) -> f64 { if revenue <= 0 { return 0.0 } return (revenue - cost_of_goods_sold) * 100.0 / revenue }
+fn accountinganalyzer_net_margin_percent(net_income, revenue) -> f64 { if revenue <= 0 { return 0.0 } return net_income * 100.0 / revenue }
+fn accountinganalyzer_return_on_assets_percent(net_income, total_assets) -> f64 { if total_assets <= 0 { return 0.0 } return net_income * 100.0 / total_assets }
+fn accountinganalyzer_debt_to_equity(total_liabilities, shareholders_equity) -> f64 { if shareholders_equity <= 0 { return 0.0 } return total_liabilities * 1.0 / shareholders_equity }
+fn accountinganalyzer_inventory_turnover(cost_of_goods_sold, average_inventory) -> f64 { if average_inventory <= 0 { return 0.0 } return cost_of_goods_sold * 1.0 / average_inventory }
+fn accountinganalyzer_days_sales_outstanding(accounts_receivable, revenue) -> f64 { if revenue <= 0 { return 0.0 } return accounts_receivable * 365.0 / revenue }
+fn accountinganalyzer_break_even_units(fixed_costs, price_per_unit, variable_cost_per_unit) -> f64 { if price_per_unit <= variable_cost_per_unit { return 0.0 } return fixed_costs * 1.0 / (price_per_unit - variable_cost_per_unit) }
+fn accountinganalyzer_working_capital(current_assets, current_liabilities) -> f64 { return (current_assets - current_liabilities) * 1.0 }

@@ -1,0 +1,11 @@
+// Ecommerce estimator helpers for conversion, revenue, ad spend, cart recovery, and customer value.
+fn ecommerceestimator_conversion_rate_percent(orders, visitors) -> f64 { if visitors <= 0 { return 0.0 } if orders < 0 { return 0.0 } return orders * 100.0 / visitors }
+fn ecommerceestimator_average_order_value(revenue, orders) -> f64 { if orders <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / orders }
+fn ecommerceestimator_projected_revenue(visitors, conversion_percent, average_order_value) -> f64 { if visitors <= 0 { return 0.0 } if conversion_percent <= 0 { return 0.0 } if average_order_value <= 0 { return 0.0 } return visitors * conversion_percent / 100.0 * average_order_value }
+fn ecommerceestimator_customer_acquisition_cost(ad_spend, new_customers) -> f64 { if new_customers <= 0 { return 0.0 } if ad_spend < 0 { return 0.0 } return ad_spend * 1.0 / new_customers }
+fn ecommerceestimator_return_on_ad_spend(revenue, ad_spend) -> f64 { if ad_spend <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / ad_spend }
+fn ecommerceestimator_break_even_roas(gross_margin_percent) -> f64 { if gross_margin_percent <= 0 { return 0.0 } if gross_margin_percent > 100 { return 0.0 } return 100.0 / gross_margin_percent }
+fn ecommerceestimator_cart_recovery_value(abandoned_carts, recovery_percent, average_order_value) -> f64 { if abandoned_carts <= 0 { return 0.0 } if recovery_percent <= 0 { return 0.0 } if average_order_value <= 0 { return 0.0 } return abandoned_carts * recovery_percent / 100.0 * average_order_value }
+fn ecommerceestimator_lifetime_value(average_order_value, purchases_per_year, years) -> f64 { if average_order_value <= 0 { return 0.0 } if purchases_per_year <= 0 { return 0.0 } if years <= 0 { return 0.0 } return average_order_value * purchases_per_year * years }
+fn ecommerceestimator_orders_needed(target_revenue, average_order_value) -> i64 { if target_revenue <= 0 { return 0 } if average_order_value <= 0 { return 0 } return floor((target_revenue - 1.0) / average_order_value) + 1 }
+fn ecommerceestimator_roas_rating(roas) { if roas < 0 { return "invalid" } if roas < 1 { return "losing money" } if roas < 2 { return "weak" } if roas < 4 { return "healthy" } return "strong" }

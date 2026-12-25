@@ -1,0 +1,4 @@
+import "pharmacy"
+print(pharmacy_dose_by_weight(20, 15), pharmacy_tablets_needed(500, 250), pharmacy_liquid_ml(250, 50))
+print(pharmacy_days_supply(30, 2), pharmacy_iv_rate_ml_per_hour(1000, 8), pharmacy_drops_per_minute(1000, 8, 20))
+print(pharmacy_child_dose(500, 35), pharmacy_total_doses(7, 3))

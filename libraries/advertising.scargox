@@ -1,0 +1,9 @@
+// advertising library: CTR, CPC, CPM, conversion, ROAS and campaign budget helpers
+fn advertising_ctr(clicks, impressions) { if clicks < 0 || impressions <= 0 { return 0.0 } return clicks * 100.0 / impressions }
+fn advertising_cpc(cost, clicks) { if cost < 0 || clicks <= 0 { return 0.0 } return cost * 1.0 / clicks }
+fn advertising_cpm(cost, impressions) { if cost < 0 || impressions <= 0 { return 0.0 } return cost * 1000.0 / impressions }
+fn advertising_conversion_rate(conversions, clicks) { if conversions < 0 || clicks <= 0 { return 0.0 } return conversions * 100.0 / clicks }
+fn advertising_roas(revenue, cost) { if revenue < 0 || cost <= 0 { return 0.0 } return revenue * 1.0 / cost }
+fn advertising_cost_per_conversion(cost, conversions) { if cost < 0 || conversions <= 0 { return 0.0 } return cost * 1.0 / conversions }
+fn advertising_frequency(impressions, reach) { if impressions < 0 || reach <= 0 { return 0.0 } return impressions * 1.0 / reach }
+fn advertising_budget_for_clicks(target_clicks, cpc) { if target_clicks < 0 || cpc < 0 { return 0.0 } return target_clicks * cpc * 1.0 }

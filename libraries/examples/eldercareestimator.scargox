@@ -1,0 +1,4 @@
+import "eldercareestimator"
+print(eldercareestimator_monthly_home_care_cost(6, 30, 350))
+print(eldercareestimator_fall_risk_index(82, 2, 7, 0.6))
+print(eldercareestimator_care_level(4, 3))

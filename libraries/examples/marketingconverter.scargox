@@ -1,0 +1,4 @@
+import "marketingconverter"
+print(marketingconverter_cpc(500.0, 250.0))
+print(marketingconverter_ctr_percent(250.0, 10000.0))
+print(marketingconverter_roas(1500.0, 500.0))

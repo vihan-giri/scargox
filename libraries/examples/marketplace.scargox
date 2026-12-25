@@ -1,0 +1,4 @@
+import "marketplace"
+print("commission", marketplace_commission(2000, 12), "payout", marketplace_seller_payout(2000, 12, 80))
+print("buyer total", marketplace_buyer_total(499, 2, 60, 18), "rating", marketplace_rating_percent(46, 50))
+print(marketplace_stock_status(3, 5), marketplace_shipping_cost(2.4, 60, 25), marketplace_is_free_shipping(999, 499))

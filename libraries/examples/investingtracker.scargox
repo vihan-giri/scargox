@@ -1,0 +1,4 @@
+import "investingtracker"
+print(investingtracker_future_value(100000, 12, 10))
+print(investingtracker_required_monthly_investment(10000000, 12, 15))
+print(investingtracker_rebalance_amount(350000, 60, 1000000))

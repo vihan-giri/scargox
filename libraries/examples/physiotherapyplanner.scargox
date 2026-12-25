@@ -1,0 +1,4 @@
+import "physiotherapyplanner"
+print(physiotherapyplanner_one_rep_max_epley(40, 10))
+print(physiotherapyplanner_session_minutes(6, 3, 12, 3, 60))
+print(physiotherapyplanner_adherence_band(85))

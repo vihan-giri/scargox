@@ -1,0 +1,4 @@
+import "materialsscheduler"
+print(materialsscheduler_net_requirement(1000, 250, 50, 100))
+print(materialsscheduler_reorder_point(40, 7, 80))
+print(materialsscheduler_economic_order_quantity(12000, 75, 3))

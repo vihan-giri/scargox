@@ -1,0 +1,11 @@
+// Sales checker helpers for conversion rate, order value, discounts, margins, targets, refunds, and performance grading
+fn saleschecker_conversion_rate(orders, visitors) -> f64 { if visitors <= 0 { return 0.0 } if orders < 0 { return 0.0 } return orders * 100.0 / visitors }
+fn saleschecker_average_order_value(revenue, orders) -> f64 { if orders <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / orders }
+fn saleschecker_discounted_price(price, discount_percent) -> f64 { if price < 0 { return 0.0 } if discount_percent < 0 { return price * 1.0 } if discount_percent > 100 { return 0.0 } return price * (100.0 - discount_percent) / 100.0 }
+fn saleschecker_gross_margin_percent(price, cost) -> f64 { if price <= 0 { return 0.0 } if cost < 0 { return 0.0 } return (price - cost) * 100.0 / price }
+fn saleschecker_target_achievement_percent(achieved, target) -> f64 { if target <= 0 { return 0.0 } if achieved < 0 { return 0.0 } return achieved * 100.0 / target }
+fn saleschecker_target_remaining(target, achieved) -> f64 { if target < 0 { return 0.0 } if achieved < 0 { return target * 1.0 } if achieved >= target { return 0.0 } return (target - achieved) * 1.0 }
+fn saleschecker_daily_sales_needed(remaining_target, days_left) -> f64 { if days_left <= 0 { return 0.0 } if remaining_target < 0 { return 0.0 } return remaining_target * 1.0 / days_left }
+fn saleschecker_refund_rate_percent(refunded_orders, total_orders) -> f64 { if total_orders <= 0 { return 0.0 } if refunded_orders < 0 { return 0.0 } return refunded_orders * 100.0 / total_orders }
+fn saleschecker_net_revenue(gross_revenue, refund_amount, discount_amount) -> f64 { if gross_revenue < 0 { return 0.0 } if refund_amount < 0 { return 0.0 } if discount_amount < 0 { return 0.0 } if refund_amount + discount_amount >= gross_revenue { return 0.0 } return (gross_revenue - refund_amount - discount_amount) * 1.0 }
+fn saleschecker_performance_grade(achievement_percent) { if achievement_percent < 0 { return "Invalid" } if achievement_percent >= 100 { return "Excellent" } if achievement_percent >= 80 { return "Good" } if achievement_percent >= 50 { return "Average" } return "Needs Improvement" }

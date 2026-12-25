@@ -1,0 +1,114 @@
+// phonetics library: Soundex codes, syllable and sound counts, rhyme keys, NATO spelling
+fn phonetics_soundex(word: str) -> str {
+    result = ""
+    prev = 0
+    for i in 0..len(word) {
+        c = word[i]
+        if c >= 65 && c <= 90 { c = c + 32 }
+        if c < 97 || c > 122 { continue }
+        code = 0
+        if c == 98 || c == 102 || c == 112 || c == 118 { code = 1 }
+        elif c == 99 || c == 103 || c == 106 || c == 107 || c == 113 || c == 115 || c == 120 || c == 122 { code = 2 }
+        elif c == 100 || c == 116 { code = 3 }
+        elif c == 108 { code = 4 }
+        elif c == 109 || c == 110 { code = 5 }
+        elif c == 114 { code = 6 }
+        if len(result) == 0 {
+            result = chr(c - 32)
+            prev = code
+        } else {
+            if code != 0 && code != prev && len(result) < 4 { result = result + chr(48 + code) }
+            if c != 104 && c != 119 { prev = code }
+        }
+    }
+    if len(result) == 0 { return "" }
+    while len(result) < 4 { result = result + "0" }
+    return result
+}
+fn phonetics_soundex_match(a: str, b: str) -> bool {
+    sa = phonetics_soundex(a)
+    if len(sa) == 0 { return false }
+    return sa == phonetics_soundex(b)
+}
+fn phonetics_vowel_count(word: str) -> i64 {
+    n = 0
+    for i in 0..len(word) {
+        c = word[i]
+        if c >= 65 && c <= 90 { c = c + 32 }
+        if c == 97 || c == 101 || c == 105 || c == 111 || c == 117 { n = n + 1 }
+    }
+    return n
+}
+fn phonetics_consonant_count(word: str) -> i64 {
+    n = 0
+    for i in 0..len(word) {
+        c = word[i]
+        if c >= 65 && c <= 90 { c = c + 32 }
+        if c >= 97 && c <= 122 && c != 97 && c != 101 && c != 105 && c != 111 && c != 117 { n = n + 1 }
+    }
+    return n
+}
+fn phonetics_syllable_count(word: str) -> i64 {
+    groups = 0
+    letters = 0
+    in_vowel = false
+    last = 0
+    second_last = 0
+    third_last = 0
+    for i in 0..len(word) {
+        c = word[i]
+        if c >= 65 && c <= 90 { c = c + 32 }
+        if c < 97 || c > 122 { continue }
+        letters = letters + 1
+        third_last = second_last
+        second_last = last
+        last = c
+        is_vowel = c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 121
+        if is_vowel && !in_vowel { groups = groups + 1 }
+        in_vowel = is_vowel
+    }
+    if letters == 0 { return 0 }
+    if last == 101 && groups > 1 {
+        keep = second_last == 108 && third_last != 0 && third_last != 97 && third_last != 101 && third_last != 105 && third_last != 111 && third_last != 117 && third_last != 121
+        if !keep { groups = groups - 1 }
+    }
+    if groups < 1 { return 1 }
+    return groups
+}
+fn phonetics_rhyme_key(word: str) -> str {
+    clean = ""
+    for i in 0..len(word) {
+        c = word[i]
+        if c >= 65 && c <= 90 { c = c + 32 }
+        if c >= 97 && c <= 122 { clean = clean + chr(c) }
+    }
+    n = len(clean)
+    if n == 0 { return "" }
+    end = n
+    if clean[n - 1] == 101 && n > 2 && phonetics_vowel_count(clean) > 1 { end = n - 1 }
+    start = -1
+    i = end - 1
+    while i >= 0 {
+        c = clean[i]
+        if c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 121 { start = i; break }
+        i = i - 1
+    }
+    if start < 0 { return clean }
+    while start > 0 {
+        c = clean[start - 1]
+        if c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 121 { start = start - 1 } else { break }
+    }
+    return substr(clean, start, n - start)
+}
+fn phonetics_nato(word: str) -> str {
+    names = ["Alfa", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett", "Kilo", "Lima", "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango", "Uniform", "Victor", "Whiskey", "Xray", "Yankee", "Zulu"]
+    result = ""
+    for i in 0..len(word) {
+        c = word[i]
+        if c >= 65 && c <= 90 { c = c + 32 }
+        if c < 97 || c > 122 { continue }
+        if len(result) > 0 { result = result + " " }
+        result = result + names[c - 97]
+    }
+    return result
+}

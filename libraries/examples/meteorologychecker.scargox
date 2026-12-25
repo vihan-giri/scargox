@@ -1,0 +1,4 @@
+import "meteorologychecker"
+print(meteorologychecker_dew_point_c(30.0, 60.0))
+print(meteorologychecker_wind_chill_c(-5.0, 30.0))
+print(meteorologychecker_rain_intensity(12.0))

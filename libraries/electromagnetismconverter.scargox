@@ -1,0 +1,11 @@
+// Electromagnetism converter helpers for magnetic field, flux, magnetomotive force, and electrostatic potential units
+fn electromagnetismconverter_gauss_to_tesla(gauss) -> f64 { return gauss * 1.0 / 10000.0 }
+fn electromagnetismconverter_tesla_to_gauss(tesla) -> f64 { return tesla * 10000.0 }
+fn electromagnetismconverter_oersted_to_amps_per_meter(oersted) -> f64 { return oersted * 79.5774715459 }
+fn electromagnetismconverter_amps_per_meter_to_oersted(amps_per_meter) -> f64 { return amps_per_meter * 1.0 / 79.5774715459 }
+fn electromagnetismconverter_maxwell_to_weber(maxwell) -> f64 { return maxwell * 1.0 / 100000000.0 }
+fn electromagnetismconverter_weber_to_maxwell(weber) -> f64 { return weber * 100000000.0 }
+fn electromagnetismconverter_statvolt_to_volt(statvolt) -> f64 { return statvolt * 299.792458 }
+fn electromagnetismconverter_volt_to_statvolt(volt) -> f64 { return volt * 1.0 / 299.792458 }
+fn electromagnetismconverter_gilbert_to_ampere_turn(gilbert) -> f64 { return gilbert * 0.795774715459 }
+fn electromagnetismconverter_ampere_turn_to_gilbert(ampere_turn) -> f64 { return ampere_turn * 1.0 / 0.795774715459 }

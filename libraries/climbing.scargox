@@ -1,0 +1,9 @@
+// climbing library: fall factor, rope length, pace, calories, quickdraws, French grades and hangboard load
+fn climbing_fall_factor(fall_m, rope_out_m) -> f64 { if fall_m < 0 || rope_out_m <= 0 { return 0.0 } return fall_m * 1.0 / rope_out_m }
+fn climbing_is_low_fall_factor(factor) -> bool { return factor >= 0 && factor < 1 }
+fn climbing_rope_needed(route_m, extra_m) -> f64 { if route_m <= 0 || extra_m < 0 { return 0.0 } return 2 * route_m + extra_m }
+fn climbing_vertical_speed(height_m, minutes) -> f64 { if height_m < 0 || minutes <= 0 { return 0.0 } return height_m * 60.0 / minutes }
+fn climbing_calories(weight_kg, minutes, intensity) -> f64 { if weight_kg <= 0 || minutes <= 0 { return 0.0 } met = 8.0; if intensity == 1 { met = 5.8 } elif intensity == 3 { met = 11.0 } elif intensity != 2 { return 0.0 } return met * 3.5 * weight_kg / 200.0 * minutes }
+fn climbing_quickdraws_needed(route_m, bolt_spacing_m) { if route_m <= 0 || bolt_spacing_m <= 0 { return 0 } return ceil(route_m * 1.0 / bolt_spacing_m) + 2 }
+fn climbing_french_score(grade: str) { n = len(grade); if n < 1 || n > 3 { return 0 } digit = grade[0] - 48; if digit < 3 || digit > 9 { return 0 } if n == 1 { return digit * 10 } letter = grade[1]; if letter >= 65 && letter <= 90 { letter = letter + 32 } if letter < 97 || letter > 99 { return 0 } score = digit * 10 + (letter - 97) * 2 + 1; if n == 3 { if grade[2] != 43 { return 0 } score = score + 1 } return score }
+fn climbing_hangboard_ratio(added_kg, body_kg) -> f64 { if body_kg <= 0 || added_kg < 0 { return 0.0 } return (body_kg + added_kg) * 1.0 / body_kg }

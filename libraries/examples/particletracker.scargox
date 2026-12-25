@@ -1,0 +1,4 @@
+import "particletracker"
+print(particletracker_binary_resolution_um(50.0))
+print(particletracker_momentum_resolution_percent(10.0, 10.0, 2.0, 1.0, 10))
+print(particletracker_hit_efficiency_percent(985, 1000))

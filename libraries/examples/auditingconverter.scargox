@@ -1,0 +1,4 @@
+import "auditingconverter"
+print(auditingconverter_materiality_from_benchmark(2000000, 5))
+print(auditingconverter_projected_misstatement(4000, 200000, 5000000))
+print(auditingconverter_mus_sample_size(5000000, 75000, 3.0))

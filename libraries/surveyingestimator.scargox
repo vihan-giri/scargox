@@ -1,0 +1,11 @@
+// Surveying estimator helpers: coordinate distance, reduced levels, gradients, cross-section area, earthwork volume, map scale, and tape corrections
+fn surveyingestimator_coordinate_distance(easting1, northing1, easting2, northing2) -> f64 { return sqrt(pow(easting2 - easting1, 2) + pow(northing2 - northing1, 2)) }
+fn surveyingestimator_height_of_instrument(benchmark_rl, back_sight) -> f64 { if back_sight < 0 { return 0.0 } return benchmark_rl + back_sight }
+fn surveyingestimator_reduced_level(height_of_instrument, staff_reading) -> f64 { if staff_reading < 0 { return 0.0 } return height_of_instrument - staff_reading }
+fn surveyingestimator_gradient_percent(rise, horizontal_run) -> f64 { if horizontal_run <= 0 { return 0.0 } return rise * 100.0 / horizontal_run }
+fn surveyingestimator_gradient_one_in_n(rise, horizontal_run) -> f64 { if rise == 0 { return 0.0 } if horizontal_run <= 0 { return 0.0 } return abs(horizontal_run * 1.0 / rise) }
+fn surveyingestimator_horizontal_from_slope(slope_distance, vertical_difference) -> f64 { if slope_distance <= 0 { return 0.0 } if abs(vertical_difference) >= slope_distance { return 0.0 } return sqrt(pow(slope_distance, 2) - pow(vertical_difference, 2)) }
+fn surveyingestimator_cross_section_area(top_width, bottom_width, depth) -> f64 { if top_width < 0 { return 0.0 } if bottom_width < 0 { return 0.0 } if depth < 0 { return 0.0 } return (top_width + bottom_width) * depth / 2.0 }
+fn surveyingestimator_earthwork_volume_average_end_area(area1, area2, length) -> f64 { if area1 < 0 { return 0.0 } if area2 < 0 { return 0.0 } if length < 0 { return 0.0 } return (area1 + area2) * length / 2.0 }
+fn surveyingestimator_ground_distance_from_map(map_distance_cm, scale_denominator) -> f64 { if map_distance_cm < 0 { return 0.0 } if scale_denominator <= 0 { return 0.0 } return map_distance_cm * scale_denominator / 100.0 }
+fn surveyingestimator_tape_temperature_correction(length, expansion_coefficient, measured_temp_c, standard_temp_c) -> f64 { if length < 0 { return 0.0 } if expansion_coefficient < 0 { return 0.0 } return length * expansion_coefficient * (measured_temp_c - standard_temp_c) }

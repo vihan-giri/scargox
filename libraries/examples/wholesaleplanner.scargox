@@ -1,0 +1,4 @@
+import "wholesaleplanner"
+print(wholesaleplanner_economic_order_quantity(12000, 75, 2.5))
+print(wholesaleplanner_reorder_point(45, 7, 80))
+print(wholesaleplanner_landed_cost_per_unit(18.5, 1000, 2400, 6))

@@ -1,0 +1,11 @@
+// Relativity checker helpers: Lorentz factor, time dilation, length contraction, relativistic energy, momentum, velocity addition and Doppler shift
+fn relativitychecker_lorentz_gamma(velocity_mps) -> f64 { if abs(velocity_mps) >= 299792458.0 { return 0.0 } return 1.0 / sqrt(1.0 - pow(velocity_mps / 299792458.0, 2.0)) }
+fn relativitychecker_beta(velocity_mps) -> f64 { if abs(velocity_mps) >= 299792458.0 { return 0.0 } return velocity_mps * 1.0 / 299792458.0 }
+fn relativitychecker_time_dilation(proper_seconds, velocity_mps) -> f64 { if proper_seconds < 0.0 { return 0.0 } if abs(velocity_mps) >= 299792458.0 { return 0.0 } return proper_seconds / sqrt(1.0 - pow(velocity_mps / 299792458.0, 2.0)) }
+fn relativitychecker_length_contraction(proper_metres, velocity_mps) -> f64 { if proper_metres < 0.0 { return 0.0 } if abs(velocity_mps) >= 299792458.0 { return 0.0 } return proper_metres * sqrt(1.0 - pow(velocity_mps / 299792458.0, 2.0)) }
+fn relativitychecker_rest_energy_joules(mass_kg) -> f64 { if mass_kg < 0.0 { return 0.0 } return mass_kg * pow(299792458.0, 2.0) }
+fn relativitychecker_total_energy_joules(mass_kg, velocity_mps) -> f64 { if mass_kg < 0.0 { return 0.0 } if abs(velocity_mps) >= 299792458.0 { return 0.0 } return mass_kg * pow(299792458.0, 2.0) / sqrt(1.0 - pow(velocity_mps / 299792458.0, 2.0)) }
+fn relativitychecker_kinetic_energy_joules(mass_kg, velocity_mps) -> f64 { if mass_kg < 0.0 { return 0.0 } if abs(velocity_mps) >= 299792458.0 { return 0.0 } return mass_kg * pow(299792458.0, 2.0) * (1.0 / sqrt(1.0 - pow(velocity_mps / 299792458.0, 2.0)) - 1.0) }
+fn relativitychecker_momentum_kg_mps(mass_kg, velocity_mps) -> f64 { if mass_kg < 0.0 { return 0.0 } if abs(velocity_mps) >= 299792458.0 { return 0.0 } return mass_kg * velocity_mps / sqrt(1.0 - pow(velocity_mps / 299792458.0, 2.0)) }
+fn relativitychecker_velocity_addition(first_mps, second_mps) -> f64 { if abs(first_mps) >= 299792458.0 { return 0.0 } if abs(second_mps) >= 299792458.0 { return 0.0 } return (first_mps + second_mps) / (1.0 + first_mps * second_mps / pow(299792458.0, 2.0)) }
+fn relativitychecker_relativistic_doppler_factor(velocity_mps) -> f64 { if abs(velocity_mps) >= 299792458.0 { return 0.0 } return sqrt((1.0 + velocity_mps / 299792458.0) / (1.0 - velocity_mps / 299792458.0)) }

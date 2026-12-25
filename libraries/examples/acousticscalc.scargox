@@ -1,0 +1,4 @@
+import "acousticscalc"
+print(acousticscalc_speed_of_sound(20.0))
+print(acousticscalc_sabine_rt60(120.0, 25.0))
+print(acousticscalc_doppler_freq(440.0, 0.0, 20.0, 20.0))

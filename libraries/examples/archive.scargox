@@ -1,0 +1,4 @@
+import "archive"
+print(archive_is_archive("photos.zip"), archive_format("backup.tar.gz"), archive_stem("backup.tar.gz"), archive_with_format("photos", "zip"))
+print(archive_compression_ratio(1000, 250), archive_saving_percent(1000, 250), archive_estimate_compressed(1000, 75))
+print(archive_count_entries("a.txt,b.txt,c.txt"), archive_is_safe_entry("docs/readme.txt"), archive_is_safe_entry("../secret.txt"), archive_normalize_entry("./docs//readme.txt"))

@@ -1,0 +1,4 @@
+import "climatology"
+print(climatology_temperature_anomaly(29.5, 28.0), climatology_heating_degree_days(10.0, 18.0), climatology_cooling_degree_days(28.0, 18.0))
+print(climatology_lapse_rate_temperature(30.0, 2000), climatology_aridity_index(600, 1200), climatology_rainfall_intensity(50, 5))
+print(climatology_diurnal_range(35.0, 22.0), climatology_climate_zone(27.0, 2000))

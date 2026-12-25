@@ -1,0 +1,9 @@
+// hearing library: decibel, sound pressure, intensity, hearing-loss and safe-exposure helpers
+fn hearing_db_from_pressure(pressure_pa) -> f64 { if pressure_pa <= 0 { return 0.0 } return 20.0 * log(pressure_pa / 0.00002) / log(10.0) }
+fn hearing_pressure_from_db(db) -> f64 { if db < 0 - 20 || db > 200 { return 0.0 } return 0.00002 * pow(10.0, db / 20.0) }
+fn hearing_db_from_intensity(intensity_w_per_m2) -> f64 { if intensity_w_per_m2 <= 0 { return 0.0 } return 10.0 * log(intensity_w_per_m2 / pow(10.0, 0.0 - 12.0)) / log(10.0) }
+fn hearing_intensity_from_db(db) -> f64 { if db < 0 - 20 || db > 200 { return 0.0 } return pow(10.0, 0.0 - 12.0) * pow(10.0, db / 10.0) }
+fn hearing_loss_category(threshold_db) -> str { if threshold_db < 0 - 10 || threshold_db > 140 { return "" } if threshold_db <= 25 { return "normal" } if threshold_db <= 40 { return "mild" } if threshold_db <= 55 { return "moderate" } if threshold_db <= 70 { return "moderately severe" } if threshold_db <= 90 { return "severe" } return "profound" }
+fn hearing_safe_exposure_minutes(db) -> f64 { if db < 0 || db > 140 { return 0.0 } return 480.0 / pow(2.0, (db - 85.0) / 3.0) }
+fn hearing_dose_percent(db, minutes) -> f64 { if db < 0 || db > 140 || minutes < 0 { return 0.0 } allowed = hearing_safe_exposure_minutes(db); if allowed <= 0 { return 0.0 } return 100.0 * minutes / allowed }
+fn hearing_is_audible(frequency_hz) -> bool { return frequency_hz >= 20 && frequency_hz <= 20000 }

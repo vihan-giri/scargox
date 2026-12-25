@@ -1,0 +1,4 @@
+import "electricalcalc"
+print(electricalcalc_voltage_from_current_resistance(2.0, 12.0))
+print(electricalcalc_three_phase_real_power_watts(415.0, 10.0, 0.9))
+print(electricalcalc_resonant_frequency_hertz(0.001, 0.000001))

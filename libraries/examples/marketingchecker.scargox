@@ -1,0 +1,4 @@
+import "marketingchecker"
+print(marketingchecker_click_through_rate_percent(450, 15000))
+print(marketingchecker_return_on_ad_spend(125000, 25000))
+print(marketingchecker_campaign_verdict(5.0, marketingchecker_break_even_roas(40)))

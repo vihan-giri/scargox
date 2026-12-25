@@ -1,0 +1,11 @@
+// Orthopedics calc helpers: knee joint load, bone density T-score, range-of-motion deficit, joint torque, compartment pressure, traction, leg-length discrepancy and Cobb angle severity
+fn orthopedicscalc_knee_load_kg(body_kg, activity_multiplier) -> f64 { if body_kg <= 0 { return 0.0 } if activity_multiplier <= 0 { return 0.0 } return body_kg * activity_multiplier }
+fn orthopedicscalc_knee_load_saved_per_step_kg(weight_loss_kg) -> f64 { if weight_loss_kg <= 0 { return 0.0 } return weight_loss_kg * 4.0 }
+fn orthopedicscalc_bone_density_t_score(measured_g_cm2, young_mean_g_cm2, sd_g_cm2) -> f64 { if measured_g_cm2 <= 0 { return 0.0 } if young_mean_g_cm2 <= 0 { return 0.0 } if sd_g_cm2 <= 0 { return 0.0 } return (measured_g_cm2 - young_mean_g_cm2) / sd_g_cm2 }
+fn orthopedicscalc_bone_density_category(t_score) { if t_score >= -1.0 { return "normal" } else { if t_score > -2.5 { return "osteopenia" } else { return "osteoporosis" } } }
+fn orthopedicscalc_rom_deficit_percent(normal_deg, measured_deg) -> f64 { if normal_deg <= 0 { return 0.0 } if measured_deg < 0 { return 0.0 } if measured_deg >= normal_deg { return 0.0 } return (normal_deg - measured_deg) * 100.0 / normal_deg }
+fn orthopedicscalc_joint_torque_nm(force_n, lever_arm_m) -> f64 { if force_n < 0 { return 0.0 } if lever_arm_m <= 0 { return 0.0 } return force_n * lever_arm_m }
+fn orthopedicscalc_compartment_delta_pressure_mmhg(diastolic_mmhg, compartment_mmhg) -> f64 { if diastolic_mmhg <= 0 { return 0.0 } if compartment_mmhg < 0 { return 0.0 } return diastolic_mmhg - compartment_mmhg }
+fn orthopedicscalc_skeletal_traction_kg(body_kg) -> f64 { if body_kg <= 0 { return 0.0 } return body_kg * 0.10 }
+fn orthopedicscalc_leg_length_discrepancy_percent(shorter_cm, longer_cm) -> f64 { if shorter_cm <= 0 { return 0.0 } if longer_cm <= 0 { return 0.0 } if shorter_cm >= longer_cm { return 0.0 } return (longer_cm - shorter_cm) * 100.0 / longer_cm }
+fn orthopedicscalc_cobb_angle_severity(degrees) { if degrees < 0 { return "invalid" } else { if degrees < 10.0 { return "normal" } else { if degrees < 25.0 { return "mild scoliosis" } else { if degrees <= 40.0 { return "moderate scoliosis" } else { return "severe scoliosis" } } } } }

@@ -1,0 +1,4 @@
+import "surveyingchecker"
+print(surveyingchecker_angular_misclosure_arcsec(5, 540.0125))
+print(surveyingchecker_relative_precision_denominator(1250.0, 0.045))
+print(surveyingchecker_precision_verdict(1250.0, 0.045, 10000.0))

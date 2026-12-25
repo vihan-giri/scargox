@@ -1,0 +1,4 @@
+import "electronicsestimator"
+print(electronicsestimator_parallel_resistance(100.0, 100.0))
+print(electronicsestimator_battery_runtime_hours(3000.0, 150.0))
+print(electronicsestimator_led_series_resistor(5.0, 2.0, 20.0))

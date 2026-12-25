@@ -1,0 +1,4 @@
+import "roboticsplanner"
+print(roboticsplanner_two_link_reach(0.5, 0.4))
+print(roboticsplanner_trapezoid_time(1.2, 0.5, 1.0))
+print(roboticsplanner_joint_steps(90, 200, 10))

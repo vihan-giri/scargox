@@ -1,0 +1,11 @@
+// Advertising estimator helpers for CPM, CPC, CTR, CPA, ROAS, reach frequency, and estimating impressions, clicks, and conversions from a budget
+fn advertisingestimator_cpm(cost, impressions) -> f64 { if cost < 0 { return 0.0 } if impressions <= 0 { return 0.0 } return cost * 1000.0 / impressions }
+fn advertisingestimator_cpc(cost, clicks) -> f64 { if cost < 0 { return 0.0 } if clicks <= 0 { return 0.0 } return cost * 1.0 / clicks }
+fn advertisingestimator_ctr_percent(clicks, impressions) -> f64 { if clicks < 0 { return 0.0 } if impressions <= 0 { return 0.0 } if clicks > impressions { return 0.0 } return clicks * 100.0 / impressions }
+fn advertisingestimator_cpa(cost, conversions) -> f64 { if cost < 0 { return 0.0 } if conversions <= 0 { return 0.0 } return cost * 1.0 / conversions }
+fn advertisingestimator_roas(revenue, ad_spend) -> f64 { if revenue < 0 { return 0.0 } if ad_spend <= 0 { return 0.0 } return revenue * 1.0 / ad_spend }
+fn advertisingestimator_frequency(impressions, reach) -> f64 { if impressions < 0 { return 0.0 } if reach <= 0 { return 0.0 } return impressions * 1.0 / reach }
+fn advertisingestimator_estimated_impressions(budget, cpm) -> i64 { if budget < 0 { return 0 } if cpm <= 0 { return 0 } return floor(budget * 1000.0 / cpm) }
+fn advertisingestimator_estimated_clicks(impressions, ctr_percent) -> i64 { if impressions < 0 { return 0 } if ctr_percent < 0 { return 0 } if ctr_percent > 100 { return 0 } return floor(impressions * ctr_percent / 100.0) }
+fn advertisingestimator_estimated_conversions(clicks, conversion_rate_percent) -> i64 { if clicks < 0 { return 0 } if conversion_rate_percent < 0 { return 0 } if conversion_rate_percent > 100 { return 0 } return floor(clicks * conversion_rate_percent / 100.0) }
+fn advertisingestimator_break_even_roas(gross_margin_percent) -> f64 { if gross_margin_percent <= 0 { return 0.0 } if gross_margin_percent > 100 { return 0.0 } return 100.0 / gross_margin_percent }

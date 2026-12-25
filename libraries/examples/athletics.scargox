@@ -1,0 +1,4 @@
+import "athletics"
+print("10 km in 50 min pace sec/km:", athletics_pace_seconds_per_km(10, 3000))
+print("10 km in 50 min speed km/h:", athletics_speed_kmh(10, 3000))
+print("Predicted marathon sec from 10 km 3000 sec:", athletics_predicted_time_seconds(10, 3000, 42.195))

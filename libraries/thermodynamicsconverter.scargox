@@ -1,0 +1,11 @@
+// Thermodynamics converter helpers: temperature scales and heat-energy units with absolute-zero guards.
+fn thermodynamicsconverter_celsius_to_fahrenheit(celsius) -> f64 { if celsius < -273.15 { return -459.67 } return celsius * 9.0 / 5.0 + 32.0 }
+fn thermodynamicsconverter_fahrenheit_to_celsius(fahrenheit) -> f64 { if fahrenheit < -459.67 { return -273.15 } return (fahrenheit - 32.0) * 5.0 / 9.0 }
+fn thermodynamicsconverter_celsius_to_kelvin(celsius) -> f64 { if celsius < -273.15 { return 0.0 } return celsius + 273.15 }
+fn thermodynamicsconverter_kelvin_to_celsius(kelvin) -> f64 { if kelvin < 0.0 { return -273.15 } return kelvin - 273.15 }
+fn thermodynamicsconverter_fahrenheit_to_rankine(fahrenheit) -> f64 { if fahrenheit < -459.67 { return 0.0 } return fahrenheit + 459.67 }
+fn thermodynamicsconverter_rankine_to_kelvin(rankine) -> f64 { if rankine < 0.0 { return 0.0 } return rankine * 5.0 / 9.0 }
+fn thermodynamicsconverter_joules_to_calories(joules) -> f64 { if joules < 0.0 { return 0.0 } return joules / 4.184 }
+fn thermodynamicsconverter_calories_to_joules(calories) -> f64 { if calories < 0.0 { return 0.0 } return calories * 4.184 }
+fn thermodynamicsconverter_btu_to_joules(btu) -> f64 { if btu < 0.0 { return 0.0 } return btu * 1055.05585 }
+fn thermodynamicsconverter_kilojoules_to_kilowatt_hours(kilojoules) -> f64 { if kilojoules < 0.0 { return 0.0 } return kilojoules / 3600.0 }

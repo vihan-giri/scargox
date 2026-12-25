@@ -1,0 +1,4 @@
+import "hearing"
+print(hearing_db_from_pressure(0.02), hearing_pressure_from_db(60), hearing_loss_category(35))
+print(hearing_safe_exposure_minutes(91), hearing_dose_percent(88, 120), hearing_is_audible(440))
+print(hearing_db_from_intensity(0.000001), hearing_intensity_from_db(60))

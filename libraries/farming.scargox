@@ -1,0 +1,11 @@
+// farming library: acre/hectare/bigha approx conversions (bigha varies by state; approx 1 bigha = 0.625 acre), seed, fertilizer, yield, irrigation, profit, plant population
+fn farming_acres_to_hectares(acres) -> f64 { if acres < 0 { return 0.0 } return acres * 0.40468564224 }
+fn farming_hectares_to_acres(hectares) -> f64 { if hectares < 0 { return 0.0 } return hectares * 2.47105381467 }
+fn farming_acres_to_bigha_approx(acres) -> f64 { if acres < 0 { return 0.0 } return acres * 1.6 }
+fn farming_bigha_to_acres_approx(bigha) -> f64 { if bigha < 0 { return 0.0 } return bigha * 0.625 }
+fn farming_seed_kg_total(acres, kg_per_acre) -> f64 { if acres < 0 || kg_per_acre < 0 { return 0.0 } return acres * kg_per_acre * 1.0 }
+fn farming_fertilizer_bags_needed(acres, kg_per_acre, bag_kg) -> i64 { if acres < 0 || kg_per_acre < 0 || bag_kg <= 0 { return 0 } return ceil(acres * kg_per_acre * 1.0 / bag_kg) as i64 }
+fn farming_yield_quintals_total(acres, quintals_per_acre) -> f64 { if acres < 0 || quintals_per_acre < 0 { return 0.0 } return acres * quintals_per_acre * 1.0 }
+fn farming_irrigation_hours(litres_needed, flow_litres_per_hour) -> f64 { if litres_needed < 0 || flow_litres_per_hour <= 0 { return 0.0 } return litres_needed * 1.0 / flow_litres_per_hour }
+fn farming_profit(yield_quintals, price_per_quintal, total_cost) -> f64 { if yield_quintals < 0 || price_per_quintal < 0 || total_cost < 0 { return 0.0 } return yield_quintals * price_per_quintal * 1.0 - total_cost }
+fn farming_plant_population_per_acre(row_spacing_m, plant_spacing_m) -> i64 { if row_spacing_m <= 0 || plant_spacing_m <= 0 { return 0 } return floor(4046.8564224 / (row_spacing_m * plant_spacing_m)) as i64 }

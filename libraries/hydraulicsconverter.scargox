@@ -1,0 +1,11 @@
+// Hydraulics converter helpers: pressure, flow, cylinder force and speed, hydraulic power, and motor torque and speed conversions.
+fn hydraulicsconverter_bar_to_psi(bar) -> f64 { if bar < 0 { return 0.0 } return bar * 14.5037738 }
+fn hydraulicsconverter_psi_to_bar(psi) -> f64 { if psi < 0 { return 0.0 } return psi / 14.5037738 }
+fn hydraulicsconverter_gpm_to_lpm(gpm) -> f64 { if gpm < 0 { return 0.0 } return gpm * 3.7854118 }
+fn hydraulicsconverter_lpm_to_gpm(lpm) -> f64 { if lpm < 0 { return 0.0 } return lpm / 3.7854118 }
+fn hydraulicsconverter_horsepower_psi_gpm(psi, gpm) -> f64 { if psi < 0 { return 0.0 } if gpm < 0 { return 0.0 } return psi * gpm / 1714.0 }
+fn hydraulicsconverter_power_kw_bar_lpm(bar, lpm) -> f64 { if bar < 0 { return 0.0 } if lpm < 0 { return 0.0 } return bar * lpm / 600.0 }
+fn hydraulicsconverter_cylinder_force_n(bar, bore_mm) -> f64 { if bar < 0 { return 0.0 } if bore_mm <= 0 { return 0.0 } return bar * 0.1 * 3.14159265 * bore_mm * bore_mm / 4.0 }
+fn hydraulicsconverter_cylinder_speed_mm_s(lpm, bore_mm) -> f64 { if lpm < 0 { return 0.0 } if bore_mm <= 0 { return 0.0 } return lpm * 1000000.0 / 60.0 / (3.14159265 * bore_mm * bore_mm / 4.0) }
+fn hydraulicsconverter_motor_torque_nm(bar, displacement_cc) -> f64 { if bar < 0 { return 0.0 } if displacement_cc <= 0 { return 0.0 } return bar * displacement_cc * 0.1 / (2.0 * 3.14159265) }
+fn hydraulicsconverter_motor_speed_rpm(lpm, displacement_cc) -> f64 { if lpm < 0 { return 0.0 } if displacement_cc <= 0 { return 0.0 } return lpm * 1000.0 / displacement_cc }

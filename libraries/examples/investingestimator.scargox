@@ -1,0 +1,4 @@
+import "investingestimator"
+print(investingestimator_future_value(100000, 12, 10))
+print(investingestimator_sip_future_value(5000, 12, 15))
+print(investingestimator_required_monthly_sip(10000000, 12, 20))

@@ -1,0 +1,10 @@
+// study library: grades, marks, focus sessions and revision planning
+fn study_percent(marks, total) -> f64 { if marks < 0 || total <= 0 { return 0.0 } m = min(marks * 1.0, total * 1.0); return floor(m * 100.0 / total * 100.0 + 0.5) / 100.0 }
+fn study_grade_letter(percent) -> str { if percent < 0 || percent > 100 { return "" } if percent >= 90 { return "A" } if percent >= 80 { return "B" } if percent >= 70 { return "C" } if percent >= 60 { return "D" } return "F" }
+fn study_gpa_point(percent) -> f64 { if percent < 0 || percent > 100 { return 0.0 } if percent >= 90 { return 4.0 } if percent >= 80 { return 3.0 } if percent >= 70 { return 2.0 } if percent >= 60 { return 1.0 } return 0.0 }
+fn study_is_pass(marks, total, pass_percent) -> bool { if marks < 0 || total <= 0 || pass_percent <= 0 || pass_percent > 100 { return false } return marks * 100.0 / total >= pass_percent }
+fn study_marks_needed(current_marks, total, target_percent) -> i64 { if current_marks < 0 || total <= 0 || target_percent <= 0 || target_percent > 100 { return 0 } needed = target_percent * total / 100.0 - current_marks; if needed <= 0 { return 0 } return ceil(needed) as i64 }
+fn study_pomodoro_sessions(total_minutes) -> i64 { if total_minutes <= 0 { return 0 } return floor(total_minutes / 25.0) as i64 }
+fn study_break_minutes(focus_minutes) -> i64 { if focus_minutes <= 0 { return 0 } return floor(focus_minutes / 25.0) as i64 * 5 }
+fn study_reading_minutes(words, words_per_minute) -> i64 { if words <= 0 || words_per_minute <= 0 { return 0 } return ceil(words * 1.0 / words_per_minute) as i64 }
+fn study_topics_per_day(topics, days) -> i64 { if topics <= 0 || days <= 0 { return 0 } return ceil(topics * 1.0 / days) as i64 }

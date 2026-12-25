@@ -1,0 +1,10 @@
+// Marketing calculation helpers: CTR, CPC, CPM, conversion rate, ROAS, ROI, CAC, LTV, and break-even units
+fn marketingcalc_click_through_rate_percent(clicks, impressions) -> f64 { if impressions <= 0 { return 0.0 } if clicks < 0 { return 0.0 } return clicks * 100.0 / impressions }
+fn marketingcalc_cost_per_click(spend, clicks) -> f64 { if clicks <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1.0 / clicks }
+fn marketingcalc_cost_per_thousand_impressions(spend, impressions) -> f64 { if impressions <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1000.0 / impressions }
+fn marketingcalc_conversion_rate_percent(conversions, sessions) -> f64 { if sessions <= 0 { return 0.0 } if conversions < 0 { return 0.0 } return conversions * 100.0 / sessions }
+fn marketingcalc_return_on_ad_spend(revenue, ad_spend) -> f64 { if ad_spend <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / ad_spend }
+fn marketingcalc_campaign_roi_percent(revenue, total_cost) -> f64 { if total_cost <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return (revenue - total_cost) * 100.0 / total_cost }
+fn marketingcalc_customer_acquisition_cost(marketing_spend, new_customers) -> f64 { if new_customers <= 0 { return 0.0 } if marketing_spend < 0 { return 0.0 } return marketing_spend * 1.0 / new_customers }
+fn marketingcalc_lifetime_value(avg_order_value, orders_per_year, years_retained, gross_margin_percent) -> f64 { if avg_order_value < 0 { return 0.0 } if orders_per_year < 0 { return 0.0 } if years_retained < 0 { return 0.0 } if gross_margin_percent < 0 { return 0.0 } return avg_order_value * orders_per_year * years_retained * gross_margin_percent / 100.0 }
+fn marketingcalc_break_even_units(fixed_campaign_cost, price_per_unit, variable_cost_per_unit) -> i64 { if price_per_unit <= variable_cost_per_unit { return 0 } if fixed_campaign_cost < 0 { return 0 } return 0 - floor(0.0 - fixed_campaign_cost * 1.0 / (price_per_unit - variable_cost_per_unit)) }

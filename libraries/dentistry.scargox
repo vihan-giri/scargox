@@ -1,0 +1,9 @@
+// dentistry library: DMFT, plaque, pocket depth, anaesthetic dose and FDI tooth numbering helpers
+fn dentistry_dmft(decayed, missing, filled) { if decayed < 0 || missing < 0 || filled < 0 { return 0 } total = decayed + missing + filled; if total > 32 { return 0 } return total }
+fn dentistry_dmft_severity(score) -> str { if score < 0 || score > 32 { return "" } if score == 0 { return "none" } if score <= 2 { return "low" } if score <= 4 { return "moderate" } return "high" }
+fn dentistry_plaque_percent(surfaces_with_plaque, total_surfaces) { if total_surfaces <= 0 || surfaces_with_plaque < 0 || surfaces_with_plaque > total_surfaces { return 0 } return surfaces_with_plaque * 100.0 / total_surfaces }
+fn dentistry_pocket_category(depth_mm) -> str { if depth_mm < 0 || depth_mm > 20 { return "" } if depth_mm <= 3 { return "healthy" } if depth_mm <= 5 { return "moderate" } return "severe" }
+fn dentistry_anesthetic_mg(cartridges, percent, ml_per_cartridge) { if cartridges < 0 || percent <= 0 || percent > 10 || ml_per_cartridge <= 0 || ml_per_cartridge > 5 { return 0 } return cartridges * percent * 10.0 * ml_per_cartridge }
+fn dentistry_lidocaine_max_cartridges(weight_kg) { if weight_kg <= 0 || weight_kg > 500 { return 0 } max_mg = weight_kg * 7.0; if max_mg > 500 { max_mg = 500 } return floor(max_mg / 36.0) }
+fn dentistry_is_valid_fdi(tooth) -> bool { q = floor(tooth / 10); pos = tooth - q * 10; if q >= 1 && q <= 4 { return pos >= 1 && pos <= 8 } if q >= 5 && q <= 8 { return pos >= 1 && pos <= 5 } return false }
+fn dentistry_fdi_quadrant(tooth) { if !dentistry_is_valid_fdi(tooth) { return 0 } return floor(tooth / 10) }

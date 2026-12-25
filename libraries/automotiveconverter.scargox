@@ -1,0 +1,11 @@
+// Automotive converter helpers: fuel economy, power, torque, pressure, speed and displacement conversions
+fn automotiveconverter_mpg_to_l_per_100km(mpg) -> f64 { if mpg <= 0 { return 0.0 } return 235.214583 / mpg }
+fn automotiveconverter_l_per_100km_to_mpg(l_per_100km) -> f64 { if l_per_100km <= 0 { return 0.0 } return 235.214583 / l_per_100km }
+fn automotiveconverter_horsepower_to_kw(hp) -> f64 { if hp < 0 { return 0.0 } return hp * 0.745699872 }
+fn automotiveconverter_kw_to_horsepower(kw) -> f64 { if kw < 0 { return 0.0 } return kw / 0.745699872 }
+fn automotiveconverter_torque_lbft_to_nm(lbft) -> f64 { if lbft < 0 { return 0.0 } return lbft * 1.355817948 }
+fn automotiveconverter_torque_nm_to_lbft(nm) -> f64 { if nm < 0 { return 0.0 } return nm / 1.355817948 }
+fn automotiveconverter_psi_to_bar(psi) -> f64 { if psi < 0 { return 0.0 } return psi * 0.068947573 }
+fn automotiveconverter_bar_to_psi(bar) -> f64 { if bar < 0 { return 0.0 } return bar / 0.068947573 }
+fn automotiveconverter_mph_to_kmh(mph) -> f64 { if mph < 0 { return 0.0 } return mph * 1.609344 }
+fn automotiveconverter_cubic_inch_to_liter(cubic_inch) -> f64 { if cubic_inch <= 0 { return 0.0 } return cubic_inch * 0.016387064 }

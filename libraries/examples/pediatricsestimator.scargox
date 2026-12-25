@@ -1,0 +1,4 @@
+import "pediatricsestimator"
+print(pediatricsestimator_weight_based_dose_mg(20, 15, 1000))
+print(pediatricsestimator_maintenance_fluid_ml_per_hour(25))
+print(pediatricsestimator_body_surface_area_m2(120, 25))

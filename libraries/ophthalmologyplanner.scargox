@@ -1,0 +1,11 @@
+// Ophthalmology planner helpers: refraction, keratometry, IOL power, IOP correction, acuity, prism, clinic slots and follow-up timing
+fn ophthalmologyplanner_spherical_equivalent(sphere_d, cylinder_d) -> f64 { return sphere_d * 1.0 + cylinder_d * 1.0 / 2.0 }
+fn ophthalmologyplanner_keratometry_power(corneal_radius_mm) -> f64 { if corneal_radius_mm <= 0 { return 0.0 } return 337.5 / corneal_radius_mm }
+fn ophthalmologyplanner_corneal_radius_mm(keratometry_d) -> f64 { if keratometry_d <= 0 { return 0.0 } return 337.5 / keratometry_d }
+fn ophthalmologyplanner_srk_iol_power(a_constant, axial_length_mm, keratometry_d) -> f64 { if a_constant <= 0 { return 0.0 } if axial_length_mm <= 0 { return 0.0 } if keratometry_d <= 0 { return 0.0 } return a_constant * 1.0 - 2.5 * axial_length_mm - 0.9 * keratometry_d }
+fn ophthalmologyplanner_vertex_converted_power(power_d, vertex_change_mm) -> f64 { if 1.0 - vertex_change_mm * 1.0 / 1000.0 * power_d <= 0 { return 0.0 } return power_d * 1.0 / (1.0 - vertex_change_mm * 1.0 / 1000.0 * power_d) }
+fn ophthalmologyplanner_corrected_iop(measured_iop_mmhg, corneal_thickness_um) -> f64 { if measured_iop_mmhg < 0 { return 0.0 } if corneal_thickness_um <= 0 { return 0.0 } return measured_iop_mmhg * 1.0 - (corneal_thickness_um * 1.0 - 545.0) * 0.05 }
+fn ophthalmologyplanner_decimal_visual_acuity(snellen_numerator, snellen_denominator) -> f64 { if snellen_numerator <= 0 { return 0.0 } if snellen_denominator <= 0 { return 0.0 } return snellen_numerator * 1.0 / snellen_denominator }
+fn ophthalmologyplanner_prism_diopters(displacement_cm, distance_m) -> f64 { if distance_m <= 0 { return 0.0 } return abs(displacement_cm * 1.0) / distance_m }
+fn ophthalmologyplanner_clinic_slots_per_day(clinic_minutes, minutes_per_patient) -> f64 { if clinic_minutes <= 0 { return 0.0 } if minutes_per_patient <= 0 { return 0.0 } return floor(clinic_minutes * 1.0 / minutes_per_patient) }
+fn ophthalmologyplanner_iop_followup_days(iop_mmhg) -> i64 { if iop_mmhg < 0 { return 0 } if iop_mmhg > 30 { return 7 } if iop_mmhg > 21 { return 30 } return 90 }

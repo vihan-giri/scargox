@@ -1,0 +1,4 @@
+import "petcarecalc"
+print(petcarecalc_daily_energy_kcal(10, 1.6))
+print(petcarecalc_food_grams_per_day(630, 350))
+print(petcarecalc_dog_human_age(5))

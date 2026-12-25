@@ -1,0 +1,11 @@
+// Cleaning planner helpers for time, staffing, dilution, cost, rotation, and progress estimates.
+fn cleaningplanner_minutes_for_area(area_sqm, rate_sqm_per_hour) -> f64 { if area_sqm <= 0 { return 0.0 } if rate_sqm_per_hour <= 0 { return 0.0 } return area_sqm * 60.0 / rate_sqm_per_hour }
+fn cleaningplanner_cleaners_needed(total_minutes, shift_minutes) -> i64 { if total_minutes <= 0 { return 0 } if shift_minutes <= 0 { return 0 } return floor((total_minutes - 1) / shift_minutes) + 1 }
+fn cleaningplanner_chemical_ml(solution_litres, water_parts_per_chemical_part) -> f64 { if solution_litres <= 0 { return 0.0 } if water_parts_per_chemical_part < 0 { return 0.0 } return solution_litres * 1000.0 / (water_parts_per_chemical_part + 1) }
+fn cleaningplanner_water_ml(solution_litres, water_parts_per_chemical_part) -> f64 { if solution_litres <= 0 { return 0.0 } if water_parts_per_chemical_part < 0 { return 0.0 } return solution_litres * 1000.0 * water_parts_per_chemical_part / (water_parts_per_chemical_part + 1) }
+fn cleaningplanner_cost_per_clean(labour_minutes, hourly_rate, supplies_cost) -> f64 { if labour_minutes < 0 { return 0.0 } if hourly_rate < 0 { return 0.0 } if supplies_cost < 0 { return 0.0 } return labour_minutes * hourly_rate / 60.0 + supplies_cost }
+fn cleaningplanner_monthly_cost(cost_per_clean, cleans_per_week) -> f64 { if cost_per_clean < 0 { return 0.0 } if cleans_per_week < 0 { return 0.0 } return cost_per_clean * cleans_per_week * 52.0 / 12.0 }
+fn cleaningplanner_cost_per_sqm(total_cost, area_sqm) -> f64 { if total_cost < 0 { return 0.0 } if area_sqm <= 0 { return 0.0 } return total_cost * 1.0 / area_sqm }
+fn cleaningplanner_tasks_per_day(total_tasks, cycle_days) -> i64 { if total_tasks <= 0 { return 0 } if cycle_days <= 0 { return 0 } return floor((total_tasks - 1) / cycle_days) + 1 }
+fn cleaningplanner_completion_percent(tasks_done, total_tasks) -> f64 { if tasks_done <= 0 { return 0.0 } if total_tasks <= 0 { return 0.0 } if tasks_done >= total_tasks { return 100.0 } return tasks_done * 100.0 / total_tasks }
+fn cleaningplanner_frequency_label(cleans_per_week) { if cleans_per_week >= 7 { return "daily" } else { if cleans_per_week >= 3 { return "every other day" } else { if cleans_per_week >= 1 { return "weekly" } else { return "rarely" } } } }

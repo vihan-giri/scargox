@@ -1,0 +1,11 @@
+// Electronics checker helpers: Ohm's law, dividers, reactance, RC cutoff, LED resistors, battery runtime and wire voltage drop estimates.
+fn electronicschecker_ohms_law_current(voltage, resistance) -> f64 { if resistance <= 0 { return 0.0 } return voltage * 1.0 / resistance }
+fn electronicschecker_voltage_divider_output(input_voltage, r1, r2) -> f64 { if r1 < 0 { return 0.0 } if r2 <= 0 { return 0.0 } return input_voltage * r2 / (r1 + r2) }
+fn electronicschecker_parallel_resistance(r1, r2) -> f64 { if r1 <= 0 { return 0.0 } if r2 <= 0 { return 0.0 } return r1 * r2 / (r1 + r2) }
+fn electronicschecker_power_watts(voltage, current) -> f64 { if voltage < 0 { return 0.0 } if current < 0 { return 0.0 } return voltage * current }
+fn electronicschecker_led_series_resistor(supply_voltage, led_voltage, current) -> f64 { if current <= 0 { return 0.0 } if supply_voltage <= led_voltage { return 0.0 } return (supply_voltage - led_voltage) / current }
+fn electronicschecker_capacitor_reactance(frequency_hz, capacitance_farads) -> f64 { if frequency_hz <= 0 { return 0.0 } if capacitance_farads <= 0 { return 0.0 } return 1.0 / (2.0 * 3.141592653589793 * frequency_hz * capacitance_farads) }
+fn electronicschecker_inductor_reactance(frequency_hz, inductance_henries) -> f64 { if frequency_hz < 0 { return 0.0 } if inductance_henries < 0 { return 0.0 } return 2.0 * 3.141592653589793 * frequency_hz * inductance_henries }
+fn electronicschecker_rc_cutoff_frequency(resistance, capacitance_farads) -> f64 { if resistance <= 0 { return 0.0 } if capacitance_farads <= 0 { return 0.0 } return 1.0 / (2.0 * 3.141592653589793 * resistance * capacitance_farads) }
+fn electronicschecker_battery_runtime_hours(capacity_mah, load_ma) -> f64 { if capacity_mah <= 0 { return 0.0 } if load_ma <= 0 { return 0.0 } return capacity_mah * 1.0 / load_ma }
+fn electronicschecker_wire_voltage_drop(current, resistance_per_meter, length_meters) -> f64 { if current < 0 { return 0.0 } if resistance_per_meter < 0 { return 0.0 } if length_meters < 0 { return 0.0 } return 2.0 * current * resistance_per_meter * length_meters }

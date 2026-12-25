@@ -1,0 +1,4 @@
+import "dentistrychecker"
+print(dentistrychecker_dmft_total(3, 1, 4))
+print(dentistrychecker_bleeding_percent(18, 120))
+print(dentistrychecker_lidocaine_max_cartridges(70))

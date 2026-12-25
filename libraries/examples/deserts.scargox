@@ -1,0 +1,4 @@
+import "deserts"
+print(deserts_is_desert(120.0), deserts_classify(120.0), deserts_aridity_index(120.0, 2000.0))
+print(deserts_water_needed_liters(4.0, 3.0), deserts_diurnal_range(42.0, 18.0), deserts_travel_days(95.0, 20.0))
+print(deserts_sand_volume_cubic_m(1000.0, 2.5), deserts_evaporation_remaining_liters(100.0, 10.0, 2.0))

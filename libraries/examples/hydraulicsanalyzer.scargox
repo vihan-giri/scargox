@@ -1,0 +1,4 @@
+import "hydraulicsanalyzer"
+print(hydraulicsanalyzer_cylinder_force_n(16000000.0, 0.08))
+print(hydraulicsanalyzer_pump_shaft_power_kw(160.0, 40.0, 0.85))
+print(hydraulicsanalyzer_flow_regime(hydraulicsanalyzer_reynolds_number(2.0, 0.025, 0.000046)))

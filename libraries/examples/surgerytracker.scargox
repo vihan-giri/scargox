@@ -1,0 +1,4 @@
+import "surgerytracker"
+print(surgerytracker_operative_duration_minutes(540, 705))
+print(surgerytracker_allowable_blood_loss_ml(70.0, 70.0, 42.0, 30.0))
+print(surgerytracker_urine_output_ml_per_kg_hour(180.0, 70.0, 3.0))

@@ -1,0 +1,4 @@
+import "neurologyestimator"
+print(neurologyestimator_mean_arterial_pressure(120, 80))
+print(neurologyestimator_hematoma_volume_abc2(5, 4, 3))
+print(neurologyestimator_nihss_severity(12))

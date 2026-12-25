@@ -1,0 +1,4 @@
+import "marketingplanner"
+print(marketingplanner_cpm(500.0, 100000))
+print(marketingplanner_impressions_from_budget(2000.0, 5.0))
+print(marketingplanner_roas(4500.0, 1500.0))

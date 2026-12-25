@@ -1,0 +1,4 @@
+import "journalism"
+print(journalism_byline("Asha Rao", "Delhi"), journalism_reading_minutes(900, 200), journalism_headline_ok("City Wins Clean Air Award", 8))
+print(journalism_slug("City Wins: Clean-Air Award!"), journalism_quote_percent(120, 800), journalism_fact_check_percent(18, 20))
+print(journalism_words_per_paragraph(800, 16), journalism_corrections_per_100(3, 200))

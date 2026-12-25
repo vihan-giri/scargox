@@ -1,0 +1,4 @@
+import "particleplanner"
+print(particleplanner_steady_state_count(240, 1.5))
+print(particleplanner_pool_size(240, 1.5, 20))
+print(particleplanner_max_rate_for_budget(5000, 2.0))

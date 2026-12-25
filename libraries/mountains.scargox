@@ -1,0 +1,9 @@
+// mountains library: altitude, pressure, temperature, slope and hiking helpers
+fn mountains_elevation_ft(m) -> f64 { if m < 0 { return 0.0 } return m * 3.28084 }
+fn mountains_temp_at_altitude(base_temp_c, altitude_m) -> f64 { if altitude_m < 0 { return base_temp_c } return base_temp_c - 6.5 * altitude_m / 1000.0 }
+fn mountains_pressure_hpa(altitude_m) -> f64 { if altitude_m < 0 || altitude_m > 11000 { return 0.0 } return 1013.25 * pow(1.0 - 0.0000225577 * altitude_m, 5.25588) }
+fn mountains_oxygen_percent(altitude_m) -> f64 { if altitude_m < 0 || altitude_m > 11000 { return 0.0 } return 20.9 * mountains_pressure_hpa(altitude_m) / 1013.25 }
+fn mountains_boiling_point_c(altitude_m) -> f64 { if altitude_m < 0 || altitude_m > 11000 { return 0.0 } return 100.0 - altitude_m / 285.0 }
+fn mountains_slope_percent(rise_m, run_m) -> f64 { if run_m <= 0 { return 0.0 } return rise_m * 100.0 / run_m }
+fn mountains_hiking_time_hours(distance_km, ascent_m) -> f64 { if distance_km < 0 || ascent_m < 0 { return 0.0 } return distance_km / 5.0 + ascent_m / 600.0 }
+fn mountains_classify(height_m) -> str { if height_m < 0 { return "" } if height_m < 600 { return "hill" } if height_m < 1500 { return "low mountain" } if height_m < 2500 { return "mountain" } if height_m < 4000 { return "high mountain" } if height_m < 8000 { return "very high mountain" } return "eight-thousander" }

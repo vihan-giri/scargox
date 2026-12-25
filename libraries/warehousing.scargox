@@ -1,0 +1,56 @@
+// warehousing library: pallet, rack, stock and reorder helpers
+// Areas/heights in metres (or m2), demand in units per day unless
+// noted, percents as plain numbers (85 means 85%). Invalid input
+// returns 0 or "" instead of crashing.
+fn warehousing_pallet_capacity(floor_area_m2, pallet_footprint_m2, usable_fraction) -> f64 {
+    // Whole pallet positions that fit on the usable part of the floor.
+    // usable_fraction is 0..1 (0.65 leaves room for aisles/docks).
+    if floor_area_m2 <= 0 || pallet_footprint_m2 <= 0 { return 0 }
+    if usable_fraction <= 0 || usable_fraction > 1 { return 0 }
+    return floor(floor_area_m2 * usable_fraction / pallet_footprint_m2)
+}
+fn warehousing_rack_levels(ceiling_height, level_height, top_clearance) -> f64 {
+    // Storage levels that fit under a ceiling, keeping top_clearance
+    // free above the highest level (sprinkler / beam clearance).
+    if ceiling_height <= 0 || level_height <= 0 || top_clearance < 0 { return 0 }
+    usable = ceiling_height - top_clearance
+    if usable < level_height { return 0 }
+    return floor(usable / level_height)
+}
+fn warehousing_storage_utilization(used_positions, total_positions) -> f64 {
+    // Percent of storage positions occupied.
+    if total_positions <= 0 || used_positions < 0 { return 0 }
+    return used_positions * 100.0 / total_positions
+}
+fn warehousing_eoq(annual_demand, order_cost, holding_cost_per_unit_year) -> f64 {
+    // Economic order quantity: sqrt(2 * demand * order cost / holding cost).
+    if annual_demand <= 0 || order_cost <= 0 || holding_cost_per_unit_year <= 0 { return 0 }
+    return sqrt(2.0 * annual_demand * order_cost / holding_cost_per_unit_year)
+}
+fn warehousing_safety_stock(avg_daily_demand, max_daily_demand, avg_lead_days, max_lead_days) -> f64 {
+    // Buffer covering worst-case demand over worst-case lead time,
+    // above the average case. Never negative.
+    if avg_daily_demand < 0 || max_daily_demand < 0 { return 0 }
+    if avg_lead_days < 0 || max_lead_days < 0 { return 0 }
+    buffer = max_daily_demand * max_lead_days - avg_daily_demand * avg_lead_days
+    if buffer < 0 { return 0 }
+    return buffer
+}
+fn warehousing_reorder_point(avg_daily_demand, lead_days, safety_stock) -> f64 {
+    // Stock level at which to reorder: demand during lead time + buffer.
+    if avg_daily_demand < 0 || lead_days < 0 || safety_stock < 0 { return 0 }
+    return avg_daily_demand * lead_days + safety_stock
+}
+fn warehousing_days_of_supply(stock_on_hand, daily_usage) -> f64 {
+    // How many days current stock lasts at the given daily usage.
+    if stock_on_hand < 0 || daily_usage <= 0 { return 0 }
+    return stock_on_hand * 1.0 / daily_usage
+}
+fn warehousing_abc_class(cumulative_value_percent) -> str {
+    // ABC class by cumulative share of inventory value:
+    // A = top items up to 80%, B = next up to 95%, C = the rest.
+    if cumulative_value_percent < 0 || cumulative_value_percent > 100 { return "" }
+    if cumulative_value_percent <= 80 { return "A" }
+    if cumulative_value_percent <= 95 { return "B" }
+    return "C"
+}

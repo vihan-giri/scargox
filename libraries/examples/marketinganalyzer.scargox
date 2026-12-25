@@ -1,0 +1,4 @@
+import "marketinganalyzer"
+print(marketinganalyzer_ctr(250, 10000))
+print(marketinganalyzer_roas(15000, 5000))
+print(marketinganalyzer_ltv_cac_ratio(marketinganalyzer_ltv(120, 4, 3, 60), marketinganalyzer_cac(5000, 50)))

@@ -1,0 +1,4 @@
+import "visacalc"
+print(visacalc_total_cost(160.0, 25.0, 15.0, 2))
+print(visacalc_funds_required(5000.0, 1500.0, 2))
+print(visacalc_days_remaining(90, 37))

@@ -1,0 +1,4 @@
+import "horticulture"
+print("Plants in 100 m2 at 0.5 m spacing:", horticulture_plant_count(100, 0.5))
+print("Water for 50 m2 at 10 mm depth (liters):", horticulture_water_liters(50, 10))
+print("Soil pH 6.0 is", horticulture_soil_ph_status(6.0))

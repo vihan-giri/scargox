@@ -1,0 +1,9 @@
+// firstaid library: CPR checks, triage scores, vital-sign and fluid helpers (educational, not a substitute for emergency care)
+fn firstaid_cpr_rate_ok(bpm) -> bool { return bpm >= 100 && bpm <= 120 }
+fn firstaid_cpr_depth_ok(depth_cm) -> bool { return depth_cm >= 5.0 && depth_cm <= 6.0 }
+fn firstaid_glasgow_score(eye, verbal, motor) -> i64 { if eye < 1 || eye > 4 || verbal < 1 || verbal > 5 || motor < 1 || motor > 6 { return 0 } return eye + verbal + motor }
+fn firstaid_shock_index(heart_rate, systolic) -> f64 { if heart_rate <= 0 || systolic <= 0 { return 0.0 } return heart_rate * 1.0 / systolic }
+fn firstaid_mean_arterial_pressure(systolic, diastolic) -> f64 { if systolic <= 0 || diastolic <= 0 || diastolic >= systolic { return 0.0 } return diastolic + (systolic - diastolic) / 3.0 }
+fn firstaid_parkland_fluid_ml(weight_kg, burn_percent) -> f64 { if weight_kg <= 0 || burn_percent <= 0 || burn_percent > 100 { return 0.0 } return 4.0 * weight_kg * burn_percent }
+fn firstaid_dehydration_fluid_ml(weight_kg, percent_lost) -> f64 { if weight_kg <= 0 || percent_lost <= 0 || percent_lost > 20 { return 0.0 } return weight_kg * percent_lost * 10.0 }
+fn firstaid_fever_level(temp_c) -> str { if temp_c < 30.0 || temp_c > 45.0 { return "" } if temp_c < 37.5 { return "normal" } if temp_c < 38.5 { return "low fever" } if temp_c < 39.5 { return "moderate fever" } return "high fever" }

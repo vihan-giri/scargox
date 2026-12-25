@@ -1,0 +1,4 @@
+import "renovationanalyzer"
+print(renovationanalyzer_paint_liters(800, 350, 2))
+print(renovationanalyzer_total_budget(12000, 8000, 500, 15))
+print(renovationanalyzer_roi_percent(30000, 20500))

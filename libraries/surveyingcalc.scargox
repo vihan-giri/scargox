@@ -1,0 +1,11 @@
+// Surveying calculation helpers for distance, leveling, corrections, scale, and earthwork volume
+fn surveyingcalc_distance_between_points(x1, y1, x2, y2) -> f64 { return sqrt(pow(x2 - x1, 2.0) + pow(y2 - y1, 2.0)) }
+fn surveyingcalc_horizontal_distance(slope_distance, height_difference) -> f64 { if slope_distance <= 0.0 { return 0.0 } if abs(height_difference) >= slope_distance { return 0.0 } return sqrt(pow(slope_distance, 2.0) - pow(height_difference, 2.0)) }
+fn surveyingcalc_slope_percent(rise, horizontal_run) -> f64 { if horizontal_run <= 0.0 { return 0.0 } return rise * 100.0 / horizontal_run }
+fn surveyingcalc_height_of_instrument(benchmark_elevation, backsight_reading) -> f64 { if backsight_reading < 0.0 { return 0.0 } return benchmark_elevation + backsight_reading }
+fn surveyingcalc_reduced_level(height_of_instrument, foresight_reading) -> f64 { if foresight_reading < 0.0 { return 0.0 } return height_of_instrument - foresight_reading }
+fn surveyingcalc_earth_curvature_correction(distance_km) -> f64 { if distance_km < 0.0 { return 0.0 } return 0.0785 * pow(distance_km, 2.0) }
+fn surveyingcalc_combined_curvature_refraction(distance_km) -> f64 { if distance_km < 0.0 { return 0.0 } return 0.0673 * pow(distance_km, 2.0) }
+fn surveyingcalc_tape_temperature_correction(tape_length_m, expansion_coefficient, temperature_difference_c) -> f64 { if tape_length_m <= 0.0 { return 0.0 } if expansion_coefficient < 0.0 { return 0.0 } return tape_length_m * expansion_coefficient * temperature_difference_c }
+fn surveyingcalc_ground_distance_from_map(map_distance_cm, scale_denominator) -> f64 { if map_distance_cm < 0.0 { return 0.0 } if scale_denominator <= 0.0 { return 0.0 } return map_distance_cm * scale_denominator / 100.0 }
+fn surveyingcalc_prismoidal_earthwork_volume(length_m, area_start_m2, area_mid_m2, area_end_m2) -> f64 { if length_m <= 0.0 { return 0.0 } if area_start_m2 < 0.0 { return 0.0 } if area_mid_m2 < 0.0 { return 0.0 } if area_end_m2 < 0.0 { return 0.0 } return length_m * (area_start_m2 + 4.0 * area_mid_m2 + area_end_m2) / 6.0 }

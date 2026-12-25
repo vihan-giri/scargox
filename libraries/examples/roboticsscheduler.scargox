@@ -1,0 +1,4 @@
+import "roboticsscheduler"
+print(roboticsscheduler_task_utilization(2, 10))
+print(roboticsscheduler_rate_monotonic_bound(4))
+print(roboticsscheduler_schedulability_label(0.65, 4))

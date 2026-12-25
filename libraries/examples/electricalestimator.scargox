@@ -1,0 +1,4 @@
+import "electricalestimator"
+print(electricalestimator_connected_load_watts(20, 60))
+print(electricalestimator_current_amps_single_phase(2400, 120, 0.95))
+print(electricalestimator_voltage_drop_percent(3.6, 120))

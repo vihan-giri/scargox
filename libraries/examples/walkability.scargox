@@ -1,0 +1,4 @@
+import "walkability"
+print(walkability_score(40, 15, 80, 90), walkability_label(80))
+print(walkability_walk_time_minutes(2.5, 5), walkability_steps(2.5, 0.75))
+print(walkability_sidewalk_coverage(18, 20), walkability_is_walkable(1.2, 20, 5))

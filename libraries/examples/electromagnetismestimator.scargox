@@ -1,0 +1,4 @@
+import "electromagnetismestimator"
+print(electromagnetismestimator_coulomb_force(0.000001, 0.000002, 0.1))
+print(electromagnetismestimator_lc_resonant_frequency(0.001, 0.0000001))
+print(electromagnetismestimator_wavelength(100000000.0))

@@ -1,0 +1,4 @@
+import "itineraryscheduler"
+print(itineraryscheduler_travel_time_minutes(120, 40))
+print(itineraryscheduler_latest_departure_minute(720, 180, 30))
+print(itineraryscheduler_pace_label(itineraryscheduler_utilization_percent(420, 600)))

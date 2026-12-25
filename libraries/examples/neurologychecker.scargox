@@ -1,0 +1,4 @@
+import "neurologychecker"
+print(neurologychecker_gcs_total(3, 4, 5))
+print(neurologychecker_ich_volume_ml(4.0, 3.0, 2.0))
+print(neurologychecker_nerve_conduction_velocity(200.0, 4.0))

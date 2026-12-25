@@ -1,0 +1,4 @@
+import "fluidsanalyzer"
+print(fluidsanalyzer_velocity_from_flow(0.05, 0.1))
+print(fluidsanalyzer_reynolds_number(998.0, 2.0, 0.1, 0.001002))
+print(fluidsanalyzer_flow_regime(199600.0))

@@ -1,0 +1,4 @@
+import "biochemistrychecker"
+print(biochemistrychecker_michaelis_menten_rate(100.0, 2.0, 4.0))
+print(biochemistrychecker_beer_lambert_concentration(0.66, 66000.0, 1.0))
+print(biochemistrychecker_purification_yield_percent(450.0, 1000.0))

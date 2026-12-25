@@ -1,0 +1,11 @@
+// Eldercare converter helpers: glucose, A1c, temperature, weight, fluids, kidney function, medication supply, and care cost conversions
+fn eldercareconverter_glucose_mgdl_to_mmol(mg_dl) -> f64 { if mg_dl < 0 { return 0.0 } return mg_dl * 1.0 / 18.01559 }
+fn eldercareconverter_glucose_mmol_to_mgdl(mmol_l) -> f64 { if mmol_l < 0 { return 0.0 } return mmol_l * 18.01559 }
+fn eldercareconverter_a1c_to_eag_mgdl(a1c_percent) -> f64 { if a1c_percent <= 0 { return 0.0 } return 28.7 * a1c_percent - 46.7 }
+fn eldercareconverter_fahrenheit_to_celsius(fahrenheit) -> f64 { if fahrenheit < -459.67 { return -273.15 } return (fahrenheit - 32.0) * 5.0 / 9.0 }
+fn eldercareconverter_pounds_to_kg(pounds) -> f64 { if pounds < 0 { return 0.0 } return pounds * 0.45359237 }
+fn eldercareconverter_fluid_oz_to_ml(fluid_oz) -> f64 { if fluid_oz < 0 { return 0.0 } return fluid_oz * 29.5735296 }
+fn eldercareconverter_daily_fluid_ml_to_cups(ml) -> f64 { if ml < 0 { return 0.0 } return ml * 1.0 / 236.5882365 }
+fn eldercareconverter_creatinine_clearance_ml_min(age_years, weight_kg, serum_creatinine_mg_dl, female_flag) -> f64 { if age_years <= 0 { return 0.0 } if age_years >= 140 { return 0.0 } if weight_kg <= 0 { return 0.0 } if serum_creatinine_mg_dl <= 0 { return 0.0 } if female_flag == 1 { return (140.0 - age_years) * weight_kg * 0.85 / (72.0 * serum_creatinine_mg_dl) } return (140.0 - age_years) * weight_kg / (72.0 * serum_creatinine_mg_dl) }
+fn eldercareconverter_medication_days_supply(pills_on_hand, doses_per_day) -> i64 { if pills_on_hand < 0 { return 0 } if doses_per_day <= 0 { return 0 } return floor(pills_on_hand * 1.0 / doses_per_day) }
+fn eldercareconverter_weekly_care_hours_to_monthly_cost(hours_per_week, hourly_rate) -> f64 { if hours_per_week < 0 { return 0.0 } if hourly_rate < 0 { return 0.0 } return hours_per_week * hourly_rate * 52.0 / 12.0 }

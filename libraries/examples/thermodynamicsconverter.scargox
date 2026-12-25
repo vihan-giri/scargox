@@ -1,0 +1,4 @@
+import "thermodynamicsconverter"
+print(thermodynamicsconverter_celsius_to_fahrenheit(100.0))
+print(thermodynamicsconverter_kelvin_to_celsius(273.15))
+print(thermodynamicsconverter_calories_to_joules(250.0))

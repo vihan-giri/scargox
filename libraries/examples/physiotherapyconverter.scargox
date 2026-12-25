@@ -1,0 +1,4 @@
+import "physiotherapyconverter"
+print(physiotherapyconverter_range_of_motion_percent(120, 150))
+print(physiotherapyconverter_one_rep_max_epley_kg(60, 8))
+print(physiotherapyconverter_target_heart_rate_bpm(40, 65, 70))

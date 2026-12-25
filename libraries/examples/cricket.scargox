@@ -1,0 +1,4 @@
+import "cricket"
+print(cricket_run_rate(250, 50), cricket_required_run_rate(251, 150, 20), cricket_batting_average(1000, 25, 5))
+print(cricket_batting_strike_rate(75, 50), cricket_bowling_economy(40, 10), cricket_bowling_average(120, 4))
+print(cricket_balls_to_overs_text(27), cricket_milestone(112), cricket_runs_needed(251, 150), cricket_net_run_rate(250, 50, 200, 50))

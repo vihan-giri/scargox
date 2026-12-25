@@ -1,0 +1,4 @@
+import "miningchecker"
+print(miningchecker_recovered_metal_kg(1000, 1.5, 90))
+print(miningchecker_cut_off_grade_percent(45, 8, 90))
+print(miningchecker_grade_status(1.5, 0.625))

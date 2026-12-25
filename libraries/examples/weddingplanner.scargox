@@ -1,0 +1,4 @@
+import "weddingplanner"
+print(weddingplanner_total_budget(150000, 225000, 60000, 80000, 35000))
+print(weddingplanner_tables_needed(300, 10))
+print(weddingplanner_cost_per_guest(550000, 300))

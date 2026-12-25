@@ -1,0 +1,4 @@
+import "structuralestimator"
+print(structuralestimator_concrete_volume_cubic_m(10.0, 0.3, 0.45))
+print(structuralestimator_beam_moment_knm(20.0, 6.0))
+print(structuralestimator_rebar_weight_kg(16.0, 100.0))

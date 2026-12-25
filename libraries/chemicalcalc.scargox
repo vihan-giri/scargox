@@ -1,0 +1,11 @@
+// chemicalcalc: chemistry helpers for moles, molarity, dilution, pH, gas laws, yield and concentration conversions
+fn chemicalcalc_moles_from_mass(mass_g, molar_mass) -> f64 { if molar_mass <= 0 { return 0.0 } if mass_g < 0 { return 0.0 } return mass_g * 1.0 / molar_mass }
+fn chemicalcalc_mass_from_moles(moles, molar_mass) -> f64 { if moles < 0 { return 0.0 } if molar_mass <= 0 { return 0.0 } return moles * molar_mass }
+fn chemicalcalc_molarity(moles, volume_l) -> f64 { if volume_l <= 0 { return 0.0 } if moles < 0 { return 0.0 } return moles * 1.0 / volume_l }
+fn chemicalcalc_dilution_volume_ml(initial_molarity, initial_volume_ml, final_molarity) -> f64 { if final_molarity <= 0 { return 0.0 } if initial_molarity < 0 { return 0.0 } if initial_volume_ml < 0 { return 0.0 } return initial_molarity * initial_volume_ml / final_molarity }
+fn chemicalcalc_hydrogen_from_ph(ph) -> f64 { if ph < 0 { return 0.0 } if ph > 14 { return 0.0 } return pow(10.0, 0.0 - ph) }
+fn chemicalcalc_percent_yield(actual_g, theoretical_g) -> f64 { if theoretical_g <= 0 { return 0.0 } if actual_g < 0 { return 0.0 } return actual_g * 100.0 / theoretical_g }
+fn chemicalcalc_ideal_gas_pressure_atm(moles, temp_k, volume_l) -> f64 { if volume_l <= 0 { return 0.0 } if moles < 0 { return 0.0 } if temp_k <= 0 { return 0.0 } return moles * 0.082057 * temp_k / volume_l }
+fn chemicalcalc_ideal_gas_volume_l(moles, temp_k, pressure_atm) -> f64 { if pressure_atm <= 0 { return 0.0 } if moles < 0 { return 0.0 } if temp_k <= 0 { return 0.0 } return moles * 0.082057 * temp_k / pressure_atm }
+fn chemicalcalc_ppm_from_mg_per_l(mg_per_l) -> f64 { if mg_per_l < 0 { return 0.0 } return mg_per_l * 1.0 }
+fn chemicalcalc_mass_percent(solute_g, solution_g) -> f64 { if solution_g <= 0 { return 0.0 } if solute_g < 0 { return 0.0 } return solute_g * 100.0 / solution_g }

@@ -1,0 +1,9 @@
+// thermodynamics library: temperature, ideal gas, heat, efficiency and entropy helpers
+fn thermodynamics_celsius_to_kelvin(celsius) -> f64 { if celsius < 0.0 - 273.15 { return 0.0 } return celsius + 273.15 }
+fn thermodynamics_kelvin_to_celsius(kelvin) -> f64 { if kelvin < 0.0 { return 0.0 } return kelvin - 273.15 }
+fn thermodynamics_ideal_gas_pressure(moles, temp_kelvin, volume_litres) -> f64 { if moles < 0.0 || temp_kelvin < 0.0 || volume_litres <= 0.0 { return 0.0 } return moles * 0.082057 * temp_kelvin / volume_litres }
+fn thermodynamics_ideal_gas_volume(moles, temp_kelvin, pressure_atm) -> f64 { if moles < 0.0 || temp_kelvin < 0.0 || pressure_atm <= 0.0 { return 0.0 } return moles * 0.082057 * temp_kelvin / pressure_atm }
+fn thermodynamics_heat_energy(mass_kg, specific_heat, delta_temp) -> f64 { if mass_kg < 0.0 || specific_heat < 0.0 { return 0.0 } return mass_kg * 1.0 * specific_heat * delta_temp }
+fn thermodynamics_carnot_efficiency(hot_kelvin, cold_kelvin) -> f64 { if hot_kelvin <= 0.0 || cold_kelvin < 0.0 || cold_kelvin > hot_kelvin { return 0.0 } return 1.0 - cold_kelvin * 1.0 / hot_kelvin }
+fn thermodynamics_entropy_change(heat_joules, temp_kelvin) -> f64 { if temp_kelvin <= 0.0 { return 0.0 } return heat_joules * 1.0 / temp_kelvin }
+fn thermodynamics_rms_speed(temp_kelvin, molar_mass_kg) -> f64 { if temp_kelvin < 0.0 || molar_mass_kg <= 0.0 { return 0.0 } return sqrt(3.0 * 8.314 * temp_kelvin / molar_mass_kg) }

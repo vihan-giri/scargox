@@ -1,0 +1,4 @@
+import "biochemistryestimator"
+print(biochemistryestimator_michaelis_menten_velocity(100.0, 2.0, 0.5))
+print(biochemistryestimator_dsdna_concentration_ug_per_ml(0.8, 10.0))
+print(biochemistryestimator_primer_melting_temp_c(10, 10))

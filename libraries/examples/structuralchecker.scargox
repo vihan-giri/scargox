@@ -1,0 +1,4 @@
+import "structuralchecker"
+print(structuralchecker_simply_supported_moment(20.0, 6.0))
+print(structuralchecker_euler_buckling_load(200000.0, 80000000.0, 1.0, 4000.0))
+print(structuralchecker_utilisation_status(850.0, 1000.0))

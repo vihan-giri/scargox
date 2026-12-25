@@ -1,0 +1,11 @@
+// Automotive calculations: fuel use, range, engine size, power, gearing speed, and braking distance
+fn automotivecalc_fuel_efficiency_km_per_litre(distance_km, fuel_litres) -> f64 { if distance_km < 0 { return 0.0 } if fuel_litres <= 0 { return 0.0 } return distance_km * 1.0 / fuel_litres }
+fn automotivecalc_fuel_consumption_l_per_100km(distance_km, fuel_litres) -> f64 { if distance_km <= 0 { return 0.0 } if fuel_litres < 0 { return 0.0 } return fuel_litres * 100.0 / distance_km }
+fn automotivecalc_trip_fuel_cost(distance_km, km_per_litre, price_per_litre) -> f64 { if distance_km < 0 { return 0.0 } if km_per_litre <= 0 { return 0.0 } if price_per_litre < 0 { return 0.0 } return distance_km * price_per_litre / km_per_litre }
+fn automotivecalc_driving_range_km(fuel_litres, km_per_litre) -> f64 { if fuel_litres < 0 { return 0.0 } if km_per_litre <= 0 { return 0.0 } return fuel_litres * km_per_litre }
+fn automotivecalc_engine_displacement_cc(bore_mm, stroke_mm, cylinders) -> f64 { if bore_mm <= 0 { return 0.0 } if stroke_mm <= 0 { return 0.0 } if cylinders <= 0 { return 0.0 } return 0.78539816 * bore_mm * bore_mm * stroke_mm * cylinders / 1000.0 }
+fn automotivecalc_horsepower_from_torque(torque_nm, rpm) -> f64 { if torque_nm < 0 { return 0.0 } if rpm < 0 { return 0.0 } return torque_nm * rpm / 7127.0 }
+fn automotivecalc_torque_from_horsepower(horsepower, rpm) -> f64 { if horsepower < 0 { return 0.0 } if rpm <= 0 { return 0.0 } return horsepower * 7127.0 / rpm }
+fn automotivecalc_speed_at_rpm_kmh(rpm, gear_ratio, final_drive_ratio, tyre_diameter_m) -> f64 { if rpm < 0 { return 0.0 } if gear_ratio <= 0 { return 0.0 } if final_drive_ratio <= 0 { return 0.0 } if tyre_diameter_m <= 0 { return 0.0 } return rpm * 3.14159265 * tyre_diameter_m * 60.0 / (gear_ratio * final_drive_ratio * 1000.0) }
+fn automotivecalc_braking_distance_m(speed_kmh, friction_coefficient) -> f64 { if speed_kmh < 0 { return 0.0 } if friction_coefficient <= 0 { return 0.0 } return (speed_kmh / 3.6) * (speed_kmh / 3.6) / (2.0 * friction_coefficient * 9.81) }
+fn automotivecalc_fuel_efficiency_rating(km_per_litre) { if km_per_litre <= 0 { return "invalid" } if km_per_litre >= 20 { return "excellent" } if km_per_litre >= 15 { return "good" } if km_per_litre >= 10 { return "average" } return "poor" }

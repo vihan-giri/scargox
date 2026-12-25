@@ -1,0 +1,4 @@
+import "soccer"
+print(soccer_points(10, 4), soccer_goal_difference(28, 15), soccer_result(2, 1))
+print(soccer_win_percent(7, 10), soccer_goals_per_match(9, 4), soccer_clean_sheet(0), soccer_is_hat_trick(3))
+print(soccer_formation_outfield_players("4-3-3"), soccer_minute_label(67))

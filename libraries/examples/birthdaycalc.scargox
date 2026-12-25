@@ -1,0 +1,4 @@
+import "birthdaycalc"
+print(birthdaycalc_age_on_date(2000, 6, 15, 2026, 12, 25))
+print(birthdaycalc_days_until_birthday(166, 359, 365))
+print(birthdaycalc_collision_probability(23))

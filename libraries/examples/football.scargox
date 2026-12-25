@@ -1,0 +1,4 @@
+import "football"
+print(football_points(10, 5))
+print(football_league_zone(2, 20))
+print(football_points_per_game(35, 0))

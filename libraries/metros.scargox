@@ -1,0 +1,9 @@
+// metros library: metro rail journey time, frequency, capacity and fare helpers
+fn metros_travel_minutes(distance_km, avg_speed_kmh) -> f64 { if distance_km <= 0 || avg_speed_kmh <= 0 { return 0.0 } return distance_km * 60.0 / avg_speed_kmh }
+fn metros_speed_kmh(distance_km, minutes) -> f64 { if distance_km <= 0 || minutes <= 0 { return 0.0 } return distance_km * 60.0 / minutes }
+fn metros_journey_minutes(stations, run_minutes_per_gap, dwell_seconds) -> f64 { if stations < 2 || run_minutes_per_gap <= 0 || dwell_seconds < 0 { return 0.0 } gaps = stations - 1; stops = stations - 2; if stops < 0 { stops = 0 } return gaps * run_minutes_per_gap * 1.0 + stops * dwell_seconds / 60.0 }
+fn metros_trains_per_hour(headway_minutes) -> f64 { if headway_minutes <= 0 { return 0.0 } return 60.0 / headway_minutes }
+fn metros_average_wait_minutes(headway_minutes) -> f64 { if headway_minutes <= 0 { return 0.0 } return headway_minutes / 2.0 }
+fn metros_capacity_per_hour(passengers_per_train, headway_minutes) -> f64 { if passengers_per_train <= 0 || headway_minutes <= 0 { return 0.0 } return passengers_per_train * 60.0 / headway_minutes }
+fn metros_fare_by_stations(stations) -> i64 { if stations < 1 { return 0 } if stations <= 2 { return 10 } if stations <= 5 { return 20 } if stations <= 12 { return 30 } if stations <= 21 { return 40 } if stations <= 32 { return 50 } return 60 }
+fn metros_is_peak_hour(hour) -> bool { if hour < 0 || hour > 23 { return false } return (hour >= 8 && hour <= 10) || (hour >= 17 && hour <= 20) }

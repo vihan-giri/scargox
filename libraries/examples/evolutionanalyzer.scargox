@@ -1,0 +1,4 @@
+import "evolutionanalyzer"
+print(evolutionanalyzer_allele_frequency(340, 1000))
+print(evolutionanalyzer_effective_population_size(40, 60))
+print(evolutionanalyzer_selection_type(evolutionanalyzer_dnds_ratio(0.02, 0.05)))

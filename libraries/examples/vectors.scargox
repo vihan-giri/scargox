@@ -1,0 +1,4 @@
+import "vectors"
+print(vectors_length_2d(3, 4), vectors_length_3d(2, 3, 6), vectors_dot_2d(1, 2, 3, 4), vectors_cross_2d(1, 0, 0, 1))
+print(vectors_normalize_x_2d(3, 4), vectors_normalize_y_2d(3, 4), vectors_cosine_between_2d(1, 0, 0, 1), vectors_are_perpendicular_2d(1, 0, 0, 1))
+print(vectors_distance_2d(0, 0, 3, 4), vectors_dot_3d(1, 2, 3, 4, 5, 6), vectors_normalize_x_2d(0, 0))

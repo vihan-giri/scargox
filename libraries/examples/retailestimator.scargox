@@ -1,0 +1,4 @@
+import "retailestimator"
+print(retailestimator_gross_margin_percent(10000, 6500))
+print(retailestimator_sell_through_percent(840, 1000))
+print(retailestimator_break_even_units(50000, 499, 299))

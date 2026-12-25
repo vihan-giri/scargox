@@ -1,0 +1,4 @@
+import "compost"
+print("C:N ratio", compost_cn_ratio(30, 1), "phase", compost_heat_phase(55))
+print("moisture %", compost_moisture_percent(10, 6), "water to add kg", compost_water_to_add(100, 40, 55))
+print("pile litres", compost_pile_volume_litres(1, 1, 1), "finished kg", compost_finished_mass(100, 60))

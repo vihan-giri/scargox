@@ -1,0 +1,11 @@
+// Psychology checker helpers: reliability, measurement error, standard scores, effect sizes and score interpretation estimates
+fn psychologychecker_cronbach_alpha(items, sum_item_variance, total_variance) -> f64 { if items <= 1 { return 0.0 } if total_variance <= 0 { return 0.0 } if sum_item_variance < 0 { return 0.0 } return items * 1.0 / (items - 1) * (1.0 - sum_item_variance / total_variance) }
+fn psychologychecker_standard_error_measurement(standard_deviation, reliability) -> f64 { if standard_deviation < 0 { return 0.0 } if reliability < 0 { return 0.0 } if reliability > 1 { return 0.0 } return standard_deviation * sqrt(1.0 - reliability) }
+fn psychologychecker_score_confidence_half_width(standard_deviation, reliability, z_value) -> f64 { if standard_deviation < 0 { return 0.0 } if reliability < 0 { return 0.0 } if reliability > 1 { return 0.0 } if z_value < 0 { return 0.0 } return z_value * standard_deviation * sqrt(1.0 - reliability) }
+fn psychologychecker_reliable_change_index(first_score, second_score, standard_deviation, reliability) -> f64 { if standard_deviation <= 0 { return 0.0 } if reliability < 0 { return 0.0 } if reliability >= 1 { return 0.0 } return (second_score - first_score) / (sqrt(2.0) * standard_deviation * sqrt(1.0 - reliability)) }
+fn psychologychecker_z_score(score, mean, standard_deviation) -> f64 { if standard_deviation <= 0 { return 0.0 } return (score - mean) / standard_deviation }
+fn psychologychecker_t_score(score, mean, standard_deviation) -> f64 { if standard_deviation <= 0 { return 50.0 } return 50.0 + 10.0 * (score - mean) / standard_deviation }
+fn psychologychecker_iq_equivalent(score, mean, standard_deviation) -> f64 { if standard_deviation <= 0 { return 100.0 } return 100.0 + 15.0 * (score - mean) / standard_deviation }
+fn psychologychecker_percentile_estimate(z_score) -> f64 { if z_score < -4 { return 0.0 } if z_score > 4 { return 100.0 } return 100.0 / (1.0 + pow(2.718281828, -1.702 * z_score)) }
+fn psychologychecker_pooled_standard_deviation(n1, sd1, n2, sd2) -> f64 { if n1 <= 1 { return 0.0 } if n2 <= 1 { return 0.0 } if sd1 < 0 { return 0.0 } if sd2 < 0 { return 0.0 } return sqrt(((n1 - 1) * sd1 * sd1 + (n2 - 1) * sd2 * sd2) / (n1 + n2 - 2)) }
+fn psychologychecker_cohen_d(mean1, mean2, pooled_sd) -> f64 { if pooled_sd <= 0 { return 0.0 } return (mean1 - mean2) / pooled_sd }

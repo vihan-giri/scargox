@@ -1,0 +1,4 @@
+import "underwritingplanner"
+print(underwritingplanner_combined_ratio_percent(650000, 250000, 1000000))
+print(underwritingplanner_risk_loaded_premium(4200, 15, 25))
+print(underwritingplanner_risk_class(72))

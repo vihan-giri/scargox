@@ -1,0 +1,9 @@
+// gardening library: plant spacing, watering, germination, compost, pots, fertilizer, yield and harvest timing helpers
+fn gardening_plants_that_fit(length_m, width_m, spacing_m) -> f64 { if length_m <= 0 || width_m <= 0 || spacing_m <= 0 { return 0.0 } return floor(length_m / spacing_m) * floor(width_m / spacing_m) }
+fn gardening_water_litres(area_m2, depth_mm) -> f64 { if area_m2 <= 0 || depth_mm < 0 { return 0.0 } return area_m2 * depth_mm }
+fn gardening_germination_percent(sprouted, sown) -> f64 { if sprouted < 0 || sown <= 0 || sprouted > sown { return 0.0 } return sprouted * 100.0 / sown }
+fn gardening_compost_ratio(greens, browns) -> str { if greens <= 0 || browns < 0 { return "" } ratio = browns * 1.0 / greens; return "" + ratio + ":1 browns to greens" }
+fn gardening_pot_volume_litres(top_diameter_cm, bottom_diameter_cm, height_cm) -> f64 { if top_diameter_cm <= 0 || bottom_diameter_cm <= 0 || height_cm <= 0 { return 0.0 } top_r = top_diameter_cm / 2.0; bottom_r = bottom_diameter_cm / 2.0; return 3.14159265 * height_cm * (top_r * top_r + top_r * bottom_r + bottom_r * bottom_r) / 3.0 / 1000.0 }
+fn gardening_fertilizer_grams(rate_g_per_m2, area_m2) -> f64 { if rate_g_per_m2 < 0 || area_m2 <= 0 { return 0.0 } return rate_g_per_m2 * area_m2 }
+fn gardening_harvest_yield_total(yield_per_plant_kg, plants) -> f64 { if yield_per_plant_kg < 0 || plants < 0 { return 0.0 } return yield_per_plant_kg * plants }
+fn gardening_days_to_harvest_remaining(days_to_maturity, days_elapsed) -> f64 { if days_to_maturity < 0 || days_elapsed < 0 { return 0.0 } return max(days_to_maturity - days_elapsed, 0) }

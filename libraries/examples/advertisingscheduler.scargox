@@ -1,0 +1,4 @@
+import "advertisingscheduler"
+print(advertisingscheduler_daily_budget(14000, 14))
+print(advertisingscheduler_cpm(2500, 500000))
+print(advertisingscheduler_pacing_percent(6000, 14000, 7, 14))

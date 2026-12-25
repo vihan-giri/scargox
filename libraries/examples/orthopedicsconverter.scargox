@@ -1,0 +1,4 @@
+import "orthopedicsconverter"
+print(orthopedicsconverter_mm_to_inches(50.8))
+print(orthopedicsconverter_rom_percent(120, 135))
+print(orthopedicsconverter_t_score(0.85, 1.0, 0.1))

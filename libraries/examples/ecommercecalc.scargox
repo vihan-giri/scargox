@@ -1,0 +1,4 @@
+import "ecommercecalc"
+print(ecommercecalc_cart_total(499, 3, 10, 18, 79))
+print(ecommercecalc_conversion_rate_percent(145, 5000))
+print(ecommercecalc_shipping_boxes_needed(47, 12))

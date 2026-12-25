@@ -1,0 +1,129 @@
+// banking library: simple interest/amount, compound interest/amount, FD maturity approx (quarterly compounding), savings interest for one quarter approx, EMI approx, IFSC format check (11 chars: 4 letters, then 0, then 6 alphanumeric), and account masked to last 4 digits; rates, compounding, tax/TDS and bank rules vary by bank, product and tenure - verify current terms before use, approximations only
+fn banking_simple_interest(principal, annual_rate_percent, years) -> f64 { if principal < 0 { return 0.0 } if annual_rate_percent < 0 { return 0.0 } if annual_rate_percent > 100 { return 0.0 } if years < 0 { return 0.0 } return principal * annual_rate_percent * years / 100.0 }
+fn banking_simple_amount(principal, annual_rate_percent, years) -> f64 { if principal < 0 { return 0.0 } if annual_rate_percent < 0 { return 0.0 } if annual_rate_percent > 100 { return 0.0 } if years < 0 { return 0.0 } return principal + banking_simple_interest(principal, annual_rate_percent, years) }
+fn banking_compound_amount(principal, annual_rate_percent, years, compounds_per_year) -> f64 { if principal < 0 { return 0.0 } if annual_rate_percent < 0 { return 0.0 } if annual_rate_percent > 100 { return 0.0 } if years < 0 { return 0.0 } if compounds_per_year <= 0 { return 0.0 } if compounds_per_year > 365 { return 0.0 } return principal * pow(1.0 + annual_rate_percent / (100.0 * compounds_per_year), compounds_per_year * years * 1.0) }
+fn banking_compound_interest(principal, annual_rate_percent, years, compounds_per_year) -> f64 { if principal < 0 { return 0.0 } if annual_rate_percent < 0 { return 0.0 } if annual_rate_percent > 100 { return 0.0 } if years < 0 { return 0.0 } if compounds_per_year <= 0 { return 0.0 } if compounds_per_year > 365 { return 0.0 } return banking_compound_amount(principal, annual_rate_percent, years, compounds_per_year) - principal }
+fn banking_fd_maturity_approx(principal, annual_rate_percent, years) -> f64 { if principal < 0 { return 0.0 } if annual_rate_percent < 0 { return 0.0 } if annual_rate_percent > 100 { return 0.0 } if years < 0 { return 0.0 } return banking_compound_amount(principal, annual_rate_percent, years, 4) }
+fn banking_savings_interest_quarterly_approx(balance, annual_rate_percent) -> f64 { if balance < 0 { return 0.0 } if annual_rate_percent < 0 { return 0.0 } if annual_rate_percent > 100 { return 0.0 } return balance * annual_rate_percent / 400.0 }
+fn banking_emi_approx(principal, annual_rate_percent, months) -> f64 { if principal <= 0 { return 0.0 } if annual_rate_percent < 0 { return 0.0 } if annual_rate_percent > 100 { return 0.0 } if months <= 0 { return 0.0 } if annual_rate_percent == 0 { return principal * 1.0 / months } r = annual_rate_percent / 1200.0; f = pow(1.0 + r, months * 1.0); return principal * r * f / (f - 1.0) }
+fn banking_ifsc_is_valid(s: str) -> bool { banking_t_text = upper(trim(s)); if len(banking_t_text) != 11 { return false } for i in 0..4 { if banking_t_text[i] < 65 { return false } if banking_t_text[i] > 90 { return false } } if banking_t_text[4] != 48 { return false } for i in 5..11 { if banking_t_text[i] < 48 { return false } if banking_t_text[i] > 57 { if banking_t_text[i] < 65 { return false } if banking_t_text[i] > 90 { return false } } } return true }
+fn banking_account_masked(s: str) -> str { banking_t_text = trim(s); if len(banking_t_text) < 4 { return "" } for i in 0..len(banking_t_text) { if banking_t_text[i] < 48 { return "" } if banking_t_text[i] > 57 { return "" } } return "******" + substr(banking_t_text, len(banking_t_text) - 4, 4) }
+
+fn banking_card_number_valid(number: str) -> bool {
+    // Luhn checksum; spaces and dashes are ignored.
+    total = 0
+    digits = 0
+    double_it = false
+    i = len(number) - 1
+    while i >= 0 {
+        c = number[i]
+        if c == 32 || c == 45 {
+            i = i - 1
+        } elif c >= 48 && c <= 57 {
+            d = c - 48
+            if double_it {
+                d = d * 2
+                if d > 9 { d = d - 9 }
+            }
+            total = total + d
+            digits = digits + 1
+            double_it = !double_it
+            i = i - 1
+        } else {
+            return false
+        }
+    }
+    if digits < 13 || digits > 19 { return false }
+    return total % 10 == 0
+}
+
+fn banking_iban_valid(iban: str) -> bool {
+    // IBAN mod-97 check; spaces ignored, case ignored.
+    clean = ""
+    for i in 0..len(iban) {
+        c = iban[i]
+        if c == 32 {
+            c = 0
+        } elif c >= 97 && c <= 122 {
+            c = c - 32
+        }
+        if c != 0 { clean = clean + chr(c) }
+    }
+    n = len(clean)
+    if n < 15 || n > 34 { return false }
+    if clean[0] < 65 || clean[0] > 90 { return false }
+    if clean[1] < 65 || clean[1] > 90 { return false }
+    if clean[2] < 48 || clean[2] > 57 { return false }
+    if clean[3] < 48 || clean[3] > 57 { return false }
+    moved = substr(clean, 4, n - 4) + substr(clean, 0, 4)
+    remainder = 0
+    for i in 0..len(moved) {
+        c = moved[i]
+        if c >= 48 && c <= 57 {
+            remainder = (remainder * 10 + (c - 48)) % 97
+        } elif c >= 65 && c <= 90 {
+            remainder = (remainder * 100 + (c - 55)) % 97
+        } else {
+            return false
+        }
+    }
+    return remainder == 1
+}
+
+fn banking_apy_percent(nominal_rate, compounds_per_year) -> f64 {
+    // Effective yearly yield when interest compounds n times.
+    if nominal_rate < 0 || compounds_per_year < 1 { return 0 }
+    per_period = nominal_rate / 100.0 / compounds_per_year
+    return (pow(1.0 + per_period, compounds_per_year) - 1.0) * 100.0
+}
+
+fn banking_daily_interest(balance, yearly_rate) -> f64 {
+    // One day of interest on a balance (365-day year).
+    if balance <= 0 || yearly_rate <= 0 { return 0 }
+    return balance * yearly_rate / 100.0 / 365.0
+}
+
+fn banking_loan_balance(principal, yearly_rate, monthly_payment, months_paid) -> f64 {
+    // Balance left after monthly payments; never below 0.
+    if principal <= 0 || yearly_rate < 0 || monthly_payment < 0 || months_paid < 0 { return 0 }
+    if months_paid == 0 { return principal * 1.0 }
+    monthly = yearly_rate / 1200.0
+    left = 0.0
+    if monthly == 0 {
+        left = principal - monthly_payment * months_paid
+    } else {
+        growth = pow(1.0 + monthly, months_paid)
+        left = principal * growth - monthly_payment * (growth - 1.0) / monthly
+    }
+    if left < 0 { return 0 }
+    return left
+}
+
+fn banking_savings_goal_months(current, monthly_deposit, goal) -> i64 {
+    // Whole months of deposits to reach a goal; 0 if already
+    // there, or if no positive deposit can get there.
+    if goal <= 0 || current < 0 { return 0 }
+    if current >= goal { return 0 }
+    if monthly_deposit <= 0 { return 0 }
+    months = (goal - current) * 1.0 / monthly_deposit
+    whole = floor(months) as i64
+    if months > whole { whole = whole + 1 }
+    return whole
+}
+
+fn banking_minimum_payment(balance, percent, floor_amount) -> f64 {
+    // Card minimum due: percent of balance, at least the
+    // floor amount, but never more than the balance itself.
+    if balance <= 0 || percent < 0 || floor_amount < 0 { return 0 }
+    due = balance * percent / 100.0
+    if due < floor_amount { due = floor_amount * 1.0 }
+    if due > balance { due = balance * 1.0 }
+    return due
+}
+
+fn banking_overdraft_fee(balance, withdrawal, fee) -> f64 {
+    // Fee charged when a withdrawal takes the balance below 0.
+    if withdrawal <= 0 || fee < 0 { return 0 }
+    if withdrawal > balance { return fee * 1.0 }
+    return 0
+}

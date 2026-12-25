@@ -1,0 +1,4 @@
+import "surveyinganalyzer"
+print(surveyinganalyzer_horizontal_distance(50.0, 30.0))
+print(surveyinganalyzer_combined_curvature_refraction_m(1.5))
+print(surveyinganalyzer_relative_precision_denominator(2500.0, 0.05))

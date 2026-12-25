@@ -1,0 +1,4 @@
+import "petcarechecker"
+print(petcarechecker_daily_calories_dog(10, 1.6))
+print(petcarechecker_food_grams_per_day(629, 350))
+print(petcarechecker_water_ml_per_day(10))

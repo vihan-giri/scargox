@@ -1,0 +1,4 @@
+import "meteorologyplanner"
+print(meteorologyplanner_dew_point_c(28.0, 65.0))
+print(meteorologyplanner_cloud_base_m(28.0, 21.0))
+print(meteorologyplanner_beaufort_scale(42.0))

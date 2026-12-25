@@ -1,0 +1,4 @@
+import "microbiologyplanner"
+print(microbiologyplanner_cfu_per_ml(145, 0.1, 0.00001))
+print(microbiologyplanner_cells_after_incubation(1000000, 6, 0.5))
+print(microbiologyplanner_agar_volume_ml(40, 20, 10))

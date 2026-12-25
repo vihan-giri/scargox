@@ -1,0 +1,11 @@
+// Cleaning estimator helpers for labour time, crew size, dilution, supplies and job pricing
+fn cleaningestimator_hours_for_area(area_sqft, sqft_per_hour) -> f64 { if area_sqft <= 0 { return 0.0 } if sqft_per_hour <= 0 { return 0.0 } return area_sqft * 1.0 / sqft_per_hour }
+fn cleaningestimator_total_cost(hours, hourly_rate, supplies_cost) -> f64 { if hours < 0 { return 0.0 } if hourly_rate < 0 { return 0.0 } if supplies_cost < 0 { return 0.0 } return hours * hourly_rate + supplies_cost }
+fn cleaningestimator_room_time_minutes(bedrooms, bathrooms, kitchens) -> i64 { if bedrooms < 0 { return 0 } if bathrooms < 0 { return 0 } if kitchens < 0 { return 0 } return bedrooms * 25 + bathrooms * 35 + kitchens * 40 }
+fn cleaningestimator_cleaner_ml(total_solution_ml, water_parts) -> f64 { if total_solution_ml <= 0 { return 0.0 } if water_parts < 0 { return 0.0 } return total_solution_ml * 1.0 / (water_parts + 1) }
+fn cleaningestimator_water_ml(total_solution_ml, water_parts) -> f64 { if total_solution_ml <= 0 { return 0.0 } if water_parts < 0 { return 0.0 } return total_solution_ml * water_parts * 1.0 / (water_parts + 1) }
+fn cleaningestimator_window_minutes(panes, minutes_per_pane) -> f64 { if panes <= 0 { return 0.0 } if minutes_per_pane <= 0 { return 0.0 } return panes * minutes_per_pane * 1.0 }
+fn cleaningestimator_deep_clean_cost(base_cost, extra_percent) -> f64 { if base_cost < 0 { return 0.0 } if extra_percent < 0 { return 0.0 } return base_cost * (1.0 + extra_percent / 100.0) }
+fn cleaningestimator_crew_needed(total_hours, target_hours) -> i64 { if total_hours <= 0 { return 0 } if target_hours <= 0 { return 0 } for n in 1 to 50 { if n * target_hours >= total_hours { return n } } return 50 }
+fn cleaningestimator_price_per_sqft(total_cost, area_sqft) -> f64 { if total_cost < 0 { return 0.0 } if area_sqft <= 0 { return 0.0 } return total_cost * 1.0 / area_sqft }
+fn cleaningestimator_supply_bottles_needed(area_sqft, sqft_per_bottle) -> i64 { if area_sqft <= 0 { return 0 } if sqft_per_bottle <= 0 { return 0 } for n in 1 to 100 { if n * sqft_per_bottle >= area_sqft { return n } } return 100 }

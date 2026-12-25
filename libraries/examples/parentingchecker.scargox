@@ -1,0 +1,4 @@
+import "parentingchecker"
+print(parentingchecker_child_bmi(20.0, 115.0))
+print(parentingchecker_sleep_needed_hours(5))
+print(parentingchecker_fever_status(38.4))

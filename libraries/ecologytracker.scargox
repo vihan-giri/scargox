@@ -1,0 +1,11 @@
+// Ecology tracker helpers: population and species density, Simpson diversity, tree biomass and carbon, canopy cover, seedling survival, RUSLE soil loss, dissolved oxygen and habitat health
+fn ecologytracker_population_density(count, area_hectares) -> f64 { if count < 0 { return 0.0 } if area_hectares <= 0 { return 0.0 } return count * 1.0 / area_hectares }
+fn ecologytracker_species_density(species_count, area_hectares) -> f64 { if species_count < 0 { return 0.0 } if area_hectares <= 0 { return 0.0 } return species_count * 1.0 / area_hectares }
+fn ecologytracker_simpson_diversity(a, b, c, d) -> f64 { if a < 0 { return 0.0 } if b < 0 { return 0.0 } if c < 0 { return 0.0 } if d < 0 { return 0.0 } if a + b + c + d <= 0 { return 0.0 } return 1.0 - (pow(a * 1.0 / (a + b + c + d), 2.0) + pow(b * 1.0 / (a + b + c + d), 2.0) + pow(c * 1.0 / (a + b + c + d), 2.0) + pow(d * 1.0 / (a + b + c + d), 2.0)) }
+fn ecologytracker_tree_biomass_kg(diameter_cm) -> f64 { if diameter_cm <= 0 { return 0.0 } return 0.15 * pow(diameter_cm, 2.3) }
+fn ecologytracker_co2_stored_kg(biomass_kg) -> f64 { if biomass_kg < 0 { return 0.0 } return biomass_kg * 0.47 * 3.67 }
+fn ecologytracker_canopy_cover_percent(crown_area_sqm, plot_area_sqm) -> f64 { if crown_area_sqm < 0 { return 0.0 } if plot_area_sqm <= 0 { return 0.0 } return crown_area_sqm * 100.0 / plot_area_sqm }
+fn ecologytracker_seedling_survival_percent(survived, planted) -> f64 { if survived < 0 { return 0.0 } if planted <= 0 { return 0.0 } if survived > planted { return 100.0 } return survived * 100.0 / planted }
+fn ecologytracker_rusle_soil_loss(r_factor, k_factor, ls_factor, c_factor, p_factor) -> f64 { if r_factor < 0 { return 0.0 } if k_factor < 0 { return 0.0 } if ls_factor < 0 { return 0.0 } if c_factor < 0 { return 0.0 } if p_factor < 0 { return 0.0 } return r_factor * k_factor * ls_factor * c_factor * p_factor }
+fn ecologytracker_dissolved_oxygen_percent(measured_mg_l, saturation_mg_l) -> f64 { if measured_mg_l < 0 { return 0.0 } if saturation_mg_l <= 0 { return 0.0 } return measured_mg_l * 100.0 / saturation_mg_l }
+fn ecologytracker_habitat_health(canopy_percent) { if canopy_percent < 0 { return "invalid" } if canopy_percent > 100 { return "invalid" } if canopy_percent >= 70 { return "healthy" } if canopy_percent >= 40 { return "moderate" } return "stressed" }

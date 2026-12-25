@@ -1,0 +1,11 @@
+// Marketing planner helpers: CPM, CPC, CTR, ROAS, reach, frequency, budget pacing and channel split estimates
+fn marketingplanner_cpm(spend, impressions) -> f64 { if spend < 0.0 { return 0.0 } if impressions <= 0 { return 0.0 } return spend * 1000.0 / impressions }
+fn marketingplanner_cpc(spend, clicks) -> f64 { if spend < 0.0 { return 0.0 } if clicks <= 0 { return 0.0 } return spend * 1.0 / clicks }
+fn marketingplanner_ctr_percent(clicks, impressions) -> f64 { if clicks < 0 { return 0.0 } if impressions <= 0 { return 0.0 } return clicks * 100.0 / impressions }
+fn marketingplanner_roas(revenue, spend) -> f64 { if revenue < 0.0 { return 0.0 } if spend <= 0.0 { return 0.0 } return revenue * 1.0 / spend }
+fn marketingplanner_impressions_from_budget(budget, cpm) -> i64 { if budget < 0.0 { return 0 } if cpm <= 0.0 { return 0 } return floor(budget * 1000.0 / cpm) }
+fn marketingplanner_clicks_from_impressions(impressions, ctr_percent) -> i64 { if impressions <= 0 { return 0 } if ctr_percent <= 0.0 { return 0 } if ctr_percent > 100.0 { return 0 } return floor(impressions * ctr_percent / 100.0) }
+fn marketingplanner_reach_from_impressions(impressions, frequency) -> i64 { if impressions <= 0 { return 0 } if frequency <= 0.0 { return 0 } return floor(impressions * 1.0 / frequency) }
+fn marketingplanner_daily_budget(total_budget, days) -> f64 { if total_budget < 0.0 { return 0.0 } if days <= 0 { return 0.0 } return total_budget * 1.0 / days }
+fn marketingplanner_channel_budget(total_budget, percent_share) -> f64 { if total_budget < 0.0 { return 0.0 } if percent_share < 0.0 { return 0.0 } if percent_share > 100.0 { return 0.0 } return total_budget * percent_share / 100.0 }
+fn marketingplanner_pacing_percent(spent, total_budget, days_elapsed, total_days) -> f64 { if spent < 0.0 { return 0.0 } if total_budget <= 0.0 { return 0.0 } if days_elapsed <= 0 { return 0.0 } if total_days <= 0 { return 0.0 } return spent / total_budget * total_days * 100.0 / days_elapsed }

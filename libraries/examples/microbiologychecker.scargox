@@ -1,0 +1,4 @@
+import "microbiologychecker"
+print(microbiologychecker_cfu_per_ml(85, 10000, 0.1))
+print(microbiologychecker_od600_to_cfu_per_ml(0.5))
+print(microbiologychecker_zone_category(22))

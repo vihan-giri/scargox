@@ -1,0 +1,4 @@
+import "roboticstracker"
+print(roboticstracker_encoder_ticks_to_distance_m(2048, 1024, 0.1))
+print(roboticstracker_pid_output(1.0, 0.8, 0.25, 0.5, 2.0, 0.1, 0.05, 0.02))
+print(roboticstracker_tracking_quality_label(roboticstracker_position_error_m(3.0, 4.0, 2.95, 3.97)))

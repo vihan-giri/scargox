@@ -1,0 +1,10 @@
+// backup library: backup names, schedules, retention and storage helpers
+fn backup_name(file_name: str, date_text: str) -> str { name = trim(file_name); if len(name) == 0 { return "" } tag = "-backup"; if len(trim(date_text)) > 0 { tag = tag + "-" + trim(date_text) } dot = 0 - 1; for i in 0..len(name) { if name[i] == 46 { dot = i } } if dot > 0 { return substr(name, 0, dot) + tag + substr(name, dot, len(name) - dot) } return name + tag }
+fn backup_version_name(file_name: str, version: i64) -> str { name = trim(file_name); if len(name) == 0 || version < 1 { return "" } tag = "-v" + version; dot = 0 - 1; for i in 0..len(name) { if name[i] == 46 { dot = i } } if dot > 0 { return substr(name, 0, dot) + tag + substr(name, dot, len(name) - dot) } return name + tag }
+fn backup_is_backup_name(name: str) -> bool { if len(trim(name)) == 0 { return false } return str_contains(name, "-backup-") || str_contains(name, "-backup.") || str_contains(name, "_backup") || ends_with(lower(trim(name)), ".bak") }
+fn backup_is_due(last_backup_day: i64, today_day: i64, every_days: i64) -> bool { if every_days <= 0 || last_backup_day < 0 || today_day < last_backup_day { return false } return today_day - last_backup_day >= every_days }
+fn backup_next_due_day(last_backup_day: i64, every_days: i64) -> i64 { if every_days <= 0 || last_backup_day < 0 { return 0 } return last_backup_day + every_days }
+fn backup_should_keep(age_days: i64, keep_days: i64) -> bool { if age_days < 0 || keep_days < 0 { return false } return age_days <= keep_days }
+fn backup_storage_needed_mb(size_mb: i64, copies: i64) -> i64 { if size_mb <= 0 || copies <= 0 { return 0 } return size_mb * copies }
+fn backup_status(age_days: i64, max_age_days: i64) -> str { if age_days < 0 { return "missing" } if max_age_days < 0 { return "unknown" } if age_days <= max_age_days { return "fresh" } return "stale" }
+fn backup_rotation_slot(day_number: i64, slots: i64) -> i64 { if day_number < 0 || slots <= 0 { return 0 } return day_number % slots + 1 }

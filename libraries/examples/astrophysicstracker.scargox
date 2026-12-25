@@ -1,0 +1,4 @@
+import "astrophysicstracker"
+print(astrophysicstracker_escape_velocity_ms(5972000000000000000000000.0, 6371000.0))
+print(astrophysicstracker_redshift(656.8, 656.3))
+print(astrophysicstracker_wien_peak_wavelength_nm(5778.0))

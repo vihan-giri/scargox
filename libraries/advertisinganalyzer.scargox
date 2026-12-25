@@ -1,0 +1,11 @@
+// Advertising analyzer helpers: CTR, CPC, CPM, conversion rate, CPA, ROAS, ROI, reach, break-even CPC and impression share for campaign analysis.
+fn advertisinganalyzer_ctr_percent(clicks, impressions) -> f64 { if impressions <= 0 { return 0.0 } if clicks < 0 { return 0.0 } return clicks * 100.0 / impressions }
+fn advertisinganalyzer_cpc(cost, clicks) -> f64 { if clicks <= 0 { return 0.0 } if cost < 0 { return 0.0 } return cost * 1.0 / clicks }
+fn advertisinganalyzer_cpm(cost, impressions) -> f64 { if impressions <= 0 { return 0.0 } if cost < 0 { return 0.0 } return cost * 1000.0 / impressions }
+fn advertisinganalyzer_conversion_rate_percent(conversions, clicks) -> f64 { if clicks <= 0 { return 0.0 } if conversions < 0 { return 0.0 } return conversions * 100.0 / clicks }
+fn advertisinganalyzer_cost_per_conversion(cost, conversions) -> f64 { if conversions <= 0 { return 0.0 } if cost < 0 { return 0.0 } return cost * 1.0 / conversions }
+fn advertisinganalyzer_roas(revenue, cost) -> f64 { if cost <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / cost }
+fn advertisinganalyzer_roi_percent(revenue, cost) -> f64 { if cost <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return (revenue - cost) * 100.0 / cost }
+fn advertisinganalyzer_reach_from_frequency(impressions, frequency) -> i64 { if frequency <= 0 { return 0 } if impressions < 0 { return 0 } return floor(impressions * 1.0 / frequency) }
+fn advertisinganalyzer_break_even_cpc(revenue_per_conversion, conversion_rate_percent) -> f64 { if revenue_per_conversion < 0 { return 0.0 } if conversion_rate_percent < 0 { return 0.0 } if conversion_rate_percent > 100 { return 0.0 } return revenue_per_conversion * conversion_rate_percent / 100.0 }
+fn advertisinganalyzer_impression_share_percent(impressions, eligible_impressions) -> f64 { if eligible_impressions <= 0 { return 0.0 } if impressions < 0 { return 0.0 } return impressions * 100.0 / eligible_impressions }

@@ -1,0 +1,11 @@
+// Psychiatry converter helpers: approximate dose-equivalence conversions for antipsychotics (chlorpromazine equivalents), benzodiazepines (diazepam equivalents), and antidepressants (fluoxetine equivalents) for educational estimation only
+fn psychiatryconverter_haloperidol_to_chlorpromazine(mg) -> f64 { if mg < 0 { return 0.0 } return mg * 50.0 }
+fn psychiatryconverter_chlorpromazine_to_haloperidol(mg) -> f64 { if mg < 0 { return 0.0 } return mg / 50.0 }
+fn psychiatryconverter_risperidone_to_chlorpromazine(mg) -> f64 { if mg < 0 { return 0.0 } return mg * 50.0 }
+fn psychiatryconverter_olanzapine_to_chlorpromazine(mg) -> f64 { if mg < 0 { return 0.0 } return mg * 20.0 }
+fn psychiatryconverter_quetiapine_to_chlorpromazine(mg) -> f64 { if mg < 0 { return 0.0 } return mg * 100.0 / 75.0 }
+fn psychiatryconverter_lorazepam_to_diazepam(mg) -> f64 { if mg < 0 { return 0.0 } return mg * 10.0 }
+fn psychiatryconverter_alprazolam_to_diazepam(mg) -> f64 { if mg < 0 { return 0.0 } return mg * 20.0 }
+fn psychiatryconverter_clonazepam_to_diazepam(mg) -> f64 { if mg < 0 { return 0.0 } return mg * 20.0 }
+fn psychiatryconverter_sertraline_to_fluoxetine(mg) -> f64 { if mg < 0 { return 0.0 } return mg * 20.0 / 50.0 }
+fn psychiatryconverter_percent_of_max_dose(dose_mg, max_mg) -> f64 { if dose_mg < 0 { return 0.0 } if max_mg <= 0 { return 0.0 } return dose_mg * 100.0 / max_mg }

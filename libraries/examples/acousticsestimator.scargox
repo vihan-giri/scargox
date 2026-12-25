@@ -1,0 +1,4 @@
+import "acousticsestimator"
+print(acousticsestimator_speed_of_sound_ms(20.0))
+print(acousticsestimator_sabine_rt60_s(120.0, 25.0))
+print(acousticsestimator_axial_room_mode_hz(5.0, 20.0))

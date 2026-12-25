@@ -1,0 +1,11 @@
+// Cleaning scheduler helpers: cleaning time, crew hours, visit frequency, costs, supplies and due-date urgency
+fn cleaningscheduler_cleaning_minutes(area_sqm, rate_sqm_per_min) -> f64 { if area_sqm <= 0 { return 0.0 } if rate_sqm_per_min <= 0 { return 0.0 } return area_sqm * 1.0 / rate_sqm_per_min }
+fn cleaningscheduler_room_minutes(length_m, width_m, rate_sqm_per_min) -> f64 { if length_m <= 0 { return 0.0 } if width_m <= 0 { return 0.0 } if rate_sqm_per_min <= 0 { return 0.0 } return length_m * width_m * 1.0 / rate_sqm_per_min }
+fn cleaningscheduler_crew_hours(area_sqm, rate_sqm_per_min_per_person, crew_size) -> f64 { if area_sqm <= 0 { return 0.0 } if rate_sqm_per_min_per_person <= 0 { return 0.0 } if crew_size <= 0 { return 0.0 } return area_sqm * 1.0 / (rate_sqm_per_min_per_person * crew_size * 60.0) }
+fn cleaningscheduler_visits_per_month(interval_days) -> f64 { if interval_days <= 0 { return 0.0 } return 30.44 / interval_days }
+fn cleaningscheduler_cost_per_visit(area_sqm, rate_per_sqm, fixed_fee) -> f64 { if area_sqm <= 0 { return 0.0 } if rate_per_sqm < 0 { return 0.0 } if fixed_fee < 0 { return 0.0 } return area_sqm * rate_per_sqm + fixed_fee }
+fn cleaningscheduler_monthly_cost(cost_per_visit, interval_days) -> f64 { if cost_per_visit < 0 { return 0.0 } if interval_days <= 0 { return 0.0 } return cost_per_visit * 30.44 / interval_days }
+fn cleaningscheduler_supplies_cost(area_sqm, ml_per_sqm, price_per_litre) -> f64 { if area_sqm <= 0 { return 0.0 } if ml_per_sqm < 0 { return 0.0 } if price_per_litre < 0 { return 0.0 } return area_sqm * ml_per_sqm / 1000.0 * price_per_litre }
+fn cleaningscheduler_next_due_day(last_cleaned_day, interval_days) -> i64 { if last_cleaned_day < 0 { return 0 } if interval_days <= 0 { return 0 } return last_cleaned_day + interval_days }
+fn cleaningscheduler_days_overdue(current_day, due_day) -> i64 { if current_day < 0 { return 0 } if due_day < 0 { return 0 } if current_day <= due_day { return 0 } return current_day - due_day }
+fn cleaningscheduler_urgency_label(days_overdue) { if days_overdue < 0 { return "invalid" } if days_overdue == 0 { return "on schedule" } if days_overdue <= 2 { return "due soon" } if days_overdue <= 7 { return "overdue" } return "urgent" }

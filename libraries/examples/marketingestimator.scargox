@@ -1,0 +1,4 @@
+import "marketingestimator"
+print(marketingestimator_cpc(5000, 250))
+print(marketingestimator_roas(20000, 5000))
+print(marketingestimator_campaign_health_label(4.0))

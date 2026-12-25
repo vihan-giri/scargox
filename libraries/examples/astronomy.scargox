@@ -1,0 +1,4 @@
+import "astronomy"
+print("1 light-year in km:", astronomy_light_years_to_km(1), "1 AU in km:", astronomy_au_to_km(1))
+print("Mars year (Earth years):", astronomy_orbital_period_years(1.524), "Earth gravity:", astronomy_surface_gravity(1, 1), "escape km/s:", astronomy_escape_velocity_km_s(1, 1))
+print("Moon at 14.8 days:", astronomy_moon_phase_name(14.8), "10 parsecs in light-years:", astronomy_parsecs_to_light_years(10))

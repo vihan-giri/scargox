@@ -1,0 +1,9 @@
+import "pets"
+print("dog 5y human years approx:", pets_dog_human_years(5), "cat 5y human years approx:", pets_cat_human_years(5))
+print("food g/day 10kg normal:", pets_food_grams_per_day(10, "normal"), "food g/day 4kg high:", pets_food_grams_per_day(4, "high"), "water ml/day 10kg:", pets_water_ml_per_day(10))
+print("vet interval 0.5y:", pets_vet_visit_interval_name(0.5), "vet interval 3y:", pets_vet_visit_interval_name(3), "vet interval 9y:", pets_vet_visit_interval_name(9))
+print("weight class 3kg:", pets_weight_class_name(3), "weight class 18kg:", pets_weight_class_name(18), "weight class 50kg:", pets_weight_class_name(50))
+print("exercise low:", pets_exercise_minutes_per_day("low"), "exercise high:", pets_exercise_minutes_per_day("high"), "dog senior 8y:", pets_is_senior("dog", 8), "cat senior 8y:", pets_is_senior("cat", 8))
+print("invalid:", pets_dog_human_years(-1), pets_cat_human_years(0), pets_food_grams_per_day(10, "sleepy"), pets_vet_visit_interval_name(-2), pets_weight_class_name(0), pets_exercise_minutes_per_day("wild"), pets_is_senior("fish", 20))
+print("5-year dog in human years:", pets_dog_human_years(5), "5-year cat:", pets_cat_human_years(5))
+print("water ml/day:", pets_water_ml_per_day(10), "body condition 5:", pets_bcs_category(5), "vet visits at age 9:", pets_vet_visits_per_year(9))

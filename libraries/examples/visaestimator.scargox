@@ -1,0 +1,4 @@
+import "visaestimator"
+print(visaestimator_processing_days_estimate(30, 2, 1.2))
+print(visaestimator_total_cost(250, 85, 50, 1))
+print(visaestimator_approval_score(1.2, 4, 2, 0))

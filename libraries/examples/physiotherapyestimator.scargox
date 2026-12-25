@@ -1,0 +1,4 @@
+import "physiotherapyestimator"
+print(physiotherapyestimator_range_of_motion_percent(110, 135))
+print(physiotherapyestimator_predicted_six_minute_walk_men(175, 45, 78))
+print(physiotherapyestimator_timed_up_and_go_risk(14))

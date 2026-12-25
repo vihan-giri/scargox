@@ -1,0 +1,11 @@
+// Cardiology planner helpers: heart-rate zones, blood pressure, BMI, cardiac output, ejection fraction and QTc estimates
+fn cardiologyplanner_max_heart_rate(age) -> f64 { if age <= 0 { return 0.0 } if age >= 220 { return 0.0 } return 220.0 - age * 1.0 }
+fn cardiologyplanner_target_heart_rate_low(age) -> f64 { if age <= 0 { return 0.0 } if age >= 220 { return 0.0 } return (220.0 - age * 1.0) * 0.5 }
+fn cardiologyplanner_target_heart_rate_high(age) -> f64 { if age <= 0 { return 0.0 } if age >= 220 { return 0.0 } return (220.0 - age * 1.0) * 0.85 }
+fn cardiologyplanner_bmi(weight_kg, height_m) -> f64 { if weight_kg <= 0 { return 0.0 } if height_m <= 0 { return 0.0 } return weight_kg * 1.0 / (height_m * height_m) }
+fn cardiologyplanner_mean_arterial_pressure(systolic, diastolic) -> f64 { if systolic <= 0 { return 0.0 } if diastolic <= 0 { return 0.0 } if systolic < diastolic { return 0.0 } return diastolic * 1.0 + (systolic - diastolic) * 1.0 / 3.0 }
+fn cardiologyplanner_pulse_pressure(systolic, diastolic) -> f64 { if systolic <= 0 { return 0.0 } if diastolic <= 0 { return 0.0 } if systolic < diastolic { return 0.0 } return systolic * 1.0 - diastolic * 1.0 }
+fn cardiologyplanner_cardiac_output_litres(stroke_volume_ml, heart_rate) -> f64 { if stroke_volume_ml <= 0 { return 0.0 } if heart_rate <= 0 { return 0.0 } return stroke_volume_ml * heart_rate * 1.0 / 1000.0 }
+fn cardiologyplanner_ejection_fraction_percent(end_diastolic_ml, end_systolic_ml) -> f64 { if end_diastolic_ml <= 0 { return 0.0 } if end_systolic_ml < 0 { return 0.0 } if end_systolic_ml > end_diastolic_ml { return 0.0 } return (end_diastolic_ml - end_systolic_ml) * 100.0 / end_diastolic_ml }
+fn cardiologyplanner_qtc_bazett_ms(qt_ms, heart_rate) -> f64 { if qt_ms <= 0 { return 0.0 } if heart_rate <= 0 { return 0.0 } return qt_ms * 1.0 / sqrt(60.0 / heart_rate) }
+fn cardiologyplanner_blood_pressure_category(systolic, diastolic) { if systolic <= 0 { return "invalid" } if diastolic <= 0 { return "invalid" } if systolic >= 140 { return "stage 2 hypertension" } if diastolic >= 90 { return "stage 2 hypertension" } if systolic >= 130 { return "stage 1 hypertension" } if diastolic >= 80 { return "stage 1 hypertension" } if systolic >= 120 { return "elevated" } return "normal" }

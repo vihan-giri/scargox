@@ -1,0 +1,11 @@
+// Radiology calculation helpers: magnification, geometric unsharpness, inverse-square law, mAs, CT pitch and dose estimates, Hounsfield units, and radioactive decay correction.
+fn radiologycalc_magnification_factor(sid_cm, sod_cm) -> f64 { if sid_cm <= 0 { return 0.0 } if sod_cm <= 0 { return 0.0 } return sid_cm * 1.0 / sod_cm }
+fn radiologycalc_true_object_size_mm(image_size_mm, magnification) -> f64 { if image_size_mm < 0 { return 0.0 } if magnification <= 0 { return 0.0 } return image_size_mm * 1.0 / magnification }
+fn radiologycalc_geometric_unsharpness_mm(focal_spot_mm, oid_cm, sod_cm) -> f64 { if focal_spot_mm < 0 { return 0.0 } if oid_cm < 0 { return 0.0 } if sod_cm <= 0 { return 0.0 } return focal_spot_mm * oid_cm * 1.0 / sod_cm }
+fn radiologycalc_inverse_square_intensity(intensity1, distance1_cm, distance2_cm) -> f64 { if intensity1 < 0 { return 0.0 } if distance1_cm <= 0 { return 0.0 } if distance2_cm <= 0 { return 0.0 } return intensity1 * pow(distance1_cm * 1.0 / distance2_cm, 2.0) }
+fn radiologycalc_mas_from_ma_seconds(ma, seconds) -> f64 { if ma < 0 { return 0.0 } if seconds < 0 { return 0.0 } return ma * seconds * 1.0 }
+fn radiologycalc_ct_pitch(table_travel_mm, beam_collimation_mm) -> f64 { if table_travel_mm < 0 { return 0.0 } if beam_collimation_mm <= 0 { return 0.0 } return table_travel_mm * 1.0 / beam_collimation_mm }
+fn radiologycalc_ctdivol_from_ctdiw(ctdiw_mgy, pitch) -> f64 { if ctdiw_mgy < 0 { return 0.0 } if pitch <= 0 { return 0.0 } return ctdiw_mgy * 1.0 / pitch }
+fn radiologycalc_effective_dose_from_dlp(dlp_mgy_cm, k_factor) -> f64 { if dlp_mgy_cm < 0 { return 0.0 } if k_factor < 0 { return 0.0 } return dlp_mgy_cm * k_factor * 1.0 }
+fn radiologycalc_hounsfield_unit(mu, mu_water) -> f64 { if mu < 0 { return 0.0 } if mu_water <= 0 { return 0.0 } return 1000.0 * (mu - mu_water) / mu_water }
+fn radiologycalc_decay_corrected_activity(activity_mbq, elapsed_min, half_life_min) -> f64 { if activity_mbq < 0 { return 0.0 } if elapsed_min < 0 { return 0.0 } if half_life_min <= 0 { return 0.0 } return activity_mbq * pow(0.5, elapsed_min * 1.0 / half_life_min) }

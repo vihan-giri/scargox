@@ -1,0 +1,4 @@
+import "swimming"
+print("Pace sec/100m for 1500m in 1800s:", swimming_pace_per_100m(1500, 1800))
+print("Laps for 1500m in 25m pool:", swimming_laps(1500, 25), "Speed km/h:", swimming_speed_kmh(1500, 1800))
+print("Calories 70kg 30min MET 8:", swimming_calories(70, 30, 8), "SWOLF 30s 18 strokes:", swimming_swolf(30, 18))

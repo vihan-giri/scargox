@@ -1,0 +1,4 @@
+import "matrix"
+print(matrix_det2(1, 2, 3, 4), matrix_det3(2, 0, 0, 0, 3, 0, 0, 0, 4), matrix_transpose2_text(1, 2, 3, 4))
+print(matrix_add2_text(1, 2, 3, 4, 5, 6, 7, 8), matrix_multiply2_text(1, 2, 3, 4, 5, 6, 7, 8), matrix_scale2_text(1, 2, 3, 4, 10))
+print(matrix_inverse2_text(4, 7, 2, 6), matrix_apply2_text(1, 2, 3, 4, 5, 6), matrix_is_identity2(1, 0, 0, 1), matrix_is_symmetric2(1, 2, 2, 4))

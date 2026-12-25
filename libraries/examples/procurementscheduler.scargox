@@ -1,0 +1,4 @@
+import "procurementscheduler"
+print(procurementscheduler_reorder_point(40, 7, 60))
+print(procurementscheduler_economic_order_quantity(12000, 150, 3))
+print(procurementscheduler_next_order_in_days(500, 340, 40))

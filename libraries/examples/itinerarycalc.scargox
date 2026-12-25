@@ -1,0 +1,4 @@
+import "itinerarycalc"
+print(itinerarycalc_travel_time_hours(450, 60))
+print(itinerarycalc_total_trip_cost(8000, 2500, 4, 1200, 5))
+print(itinerarycalc_pace_label(3))

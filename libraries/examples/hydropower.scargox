@@ -1,0 +1,4 @@
+import "hydropower"
+print(hydropower_power_kw(10, 100, 90), hydropower_energy_kwh(10, 100, 90, 24))
+print(hydropower_flow_needed_m3_per_sec(8829, 100, 90), hydropower_head_needed_m(8829, 10, 90), hydropower_efficiency_percent(8829, 10, 100))
+print(hydropower_annual_energy_mwh(8829, 50), hydropower_stored_energy_kwh(1000000, 100, 90), hydropower_head_class(150))

@@ -1,0 +1,4 @@
+import "mechanicalscheduler"
+print(mechanicalscheduler_takt_time_minutes(450, 900))
+print(mechanicalscheduler_oee_percent(90, 95, 99))
+print(mechanicalscheduler_required_machine_hours(1200, 2.5, 85))

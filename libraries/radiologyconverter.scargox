@@ -1,0 +1,11 @@
+// Radiology converter helpers: dose, activity, decay, CT and image-window conversions
+fn radiologyconverter_gy_to_rad(gy) -> f64 { if gy < 0 { return 0.0 } return gy * 100.0 }
+fn radiologyconverter_rad_to_gy(rad) -> f64 { if rad < 0 { return 0.0 } return rad / 100.0 }
+fn radiologyconverter_msv_to_mrem(msv) -> f64 { if msv < 0 { return 0.0 } return msv * 100.0 }
+fn radiologyconverter_mci_to_mbq(mci) -> f64 { if mci < 0 { return 0.0 } return mci * 37.0 }
+fn radiologyconverter_mbq_to_mci(mbq) -> f64 { if mbq < 0 { return 0.0 } return mbq / 37.0 }
+fn radiologyconverter_dlp_to_effective_dose_msv(dlp_mgy_cm, k_factor) -> f64 { if dlp_mgy_cm < 0 { return 0.0 } if k_factor <= 0 { return 0.0 } return dlp_mgy_cm * k_factor }
+fn radiologyconverter_decayed_activity(initial_activity, elapsed_hours, half_life_hours) -> f64 { if initial_activity < 0 { return 0.0 } if elapsed_hours < 0 { return 0.0 } if half_life_hours <= 0 { return 0.0 } return initial_activity * pow(0.5, elapsed_hours / half_life_hours) }
+fn radiologyconverter_inverse_square_dose(dose_at_distance1, distance1_m, distance2_m) -> f64 { if dose_at_distance1 < 0 { return 0.0 } if distance1_m <= 0 { return 0.0 } if distance2_m <= 0 { return 0.0 } return dose_at_distance1 * pow(distance1_m / distance2_m, 2.0) }
+fn radiologyconverter_pixel_spacing_mm(field_of_view_mm, matrix_size) -> f64 { if field_of_view_mm <= 0 { return 0.0 } if matrix_size <= 0 { return 0.0 } return field_of_view_mm * 1.0 / matrix_size }
+fn radiologyconverter_window_hu_to_gray(hu, window_level, window_width) -> f64 { if window_width <= 0 { return 0.0 } if hu <= window_level - window_width / 2.0 { return 0.0 } if hu >= window_level + window_width / 2.0 { return 255.0 } return (hu - (window_level - window_width / 2.0)) * 255.0 / window_width }

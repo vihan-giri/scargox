@@ -1,0 +1,4 @@
+import "biologyscheduler"
+print(biologyscheduler_incubation_end_hour(9.0, 18.0))
+print(biologyscheduler_centrifuge_batches(47, 12))
+print(biologyscheduler_media_volume_ml(24.0, 15.0, 10.0))

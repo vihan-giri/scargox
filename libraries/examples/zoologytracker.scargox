@@ -1,0 +1,4 @@
+import "zoologytracker"
+print(zoologytracker_chapman_estimate(50, 40, 10))
+print(zoologytracker_capture_rate_per_100_trap_nights(18, 30, 5))
+print(zoologytracker_movement_class(7.5))

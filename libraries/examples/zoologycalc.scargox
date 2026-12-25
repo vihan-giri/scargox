@@ -1,0 +1,4 @@
+import "zoologycalc"
+print(zoologycalc_basal_metabolic_rate_kcal_day(10.0))
+print(zoologycalc_lincoln_petersen_population(50, 40, 10))
+print(zoologycalc_size_class(65.0))

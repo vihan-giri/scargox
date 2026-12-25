@@ -1,0 +1,4 @@
+import "meteorologyanalyzer"
+print(meteorologyanalyzer_dew_point_c(30.0, 60.0))
+print(meteorologyanalyzer_heat_index_c(32.0, 70.0))
+print(meteorologyanalyzer_cloud_base_m(28.0, 18.0))

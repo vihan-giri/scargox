@@ -1,0 +1,4 @@
+import "birthdaytracker"
+print(birthdaytracker_days_until(100, 250))
+print(birthdaytracker_collision_probability(23))
+print(birthdaytracker_reminder_label(5))

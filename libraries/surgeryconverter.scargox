@@ -1,0 +1,11 @@
+// Surgery converter helpers: catheter, pressure and length conversions plus blood volume, dosing, infusion, fluid and urine output estimates.
+fn surgeryconverter_french_to_mm(french) -> f64 { if french <= 0 { return 0.0 } return french * 1.0 / 3.0 }
+fn surgeryconverter_mmhg_to_kpa(mmhg) -> f64 { if mmhg < 0 { return 0.0 } return mmhg * 0.133322 }
+fn surgeryconverter_cm_to_inches(cm) -> f64 { if cm < 0 { return 0.0 } return cm * 1.0 / 2.54 }
+fn surgeryconverter_body_surface_area_m2(weight_kg, height_cm) -> f64 { if weight_kg <= 0 { return 0.0 } if height_cm <= 0 { return 0.0 } return sqrt(weight_kg * height_cm / 3600.0) }
+fn surgeryconverter_estimated_blood_volume_ml(weight_kg, ml_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if ml_per_kg <= 0 { return 0.0 } return weight_kg * ml_per_kg * 1.0 }
+fn surgeryconverter_allowable_blood_loss_ml(blood_volume_ml, initial_hematocrit, target_hematocrit) -> f64 { if blood_volume_ml <= 0 { return 0.0 } if initial_hematocrit <= 0 { return 0.0 } if target_hematocrit < 0 { return 0.0 } if target_hematocrit >= initial_hematocrit { return 0.0 } return blood_volume_ml * (initial_hematocrit - target_hematocrit) * 1.0 / initial_hematocrit }
+fn surgeryconverter_drug_dose_mg(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if mg_per_kg < 0 { return 0.0 } return weight_kg * mg_per_kg * 1.0 }
+fn surgeryconverter_infusion_ml_per_hour(mcg_per_kg_per_min, weight_kg, concentration_mg_per_ml) -> f64 { if mcg_per_kg_per_min < 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } if concentration_mg_per_ml <= 0 { return 0.0 } return mcg_per_kg_per_min * weight_kg * 60.0 / (concentration_mg_per_ml * 1000.0) }
+fn surgeryconverter_maintenance_fluid_ml_per_hour(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if weight_kg <= 10 { return weight_kg * 4.0 } if weight_kg <= 20 { return 40.0 + (weight_kg - 10.0) * 2.0 } return 60.0 + (weight_kg - 20.0) * 1.0 }
+fn surgeryconverter_urine_output_ml_per_kg_hour(volume_ml, weight_kg, hours) -> f64 { if volume_ml < 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } if hours <= 0 { return 0.0 } return volume_ml * 1.0 / (weight_kg * hours) }

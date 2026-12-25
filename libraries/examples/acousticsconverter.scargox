@@ -1,0 +1,4 @@
+import "acousticsconverter"
+print(acousticsconverter_wavelength_meters(440, 20))
+print(acousticsconverter_semitone_shifted_hz(440, 12))
+print(acousticsconverter_delay_milliseconds_for_distance(34.3, 20))

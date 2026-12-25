@@ -1,0 +1,4 @@
+import "petroleumconverter"
+print(petroleumconverter_api_gravity(0.85))
+print(petroleumconverter_barrels_to_liters(1000.0))
+print(petroleumconverter_mass_kg(1000.0, 0.85))

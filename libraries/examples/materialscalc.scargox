@@ -1,0 +1,4 @@
+import "materialscalc"
+print(materialscalc_concrete_volume_m3(5.0, 4.0, 0.15))
+print(materialscalc_cement_bags_for_concrete(3.0, 1.0, 7.0))
+print(materialscalc_bricks_for_wall(20.0, 0.19, 0.09, 0.01))

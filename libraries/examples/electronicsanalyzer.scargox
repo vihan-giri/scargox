@@ -1,0 +1,4 @@
+import "electronicsanalyzer"
+print(electronicsanalyzer_nyquist_frequency_hz(1000000))
+print(electronicsanalyzer_fft_bin_width_hz(1000000, 4096))
+print(electronicsanalyzer_enob_from_sinad_db(74.0))

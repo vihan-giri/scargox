@@ -1,0 +1,4 @@
+import "trig"
+print(trig_sin_degrees(30), trig_cos_degrees(60), trig_tan_degrees(45))
+print(trig_hypotenuse(3, 4), trig_normalize_degrees(450), trig_degrees_to_radians(180))
+print(trig_radians_to_degrees(trig_pi()), trig_sin_degrees(90), trig_cos_degrees(0))

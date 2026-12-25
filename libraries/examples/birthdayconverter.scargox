@@ -1,0 +1,4 @@
+import "birthdayconverter"
+print(birthdayconverter_age_on_date(2000, 6, 15, 2026, 12, 25))
+print(birthdayconverter_days_until_next_birthday(6, 15, 12, 25))
+print(birthdayconverter_zodiac_sign(6, 15))

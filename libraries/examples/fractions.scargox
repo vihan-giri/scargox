@@ -1,0 +1,4 @@
+import "fractions"
+print(fractions_simplify(6, 8), fractions_add(1, 2, 1, 3), fractions_subtract(3, 4, 1, 4))
+print(fractions_multiply(2, 3, 3, 5), fractions_divide(1, 2, 3, 4), fractions_to_decimal(1, 4), fractions_to_percent(1, 4))
+print(fractions_gcd(12, 18), fractions_is_proper(3, 4), fractions_compare(1, 2, 2, 3))

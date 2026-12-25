@@ -1,0 +1,4 @@
+import "miningscheduler"
+print(miningscheduler_daily_ore_tonnes(1200, 20, 85))
+print(miningscheduler_trucks_required(4, 36, 10))
+print(miningscheduler_loader_match_factor(10, 36, 1, 4))

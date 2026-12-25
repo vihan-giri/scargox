@@ -1,0 +1,4 @@
+import "automotivechecker"
+print(automotivechecker_tread_life_percent(5.0, 8.0, 1.6))
+print(automotivechecker_battery_charge_percent(12.4))
+print(automotivechecker_braking_distance_m(60.0, 0.7))

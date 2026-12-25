@@ -1,0 +1,4 @@
+import "dentistryestimator"
+print(dentistryestimator_treatment_cost_total(5000, 3, 800))
+print(dentistryestimator_plaque_index_percent(28, 112))
+print(dentistryestimator_probing_depth_category(6))

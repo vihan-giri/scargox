@@ -1,0 +1,9 @@
+// photography library: aperture stops, shutter speed and ISO noise names, exposure value, megapixels, print size, crop-equivalent focal length, and depth of field
+fn photography_aperture_stops(f_from, f_to) -> f64 { if f_from <= 0 { return 0.0 } if f_to <= 0 { return 0.0 } return 2.0 * log((f_to + 0.0) / (f_from + 0.0)) / log(2.0) }
+fn photography_shutter_speed_name(seconds) -> str { if seconds <= 0 { return "" } if seconds < 0.002 { return "very fast" } if seconds < 0.008 { return "fast" } if seconds < 0.03 { return "moderate" } if seconds < 0.25 { return "slow" } if seconds < 1 { return "very slow" } return "long exposure" }
+fn photography_iso_noise_name(iso) -> str { if iso <= 0 { return "" } if iso < 200 { return "clean" } if iso < 800 { return "low noise" } if iso < 3200 { return "moderate noise" } if iso < 12800 { return "high noise" } return "very high noise" }
+fn photography_exposure_value(aperture, shutter_seconds) -> f64 { if aperture <= 0 { return 0.0 } if shutter_seconds <= 0 { return 0.0 } return log((aperture + 0.0) * (aperture + 0.0) / (shutter_seconds + 0.0)) / log(2.0) }
+fn photography_megapixels(width, height) -> f64 { if width <= 0 { return 0.0 } if height <= 0 { return 0.0 } return (width + 0.0) * (height + 0.0) / 1000000.0 }
+fn photography_print_size_inches(pixels, dpi) -> f64 { if pixels <= 0 { return 0.0 } if dpi <= 0 { return 0.0 } return (pixels + 0.0) / (dpi + 0.0) }
+fn photography_focal_length_crop_equivalent(focal_mm, crop_factor) -> f64 { if focal_mm <= 0 { return 0.0 } if crop_factor <= 0 { return 0.0 } return (focal_mm + 0.0) * (crop_factor + 0.0) }
+fn photography_depth_of_field_name(aperture) -> str { if aperture <= 0 { return "" } if aperture < 2 { return "very shallow" } if aperture < 4 { return "shallow" } if aperture < 8 { return "moderate" } if aperture < 16 { return "deep" } return "very deep" }

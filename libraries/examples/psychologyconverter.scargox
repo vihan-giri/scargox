@@ -1,0 +1,4 @@
+import "psychologyconverter"
+print(psychologyconverter_z_from_iq(115))
+print(psychologyconverter_percentile_from_z(1.0))
+print(psychologyconverter_standard_error_of_measurement(15.0, 0.91))

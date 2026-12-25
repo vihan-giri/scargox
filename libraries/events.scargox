@@ -1,0 +1,9 @@
+// events library: scheduling, capacity and ticket helpers for events
+fn events_duration_minutes(start_min, end_min) -> i64 { if start_min < 0 || start_min > 1439 || end_min < 0 || end_min > 1439 { return 0 } if end_min >= start_min { return end_min - start_min } return end_min + 1440 - start_min }
+fn events_overlaps(a_start, a_end, b_start, b_end) -> bool { if a_end <= a_start || b_end <= b_start { return false } return a_start < b_end && b_start < a_end }
+fn events_gap_minutes(a_end, b_start) -> i64 { if b_start <= a_end { return 0 } return b_start - a_end }
+fn events_tables_needed(guests, per_table) -> i64 { if guests <= 0 || per_table <= 0 { return 0 } return (guests + per_table - 1) / per_table }
+fn events_fill_percent(registered, capacity) -> f64 { if registered <= 0 || capacity <= 0 { return 0.0 } p = registered * 100.0 / capacity; if p > 100.0 { return 100.0 } return p }
+fn events_ticket_revenue(tickets, price) -> f64 { if tickets <= 0 || price <= 0 { return 0.0 } return tickets * price * 1.0 }
+fn events_break_even_tickets(fixed_cost, price) -> i64 { if fixed_cost <= 0 { return 0 } if price <= 0 { return 0 } return ceil(fixed_cost * 1.0 / price) }
+fn events_countdown_label(days: i64) -> str { if days == 0 { return "today" } if days == 1 { return "tomorrow" } if days > 1 { return "in " + days + " days" } if days == 0 - 1 { return "yesterday" } return (0 - days) + " days ago" }

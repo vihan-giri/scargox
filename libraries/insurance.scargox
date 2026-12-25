@@ -1,0 +1,64 @@
+// insurance library: premium by sum insured and rate per 1000, claim payout after deductible (optionally capped at sum insured), no-claim bonus percent steps 0/20/25/35/45/50 by claim-free years, premium after NCB, cover as a multiple of annual income, term years left, and approximate health cover adequacy name by sum insured in rupees (under 300000 low, under 500000 basic, under 1000000 adequate, otherwise strong); rough arithmetic only, not financial advice - check policy wording and a licensed adviser before buying
+fn insurance_premium(sum_insured, rate_per_1000) -> f64 { if sum_insured < 0 { return 0.0 } if rate_per_1000 < 0 { return 0.0 } return sum_insured * rate_per_1000 / 1000.0 }
+fn insurance_claim_payout(claim_amount, deductible) -> f64 { if claim_amount < 0 { return 0.0 } if deductible < 0 { return 0.0 } if claim_amount <= deductible { return 0.0 } return (claim_amount - deductible) * 1.0 }
+fn insurance_claim_payout_capped(claim_amount, deductible, sum_insured) -> f64 { if sum_insured < 0 { return 0.0 } return min(insurance_claim_payout(claim_amount, deductible), sum_insured * 1.0) }
+fn insurance_no_claim_bonus_percent(claim_free_years) -> f64 { if claim_free_years < 0 { return 0.0 } if claim_free_years < 1 { return 0.0 } if claim_free_years < 2 { return 20.0 } if claim_free_years < 3 { return 25.0 } if claim_free_years < 4 { return 35.0 } if claim_free_years < 5 { return 45.0 } return 50.0 }
+fn insurance_premium_after_ncb(premium, claim_free_years) -> f64 { if premium < 0 { return 0.0 } if claim_free_years < 0 { return 0.0 } return premium * (100.0 - insurance_no_claim_bonus_percent(claim_free_years)) / 100.0 }
+fn insurance_cover_multiple_of_income(annual_income, multiple) -> f64 { if annual_income < 0 { return 0.0 } if multiple <= 0 { return 0.0 } return annual_income * multiple * 1.0 }
+fn insurance_term_years_left(term_years, years_elapsed) -> f64 { if term_years <= 0 { return 0.0 } if years_elapsed < 0 { return 0.0 } if years_elapsed >= term_years { return 0.0 } return (term_years - years_elapsed) * 1.0 }
+fn insurance_health_cover_adequacy_name(sum_insured) -> str { if sum_insured <= 0 { return "" } if sum_insured < 300000 { return "low" } if sum_insured < 500000 { return "basic" } if sum_insured < 1000000 { return "adequate" } return "strong" }
+
+fn insurance_monthly_premium(annual_premium, installment_charge_percent) -> f64 {
+    // monthly installment of a yearly premium, with an optional
+    // extra charge percent for paying in installments
+    if annual_premium <= 0 || installment_charge_percent < 0 { return 0 }
+    return annual_premium * (1.0 + installment_charge_percent / 100.0) / 12.0
+}
+
+fn insurance_coinsurance_payout(loss, insured_amount, required_amount, deductible) -> f64 {
+    // if insured for less than the required amount, the payout is
+    // cut in the same proportion, then the deductible comes off
+    if loss <= 0 || insured_amount <= 0 || required_amount <= 0 || deductible < 0 { return 0 }
+    share = insured_amount * 1.0 / required_amount
+    if share > 1.0 { share = 1.0 }
+    payout = loss * share - deductible
+    if payout < 0 { return 0 }
+    return payout
+}
+
+fn insurance_life_cover_needed(annual_income, years_to_replace, existing_cover, debts) -> f64 {
+    // income-replacement rule: cover the income for the given
+    // years plus debts, minus cover already in place
+    if annual_income <= 0 || years_to_replace <= 0 || existing_cover < 0 || debts < 0 { return 0 }
+    needed = annual_income * years_to_replace * 1.0 + debts - existing_cover
+    if needed < 0 { return 0 }
+    return needed
+}
+
+fn insurance_ncb_premium(base_premium, claim_free_years) -> f64 {
+    // premium after no-claim bonus (common motor slabs):
+    // 1 yr 20%, 2 yrs 25%, 3 yrs 35%, 4 yrs 45%, 5+ yrs 50%
+    if base_premium <= 0 || claim_free_years < 0 { return 0 }
+    discount = 0
+    if claim_free_years >= 5 { discount = 50 }
+    elif claim_free_years == 4 { discount = 45 }
+    elif claim_free_years == 3 { discount = 35 }
+    elif claim_free_years == 2 { discount = 25 }
+    elif claim_free_years == 1 { discount = 20 }
+    return base_premium * (100.0 - discount) / 100.0
+}
+
+fn insurance_depreciated_value(value, age_years, yearly_depreciation_percent) -> f64 {
+    // insured declared value: value shrinks by the depreciation
+    // percent every year (compounding)
+    if value <= 0 || age_years < 0 { return 0 }
+    if yearly_depreciation_percent < 0 || yearly_depreciation_percent > 100 { return 0 }
+    return value * pow(1.0 - yearly_depreciation_percent / 100.0, age_years)
+}
+
+fn insurance_loss_ratio(claims_paid, premiums_earned) -> f64 {
+    // claims as a percent of premiums earned; above 100 means
+    // the insurer paid out more in claims than it collected
+    if claims_paid < 0 || premiums_earned <= 0 { return 0 }
+    return claims_paid * 100.0 / premiums_earned
+}

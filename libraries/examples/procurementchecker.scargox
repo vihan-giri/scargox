@@ -1,0 +1,4 @@
+import "procurementchecker"
+print(procurementchecker_total_cost(250.0, 40.0, 18.0))
+print(procurementchecker_eoq(12000.0, 500.0, 24.0))
+print(procurementchecker_reorder_point(35.0, 7.0, 80.0))

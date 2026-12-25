@@ -1,0 +1,4 @@
+import "itineraryanalyzer"
+print(itineraryanalyzer_total_travel_time_hours(450, 75, 3, 20))
+print(itineraryanalyzer_daily_budget_remaining(60000, 18000, 7))
+print(itineraryanalyzer_connection_risk(95, 60))

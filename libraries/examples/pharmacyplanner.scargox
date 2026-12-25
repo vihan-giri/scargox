@@ -1,0 +1,4 @@
+import "pharmacyplanner"
+print(pharmacyplanner_days_supply(60, 2))
+print(pharmacyplanner_adherence_percent(54, 60))
+print(pharmacyplanner_reorder_point(12, 5, 30))

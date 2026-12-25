@@ -1,0 +1,21 @@
+// yoga library: breath cycles, session calories, pose holds, sun salutation time, flexibility, balance and weekly goal helpers
+// Note: calorie figures are rough estimates only, not medical advice.
+fn yoga_breath_cycles_per_minute(inhale_seconds, exhale_seconds) -> f64 { if inhale_seconds <= 0 || exhale_seconds <= 0 { return 0.0 } return 60.0 / (inhale_seconds + exhale_seconds) }
+fn yoga_breath_cycle_seconds(inhale_seconds, exhale_seconds) -> f64 { if inhale_seconds <= 0 || exhale_seconds <= 0 { return 0.0 } return (inhale_seconds + exhale_seconds) * 1.0 }
+fn yoga_is_balanced_breath(inhale_seconds, exhale_seconds) -> bool { if inhale_seconds <= 0 || exhale_seconds <= 0 { return false } return inhale_seconds == exhale_seconds }
+fn yoga_session_calories(minutes, intensity) -> f64 { if minutes <= 0 { return 0.0 } if intensity == 1 { return minutes * 2.5 } if intensity == 2 { return minutes * 4.0 } if intensity == 3 { return minutes * 6.0 } return 0.0 }
+fn yoga_pose_hold_total_seconds(poses, hold_seconds_each) -> i64 { if poses <= 0 || hold_seconds_each <= 0 { return 0 } return poses * hold_seconds_each }
+fn yoga_sun_salutation_rounds_time_seconds(rounds, seconds_per_round) -> i64 { if rounds <= 0 || seconds_per_round <= 0 { return 0 } return rounds * seconds_per_round }
+fn yoga_flexibility_level(reach_cm) -> str { if reach_cm < -50 || reach_cm > 60 { return "" } if reach_cm < 0 { return "beginner" } if reach_cm < 10 { return "developing" } if reach_cm < 20 { return "flexible" } return "very flexible" }
+fn yoga_balance_score(seconds_held, wobbles) -> f64 { if seconds_held <= 0 || wobbles < 0 { return 0.0 } s = seconds_held; if s > 60 { s = 60 } score = s / 60.0 * 100.0 - wobbles * 5.0; if score < 0 { return 0.0 } return score }
+fn yoga_weekly_goal_percent(minutes_done, goal_minutes) -> f64 { if minutes_done < 0 || goal_minutes <= 0 { return 0.0 } return minutes_done * 100.0 / goal_minutes }
+
+fn yoga_breaths_per_minute(cycle_seconds) -> f64 { if cycle_seconds <= 0 { return 0.0 } return 60.0 / cycle_seconds }
+
+fn yoga_box_breathing_seconds(rounds, count_seconds) -> f64 { if rounds <= 0 || count_seconds <= 0 { return 0.0 } return rounds * 4.0 * count_seconds }
+
+fn yoga_max_heart_rate(age) -> f64 { if age <= 0 || age >= 220 { return 0.0 } return 220.0 - age }
+
+fn yoga_target_heart_rate(age, percent_of_max) -> f64 { if age <= 0 || age >= 220 || percent_of_max <= 0 || percent_of_max > 100 { return 0.0 } return (220.0 - age) * percent_of_max / 100.0 }
+
+fn yoga_sun_salutation_pose(step) -> str { if step == 1 || step == 12 { return "Pranamasana (Prayer Pose)" } if step == 2 || step == 11 { return "Hasta Uttanasana (Raised Arms Pose)" } if step == 3 || step == 10 { return "Hasta Padasana (Hand to Foot Pose)" } if step == 4 || step == 9 { return "Ashwa Sanchalanasana (Equestrian Pose)" } if step == 5 { return "Dandasana (Stick Pose)" } if step == 6 { return "Ashtanga Namaskara (Eight-Limbed Pose)" } if step == 7 { return "Bhujangasana (Cobra Pose)" } if step == 8 { return "Parvatasana (Mountain Pose)" } return "" }

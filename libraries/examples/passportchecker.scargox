@@ -1,0 +1,4 @@
+import "passportchecker"
+print(passportchecker_months_until_expiry(2030, 6, 2026, 12))
+print(passportchecker_meets_six_month_rule(400, 14))
+print(passportchecker_validity_status(42))

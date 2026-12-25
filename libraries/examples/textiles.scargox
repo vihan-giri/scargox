@@ -1,0 +1,4 @@
+import "textiles"
+print(textiles_gsm_to_oz_per_sqyd(200), textiles_fabric_weight_grams(10, 1.5, 200))
+print(textiles_denier_to_tex(90), textiles_shrinkage_percent(100, 97))
+print(textiles_fabric_needed_meters(50, 1.2, 5))

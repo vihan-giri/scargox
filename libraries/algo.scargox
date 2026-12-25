@@ -1,0 +1,110 @@
+// algo library: classic algorithms and complexity helpers
+fn algo_fibonacci(n) -> i64 {
+    // nth Fibonacci number: 0, 1, 1, 2, 3, 5, ...
+    // 0 for n outside 0..90 (bigger results overflow)
+    if n < 0 || n > 90 { return 0 }
+    a = 0
+    b = 1
+    for i in 1 to n {
+        next = a + b
+        a = b
+        b = next
+    }
+    return a
+}
+fn algo_is_prime(n) -> bool {
+    // true when n is prime (2, 3, 5, 7, 11, ...)
+    if n < 2 { return false }
+    if n == 2 { return true }
+    if n % 2 == 0 { return false }
+    i = 3
+    while i <= n / i {
+        if n % i == 0 { return false }
+        i = i + 2
+    }
+    return true
+}
+fn algo_next_prime(n) -> i64 {
+    // smallest prime bigger than n; 0 when n is too large
+    if n < 2 { return 2 }
+    if n > 1000000000 { return 0 }
+    candidate = n + 1
+    while !algo_is_prime(candidate) {
+        candidate = candidate + 1
+    }
+    return candidate
+}
+fn algo_collatz_steps(n) -> i64 {
+    // steps to reach 1: halve even numbers, 3n+1 for odd ones
+    // 0 for n below 1 or above 1000000000
+    if n < 1 || n > 1000000000 { return 0 }
+    steps = 0
+    while n > 1 && steps < 10000 {
+        if n % 2 == 0 { n = n / 2 } else { n = 3 * n + 1 }
+        steps = steps + 1
+    }
+    return steps
+}
+fn algo_binary_search_steps(n) -> i64 {
+    // worst-case comparisons to binary-search n sorted items
+    if n < 1 { return 0 }
+    steps = 0
+    while n > 0 {
+        steps = steps + 1
+        n = n / 2
+    }
+    return steps
+}
+fn algo_bubble_sort_comparisons(n) -> i64 {
+    // worst-case comparisons to bubble-sort n items
+    if n < 2 || n > 3000000000 { return 0 }
+    return n * (n - 1) / 2
+}
+fn algo_digit_sum(n) -> i64 {
+    // sum of the decimal digits, sign ignored: 123 -> 6
+    total = 0
+    n = abs(n)
+    while n > 0 {
+        total = total + n % 10
+        n = n / 10
+    }
+    return total
+}
+fn algo_reverse_number(n) -> i64 {
+    // digits reversed, sign kept: 123 -> 321, -45 -> -54
+    // 0 when n has more than 15 digits (reversal may overflow)
+    if abs(n) > 999999999999999 { return 0 }
+    sign = 1
+    if n < 0 { sign = 0 - 1 }
+    n = abs(n)
+    reversed = 0
+    while n > 0 {
+        reversed = reversed * 10 + n % 10
+        n = n / 10
+    }
+    return sign * reversed
+}
+fn algo_is_palindrome_number(n) -> bool {
+    // true when the digits read the same both ways: 12321
+    if n < 0 { return false }
+    divisor = 1
+    while n / divisor >= 10 {
+        divisor = divisor * 10
+    }
+    while n > 0 {
+        if n / divisor != n % 10 { return false }
+        n = (n % divisor) / 10
+        divisor = divisor / 100
+    }
+    return true
+}
+fn algo_hanoi_moves(n) -> i64 {
+    // fewest moves to solve Tower of Hanoi with n disks: 2^n - 1
+    // 0 for n outside 0..60 (bigger results overflow)
+    if n < 0 || n > 60 { return 0 }
+    moves = 0
+    for i in 1 to n {
+        moves = moves * 2 + 1
+    }
+    return moves
+}

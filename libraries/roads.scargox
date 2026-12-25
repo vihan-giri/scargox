@@ -1,0 +1,44 @@
+// roads library: travel time, fuel, braking, stopping, grade and paving helpers
+fn roads_travel_time_hours(distance_km, speed_kmh) -> f64 {
+    // hours to cover distance_km at a steady speed_kmh; 0 if invalid
+    if distance_km < 0 || speed_kmh <= 0 { return 0.0 }
+    return distance_km * 1.0 / speed_kmh
+}
+fn roads_fuel_needed_litres(distance_km, km_per_litre) -> f64 {
+    // litres needed for a trip at the given fuel economy; 0 if invalid
+    if distance_km < 0 || km_per_litre <= 0 { return 0.0 }
+    return distance_km * 1.0 / km_per_litre
+}
+fn roads_fuel_cost(distance_km, km_per_litre, price_per_litre) -> f64 {
+    // trip fuel cost in the same currency as price_per_litre; 0 if invalid
+    if distance_km < 0 || km_per_litre <= 0 || price_per_litre < 0 { return 0.0 }
+    return distance_km * 1.0 / km_per_litre * price_per_litre
+}
+fn roads_braking_distance_m(speed_kmh, friction) -> f64 {
+    // braking distance in metres: v^2 / (2 * friction * g), g = 9.81 m/s^2
+    // friction is the tyre-road coefficient, e.g. about 0.7 on dry asphalt
+    if speed_kmh < 0 || friction <= 0 { return 0.0 }
+    v = speed_kmh * 1.0 / 3.6
+    return v * v / (2.0 * friction * 9.81)
+}
+fn roads_reaction_distance_m(speed_kmh, reaction_seconds) -> f64 {
+    // metres travelled while the driver reacts, before braking starts
+    if speed_kmh < 0 || reaction_seconds < 0 { return 0.0 }
+    return speed_kmh * 1.0 / 3.6 * reaction_seconds
+}
+fn roads_stopping_distance_m(speed_kmh, reaction_seconds, friction) -> f64 {
+    // total stopping distance: reaction distance plus braking distance
+    if speed_kmh < 0 || reaction_seconds < 0 || friction <= 0 { return 0.0 }
+    v = speed_kmh * 1.0 / 3.6
+    return v * reaction_seconds + v * v / (2.0 * friction * 9.81)
+}
+fn roads_grade_percent(rise_m, run_m) -> f64 {
+    // road gradient as a percent: 100 * rise / run (sign kept for downhill)
+    if run_m <= 0 { return 0.0 }
+    return rise_m * 100.0 / run_m
+}
+fn roads_paving_volume_m3(length_m, width_m, thickness_m) -> f64 {
+    // cubic metres of asphalt/concrete for a rectangular road section
+    if length_m < 0 || width_m < 0 || thickness_m < 0 { return 0.0 }
+    return length_m * 1.0 * width_m * thickness_m
+}

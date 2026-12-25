@@ -1,0 +1,11 @@
+// Childcare estimator helpers for tuition costs, staff ratios, capacity, staffing needs, diapers, meals, supplies, and sibling discounts
+fn childcareestimator_weekly_cost(hours_per_day, days_per_week, hourly_rate) -> f64 { if hours_per_day <= 0 { return 0.0 } if days_per_week <= 0 { return 0.0 } if hourly_rate < 0 { return 0.0 } return hours_per_day * days_per_week * hourly_rate }
+fn childcareestimator_monthly_tuition(daily_rate, days_per_month) -> f64 { if daily_rate < 0 { return 0.0 } if days_per_month <= 0 { return 0.0 } return daily_rate * days_per_month }
+fn childcareestimator_annual_cost(monthly_cost, months_per_year) -> f64 { if monthly_cost < 0 { return 0.0 } if months_per_year <= 0 { return 0.0 } if months_per_year > 12 { return monthly_cost * 12.0 } return monthly_cost * months_per_year }
+fn childcareestimator_child_staff_ratio(children, staff) -> f64 { if children < 0 { return 0.0 } if staff <= 0 { return 0.0 } return children * 1.0 / staff }
+fn childcareestimator_max_capacity(staff, children_per_staff) -> i64 { if staff <= 0 { return 0 } if children_per_staff <= 0 { return 0 } return staff * children_per_staff }
+fn childcareestimator_staff_needed(children, children_per_staff) -> i64 { if children <= 0 { return 0 } if children_per_staff <= 0 { return 0 } return (children + children_per_staff - 1) / children_per_staff }
+fn childcareestimator_diaper_estimate(children, diapers_per_child_per_day, days) -> i64 { if children <= 0 { return 0 } if diapers_per_child_per_day <= 0 { return 0 } if days <= 0 { return 0 } return children * diapers_per_child_per_day * days }
+fn childcareestimator_meal_cost(children, meals_per_day, cost_per_meal, days) -> f64 { if children <= 0 { return 0.0 } if meals_per_day <= 0 { return 0.0 } if cost_per_meal < 0 { return 0.0 } if days <= 0 { return 0.0 } return children * meals_per_day * cost_per_meal * days }
+fn childcareestimator_supply_cost_per_child(total_supply_cost, children) -> f64 { if total_supply_cost < 0 { return 0.0 } if children <= 0 { return 0.0 } return total_supply_cost * 1.0 / children }
+fn childcareestimator_sibling_discount_cost(base_cost, discount_percent) -> f64 { if base_cost < 0 { return 0.0 } if discount_percent <= 0 { return base_cost * 1.0 } if discount_percent >= 100 { return 0.0 } return base_cost * (1.0 - discount_percent / 100.0) }

@@ -1,0 +1,4 @@
+import "childcarechecker"
+print(childcarechecker_required_caregivers(18, 6))
+print(childcarechecker_children_per_caregiver(18, 3))
+print(childcarechecker_safety_checklist_score_percent(46, 50))

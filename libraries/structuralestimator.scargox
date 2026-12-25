@@ -1,0 +1,11 @@
+// Structural estimator helpers: concrete, rebar, beam, footing, masonry and material quantity estimates
+fn structuralestimator_concrete_volume_cubic_m(length_m, width_m, depth_m) -> f64 { if length_m <= 0 { return 0.0 } if width_m <= 0 { return 0.0 } if depth_m <= 0 { return 0.0 } return length_m * width_m * depth_m }
+fn structuralestimator_cement_bags_50kg(concrete_volume_cubic_m, cement_kg_per_cubic_m) -> f64 { if concrete_volume_cubic_m <= 0 { return 0.0 } if cement_kg_per_cubic_m <= 0 { return 0.0 } return concrete_volume_cubic_m * cement_kg_per_cubic_m / 50.0 }
+fn structuralestimator_rebar_weight_kg(bar_diameter_mm, length_m) -> f64 { if bar_diameter_mm <= 0 { return 0.0 } if length_m <= 0 { return 0.0 } return bar_diameter_mm * bar_diameter_mm / 162.0 * length_m }
+fn structuralestimator_rebar_bars_needed(total_length_m, stock_length_m) -> i64 { if total_length_m <= 0 { return 0 } if stock_length_m <= 0 { return 0 } return floor((total_length_m + stock_length_m - 0.001) / stock_length_m) }
+fn structuralestimator_beam_moment_knm(uniform_load_kn_per_m, span_m) -> f64 { if uniform_load_kn_per_m <= 0 { return 0.0 } if span_m <= 0 { return 0.0 } return uniform_load_kn_per_m * span_m * span_m / 8.0 }
+fn structuralestimator_beam_shear_kn(uniform_load_kn_per_m, span_m) -> f64 { if uniform_load_kn_per_m <= 0 { return 0.0 } if span_m <= 0 { return 0.0 } return uniform_load_kn_per_m * span_m / 2.0 }
+fn structuralestimator_footing_area_square_m(column_load_kn, safe_bearing_kpa) -> f64 { if column_load_kn <= 0 { return 0.0 } if safe_bearing_kpa <= 0 { return 0.0 } return column_load_kn / safe_bearing_kpa }
+fn structuralestimator_bricks_needed(wall_length_m, wall_height_m, wall_thickness_m) -> f64 { if wall_length_m <= 0 { return 0.0 } if wall_height_m <= 0 { return 0.0 } if wall_thickness_m <= 0 { return 0.0 } return wall_length_m * wall_height_m * wall_thickness_m * 500.0 }
+fn structuralestimator_steel_plate_weight_kg(length_m, width_m, thickness_mm) -> f64 { if length_m <= 0 { return 0.0 } if width_m <= 0 { return 0.0 } if thickness_mm <= 0 { return 0.0 } return length_m * width_m * thickness_mm * 7.85 }
+fn structuralestimator_formwork_area_square_m(length_m, height_m, sides) -> f64 { if length_m <= 0 { return 0.0 } if height_m <= 0 { return 0.0 } if sides <= 0 { return 0.0 } return length_m * height_m * sides }

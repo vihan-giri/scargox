@@ -1,0 +1,4 @@
+import "ecommerceestimator"
+print(ecommerceestimator_projected_revenue(10000, 2.5, 1499))
+print(ecommerceestimator_break_even_roas(40))
+print(ecommerceestimator_lifetime_value(1499, 3, 2))

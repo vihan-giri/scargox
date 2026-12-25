@@ -1,0 +1,10 @@
+// typography library: pt/px/rem conversions, line height, characters per line, reading time, heading scale, and letter spacing names
+fn typography_pt_to_px(pt) -> f64 { if pt <= 0 { return 0.0 } return pt * 96.0 / 72.0 }
+fn typography_px_to_pt(px) -> f64 { if px <= 0 { return 0.0 } return px * 72.0 / 96.0 }
+fn typography_px_to_rem(px, base_px) -> f64 { if px <= 0 { return 0.0 } if base_px <= 0 { return 0.0 } return px / base_px }
+fn typography_rem_to_px(rem, base_px) -> f64 { if rem <= 0 { return 0.0 } if base_px <= 0 { return 0.0 } return rem * base_px }
+fn typography_line_height(font_px) -> f64 { if font_px <= 0 { return 0.0 } return font_px * 1.5 }
+fn typography_chars_per_line(container_px, font_px) -> f64 { if container_px <= 0 { return 0.0 } if font_px <= 0 { return 0.0 } return floor(container_px / (font_px * 0.5)) }
+fn typography_reading_time_minutes(words) -> f64 { if words <= 0 { return 0.0 } return ceil(words / 200.0) }
+fn typography_heading_size(level, base_px) -> f64 { if base_px <= 0 { return 0.0 } if level == 1 { return base_px * 2.5 } if level == 2 { return base_px * 2.0 } if level == 3 { return base_px * 1.75 } if level == 4 { return base_px * 1.5 } if level == 5 { return base_px * 1.25 } if level == 6 { return base_px * 1.0 } return 0.0 }
+fn typography_letter_spacing_name(em) -> str { if em < -0.1 { return "" } if em > 0.5 { return "" } if em < -0.02 { return "tight" } if em < 0.02 { return "normal" } if em < 0.1 { return "wide" } return "extra wide" }

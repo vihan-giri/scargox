@@ -1,0 +1,9 @@
+// landscaping library: lawn, mulch, soil, planting, slope, wall, watering and paver helpers
+fn landscaping_lawn_area(length_m, width_m) -> f64 { if length_m <= 0 || width_m <= 0 { return 0.0 } return length_m * 1.0 * width_m }
+fn landscaping_mulch_bags(area_sqm, depth_cm, bag_litres) -> f64 { if area_sqm <= 0 || depth_cm <= 0 || bag_litres <= 0 { return 0.0 } return ceil(area_sqm * depth_cm * 10.0 / bag_litres) }
+fn landscaping_soil_volume(length_m, width_m, depth_m) -> f64 { if length_m <= 0 || width_m <= 0 || depth_m <= 0 { return 0.0 } return length_m * 1.0 * width_m * depth_m }
+fn landscaping_plant_count(area_sqm, spacing_m) -> f64 { if area_sqm <= 0 || spacing_m <= 0 { return 0.0 } return ceil(area_sqm * 1.0 / (spacing_m * spacing_m)) }
+fn landscaping_slope_percent(rise_m, run_m) -> f64 { if run_m <= 0 { return 0.0 } return rise_m * 100.0 / run_m }
+fn landscaping_retaining_wall_blocks(length_m, height_m, block_length_m, block_height_m) -> f64 { if length_m <= 0 || height_m <= 0 || block_length_m <= 0 || block_height_m <= 0 { return 0.0 } return ceil(length_m * 1.0 / block_length_m) * ceil(height_m * 1.0 / block_height_m) }
+fn landscaping_irrigation_litres(area_sqm, depth_mm) -> f64 { if area_sqm <= 0 || depth_mm <= 0 { return 0.0 } return area_sqm * 1.0 * depth_mm }
+fn landscaping_paver_count(area_sqm, paver_length_m, paver_width_m, waste_percent) -> f64 { if area_sqm <= 0 || paver_length_m <= 0 || paver_width_m <= 0 || waste_percent < 0 { return 0.0 } return ceil(area_sqm * 1.0 / (paver_length_m * paver_width_m) * (1.0 + waste_percent / 100.0)) }

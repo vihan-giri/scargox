@@ -1,0 +1,70 @@
+// navigation library: headings, compass points, turn guidance, ETA and dead reckoning
+fn navigation_normalize_heading(degrees) -> f64 {
+    // wrap any heading into 0 (north) up to but not including 360
+    d = degrees * 1.0
+    return d - floor(d / 360.0) * 360.0
+}
+fn navigation_heading_difference(from_degrees, to_degrees) -> f64 {
+    // shortest signed turn from one heading to another: positive = turn right, negative = turn left, range -180 to 180
+    diff = navigation_normalize_heading(to_degrees - from_degrees)
+    if diff > 180.0 { return diff - 360.0 }
+    return diff
+}
+fn navigation_compass_point(degrees) -> str {
+    // 8-point compass name for a heading: N, NE, E, SE, S, SW, W or NW
+    d = navigation_normalize_heading(degrees)
+    if d < 22.5 || d >= 337.5 { return "N" }
+    if d < 67.5 { return "NE" }
+    if d < 112.5 { return "E" }
+    if d < 157.5 { return "SE" }
+    if d < 202.5 { return "S" }
+    if d < 247.5 { return "SW" }
+    if d < 292.5 { return "W" }
+    return "NW"
+}
+fn navigation_turn_instruction(current_degrees, target_degrees) -> str {
+    // plain guidance for steering from the current heading to the target heading
+    diff = navigation_heading_difference(current_degrees, target_degrees)
+    if abs(diff) <= 5.0 { return "straight" }
+    if abs(diff) >= 175.0 { return "turn around" }
+    if diff > 0 { return "right" }
+    return "left"
+}
+fn navigation_eta_minutes(distance_km, speed_kmh) -> f64 {
+    // minutes to cover a distance at a steady speed; 0 for invalid input
+    if distance_km < 0 || speed_kmh <= 0 { return 0 }
+    return distance_km * 60.0 / speed_kmh
+}
+fn navigation_average_speed_kmh(distance_km, minutes) -> f64 {
+    // average speed in km/h for a trip; 0 for invalid input
+    if distance_km < 0 || minutes <= 0 { return 0 }
+    return distance_km * 60.0 / minutes
+}
+fn navigation_planar_distance(x1, y1, x2, y2) -> f64 {
+    // straight-line distance between two map-grid points (same units in and out)
+    dx = (x2 - x1) * 1.0
+    dy = (y2 - y1) * 1.0
+    return sqrt(dx * dx + dy * dy)
+}
+fn navigation_destination_latitude(latitude, distance_km, bearing_degrees) -> f64 {
+    // latitude reached after travelling distance_km along a bearing (1 degree of latitude is about 111.32 km); 0 for invalid input
+    if latitude < 0 - 90 || latitude > 90 || distance_km < 0 { return 0 }
+    // cosine of the bearing by Taylor series, reduced to the first quadrant (no built-in cos)
+    a = navigation_normalize_heading(bearing_degrees)
+    if a > 180.0 { a = 360.0 - a }
+    sign = 1.0
+    if a > 90.0 { a = 180.0 - a; sign = 0 - 1.0 }
+    x = a * 3.14159265358979 / 180.0
+    term = 1.0
+    series = 1.0
+    n = 1
+    while n <= 7 {
+        term = 0 - term * x * x / ((2 * n - 1) * (2 * n))
+        series = series + term
+        n = n + 1
+    }
+    result = latitude + distance_km * sign * series / 111.32
+    if result > 90.0 { return 90.0 }
+    if result < 0 - 90.0 { return 0 - 90.0 }
+    return result
+}

@@ -1,0 +1,4 @@
+import "botany"
+print(botany_growing_degree_days(30, 20, 10), botany_leaf_area(10, 4), botany_germination_percent(45, 50))
+print(botany_plants_per_hectare(0.5, 0.25), botany_irrigation_litres(100, 5), botany_photosynthesis_rate(500, 20, 250))
+print(botany_leaf_area_index(300, 100), botany_tree_biomass_kg(30, 20, 0.6))

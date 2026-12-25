@@ -1,0 +1,9 @@
+// textiles library: fabric weight, yarn count, shrinkage and yardage helpers
+fn textiles_gsm_to_oz_per_sqyd(gsm) -> f64 { if gsm <= 0 { return 0.0 } return gsm * 0.0294935 }
+fn textiles_oz_per_sqyd_to_gsm(oz) -> f64 { if oz <= 0 { return 0.0 } return oz * 33.9057 }
+fn textiles_fabric_weight_grams(length_m, width_m, gsm) -> f64 { if length_m <= 0 || width_m <= 0 || gsm <= 0 { return 0.0 } return length_m * width_m * gsm }
+fn textiles_gsm_from_sample(weight_grams, length_cm, width_cm) -> f64 { if weight_grams <= 0 || length_cm <= 0 || width_cm <= 0 { return 0.0 } return weight_grams * 10000.0 / (length_cm * width_cm) }
+fn textiles_denier_to_tex(denier) -> f64 { if denier <= 0 { return 0.0 } return denier / 9.0 }
+fn textiles_tex_to_denier(tex) -> f64 { if tex <= 0 { return 0.0 } return tex * 9.0 }
+fn textiles_shrinkage_percent(before, after) -> f64 { if before <= 0 || after < 0 { return 0.0 } return (before - after) * 100.0 / before }
+fn textiles_fabric_needed_meters(pieces, meters_per_piece, waste_percent) -> f64 { if pieces <= 0 || meters_per_piece <= 0 || waste_percent < 0 { return 0.0 } return pieces * meters_per_piece * (1.0 + waste_percent / 100.0) }

@@ -1,0 +1,4 @@
+import "childcaretracker"
+print(childcaretracker_children_per_carer(24, 4))
+print(childcaretracker_required_carers(24, 6))
+print(childcaretracker_ratio_status(24, 4, 6))

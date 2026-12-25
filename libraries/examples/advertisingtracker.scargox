@@ -1,0 +1,4 @@
+import "advertisingtracker"
+print(advertisingtracker_ctr_percent(250, 10000))
+print(advertisingtracker_cost_per_acquisition(5000, 125))
+print(advertisingtracker_estimated_impressions(2000, 8))

@@ -1,0 +1,4 @@
+import "meteorologyestimator"
+print(meteorologyestimator_dew_point_c(30.0, 70.0))
+print(meteorologyestimator_wind_chill_c(-5.0, 30.0))
+print(meteorologyestimator_standard_pressure_hpa(1500.0))

@@ -1,0 +1,4 @@
+import "zoologyplanner"
+print(zoologyplanner_minimum_enclosure_area(12, 45, 20))
+print(zoologyplanner_daily_food_kg(80, 2.5, 12))
+print(zoologyplanner_projected_population(120, 4, 5))

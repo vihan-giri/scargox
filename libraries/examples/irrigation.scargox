@@ -1,0 +1,4 @@
+import "irrigation"
+print("Water for 100 m2 at 10 mm (litres):", irrigation_water_needed_litres(100, 10))
+print("Runtime hours at 5 mm/h for 10 mm:", irrigation_runtime_hours(10, irrigation_application_rate_mm_per_hour(500, 100)))
+print("Soil deficit mm, needs water:", irrigation_soil_water_deficit_mm(30, 20, 300), irrigation_needs_water(20, 25))

@@ -1,0 +1,11 @@
+// Electrical checker helpers: copper wire resistance, voltage drop, load current, breaker sizing, fault currents and insulation test status.
+fn electricalchecker_wire_resistance_ohms(length_m, area_mm2) -> f64 { if length_m < 0 { return 0.0 } if area_mm2 <= 0 { return 0.0 } return 0.0175 * length_m / area_mm2 }
+fn electricalchecker_voltage_drop_volts(amps, length_m, area_mm2) -> f64 { if amps < 0 { return 0.0 } if length_m < 0 { return 0.0 } if area_mm2 <= 0 { return 0.0 } return 2.0 * amps * 0.0175 * length_m / area_mm2 }
+fn electricalchecker_voltage_drop_percent(drop_volts, supply_volts) -> f64 { if drop_volts < 0 { return 0.0 } if supply_volts <= 0 { return 0.0 } return drop_volts * 100.0 / supply_volts }
+fn electricalchecker_current_amps(power_watts, volts) -> f64 { if power_watts < 0 { return 0.0 } if volts <= 0 { return 0.0 } return power_watts * 1.0 / volts }
+fn electricalchecker_safe_load_amps(breaker_amps) -> f64 { if breaker_amps <= 0 { return 0.0 } return breaker_amps * 0.8 }
+fn electricalchecker_breaker_size_amps(load_amps) -> i64 { if load_amps <= 0 { return 0 } if load_amps * 1.25 <= 6 { return 6 } if load_amps * 1.25 <= 10 { return 10 } if load_amps * 1.25 <= 16 { return 16 } if load_amps * 1.25 <= 20 { return 20 } if load_amps * 1.25 <= 25 { return 25 } if load_amps * 1.25 <= 32 { return 32 } if load_amps * 1.25 <= 40 { return 40 } if load_amps * 1.25 <= 50 { return 50 } if load_amps * 1.25 <= 63 { return 63 } return 100 }
+fn electricalchecker_earth_fault_current_amps(volts, earth_ohms) -> f64 { if volts < 0 { return 0.0 } if earth_ohms <= 0 { return 0.0 } return volts * 1.0 / earth_ohms }
+fn electricalchecker_short_circuit_current_amps(volts, loop_impedance_ohms) -> f64 { if volts < 0 { return 0.0 } if loop_impedance_ohms <= 0 { return 0.0 } return volts * 1.0 / loop_impedance_ohms }
+fn electricalchecker_insulation_status(megaohms) { if megaohms < 0 { return "invalid" } if megaohms < 0.5 { return "fail" } if megaohms < 1.0 { return "marginal" } return "pass" }
+fn electricalchecker_max_cable_length_m(allowed_drop_volts, amps, area_mm2) -> f64 { if allowed_drop_volts <= 0 { return 0.0 } if amps <= 0 { return 0.0 } if area_mm2 <= 0 { return 0.0 } return allowed_drop_volts * area_mm2 / (2.0 * amps * 0.0175) }

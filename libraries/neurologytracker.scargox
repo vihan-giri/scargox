@@ -1,0 +1,11 @@
+// Neurology tracker helpers: relapse and seizure rates, headache and MIDAS scoring, GCS and MMSE assessment, nerve conduction, tremor timing, cognitive decline and medication adherence
+fn neurologytracker_annualized_relapse_rate(relapses, months) -> f64 { if relapses < 0 { return 0.0 } if months <= 0 { return 0.0 } return relapses * 12.0 / months }
+fn neurologytracker_seizure_free_percent(seizure_days, total_days) -> f64 { if seizure_days < 0 { return 0.0 } if total_days <= 0 { return 0.0 } if seizure_days > total_days { return 0.0 } return (total_days - seizure_days) * 100.0 / total_days }
+fn neurologytracker_headache_days_per_month(headache_days, months) -> f64 { if headache_days < 0 { return 0.0 } if months <= 0 { return 0.0 } return headache_days * 1.0 / months }
+fn neurologytracker_midas_grade(score) -> i64 { if score < 0 { return 0 } if score <= 5 { return 1 } if score <= 10 { return 2 } if score <= 20 { return 3 } return 4 }
+fn neurologytracker_gcs_severity(eye, verbal, motor) { if eye < 1 { return "Invalid" } if eye > 4 { return "Invalid" } if verbal < 1 { return "Invalid" } if verbal > 5 { return "Invalid" } if motor < 1 { return "Invalid" } if motor > 6 { return "Invalid" } if eye + verbal + motor <= 8 { return "Severe" } if eye + verbal + motor <= 12 { return "Moderate" } return "Mild" }
+fn neurologytracker_mmse_percent(score) -> f64 { if score < 0 { return 0.0 } if score > 30 { return 0.0 } return score * 100.0 / 30.0 }
+fn neurologytracker_nerve_conduction_velocity_mps(distance_mm, latency_ms) -> f64 { if distance_mm <= 0 { return 0.0 } if latency_ms <= 0 { return 0.0 } return distance_mm * 1.0 / latency_ms }
+fn neurologytracker_tremor_period_seconds(frequency_hz) -> f64 { if frequency_hz <= 0 { return 0.0 } return 1.0 / frequency_hz }
+fn neurologytracker_cognitive_decline_per_year(start_score, end_score, years) -> f64 { if start_score < 0 { return 0.0 } if end_score < 0 { return 0.0 } if years <= 0 { return 0.0 } return (start_score - end_score) * 1.0 / years }
+fn neurologytracker_medication_adherence_percent(doses_taken, doses_prescribed) -> f64 { if doses_taken < 0 { return 0.0 } if doses_prescribed <= 0 { return 0.0 } if doses_taken > doses_prescribed { return 100.0 } return doses_taken * 100.0 / doses_prescribed }

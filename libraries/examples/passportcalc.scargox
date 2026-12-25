@@ -1,0 +1,4 @@
+import "passportcalc"
+print(passportcalc_days_remaining(10, 4))
+print(passportcalc_total_fee(1500, 3, 2000))
+print(passportcalc_renewal_status(2027, 2026))

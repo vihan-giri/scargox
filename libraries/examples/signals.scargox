@@ -1,0 +1,4 @@
+import "signals"
+print("period 50Hz", signals_period(50.0), "wavelength FM 100MHz", signals_wavelength(299792458.0, 100000000.0))
+print("nyquist 20kHz audio", signals_nyquist_rate(20000.0), "power ratio 100 in dB", signals_power_db(100.0))
+print("SNR 1000 vs 1", signals_snr_db(1000.0, 1.0), "RC cutoff 1k 1uF", signals_rc_cutoff(1000.0, 0.000001))

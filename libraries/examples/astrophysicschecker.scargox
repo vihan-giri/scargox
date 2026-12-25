@@ -1,0 +1,4 @@
+import "astrophysicschecker"
+print(astrophysicschecker_schwarzschild_radius_km(10))
+print(astrophysicschecker_luminosity_solar(1, 5778))
+print(astrophysicschecker_stellar_class(5778))

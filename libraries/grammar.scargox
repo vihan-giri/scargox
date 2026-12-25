@@ -1,0 +1,275 @@
+// grammar library: English word forms, articles and sentence helpers
+fn grammar_is_vowel(letter: str) -> bool {
+    // true when the first letter is a, e, i, o or u
+    if len(letter) == 0 { return false }
+    grammar_c_text = lower(substr(letter, 0, 1))
+    return grammar_c_text == "a" || grammar_c_text == "e" || grammar_c_text == "i" || grammar_c_text == "o" || grammar_c_text == "u"
+}
+fn grammar_plural(word: str) -> str {
+    // cat -> cats, box -> boxes, baby -> babies, child -> children
+    grammar_w_text = lower(trim(word))
+    if grammar_w_text == "" { return "" }
+    if grammar_w_text == "child" { return "children" }
+    if grammar_w_text == "person" { return "people" }
+    if grammar_w_text == "man" { return "men" }
+    if grammar_w_text == "woman" { return "women" }
+    if grammar_w_text == "foot" { return "feet" }
+    if grammar_w_text == "tooth" { return "teeth" }
+    if grammar_w_text == "mouse" { return "mice" }
+    if grammar_w_text == "goose" { return "geese" }
+    if grammar_w_text == "ox" { return "oxen" }
+    if grammar_w_text == "sheep" || grammar_w_text == "deer" || grammar_w_text == "fish" || grammar_w_text == "species" || grammar_w_text == "series" { return grammar_w_text }
+    if grammar_w_text == "knife" || grammar_w_text == "wife" || grammar_w_text == "life" { return substr(grammar_w_text, 0, len(grammar_w_text) - 2) + "ves" }
+    if grammar_w_text == "leaf" || grammar_w_text == "wolf" || grammar_w_text == "half" || grammar_w_text == "shelf" || grammar_w_text == "loaf" || grammar_w_text == "thief" || grammar_w_text == "calf" || grammar_w_text == "self" { return substr(grammar_w_text, 0, len(grammar_w_text) - 1) + "ves" }
+    if grammar_w_text == "tomato" || grammar_w_text == "potato" || grammar_w_text == "hero" || grammar_w_text == "echo" { return grammar_w_text + "es" }
+    if ends_with(grammar_w_text, "s") || ends_with(grammar_w_text, "x") || ends_with(grammar_w_text, "z") || ends_with(grammar_w_text, "ch") || ends_with(grammar_w_text, "sh") { return grammar_w_text + "es" }
+    if ends_with(grammar_w_text, "y") && len(grammar_w_text) >= 2 && !grammar_is_vowel(substr(grammar_w_text, len(grammar_w_text) - 2, 1)) { return substr(grammar_w_text, 0, len(grammar_w_text) - 1) + "ies" }
+    return grammar_w_text + "s"
+}
+fn grammar_singular(word: str) -> str {
+    // cats -> cat, boxes -> box, babies -> baby, children -> child
+    grammar_w_text = lower(trim(word))
+    if grammar_w_text == "" { return "" }
+    if grammar_w_text == "children" { return "child" }
+    if grammar_w_text == "people" { return "person" }
+    if grammar_w_text == "men" { return "man" }
+    if grammar_w_text == "women" { return "woman" }
+    if grammar_w_text == "feet" { return "foot" }
+    if grammar_w_text == "teeth" { return "tooth" }
+    if grammar_w_text == "mice" { return "mouse" }
+    if grammar_w_text == "geese" { return "goose" }
+    if grammar_w_text == "oxen" { return "ox" }
+    if grammar_w_text == "sheep" || grammar_w_text == "deer" || grammar_w_text == "fish" || grammar_w_text == "species" || grammar_w_text == "series" { return grammar_w_text }
+    if grammar_w_text == "leaves" { return "leaf" }
+    if grammar_w_text == "wolves" { return "wolf" }
+    if grammar_w_text == "halves" { return "half" }
+    if grammar_w_text == "shelves" { return "shelf" }
+    if grammar_w_text == "loaves" { return "loaf" }
+    if grammar_w_text == "thieves" { return "thief" }
+    if grammar_w_text == "calves" { return "calf" }
+    if grammar_w_text == "selves" { return "self" }
+    if grammar_w_text == "movies" { return "movie" }
+    if grammar_w_text == "cookies" { return "cookie" }
+    if ends_with(grammar_w_text, "ives") { return substr(grammar_w_text, 0, len(grammar_w_text) - 3) + "fe" }
+    if ends_with(grammar_w_text, "ies") && len(grammar_w_text) > 3 { return substr(grammar_w_text, 0, len(grammar_w_text) - 3) + "y" }
+    if ends_with(grammar_w_text, "oes") { return substr(grammar_w_text, 0, len(grammar_w_text) - 2) }
+    if ends_with(grammar_w_text, "sses") || ends_with(grammar_w_text, "xes") || ends_with(grammar_w_text, "zes") || ends_with(grammar_w_text, "ches") || ends_with(grammar_w_text, "shes") || ends_with(grammar_w_text, "buses") { return substr(grammar_w_text, 0, len(grammar_w_text) - 2) }
+    if ends_with(grammar_w_text, "s") && !ends_with(grammar_w_text, "ss") && !ends_with(grammar_w_text, "us") && !ends_with(grammar_w_text, "is") { return substr(grammar_w_text, 0, len(grammar_w_text) - 1) }
+    return grammar_w_text
+}
+fn grammar_article(word: str) -> str {
+    // "a" or "an" by sound: an apple, a university, an hour
+    grammar_w_text = lower(trim(word))
+    if grammar_w_text == "" { return "" }
+    if starts_with(grammar_w_text, "hour") || starts_with(grammar_w_text, "honest") || starts_with(grammar_w_text, "honor") || starts_with(grammar_w_text, "honour") || starts_with(grammar_w_text, "heir") { return "an" }
+    if starts_with(grammar_w_text, "uni") || starts_with(grammar_w_text, "use") || starts_with(grammar_w_text, "usu") || starts_with(grammar_w_text, "euro") || starts_with(grammar_w_text, "one") || starts_with(grammar_w_text, "once") { return "a" }
+    if grammar_is_vowel(grammar_w_text) { return "an" }
+    return "a"
+}
+fn grammar_with_article(word: str) -> str {
+    // apple -> "an apple", cat -> "a cat"
+    grammar_w_text = trim(word)
+    if grammar_w_text == "" { return "" }
+    return grammar_article(grammar_w_text) + " " + grammar_w_text
+}
+fn grammar_past_tense(verb: str) -> str {
+    // walk -> walked, stop -> stopped, study -> studied, go -> went
+    grammar_w_text = lower(trim(verb))
+    if grammar_w_text == "" { return "" }
+    if grammar_w_text == "go" { return "went" }
+    if grammar_w_text == "eat" { return "ate" }
+    if grammar_w_text == "see" { return "saw" }
+    if grammar_w_text == "run" { return "ran" }
+    if grammar_w_text == "write" { return "wrote" }
+    if grammar_w_text == "speak" { return "spoke" }
+    if grammar_w_text == "take" { return "took" }
+    if grammar_w_text == "come" { return "came" }
+    if grammar_w_text == "give" { return "gave" }
+    if grammar_w_text == "find" { return "found" }
+    if grammar_w_text == "think" { return "thought" }
+    if grammar_w_text == "buy" { return "bought" }
+    if grammar_w_text == "bring" { return "brought" }
+    if grammar_w_text == "teach" { return "taught" }
+    if grammar_w_text == "catch" { return "caught" }
+    if grammar_w_text == "say" { return "said" }
+    if grammar_w_text == "make" { return "made" }
+    if grammar_w_text == "have" { return "had" }
+    if grammar_w_text == "do" { return "did" }
+    if grammar_w_text == "be" { return "was" }
+    if grammar_w_text == "sing" { return "sang" }
+    if grammar_w_text == "drink" { return "drank" }
+    if grammar_w_text == "begin" { return "began" }
+    if grammar_w_text == "break" { return "broke" }
+    if grammar_w_text == "choose" { return "chose" }
+    if grammar_w_text == "drive" { return "drove" }
+    if grammar_w_text == "fly" { return "flew" }
+    if grammar_w_text == "grow" { return "grew" }
+    if grammar_w_text == "know" { return "knew" }
+    if grammar_w_text == "swim" { return "swam" }
+    if grammar_w_text == "win" { return "won" }
+    if grammar_w_text == "lose" { return "lost" }
+    if grammar_w_text == "pay" { return "paid" }
+    if grammar_w_text == "sell" { return "sold" }
+    if grammar_w_text == "tell" { return "told" }
+    if grammar_w_text == "leave" { return "left" }
+    if grammar_w_text == "feel" { return "felt" }
+    if grammar_w_text == "keep" { return "kept" }
+    if grammar_w_text == "sleep" { return "slept" }
+    if grammar_w_text == "meet" { return "met" }
+    if grammar_w_text == "sit" { return "sat" }
+    if grammar_w_text == "stand" { return "stood" }
+    if grammar_w_text == "get" { return "got" }
+    if grammar_w_text == "become" { return "became" }
+    if grammar_w_text == "read" || grammar_w_text == "cut" || grammar_w_text == "put" || grammar_w_text == "hit" || grammar_w_text == "set" { return grammar_w_text }
+    if ends_with(grammar_w_text, "e") { return grammar_w_text + "d" }
+    if ends_with(grammar_w_text, "y") && len(grammar_w_text) >= 2 && !grammar_is_vowel(substr(grammar_w_text, len(grammar_w_text) - 2, 1)) { return substr(grammar_w_text, 0, len(grammar_w_text) - 1) + "ied" }
+    if ends_with(grammar_w_text, "c") { return grammar_w_text + "ked" }
+    // one-vowel consonant-vowel-consonant verbs double the last letter
+    vowels = 0
+    for i in 0..len(grammar_w_text) { if grammar_is_vowel(substr(grammar_w_text, i, 1)) { vowels = vowels + 1 } }
+    grammar_last_text = substr(grammar_w_text, len(grammar_w_text) - 1, 1)
+    if vowels == 1 && len(grammar_w_text) >= 3 && !grammar_is_vowel(grammar_last_text) && grammar_last_text != "w" && grammar_last_text != "x" && grammar_last_text != "y" && grammar_is_vowel(substr(grammar_w_text, len(grammar_w_text) - 2, 1)) && !grammar_is_vowel(substr(grammar_w_text, len(grammar_w_text) - 3, 1)) { return grammar_w_text + grammar_last_text + "ed" }
+    return grammar_w_text + "ed"
+}
+fn grammar_ing_form(verb: str) -> str {
+    // run -> running, make -> making, die -> dying, see -> seeing
+    grammar_w_text = lower(trim(verb))
+    if grammar_w_text == "" { return "" }
+    if ends_with(grammar_w_text, "ie") { return substr(grammar_w_text, 0, len(grammar_w_text) - 2) + "ying" }
+    if ends_with(grammar_w_text, "c") { return grammar_w_text + "king" }
+    if ends_with(grammar_w_text, "e") && !ends_with(grammar_w_text, "ee") && !ends_with(grammar_w_text, "ye") && !ends_with(grammar_w_text, "oe") && len(grammar_w_text) > 2 { return substr(grammar_w_text, 0, len(grammar_w_text) - 1) + "ing" }
+    vowels = 0
+    for i in 0..len(grammar_w_text) { if grammar_is_vowel(substr(grammar_w_text, i, 1)) { vowels = vowels + 1 } }
+    grammar_last_text = substr(grammar_w_text, len(grammar_w_text) - 1, 1)
+    if vowels == 1 && len(grammar_w_text) >= 3 && !grammar_is_vowel(grammar_last_text) && grammar_last_text != "w" && grammar_last_text != "x" && grammar_last_text != "y" && grammar_is_vowel(substr(grammar_w_text, len(grammar_w_text) - 2, 1)) && !grammar_is_vowel(substr(grammar_w_text, len(grammar_w_text) - 3, 1)) { return grammar_w_text + grammar_last_text + "ing" }
+    return grammar_w_text + "ing"
+}
+fn grammar_possessive(name: str) -> str {
+    // cat -> cat's, James -> James', children -> children's
+    grammar_w_text = trim(name)
+    if grammar_w_text == "" { return "" }
+    if ends_with(lower(grammar_w_text), "s") { return grammar_w_text + "'" }
+    return grammar_w_text + "'s"
+}
+fn grammar_sentence_case(sentence: str) -> str {
+    // capital first letter, capital I, full stop at the end if missing
+    grammar_s_text = trim(sentence)
+    if grammar_s_text == "" { return "" }
+    grammar_s_text = replace(grammar_s_text, " i ", " I ")
+    grammar_s_text = replace(grammar_s_text, " i'", " I'")
+    grammar_s_text = upper(substr(grammar_s_text, 0, 1)) + substr(grammar_s_text, 1, len(grammar_s_text) - 1)
+    if ends_with(grammar_s_text, ".") || ends_with(grammar_s_text, "!") || ends_with(grammar_s_text, "?") { return grammar_s_text }
+    return grammar_s_text + "."
+}
+fn grammar_is_question(sentence: str) -> bool {
+    // true when the trimmed sentence ends with a question mark
+    return ends_with(trim(sentence), "?")
+}
+
+fn grammar_capitalize_sentence(s: str) -> str {
+    t = trim(s)
+    if len(t) == 0 { return "" }
+    r = ""
+    done = false
+    for i in 0..len(t) {
+        c = t[i]
+        if !done && c >= 97 && c <= 122 { c = c - 32; done = true }
+        elif !done && c >= 65 && c <= 90 { done = true }
+        r = r + chr(c)
+    }
+    last = r[len(r) - 1]
+    if last != 46 && last != 33 && last != 63 { r = r + "." }
+    return r
+}
+
+fn grammar_is_sentence(s: str) -> bool {
+    t = trim(s)
+    if len(t) < 2 { return false }
+    first = t[0]
+    last = t[len(t) - 1]
+    if first < 65 || first > 90 { return false }
+    if last != 46 && last != 33 && last != 63 { return false }
+    return true
+}
+
+fn grammar_sentence_count(s: str) -> i64 {
+    n = 0
+    for i in 0..len(s) {
+        c = s[i]
+        if c == 46 || c == 33 || c == 63 {
+            decimal = false
+            if c == 46 && i > 0 && i + 1 < len(s) && s[i - 1] >= 48 && s[i - 1] <= 57 && s[i + 1] >= 48 && s[i + 1] <= 57 { decimal = true }
+            next_term = false
+            if i + 1 < len(s) && (s[i + 1] == 46 || s[i + 1] == 33 || s[i + 1] == 63) { next_term = true }
+            if !decimal && !next_term { n = n + 1 }
+        }
+    }
+    return n
+}
+
+fn grammar_syllable_count(word: str) -> i64 {
+    w = lower(trim(word))
+    letters = 0
+    groups = 0
+    prev_vowel = false
+    for i in 0..len(w) {
+        c = w[i]
+        if c >= 97 && c <= 122 {
+            letters = letters + 1
+            vowel = c == 97 || c == 101 || c == 105 || c == 111 || c == 117 || c == 121
+            if vowel && !prev_vowel { groups = groups + 1 }
+            prev_vowel = vowel
+        } else { prev_vowel = false }
+    }
+    if letters == 0 { return 0 }
+    if letters <= 3 { return 1 }
+    if ends_with(w, "e") && groups > 1 {
+        keep = false
+        if ends_with(w, "le") && len(w) >= 3 {
+            before = w[len(w) - 3]
+            if before != 97 && before != 101 && before != 105 && before != 111 && before != 117 { keep = true }
+        }
+        if !keep { groups = groups - 1 }
+    }
+    if groups < 1 { groups = 1 }
+    return groups
+}
+
+fn grammar_reading_ease(s: str) -> f64 {
+    words = count_words(s)
+    if words == 0 { return 0.0 }
+    sentences = grammar_sentence_count(s)
+    if sentences == 0 { sentences = 1 }
+    syllables = 0
+    current = ""
+    for i in 0..len(s) {
+        c = s[i]
+        if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) { current = current + chr(c) }
+        else {
+            if len(current) > 0 { syllables = syllables + grammar_syllable_count(current); current = "" }
+        }
+    }
+    if len(current) > 0 { syllables = syllables + grammar_syllable_count(current) }
+    return 206.835 - 1.015 * ((words as f64) / (sentences as f64)) - 84.6 * ((syllables as f64) / (words as f64))
+}
+
+fn grammar_fix_spacing(s: str) -> str {
+    r = ""
+    prev = 0
+    for i in 0..len(s) {
+        c = s[i]
+        if c == 9 { c = 32 }
+        if c == 32 {
+            if len(r) > 0 && prev != 32 { r = r + " "; prev = 32 }
+        } elif c == 46 || c == 44 || c == 33 || c == 63 || c == 59 || c == 58 {
+            if prev == 32 && len(r) > 0 { r = substr(r, 0, len(r) - 1) }
+            r = r + chr(c)
+            prev = c
+        } else {
+            if (prev == 46 || prev == 44 || prev == 33 || prev == 63 || prev == 59 || prev == 58) && ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) { r = r + " " }
+            r = r + chr(c)
+            prev = c
+        }
+    }
+    return trim(r)
+}

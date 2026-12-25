@@ -1,0 +1,9 @@
+// geology library: mineral hardness, density, porosity, grain size and earthquake helpers
+fn geology_mohs_name(hardness) -> str { h = floor(hardness); if h == 1 { return "talc" } if h == 2 { return "gypsum" } if h == 3 { return "calcite" } if h == 4 { return "fluorite" } if h == 5 { return "apatite" } if h == 6 { return "feldspar" } if h == 7 { return "quartz" } if h == 8 { return "topaz" } if h == 9 { return "corundum" } if h == 10 { return "diamond" } return "" }
+fn geology_mineral_density(mass_g, volume_cm3) -> f64 { if mass_g <= 0 || volume_cm3 <= 0 { return 0.0 } return mass_g / volume_cm3 }
+fn geology_porosity_percent(pore_volume, total_volume) -> f64 { if pore_volume < 0 || total_volume <= 0 || pore_volume > total_volume { return 0.0 } return pore_volume * 100.0 / total_volume }
+fn geology_dip_slope_percent(rise, run) -> f64 { if run == 0 { return 0.0 } return rise * 100.0 / run }
+fn geology_earthquake_energy_joules(magnitude) -> f64 { if magnitude < 0 || magnitude > 10 { return 0.0 } return pow(10.0, 1.5 * magnitude + 4.8) }
+fn geology_amplitude_ratio(magnitude_a, magnitude_b) -> f64 { if magnitude_a < 0 || magnitude_b < 0 || magnitude_a > 10 || magnitude_b > 10 { return 0.0 } return pow(10.0, magnitude_a - magnitude_b) }
+fn geology_layer_thickness(top_depth, bottom_depth) -> f64 { if top_depth < 0 || bottom_depth <= top_depth { return 0.0 } return bottom_depth - top_depth }
+fn geology_grain_size_name(size_mm) -> str { if size_mm <= 0 { return "" } if size_mm < 0.0039 { return "clay" } if size_mm < 0.0625 { return "silt" } if size_mm < 2.0 { return "sand" } if size_mm < 64.0 { return "pebble" } if size_mm < 256.0 { return "cobble" } return "boulder" }

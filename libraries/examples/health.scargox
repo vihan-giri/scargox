@@ -1,0 +1,4 @@
+import "health"
+print(health_bmi(70, 175), health_bmi_category(22.9), health_ideal_weight_kg(175))
+print(health_daily_water_litres(70), health_daily_calories(70, 175, 30, 1), health_walking_calories(70, 30))
+print(health_max_heart_rate(30), health_target_heart_rate(30, 70), health_sleep_hours_needed(30), health_blood_pressure_category(118, 76))

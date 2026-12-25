@@ -1,0 +1,11 @@
+// Relativity scheduler helpers for Lorentz factors, proper time, light delay, simultaneity, Doppler clock rates, and gravitational time dilation
+fn relativityscheduler_gamma_factor(beta) -> f64 { if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return 1.0 / sqrt(1.0 - beta * beta) }
+fn relativityscheduler_dilated_duration(proper_seconds, beta) -> f64 { if proper_seconds < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return proper_seconds / sqrt(1.0 - beta * beta) }
+fn relativityscheduler_proper_duration(coordinate_seconds, beta) -> f64 { if coordinate_seconds < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return coordinate_seconds * sqrt(1.0 - beta * beta) }
+fn relativityscheduler_light_delay_seconds(distance_km) -> f64 { if distance_km < 0.0 { return 0.0 } return distance_km / 299792.458 }
+fn relativityscheduler_round_trip_delay_seconds(distance_km) -> f64 { if distance_km < 0.0 { return 0.0 } return 2.0 * distance_km / 299792.458 }
+fn relativityscheduler_simultaneity_offset_seconds(distance_km, beta) -> f64 { if beta <= -1.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return -beta * distance_km / 299792.458 }
+fn relativityscheduler_receding_clock_period_factor(beta) -> f64 { if beta <= -1.0 { return 0.0 } if beta >= 1.0 { return 0.0 } return sqrt((1.0 + beta) / (1.0 - beta)) }
+fn relativityscheduler_gravitational_clock_rate(schwarzschild_radius_km, distance_km) -> f64 { if schwarzschild_radius_km < 0.0 { return 0.0 } if distance_km <= schwarzschild_radius_km { return 0.0 } return sqrt(1.0 - schwarzschild_radius_km / distance_km) }
+fn relativityscheduler_beta_from_gamma(gamma) -> f64 { if gamma < 1.0 { return 0.0 } return sqrt(1.0 - 1.0 / (gamma * gamma)) }
+fn relativityscheduler_remote_deadline_seconds(proper_deadline_seconds, beta, distance_km) -> f64 { if proper_deadline_seconds < 0.0 { return 0.0 } if beta < 0.0 { return 0.0 } if beta >= 1.0 { return 0.0 } if distance_km < 0.0 { return 0.0 } return proper_deadline_seconds / sqrt(1.0 - beta * beta) + distance_km / 299792.458 }

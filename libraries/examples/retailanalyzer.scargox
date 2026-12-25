@@ -1,0 +1,4 @@
+import "retailanalyzer"
+print(retailanalyzer_sell_through_rate(850, 1000))
+print(retailanalyzer_gross_margin_percent(125000, 75000))
+print(retailanalyzer_inventory_turnover(75000, 15000))

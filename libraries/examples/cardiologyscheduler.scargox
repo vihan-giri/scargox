@@ -1,0 +1,4 @@
+import "cardiologyscheduler"
+print(cardiologyscheduler_slots_per_session(240, 20, 5))
+print(cardiologyscheduler_no_show_adjusted_bookings(40, 15))
+print(cardiologyscheduler_triage_priority_label(85))

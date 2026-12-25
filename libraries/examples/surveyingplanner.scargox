@@ -1,0 +1,4 @@
+import "surveyingplanner"
+print(surveyingplanner_horizontal_distance(50.0, 14.0))
+print(surveyingplanner_reduced_level(102.5, 1.35, 2.1))
+print(surveyingplanner_relative_precision_denominator(1250.0, 0.05))

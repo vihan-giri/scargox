@@ -1,0 +1,11 @@
+// health library: body mass, calories, heart rate, water, sleep and blood pressure helpers
+fn health_bmi(weight_kg, height_cm) -> f64 { if weight_kg <= 0 || height_cm <= 0 { return 0 } return floor(weight_kg * 100000.0 / (height_cm * height_cm) + 0.5) / 10.0 }
+fn health_bmi_category(bmi) -> str { if bmi <= 0 { return "" } if bmi < 18.5 { return "underweight" } if bmi < 25.0 { return "normal" } if bmi < 30.0 { return "overweight" } return "obese" }
+fn health_ideal_weight_kg(height_cm) -> f64 { if height_cm <= 0 { return 0 } m = height_cm / 100.0; return floor(22.0 * m * m * 10.0 + 0.5) / 10.0 }
+fn health_daily_water_litres(weight_kg) -> f64 { if weight_kg <= 0 { return 0 } return floor(weight_kg * 33.0 + 0.5) / 1000.0 }
+fn health_daily_calories(weight_kg, height_cm, age, is_male) -> f64 { if weight_kg <= 0 || height_cm <= 0 || age < 0 || age > 150 { return 0 } base = 10.0 * weight_kg + 6.25 * height_cm - 5.0 * age; if is_male == 1 { return floor(base + 5.0 + 0.5) } return floor(base - 161.0 + 0.5) }
+fn health_max_heart_rate(age) -> i64 { if age <= 0 || age >= 220 { return 0 } return 220 - age }
+fn health_target_heart_rate(age, percent) -> i64 { if age <= 0 || age >= 220 || percent <= 0 || percent > 100 { return 0 } return floor((220 - age) * percent / 100.0 + 0.5) }
+fn health_walking_calories(weight_kg, minutes) -> f64 { if weight_kg <= 0 || minutes <= 0 { return 0 } return floor(3.5 * weight_kg * minutes / 60.0 * 10.0 + 0.5) / 10.0 }
+fn health_sleep_hours_needed(age) -> i64 { if age < 0 || age > 150 { return 0 } if age < 6 { return 11 } if age < 13 { return 10 } if age < 18 { return 9 } if age < 65 { return 8 } return 7 }
+fn health_blood_pressure_category(systolic, diastolic) -> str { if systolic <= 0 || diastolic <= 0 { return "" } if systolic >= 140 || diastolic >= 90 { return "high stage 2" } if systolic >= 130 || diastolic >= 80 { return "high stage 1" } if systolic >= 120 { return "elevated" } return "normal" }

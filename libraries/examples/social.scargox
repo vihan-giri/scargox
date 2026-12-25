@@ -1,0 +1,4 @@
+import "social"
+print(social_clean_handle(" @Vihan Labs! "), social_is_valid_handle("@vihan_labs"), social_hashtag("build in public!"))
+print(social_count_hashtags("hi #scargox #buildinpublic"), social_count_mentions("thanks @vihan and @scargox"), social_first_mention("thanks @Vihan_Labs!"))
+print(social_short_count(12500), social_short_count(3400000), social_engagement_rate(80, 15, 5, 1000), social_truncate_post("Scargox makes coding feel natural for everyone", 20), social_is_spammy("buy now http://a http://b http://c"))

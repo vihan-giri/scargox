@@ -1,0 +1,4 @@
+import "pharmacychecker"
+print(pharmacychecker_days_supply(90, 2))
+print(pharmacychecker_cockcroft_gault_crcl(65, 70, 1.2, 0.85))
+print(pharmacychecker_adherence_rating(pharmacychecker_adherence_percent(170, 180)))

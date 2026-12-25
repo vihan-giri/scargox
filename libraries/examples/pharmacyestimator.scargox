@@ -1,0 +1,4 @@
+import "pharmacyestimator"
+print(pharmacyestimator_dose_volume_ml(250, 50))
+print(pharmacyestimator_course_tablets(1, 3, 7))
+print(pharmacyestimator_days_supply(90, 1, 2))

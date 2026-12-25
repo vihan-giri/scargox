@@ -1,0 +1,4 @@
+import "property"
+print(property_price_per_sqft(5000000, 1000), property_total_price(1000, 5000), property_room_area(12, 10))
+print(property_rental_yield(25000, 5000000), property_down_payment(5000000, 20), property_is_affordable(100000, 30000))
+print(property_emi(1200000, 0, 10), property_future_value(5000000, 10, 2), property_sqm_to_sqft(100))

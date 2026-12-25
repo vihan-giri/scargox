@@ -1,0 +1,4 @@
+import "weddingcalc"
+print(weddingcalc_cost_per_guest(1500000, 300))
+print(weddingcalc_tables_needed(285, 10))
+print(weddingcalc_catering_total(285, 1200, 10, 18))

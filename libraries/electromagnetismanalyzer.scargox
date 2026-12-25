@@ -1,0 +1,11 @@
+// Electromagnetism analyzer helpers: Coulomb force, fields, potential, capacitance, stored energy, Lorentz force, LC resonance and skin depth in SI units
+fn electromagnetismanalyzer_coulomb_force_newtons(charge1_c, charge2_c, distance_m) -> f64 { if distance_m <= 0 { return 0.0 } return 8987551787.0 * charge1_c * charge2_c / (distance_m * distance_m) }
+fn electromagnetismanalyzer_electric_field_volts_per_meter(charge_c, distance_m) -> f64 { if distance_m <= 0 { return 0.0 } return 8987551787.0 * charge_c / (distance_m * distance_m) }
+fn electromagnetismanalyzer_electric_potential_volts(charge_c, distance_m) -> f64 { if distance_m <= 0 { return 0.0 } return 8987551787.0 * charge_c / distance_m }
+fn electromagnetismanalyzer_parallel_plate_capacitance_farads(area_m2, separation_m, dielectric_constant) -> f64 { if area_m2 <= 0 { return 0.0 } if separation_m <= 0 { return 0.0 } if dielectric_constant <= 0 { return 0.0 } return 0.000000000008854187817 * dielectric_constant * area_m2 / separation_m }
+fn electromagnetismanalyzer_capacitor_energy_joules(capacitance_f, voltage_v) -> f64 { if capacitance_f < 0 { return 0.0 } return 0.5 * capacitance_f * voltage_v * voltage_v }
+fn electromagnetismanalyzer_inductor_energy_joules(inductance_h, current_a) -> f64 { if inductance_h < 0 { return 0.0 } return 0.5 * inductance_h * current_a * current_a }
+fn electromagnetismanalyzer_magnetic_field_wire_tesla(current_a, distance_m) -> f64 { if distance_m <= 0 { return 0.0 } return 0.0000002 * abs(current_a) / distance_m }
+fn electromagnetismanalyzer_lorentz_force_newtons(charge_c, velocity_mps, magnetic_field_t) -> f64 { return abs(charge_c) * abs(velocity_mps) * abs(magnetic_field_t) }
+fn electromagnetismanalyzer_lc_resonant_frequency_hz(inductance_h, capacitance_f) -> f64 { if inductance_h <= 0 { return 0.0 } if capacitance_f <= 0 { return 0.0 } return 1.0 / (6.283185307179586 * sqrt(inductance_h * capacitance_f)) }
+fn electromagnetismanalyzer_skin_depth_meters(resistivity_ohm_m, frequency_hz, relative_permeability) -> f64 { if resistivity_ohm_m <= 0 { return 0.0 } if frequency_hz <= 0 { return 0.0 } if relative_permeability <= 0 { return 0.0 } return sqrt(resistivity_ohm_m / (3.141592653589793 * frequency_hz * relative_permeability * 0.0000012566370614)) }

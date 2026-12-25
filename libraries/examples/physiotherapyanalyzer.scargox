@@ -1,0 +1,4 @@
+import "physiotherapyanalyzer"
+print(physiotherapyanalyzer_predicted_6mwt_male(175, 40, 70))
+print(physiotherapyanalyzer_limb_symmetry_index(42, 50))
+print(physiotherapyanalyzer_berg_balance_fall_risk(38))

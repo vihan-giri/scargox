@@ -1,0 +1,4 @@
+import "dermatologyconverter"
+print(dermatologyconverter_body_surface_area_m2(170.0, 70.0))
+print(dermatologyconverter_effective_spf(50.0, 1.0))
+print(dermatologyconverter_dlqi_band(12))

@@ -1,0 +1,4 @@
+import "thermodynamics"
+print(thermodynamics_celsius_to_kelvin(25), thermodynamics_kelvin_to_celsius(300))
+print(thermodynamics_ideal_gas_pressure(1, 273.15, 22.414), thermodynamics_carnot_efficiency(600, 300))
+print(thermodynamics_heat_energy(2, 4186, 10), thermodynamics_entropy_change(1000, 300))

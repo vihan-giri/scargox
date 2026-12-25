@@ -1,0 +1,4 @@
+import "structures"
+print(structures_beam_max_moment_uniform(10000, 6), structures_beam_max_shear_uniform(10000, 6))
+print(structures_beam_max_moment_point(20000, 6), structures_axial_stress(50000, 0.01))
+print(structures_column_buckling_load(200000000000, 0.00008, 4))

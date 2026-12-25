@@ -1,0 +1,4 @@
+import "tribology"
+print(tribology_friction_force(0.3, 100))
+print(tribology_friction_power(0.3, 100, 2))
+print(tribology_lambda_ratio(3, 0.6, 0.8))

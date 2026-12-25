@@ -1,0 +1,4 @@
+import "radiologycalc"
+print(radiologycalc_magnification_factor(180.0, 160.0))
+print(radiologycalc_ctdivol_from_ctdiw(30.0, 1.5))
+print(radiologycalc_effective_dose_from_dlp(600.0, 0.015))

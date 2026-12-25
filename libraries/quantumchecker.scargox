@@ -1,0 +1,11 @@
+// Quantum checker helpers: state norm, probability, fidelity, shot noise, decoherence, CHSH and Grover estimates
+fn quantumchecker_norm_squared(real_part, imag_part) -> f64 { return real_part * real_part + imag_part * imag_part }
+fn quantumchecker_norm_deviation(real_part, imag_part) -> f64 { return abs(sqrt(real_part * real_part + imag_part * imag_part) - 1.0) }
+fn quantumchecker_probability_sum_deviation(p0, p1) -> f64 { if p0 < 0.0 { return -1.0 } if p1 < 0.0 { return -1.0 } if p0 > 1.0 { return -1.0 } if p1 > 1.0 { return -1.0 } return abs(p0 + p1 - 1.0) }
+fn quantumchecker_fidelity_grade(fidelity) { if fidelity < 0.0 { return "invalid" } if fidelity > 1.0 { return "invalid" } if fidelity >= 0.999 { return "excellent" } if fidelity >= 0.99 { return "good" } if fidelity >= 0.9 { return "usable" } return "poor" }
+fn quantumchecker_shot_noise(probability, shots) -> f64 { if probability < 0.0 { return 0.0 } if probability > 1.0 { return 0.0 } if shots <= 0 { return 0.0 } return sqrt(probability * (1.0 - probability) / shots) }
+fn quantumchecker_shots_needed(stddev, epsilon) -> f64 { if stddev <= 0.0 { return 0.0 } if epsilon <= 0.0 { return 0.0 } return pow(stddev / epsilon, 2.0) }
+fn quantumchecker_gate_fidelity_after(error_rate, gates) -> f64 { if error_rate < 0.0 { return 0.0 } if error_rate > 1.0 { return 0.0 } if gates < 0 { return 0.0 } return pow(1.0 - error_rate, gates) }
+fn quantumchecker_decoherence_survival(time_us, t2_us) -> f64 { if time_us < 0.0 { return 0.0 } if t2_us <= 0.0 { return 0.0 } return pow(2.718281828, -time_us / t2_us) }
+fn quantumchecker_chsh_value(visibility) -> f64 { if visibility < 0.0 { return 0.0 } if visibility > 1.0 { return 0.0 } return 2.828427124 * visibility }
+fn quantumchecker_grover_iterations(items) -> f64 { if items <= 1 { return 0.0 } return floor(0.785398163 * sqrt(items)) }

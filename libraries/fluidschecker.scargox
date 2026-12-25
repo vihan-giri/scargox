@@ -1,0 +1,11 @@
+// Fluids checker helpers: Reynolds, pressure, continuity, pipe loss, open-channel flow, Mach and cavitation estimates
+fn fluidschecker_reynolds_number(density, velocity, length, viscosity) -> f64 { if density <= 0 { return 0.0 } if length <= 0 { return 0.0 } if viscosity <= 0 { return 0.0 } return density * abs(velocity) * length / viscosity }
+fn fluidschecker_dynamic_pressure(density, velocity) -> f64 { if density <= 0 { return 0.0 } return 0.5 * density * velocity * velocity }
+fn fluidschecker_hydrostatic_pressure(density, gravity, depth) -> f64 { if density <= 0 { return 0.0 } if gravity <= 0 { return 0.0 } if depth < 0 { return 0.0 } return density * gravity * depth }
+fn fluidschecker_bernoulli_pressure(pressure1, density, velocity1, velocity2, height1, height2, gravity) -> f64 { if density <= 0 { return 0.0 } if gravity < 0 { return 0.0 } return pressure1 + 0.5 * density * (velocity1 * velocity1 - velocity2 * velocity2) + density * gravity * (height1 - height2) }
+fn fluidschecker_continuity_velocity(area1, velocity1, area2) -> f64 { if area1 <= 0 { return 0.0 } if area2 <= 0 { return 0.0 } return area1 * velocity1 / area2 }
+fn fluidschecker_darcy_pressure_drop(friction_factor, length, diameter, density, velocity) -> f64 { if friction_factor < 0 { return 0.0 } if length < 0 { return 0.0 } if diameter <= 0 { return 0.0 } if density <= 0 { return 0.0 } return friction_factor * length / diameter * 0.5 * density * velocity * velocity }
+fn fluidschecker_manning_flow_rate(roughness, area, hydraulic_radius, slope) -> f64 { if roughness <= 0 { return 0.0 } if area <= 0 { return 0.0 } if hydraulic_radius <= 0 { return 0.0 } if slope < 0 { return 0.0 } return 1.0 / roughness * area * pow(hydraulic_radius, 0.6666667) * sqrt(slope) }
+fn fluidschecker_mach_number(velocity, speed_of_sound) -> f64 { if speed_of_sound <= 0 { return 0.0 } return abs(velocity) / speed_of_sound }
+fn fluidschecker_cavitation_number(pressure, vapor_pressure, density, velocity) -> f64 { if density <= 0 { return 0.0 } if velocity == 0 { return 0.0 } return (pressure - vapor_pressure) / (0.5 * density * velocity * velocity) }
+fn fluidschecker_flow_regime(reynolds) { if reynolds < 0 { return "invalid" } if reynolds < 2300 { return "laminar" } if reynolds < 4000 { return "transitional" } return "turbulent" }

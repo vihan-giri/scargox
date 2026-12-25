@@ -1,0 +1,4 @@
+import "neurologyplanner"
+print(neurologyplanner_appointment_slots(420, 30))
+print(neurologyplanner_seizures_per_month(6, 90))
+print(neurologyplanner_visit_priority(45, 5))

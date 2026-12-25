@@ -1,0 +1,4 @@
+import "eldercareconverter"
+print(eldercareconverter_glucose_mgdl_to_mmol(180.0))
+print(eldercareconverter_creatinine_clearance_ml_min(78.0, 65.0, 1.1, 1))
+print(eldercareconverter_weekly_care_hours_to_monthly_cost(20.0, 25.0))

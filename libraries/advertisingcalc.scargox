@@ -1,0 +1,10 @@
+// Advertising calc helpers: CPM, CPC, CTR, CPA, ROAS, conversion rate, impression share, frequency, and break-even CPC estimates
+fn advertisingcalc_cpm(cost, impressions) -> f64 { if cost < 0 { return 0.0 } if impressions <= 0 { return 0.0 } return cost * 1000.0 / impressions }
+fn advertisingcalc_cpc(cost, clicks) -> f64 { if cost < 0 { return 0.0 } if clicks <= 0 { return 0.0 } return cost * 1.0 / clicks }
+fn advertisingcalc_ctr_percent(clicks, impressions) -> f64 { if clicks < 0 { return 0.0 } if impressions <= 0 { return 0.0 } if clicks > impressions { return 100.0 } return clicks * 100.0 / impressions }
+fn advertisingcalc_cpa(cost, conversions) -> f64 { if cost < 0 { return 0.0 } if conversions <= 0 { return 0.0 } return cost * 1.0 / conversions }
+fn advertisingcalc_roas(revenue, cost) -> f64 { if revenue < 0 { return 0.0 } if cost <= 0 { return 0.0 } return revenue * 1.0 / cost }
+fn advertisingcalc_conversion_rate_percent(conversions, clicks) -> f64 { if conversions < 0 { return 0.0 } if clicks <= 0 { return 0.0 } if conversions > clicks { return 100.0 } return conversions * 100.0 / clicks }
+fn advertisingcalc_impression_share_percent(impressions, eligible_impressions) -> f64 { if impressions < 0 { return 0.0 } if eligible_impressions <= 0 { return 0.0 } if impressions > eligible_impressions { return 100.0 } return impressions * 100.0 / eligible_impressions }
+fn advertisingcalc_frequency(impressions, unique_users) -> f64 { if impressions < 0 { return 0.0 } if unique_users <= 0 { return 0.0 } return impressions * 1.0 / unique_users }
+fn advertisingcalc_break_even_cpc(average_order_value, conversion_rate_percent, profit_margin_percent) -> f64 { if average_order_value <= 0 { return 0.0 } if conversion_rate_percent <= 0 { return 0.0 } if profit_margin_percent <= 0 { return 0.0 } if conversion_rate_percent > 100 { return 0.0 } if profit_margin_percent > 100 { return 0.0 } return average_order_value * conversion_rate_percent / 100.0 * profit_margin_percent / 100.0 }

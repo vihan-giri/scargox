@@ -1,0 +1,4 @@
+import "interiorconverter"
+print(interiorconverter_sqft_to_sqm(200))
+print(interiorconverter_paint_litres(40, 2, 10))
+print(interiorconverter_tiles_needed(4, 3, 0.6, 0.6, 10))

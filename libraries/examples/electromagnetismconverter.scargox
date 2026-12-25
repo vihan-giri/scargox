@@ -1,0 +1,4 @@
+import "electromagnetismconverter"
+print(electromagnetismconverter_gauss_to_tesla(5000.0))
+print(electromagnetismconverter_oersted_to_amps_per_meter(10.0))
+print(electromagnetismconverter_weber_to_maxwell(0.25))

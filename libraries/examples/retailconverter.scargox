@@ -1,0 +1,4 @@
+import "retailconverter"
+print(retailconverter_price_after_discount(1000, 20))
+print(retailconverter_margin_percent(600, 1000))
+print(retailconverter_conversion_rate_percent(500, 25))

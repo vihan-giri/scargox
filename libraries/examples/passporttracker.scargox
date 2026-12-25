@@ -1,0 +1,4 @@
+import "passporttracker"
+print(passporttracker_days_until_expiry(20300, 20000))
+print(passporttracker_processing_progress_percent(3, 5))
+print(passporttracker_renewal_cost_per_year(1500, 10))

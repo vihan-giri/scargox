@@ -1,0 +1,4 @@
+import "renovationconverter"
+print(renovationconverter_paint_liters(40.0, 2, 10.0))
+print(renovationconverter_tiles_needed(20.0, 0.6, 0.6, 10.0))
+print(renovationconverter_flooring_cost(25.0, 1200.0, 5.0))

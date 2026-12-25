@@ -1,0 +1,11 @@
+// Accounting calc helpers: depreciation, ratios, working capital, break-even, and tax estimates
+fn accountingcalc_straight_line_depreciation(cost, salvage_value, useful_life_years) -> f64 { if useful_life_years <= 0 { return 0.0 } if cost <= salvage_value { return 0.0 } return (cost - salvage_value) * 1.0 / useful_life_years }
+fn accountingcalc_declining_balance_book_value(cost, rate_percent, years) -> f64 { if cost <= 0 { return 0.0 } if rate_percent <= 0 { return cost * 1.0 } if rate_percent >= 100 { return 0.0 } if years < 0 { return cost * 1.0 } return cost * pow(1.0 - rate_percent / 100.0, years) }
+fn accountingcalc_current_ratio(current_assets, current_liabilities) -> f64 { if current_liabilities <= 0 { return 0.0 } if current_assets < 0 { return 0.0 } return current_assets * 1.0 / current_liabilities }
+fn accountingcalc_working_capital(current_assets, current_liabilities) -> f64 { if current_assets < 0 { return 0.0 } if current_liabilities < 0 { return 0.0 } return (current_assets - current_liabilities) * 1.0 }
+fn accountingcalc_gross_margin_percent(revenue, cost_of_goods_sold) -> f64 { if revenue <= 0 { return 0.0 } return (revenue - cost_of_goods_sold) * 100.0 / revenue }
+fn accountingcalc_break_even_units(fixed_costs, price_per_unit, variable_cost_per_unit) -> f64 { if price_per_unit <= variable_cost_per_unit { return 0.0 } if fixed_costs < 0 { return 0.0 } return fixed_costs * 1.0 / (price_per_unit - variable_cost_per_unit) }
+fn accountingcalc_inventory_turnover(cost_of_goods_sold, average_inventory) -> f64 { if average_inventory <= 0 { return 0.0 } if cost_of_goods_sold < 0 { return 0.0 } return cost_of_goods_sold * 1.0 / average_inventory }
+fn accountingcalc_days_sales_outstanding(accounts_receivable, annual_credit_sales) -> f64 { if annual_credit_sales <= 0 { return 0.0 } if accounts_receivable < 0 { return 0.0 } return accounts_receivable * 365.0 / annual_credit_sales }
+fn accountingcalc_effective_tax_rate(tax_expense, pretax_income) -> f64 { if pretax_income <= 0 { return 0.0 } if tax_expense < 0 { return 0.0 } return tax_expense * 100.0 / pretax_income }
+fn accountingcalc_accrued_interest(principal, annual_rate_percent, days) -> f64 { if principal <= 0 { return 0.0 } if annual_rate_percent < 0 { return 0.0 } if days < 0 { return 0.0 } return principal * annual_rate_percent / 100.0 * days / 365.0 }

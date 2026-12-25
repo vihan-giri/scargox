@@ -1,0 +1,4 @@
+import "logisticsanalyzer"
+print(logisticsanalyzer_economic_order_quantity(12000, 250, 4))
+print(logisticsanalyzer_reorder_point(80, 5, 120))
+print(logisticsanalyzer_on_time_delivery_percent(940, 1000))

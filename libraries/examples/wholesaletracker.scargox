@@ -1,0 +1,4 @@
+import "wholesaletracker"
+print(wholesaletracker_landed_cost_per_unit(80.0, 4000.0, 2000.0, 1000))
+print(wholesaletracker_reorder_point(120, 7, 300))
+print(wholesaletracker_fill_rate_percent(940, 1000))

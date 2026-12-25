@@ -1,0 +1,4 @@
+import "astrophysicsscheduler"
+print(astrophysicsscheduler_exposure_seconds_for_snr(20, 50, 10, 1))
+print(astrophysicsscheduler_block_minutes(12, 300, 15, 90, 240))
+print(astrophysicsscheduler_priority_score(8, 9, 2, 1.2))

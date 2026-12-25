@@ -1,0 +1,10 @@
+// logs library: format, filter and parse log lines by severity level
+fn logs_format(level: str, msg: str) -> str { if len(trim(msg)) == 0 { return "" } lvl = upper(trim(level)); if len(lvl) == 0 { lvl = "INFO" } return "[" + lvl + "] " + trim(msg) }
+fn logs_level_number(level: str) -> i64 { lvl = upper(trim(level)); if lvl == "TRACE" { return 5 } if lvl == "DEBUG" { return 10 } if lvl == "INFO" { return 20 } if lvl == "WARN" || lvl == "WARNING" { return 30 } if lvl == "ERROR" { return 40 } if lvl == "FATAL" || lvl == "CRITICAL" { return 50 } return 0 }
+fn logs_level_name(n: i64) -> str { if n <= 0 { return "UNKNOWN" } if n < 10 { return "TRACE" } if n < 20 { return "DEBUG" } if n < 30 { return "INFO" } if n < 40 { return "WARN" } if n < 50 { return "ERROR" } return "FATAL" }
+fn logs_should_log(level: str, min_level: str) -> bool { a = logs_level_number(level); b = logs_level_number(min_level); if a == 0 || b == 0 { return false } return a >= b }
+fn logs_is_error(line: str) -> bool { logs_u_text = upper(line); return str_contains(logs_u_text, "ERROR") || str_contains(logs_u_text, "FATAL") || str_contains(logs_u_text, "CRITICAL") }
+fn logs_count_level(text: str, level: str) -> i64 { if len(text) == 0 || len(trim(level)) == 0 { return 0 } return count(upper(text), upper(trim(level))) }
+fn logs_message(line: str) -> str { cleaned = trim(line); if len(cleaned) == 0 { return "" } if starts_with(cleaned, "[") { j = index_of(cleaned, "]"); if j > 0 { return trim(substr(cleaned, j + 1, len(cleaned))) } } c = index_of(cleaned, ":"); if c > 0 { if logs_level_number(substr(cleaned, 0, c)) > 0 { return trim(substr(cleaned, c + 1, len(cleaned))) } } return cleaned }
+fn logs_with_time(ms: i64, level: str, msg: str) -> str { if len(trim(msg)) == 0 { return "" } stamp = ms; if stamp < 0 { stamp = 0 } return "[" + stamp + "] " + logs_format(level, msg) }
+fn logs_truncate(line: str, max_len: i64) -> str { if max_len <= 0 { return "" } if len(line) <= max_len { return line } if max_len <= 3 { return substr(line, 0, max_len) } return substr(line, 0, max_len - 3) + "..." }

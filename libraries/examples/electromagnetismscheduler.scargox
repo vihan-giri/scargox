@@ -1,0 +1,4 @@
+import "electromagnetismscheduler"
+print(electromagnetismscheduler_pulse_on_time_ms(25, 40))
+print(electromagnetismscheduler_average_power_w(800, 25))
+print(electromagnetismscheduler_resonant_period_us(10, 100))

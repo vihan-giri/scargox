@@ -1,0 +1,4 @@
+import "petcaretracker"
+print(petcaretracker_dog_daily_calories(10.0, 1.6))
+print(petcaretracker_food_grams_per_day(630.0, 350.0))
+print(petcaretracker_days_until_due(100, 365, 400))

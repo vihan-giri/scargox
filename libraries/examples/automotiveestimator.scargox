@@ -1,0 +1,4 @@
+import "automotiveestimator"
+print(automotiveestimator_total_estimate(automotiveestimator_labor_cost(3.5, 120.0), automotiveestimator_parts_cost(450.0, 2, 20.0), 18.0))
+print(automotiveestimator_paint_liters(6.0, 3, 8.0))
+print(automotiveestimator_estimate_verdict(automotiveestimator_repair_vs_replace_percent(180000.0, 600000.0)))

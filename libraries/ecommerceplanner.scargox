@@ -1,0 +1,11 @@
+// Ecommerce planner helpers: revenue, margin, conversion, AOV, ROAS, inventory, break-even, shipping and lifetime value estimates
+fn ecommerceplanner_revenue(units, price) -> f64 { if units <= 0 { return 0.0 } if price <= 0 { return 0.0 } return units * 1.0 * price }
+fn ecommerceplanner_gross_margin_percent(price, cost) -> f64 { if price <= 0 { return 0.0 } if cost < 0 { return 0.0 } return (price - cost) * 100.0 / price }
+fn ecommerceplanner_conversion_rate_percent(orders, visitors) -> f64 { if visitors <= 0 { return 0.0 } if orders < 0 { return 0.0 } return orders * 100.0 / visitors }
+fn ecommerceplanner_average_order_value(revenue, orders) -> f64 { if orders <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / orders }
+fn ecommerceplanner_roas(revenue_from_ads, ad_spend) -> f64 { if ad_spend <= 0 { return 0.0 } if revenue_from_ads < 0 { return 0.0 } return revenue_from_ads * 1.0 / ad_spend }
+fn ecommerceplanner_customer_acquisition_cost(ad_spend, new_customers) -> f64 { if new_customers <= 0 { return 0.0 } if ad_spend < 0 { return 0.0 } return ad_spend * 1.0 / new_customers }
+fn ecommerceplanner_break_even_units(fixed_costs, price, unit_cost) -> f64 { if price <= unit_cost { return 0.0 } if fixed_costs < 0 { return 0.0 } return fixed_costs * 1.0 / (price - unit_cost) }
+fn ecommerceplanner_days_of_inventory(stock_units, daily_sales) -> f64 { if daily_sales <= 0 { return 0.0 } if stock_units < 0 { return 0.0 } return stock_units * 1.0 / daily_sales }
+fn ecommerceplanner_lifetime_value(avg_order_value, orders_per_year, years) -> f64 { if avg_order_value <= 0 { return 0.0 } if orders_per_year <= 0 { return 0.0 } if years <= 0 { return 0.0 } return avg_order_value * orders_per_year * years }
+fn ecommerceplanner_discounted_price(price, discount_percent) -> f64 { if price <= 0 { return 0.0 } if discount_percent < 0 { return price * 1.0 } if discount_percent > 100 { return 0.0 } return price * (100.0 - discount_percent) / 100.0 }

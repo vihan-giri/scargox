@@ -1,0 +1,4 @@
+import "events"
+print("Duration minutes:", events_duration_minutes(600, 750), "Overlap:", events_overlaps(600, 750, 700, 800))
+print("Tables for 95 guests:", events_tables_needed(95, 10), "Fill percent:", events_fill_percent(75, 100))
+print("Break-even tickets:", events_break_even_tickets(50000, 499), "Countdown:", events_countdown_label(5))

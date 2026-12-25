@@ -1,0 +1,4 @@
+import "investingchecker"
+print(investingchecker_future_value(100000, 12, 10))
+print(investingchecker_monthly_sip_needed(10000000, 12, 15))
+print(investingchecker_real_return_percent(12, 6))

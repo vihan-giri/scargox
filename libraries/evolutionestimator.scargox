@@ -1,0 +1,11 @@
+// Evolution estimator helpers for allele frequencies, Hardy-Weinberg proportions, effective population size, drift, fixation, mutation-selection balance, and genetic divergence
+fn evolutionestimator_allele_frequency(allele_copies, population_size) -> f64 { if population_size <= 0 { return 0.0 } if allele_copies < 0 { return 0.0 } if allele_copies > 2.0 * population_size { return 0.0 } return allele_copies * 1.0 / (2.0 * population_size) }
+fn evolutionestimator_heterozygosity(p) -> f64 { if p < 0 { return 0.0 } if p > 1 { return 0.0 } return 2.0 * p * (1.0 - p) }
+fn evolutionestimator_recessive_genotype_frequency(q) -> f64 { if q < 0 { return 0.0 } if q > 1 { return 0.0 } return q * q }
+fn evolutionestimator_effective_population_size(males, females) -> f64 { if males <= 0 { return 0.0 } if females <= 0 { return 0.0 } return 4.0 * males * females / (males + females) }
+fn evolutionestimator_heterozygosity_loss_per_generation(effective_size) -> f64 { if effective_size <= 0 { return 0.0 } return 1.0 / (2.0 * effective_size) }
+fn evolutionestimator_heterozygosity_after_generations(initial_heterozygosity, effective_size, generations) -> f64 { if initial_heterozygosity < 0 { return 0.0 } if initial_heterozygosity > 1 { return 0.0 } if effective_size <= 0 { return 0.0 } if generations < 0 { return 0.0 } return initial_heterozygosity * pow(1.0 - 1.0 / (2.0 * effective_size), generations) }
+fn evolutionestimator_neutral_fixation_probability(effective_size) -> f64 { if effective_size <= 0 { return 0.0 } return 1.0 / (2.0 * effective_size) }
+fn evolutionestimator_recessive_mutation_selection_balance(mutation_rate, selection_coefficient) -> f64 { if mutation_rate < 0 { return 0.0 } if selection_coefficient <= 0 { return 0.0 } return sqrt(mutation_rate / selection_coefficient) }
+fn evolutionestimator_genetic_divergence(mutation_rate, generations) -> f64 { if mutation_rate < 0 { return 0.0 } if generations < 0 { return 0.0 } return 2.0 * mutation_rate * generations }
+fn evolutionestimator_divergence_time_generations(divergence, mutation_rate) -> f64 { if divergence < 0 { return 0.0 } if mutation_rate <= 0 { return 0.0 } return divergence / (2.0 * mutation_rate) }

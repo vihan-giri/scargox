@@ -1,0 +1,11 @@
+// Biochemistry converter helpers: molarity, dilutions, pH, enzyme kinetics, DNA/protein estimates
+fn biochemistryconverter_molarity_from_grams(grams, molar_mass, volume_liters) -> f64 { if molar_mass <= 0 { return 0.0 } if volume_liters <= 0 { return 0.0 } return grams * 1.0 / molar_mass / volume_liters }
+fn biochemistryconverter_grams_for_molarity(molarity, molar_mass, volume_liters) -> f64 { if molarity < 0 { return 0.0 } if molar_mass <= 0 { return 0.0 } if volume_liters <= 0 { return 0.0 } return molarity * molar_mass * volume_liters }
+fn biochemistryconverter_dilution_stock_volume_ml(stock_molarity, target_molarity, target_volume_ml) -> f64 { if stock_molarity <= 0 { return 0.0 } if target_molarity < 0 { return 0.0 } if target_volume_ml <= 0 { return 0.0 } return target_molarity * target_volume_ml * 1.0 / stock_molarity }
+fn biochemistryconverter_concentration_from_absorbance(absorbance, extinction_coeff, path_length_cm) -> f64 { if absorbance < 0 { return 0.0 } if extinction_coeff <= 0 { return 0.0 } if path_length_cm <= 0 { return 0.0 } return absorbance * 1.0 / (extinction_coeff * path_length_cm) }
+fn biochemistryconverter_hydrogen_molarity_from_ph(ph) -> f64 { if ph < 0 { return 0.0 } if ph > 14 { return 0.0 } return pow(10.0, 0.0 - ph) }
+fn biochemistryconverter_michaelis_menten_rate(vmax, substrate_mm, km_mm) -> f64 { if vmax < 0 { return 0.0 } if substrate_mm < 0 { return 0.0 } if km_mm <= 0 { return 0.0 } return vmax * substrate_mm * 1.0 / (km_mm + substrate_mm) }
+fn biochemistryconverter_dna_copies_from_ng(ng, length_bp) -> f64 { if ng <= 0 { return 0.0 } if length_bp <= 0 { return 0.0 } return ng * 602200000000000.0 / (length_bp * 660.0) }
+fn biochemistryconverter_protein_mw_kda_from_aa(aa_count) -> f64 { if aa_count <= 0 { return 0.0 } return aa_count * 110.0 / 1000.0 }
+fn biochemistryconverter_gc_percent(g_count, c_count, total_bases) -> f64 { if total_bases <= 0 { return 0.0 } if g_count < 0 { return 0.0 } if c_count < 0 { return 0.0 } return (g_count + c_count) * 100.0 / total_bases }
+fn biochemistryconverter_mg_dl_glucose_to_mmol_l(mg_dl) -> f64 { if mg_dl < 0 { return 0.0 } return mg_dl * 1.0 / 18.018 }

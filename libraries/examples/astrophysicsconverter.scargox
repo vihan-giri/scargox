@@ -1,0 +1,4 @@
+import "astrophysicsconverter"
+print(astrophysicsconverter_parsecs_to_light_years(10.0))
+print(astrophysicsconverter_wavelength_nm_to_photon_energy_ev(550.0))
+print(astrophysicsconverter_solar_masses_to_schwarzschild_radius_km(10.0))

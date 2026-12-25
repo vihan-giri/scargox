@@ -1,0 +1,4 @@
+import "underwritingconverter"
+print(underwritingconverter_net_to_gross_premium(8000, 20))
+print(underwritingconverter_premium_from_rate_per_thousand(1000000, 12.5))
+print(underwritingconverter_combined_ratio_percent(650000, 250000, 1000000))

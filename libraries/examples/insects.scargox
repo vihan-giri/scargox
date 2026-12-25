@@ -1,0 +1,4 @@
+import "insects"
+print("Is a bee an insect?", insects_is_insect(6, 3, 1), insects_metamorphosis_kind(4))
+print("Cricket temperature C at 120 chirps/min:", insects_cricket_temperature_c(120))
+print("Degree-days and development days:", insects_degree_days(25, 10, 7), insects_development_days(150, 25, 10))

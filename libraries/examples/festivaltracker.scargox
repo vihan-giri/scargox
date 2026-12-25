@@ -1,0 +1,4 @@
+import "festivaltracker"
+print(festivaltracker_days_until(300, 355))
+print(festivaltracker_venue_occupancy_percent(8500, 10000))
+print(festivaltracker_food_stalls_needed(8500, 250))

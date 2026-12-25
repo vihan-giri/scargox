@@ -1,0 +1,4 @@
+import "zoologyanalyzer"
+print(zoologyanalyzer_kleiber_bmr_kcal_day(10.0))
+print(zoologyanalyzer_capture_recapture_population(50, 40, 10))
+print(zoologyanalyzer_body_condition_label(5))

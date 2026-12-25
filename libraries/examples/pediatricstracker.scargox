@@ -1,0 +1,4 @@
+import "pediatricstracker"
+print(pediatricstracker_bmi(20.0, 115.0))
+print(pediatricstracker_maintenance_fluid_ml_per_day(15.0))
+print(pediatricstracker_fever_status(38.5))

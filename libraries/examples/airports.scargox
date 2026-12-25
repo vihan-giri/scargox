@@ -1,0 +1,4 @@
+import "airports"
+print(airports_is_iata_code("DEL"), airports_runway_designator(90, "L"), airports_reciprocal_runway(9))
+print(airports_crosswind_kt(20, 180, 90), airports_headwind_kt(20, 90, 90))
+print(airports_pressure_altitude_ft(1000, 29.42), airports_density_altitude_ft(5000, 30))

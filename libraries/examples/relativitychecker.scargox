@@ -1,0 +1,4 @@
+import "relativitychecker"
+print(relativitychecker_lorentz_gamma(149896229.0))
+print(relativitychecker_time_dilation(10.0, 239833966.4))
+print(relativitychecker_kinetic_energy_joules(1.0, 149896229.0))

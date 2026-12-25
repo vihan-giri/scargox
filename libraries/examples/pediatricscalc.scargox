@@ -1,0 +1,4 @@
+import "pediatricscalc"
+print(pediatricscalc_weight_based_dose_mg(20, 15, 1000))
+print(pediatricscalc_maintenance_fluid_ml_day(25))
+print(pediatricscalc_body_surface_area_m2(20, 110))

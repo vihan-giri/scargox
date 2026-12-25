@@ -1,0 +1,4 @@
+import "ecologyestimator"
+print(ecologyestimator_tree_biomass_kg(45.0, 22.0, 0.62))
+print(ecologyestimator_mark_recapture_population(120, 100, 15))
+print(ecologyestimator_simpson_diversity_two_species(70, 30))

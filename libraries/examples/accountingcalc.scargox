@@ -1,0 +1,4 @@
+import "accountingcalc"
+print(accountingcalc_straight_line_depreciation(100000, 10000, 9))
+print(accountingcalc_current_ratio(250000, 125000))
+print(accountingcalc_break_even_units(50000, 200, 120))

@@ -1,0 +1,4 @@
+import "budgetingplanner"
+print(budgetingplanner_savings_rate(5000, 3800))
+print(budgetingplanner_emergency_fund_target(3000, 6))
+print(budgetingplanner_months_to_goal(10000, 500))

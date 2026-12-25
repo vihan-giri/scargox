@@ -1,0 +1,4 @@
+import "tasks"
+print(tasks_format("Write report", 3, 4), tasks_remaining(3, 4), tasks_is_complete(3, 4))
+print(tasks_priority_label(tasks_priority_score(9, 8)), tasks_checkbox(1), tasks_time_label(tasks_estimate_minutes(5, 30)))
+print(tasks_format("  ", 0, 0), tasks_progress_percent(1, 0), tasks_is_overdue(10, 12, 0))

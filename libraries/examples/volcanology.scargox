@@ -1,0 +1,4 @@
+import "volcanology"
+print("VEI for 1 km3 ejecta:", volcanology_vei(1000000000))
+print("Basalt lava speed m/s:", volcanology_lava_speed(0.05, 2.0, 100.0), volcanology_eruption_style(50.0))
+print("Rhyolite viscosity Pa s:", volcanology_magma_viscosity(75.0, 800.0), "cooling years for 20 m flow:", volcanology_cooling_years(20.0))

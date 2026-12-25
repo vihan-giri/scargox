@@ -1,0 +1,11 @@
+// Itinerary checker helpers for travel time, buffers, connections, budgets, pacing, and slack
+fn itinerarychecker_travel_minutes(distance_km, speed_kmh) -> f64 { if distance_km < 0 || speed_kmh <= 0 { return 0.0 } return distance_km * 60.0 / speed_kmh }
+fn itinerarychecker_arrival_minute(depart_minute, travel_minutes, stops, stop_minutes) -> i64 { if depart_minute < 0 || travel_minutes < 0 || stops < 0 || stop_minutes < 0 { return 0 } return depart_minute + travel_minutes + stops * stop_minutes }
+fn itinerarychecker_buffer_minutes(travel_minutes, buffer_percent) -> f64 { if travel_minutes < 0 || buffer_percent < 0 { return 0.0 } return travel_minutes * buffer_percent * 1.0 / 100.0 }
+fn itinerarychecker_connection_status(layover_minutes, minimum_minutes) { if layover_minutes < 0 || minimum_minutes < 0 { return "invalid" } if layover_minutes < minimum_minutes { return "missed" } if layover_minutes < minimum_minutes + 30 { return "tight" } return "ok" }
+fn itinerarychecker_total_cost(transport_cost, lodging_per_night, nights, food_per_day, days) -> f64 { if transport_cost < 0 || lodging_per_night < 0 || nights < 0 || food_per_day < 0 || days < 0 { return 0.0 } return transport_cost + lodging_per_night * nights + food_per_day * days }
+fn itinerarychecker_daily_budget(total_budget, days) -> f64 { if total_budget < 0 || days <= 0 { return 0.0 } return total_budget * 1.0 / days }
+fn itinerarychecker_stops_per_day(stops, days) -> f64 { if stops < 0 || days <= 0 { return 0.0 } return stops * 1.0 / days }
+fn itinerarychecker_rest_minutes(active_minutes, rest_percent) -> f64 { if active_minutes < 0 || rest_percent < 0 { return 0.0 } return active_minutes * rest_percent * 1.0 / 100.0 }
+fn itinerarychecker_distance_per_day(total_km, days) -> f64 { if total_km < 0 || days <= 0 { return 0.0 } return total_km * 1.0 / days }
+fn itinerarychecker_slack_minutes(available_minutes, planned_minutes) -> i64 { if available_minutes < 0 || planned_minutes < 0 { return 0 } return available_minutes - planned_minutes }

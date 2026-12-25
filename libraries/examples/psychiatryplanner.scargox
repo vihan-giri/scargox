@@ -1,0 +1,4 @@
+import "psychiatryplanner"
+print(psychiatryplanner_phq9_severity(16))
+print(psychiatryplanner_medication_adherence_percent(26, 30))
+print(psychiatryplanner_clinic_capacity_slots(8, 45, 15))

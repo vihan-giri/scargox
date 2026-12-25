@@ -1,0 +1,11 @@
+// Pet care analyzer helpers: resting and daily energy needs, ideal weight from body condition score, food and water amounts, human-equivalent dog age, vitals status, weight-loss rate, and vaccine timing.
+fn petcareanalyzer_resting_energy_kcal(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return 70.0 * pow(weight_kg, 0.75) }
+fn petcareanalyzer_daily_energy_kcal(weight_kg, activity_factor) -> f64 { if weight_kg <= 0 { return 0.0 } if activity_factor <= 0 { return 0.0 } return 70.0 * pow(weight_kg, 0.75) * activity_factor }
+fn petcareanalyzer_ideal_weight_kg(current_weight_kg, body_condition_score) -> f64 { if current_weight_kg <= 0 { return 0.0 } if body_condition_score < 1 { return 0.0 } if body_condition_score > 9 { return 0.0 } return current_weight_kg / (1.0 + 0.1 * (body_condition_score - 5.0)) }
+fn petcareanalyzer_food_grams_per_day(daily_kcal, kcal_per_100g) -> f64 { if daily_kcal <= 0 { return 0.0 } if kcal_per_100g <= 0 { return 0.0 } return daily_kcal * 100.0 / kcal_per_100g }
+fn petcareanalyzer_water_intake_ml_per_day(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 55.0 }
+fn petcareanalyzer_dog_age_human_years(age_years) -> f64 { if age_years <= 0 { return 0.0 } if age_years <= 1 { return age_years * 15.0 } if age_years <= 2 { return 15.0 + (age_years - 1.0) * 9.0 } return 24.0 + (age_years - 2.0) * 5.0 }
+fn petcareanalyzer_temperature_status(temp_celsius) { if temp_celsius <= 0 { return "invalid" } if temp_celsius < 38.0 { return "low" } if temp_celsius <= 39.2 { return "normal" } return "high" }
+fn petcareanalyzer_resting_heart_rate_status(beats_per_minute) { if beats_per_minute <= 0 { return "invalid" } if beats_per_minute < 60 { return "low" } if beats_per_minute <= 140 { return "normal" } return "high" }
+fn petcareanalyzer_weight_loss_percent_per_week(start_weight_kg, current_weight_kg, weeks) -> f64 { if start_weight_kg <= 0 { return 0.0 } if current_weight_kg <= 0 { return 0.0 } if weeks <= 0 { return 0.0 } return (start_weight_kg - current_weight_kg) * 100.0 / start_weight_kg / weeks }
+fn petcareanalyzer_vaccine_days_remaining(days_since_last, interval_days) -> i64 { if days_since_last < 0 { return 0 } if interval_days <= 0 { return 0 } if days_since_last >= interval_days { return 0 } return floor(interval_days - days_since_last) }

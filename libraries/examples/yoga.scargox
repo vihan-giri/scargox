@@ -1,0 +1,4 @@
+import "yoga"
+print("Breath cycles/min", yoga_breath_cycles_per_minute(4, 6), "balanced", yoga_is_balanced_breath(4, 4), "calories 30min moderate", yoga_session_calories(30, 2))
+print("Pose hold total sec", yoga_pose_hold_total_seconds(8, 30), "sun salutation 12 rounds sec", yoga_sun_salutation_rounds_time_seconds(12, 45), "flexibility", yoga_flexibility_level(15), "balance", yoga_balance_score(45, 2), "weekly goal %", yoga_weekly_goal_percent(90, 150))
+print("Invalid breath", yoga_breath_cycles_per_minute(0, 6), "invalid calories", yoga_session_calories(30, 9), "invalid flexibility", yoga_flexibility_level(999))

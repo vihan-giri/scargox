@@ -1,0 +1,4 @@
+import "psychiatryestimator"
+print(psychiatryestimator_phq9_severity(16))
+print(psychiatryestimator_corrected_qt_bazett(400, 75))
+print(psychiatryestimator_number_needed_to_treat(0.40, 0.25))

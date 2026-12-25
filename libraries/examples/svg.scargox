@@ -1,0 +1,4 @@
+import "svg"
+print(svg_document(200, 100, svg_rect(0, 0, 200, 100, "navy") + svg_circle(100, 50, 30, "gold")))
+print(svg_line(0, 100, 200, 0, "red", 2), svg_ellipse(100, 50, 60, 25, "teal"))
+print(svg_text(10, 20, "Tom & Jerry <3", 16, "white"), svg_escape("a<b"))

@@ -1,0 +1,130 @@
+// holidays library: fixed-date holidays (India + international) and Easter
+// Fixed-date list only; movable festivals (Diwali, Eid, Holi, etc.) are not included.
+fn holidays_name_on(month: i64, day: i64) -> str {
+    if month == 1 && day == 1 { return "New Year's Day" }
+    if month == 1 && day == 26 { return "Republic Day (India)" }
+    if month == 2 && day == 14 { return "Valentine's Day" }
+    if month == 3 && day == 8 { return "International Women's Day" }
+    if month == 4 && day == 22 { return "Earth Day" }
+    if month == 5 && day == 1 { return "Labour Day" }
+    if month == 6 && day == 21 { return "International Yoga Day" }
+    if month == 8 && day == 15 { return "Independence Day (India)" }
+    if month == 10 && day == 2 { return "Gandhi Jayanti" }
+    if month == 10 && day == 31 { return "Halloween" }
+    if month == 11 && day == 14 { return "Children's Day (India)" }
+    if month == 12 && day == 25 { return "Christmas Day" }
+    if month == 12 && day == 26 { return "Boxing Day" }
+    if month == 12 && day == 31 { return "New Year's Eve" }
+    return ""
+}
+fn holidays_is_holiday(month: i64, day: i64) -> bool {
+    if month < 1 || month > 12 || day < 1 || day > 31 { return false }
+    return len(holidays_name_on(month, day)) > 0
+}
+fn holidays_count_in_month(month: i64) -> i64 {
+    if month < 1 || month > 12 { return 0 }
+    total = 0
+    for day in 1 to 31 {
+        if holidays_is_holiday(month, day) { total = total + 1 }
+    }
+    return total
+}
+fn holidays_day_of_year(month: i64, day: i64) -> i64 {
+    // Non-leap year; returns 0 for invalid dates (including 29 February).
+    if month < 1 || month > 12 || day < 1 { return 0 }
+    days = 31
+    if month == 2 { days = 28 }
+    if month == 4 || month == 6 || month == 9 || month == 11 { days = 30 }
+    if day > days { return 0 }
+    total = day
+    if month > 1 { total = total + 31 }
+    if month > 2 { total = total + 28 }
+    if month > 3 { total = total + 31 }
+    if month > 4 { total = total + 30 }
+    if month > 5 { total = total + 31 }
+    if month > 6 { total = total + 30 }
+    if month > 7 { total = total + 31 }
+    if month > 8 { total = total + 31 }
+    if month > 9 { total = total + 30 }
+    if month > 10 { total = total + 31 }
+    if month > 11 { total = total + 30 }
+    return total
+}
+fn holidays_days_until_next(month: i64, day: i64) -> i64 {
+    // Days until the next fixed holiday on or after the date (0 = today),
+    // in a non-leap year; returns 0 - 1 for an invalid date.
+    start = holidays_day_of_year(month, day)
+    if start == 0 { return 0 - 1 }
+    m = month
+    d = day
+    for step in 0 to 365 {
+        if holidays_is_holiday(m, d) { return step }
+        days = 31
+        if m == 2 { days = 28 }
+        if m == 4 || m == 6 || m == 9 || m == 11 { days = 30 }
+        d = d + 1
+        if d > days { d = 1; m = m + 1 }
+        if m > 12 { m = 1 }
+    }
+    return 0 - 1
+}
+fn holidays_next_name(month: i64, day: i64) -> str {
+    // Name of the next fixed holiday on or after the date (non-leap year).
+    if holidays_day_of_year(month, day) == 0 { return "" }
+    m = month
+    d = day
+    for step in 0 to 365 {
+        name = holidays_name_on(m, d)
+        if len(name) > 0 { return name }
+        days = 31
+        if m == 2 { days = 28 }
+        if m == 4 || m == 6 || m == 9 || m == 11 { days = 30 }
+        d = d + 1
+        if d > days { d = 1; m = m + 1 }
+        if m > 12 { m = 1 }
+    }
+    return ""
+}
+fn holidays_easter_month(year: i64) -> i64 {
+    // Gregorian Easter Sunday month (Anonymous Gregorian computus).
+    if year < 1583 || year > 9999 { return 0 }
+    a = year % 19
+    b = year / 100
+    c = year % 100
+    d = b / 4
+    e = b % 4
+    f = (b + 8) / 25
+    g = (b - f + 1) / 3
+    h = (19 * a + b - d - g + 15) % 30
+    i = c / 4
+    k = c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) / 451
+    return (h + l - 7 * m + 114) / 31
+}
+fn holidays_easter_day(year: i64) -> i64 {
+    // Gregorian Easter Sunday day of month; 0 for an out-of-range year.
+    if year < 1583 || year > 9999 { return 0 }
+    a = year % 19
+    b = year / 100
+    c = year % 100
+    d = b / 4
+    e = b % 4
+    f = (b + 8) / 25
+    g = (b - f + 1) / 3
+    h = (19 * a + b - d - g + 15) % 30
+    i = c / 4
+    k = c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) / 451
+    return ((h + l - 7 * m + 114) % 31) + 1
+}
+fn holidays_is_easter(year: i64, month: i64, day: i64) -> bool {
+    if year < 1583 || year > 9999 { return false }
+    return month == holidays_easter_month(year) && day == holidays_easter_day(year)
+}
+fn holidays_greeting_for(month: i64, day: i64) -> str {
+    name = holidays_name_on(month, day)
+    if len(name) == 0 { return "" }
+    return "Happy " + name + "!"
+}

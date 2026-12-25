@@ -1,0 +1,4 @@
+import "budgetingtracker"
+print(budgetingtracker_remaining_budget(50000, 32500))
+print(budgetingtracker_daily_allowance(17500, 10))
+print(budgetingtracker_status(32500, 40000))

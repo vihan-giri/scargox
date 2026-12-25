@@ -1,0 +1,4 @@
+import "hydraulicsestimator"
+print(hydraulicsestimator_cylinder_force_kn(160, 80))
+print(hydraulicsestimator_pump_shaft_power_kw(160, 40, 85))
+print(hydraulicsestimator_pipe_inner_diameter_mm(40, 4.5))

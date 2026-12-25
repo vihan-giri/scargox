@@ -1,0 +1,4 @@
+import "thermodynamicsanalyzer"
+print(thermodynamicsanalyzer_ideal_gas_pressure(1.0, 298.15, 0.0245))
+print(thermodynamicsanalyzer_carnot_efficiency(600.0, 300.0))
+print(thermodynamicsanalyzer_heat_energy(2.0, 4186.0, 10.0))

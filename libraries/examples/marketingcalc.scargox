@@ -1,0 +1,4 @@
+import "marketingcalc"
+print(marketingcalc_click_through_rate_percent(450, 15000))
+print(marketingcalc_return_on_ad_spend(120000, 30000))
+print(marketingcalc_customer_acquisition_cost(50000, 250))

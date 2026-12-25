@@ -1,0 +1,4 @@
+import "acousticstracker"
+print(acousticstracker_speed_of_sound(20.0))
+print(acousticstracker_echo_distance(0.02, 20.0))
+print(acousticstracker_tdoa_position(0.5, 0.0004, 20.0))

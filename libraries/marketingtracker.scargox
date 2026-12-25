@@ -1,0 +1,11 @@
+// Marketing tracker helpers: CTR, CPC, CPM, conversion rate, CPA, ROAS, ROI, revenue per click, projected conversions and a ROAS label.
+fn marketingtracker_ctr_percent(impressions, clicks) -> f64 { if impressions <= 0 { return 0.0 } if clicks < 0 { return 0.0 } return clicks * 100.0 / impressions }
+fn marketingtracker_cpc(spend, clicks) -> f64 { if clicks <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1.0 / clicks }
+fn marketingtracker_cpm(spend, impressions) -> f64 { if impressions <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1000.0 / impressions }
+fn marketingtracker_conversion_rate_percent(clicks, conversions) -> f64 { if clicks <= 0 { return 0.0 } if conversions < 0 { return 0.0 } return conversions * 100.0 / clicks }
+fn marketingtracker_cost_per_conversion(spend, conversions) -> f64 { if conversions <= 0 { return 0.0 } if spend < 0 { return 0.0 } return spend * 1.0 / conversions }
+fn marketingtracker_roas(revenue, spend) -> f64 { if spend <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / spend }
+fn marketingtracker_roi_percent(revenue, spend) -> f64 { if spend <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return (revenue - spend) * 100.0 / spend }
+fn marketingtracker_revenue_per_click(revenue, clicks) -> f64 { if clicks <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / clicks }
+fn marketingtracker_projected_conversions(clicks, conversion_rate_percent) -> f64 { if clicks <= 0 { return 0.0 } if conversion_rate_percent < 0 { return 0.0 } if conversion_rate_percent > 100 { return 0.0 } return clicks * conversion_rate_percent / 100.0 }
+fn marketingtracker_roas_label(roas) { if roas >= 3.0 { return "strong" } if roas >= 1.0 { return "break-even or better" } return "losing" }

@@ -1,0 +1,4 @@
+import "passportscheduler"
+print(passportscheduler_slots_per_day(8, 15, 6))
+print(passportscheduler_wait_days(960, 192))
+print(passportscheduler_availability_status(82.5))

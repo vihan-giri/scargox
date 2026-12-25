@@ -1,0 +1,9 @@
+// sensors library: ADC raw to voltage/percent and back, LM35 temperature, ultrasonic distance, lux and humidity names, calibration offset
+fn sensors_adc_voltage(raw, bits, vref) -> f64 { if bits < 1 || bits > 24 || floor(bits * 1.0) != bits || vref <= 0 { return 0.0 } max_raw = pow(2.0, bits * 1.0) - 1.0; if raw < 0 || raw > max_raw { return 0.0 } return raw * vref / max_raw }
+fn sensors_voltage_to_adc(voltage, bits, vref) -> i64 { if bits < 1 || bits > 24 || floor(bits * 1.0) != bits || vref <= 0 || voltage < 0 || voltage > vref { return 0 } return floor(voltage / vref * (pow(2.0, bits * 1.0) - 1.0) + 0.5) as i64 }
+fn sensors_adc_percent(raw, bits) -> f64 { if bits < 1 || bits > 24 || floor(bits * 1.0) != bits { return 0.0 } max_raw = pow(2.0, bits * 1.0) - 1.0; if raw < 0 || raw > max_raw { return 0.0 } return raw * 100.0 / max_raw }
+fn sensors_lm35_temp_c(millivolts) -> f64 { if millivolts < 0 - 550 || millivolts > 1500 { return 0.0 } return millivolts / 10.0 }
+fn sensors_ultrasonic_distance_cm(echo_us) -> f64 { if echo_us <= 0 { return 0.0 } return echo_us / 58.0 }
+fn sensors_lux_name(lux) -> str { if lux < 0 { return "" } if lux < 10 { return "dark" } if lux < 50 { return "dim" } if lux < 200 { return "indoor" } if lux < 1000 { return "bright indoor" } if lux < 10000 { return "overcast daylight" } if lux < 50000 { return "daylight" } return "bright sunlight" }
+fn sensors_humidity_comfort_name(percent) -> str { if percent < 0 || percent > 100 { return "" } if percent < 30 { return "dry" } if percent < 40 { return "slightly dry" } if percent <= 60 { return "comfortable" } if percent <= 70 { return "humid" } return "very humid" }
+fn sensors_apply_calibration(value, offset) -> f64 { return value * 1.0 + offset }

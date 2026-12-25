@@ -1,0 +1,4 @@
+import "biologyconverter"
+print(biologyconverter_dna_ug_to_pmol(1.0, 1000))
+print(biologyconverter_rpm_to_rcf(10000, 8.5))
+print(biologyconverter_od600_to_ecoli_cells_per_ml(0.6))

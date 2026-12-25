@@ -1,0 +1,9 @@
+// deserts library: desert climate, water, sand and travel helpers
+fn deserts_is_desert(annual_rain_mm) -> bool { if annual_rain_mm < 0.0 { return false } return annual_rain_mm < 250.0 }
+fn deserts_aridity_index(annual_rain_mm, potential_evap_mm) -> f64 { if annual_rain_mm < 0.0 || potential_evap_mm <= 0.0 { return 0.0 } return annual_rain_mm / potential_evap_mm }
+fn deserts_classify(annual_rain_mm) -> str { if annual_rain_mm < 0.0 { return "" } if annual_rain_mm < 50.0 { return "hyper-arid" } if annual_rain_mm < 250.0 { return "arid" } if annual_rain_mm < 500.0 { return "semi-arid" } return "not desert" }
+fn deserts_water_needed_liters(people, days) -> f64 { if people <= 0.0 || days <= 0.0 { return 0.0 } return people * days * 5.0 }
+fn deserts_diurnal_range(day_temp_c, night_temp_c) -> f64 { return abs(day_temp_c - night_temp_c) }
+fn deserts_sand_volume_cubic_m(area_sq_m, avg_depth_m) -> f64 { if area_sq_m <= 0.0 || avg_depth_m <= 0.0 { return 0.0 } return area_sq_m * avg_depth_m }
+fn deserts_evaporation_remaining_liters(volume_l, loss_percent_per_day, days) -> f64 { if volume_l <= 0.0 || days < 0.0 || loss_percent_per_day < 0.0 || loss_percent_per_day > 100.0 { return 0.0 } return volume_l * pow(1.0 - loss_percent_per_day / 100.0, days) }
+fn deserts_travel_days(distance_km, km_per_day) -> f64 { if distance_km <= 0.0 || km_per_day <= 0.0 { return 0.0 } return ceil(distance_km / km_per_day) }

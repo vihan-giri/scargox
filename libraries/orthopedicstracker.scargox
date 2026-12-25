@@ -1,0 +1,11 @@
+// Orthopedics tracker helpers: BMI, knee and hip joint load, range of motion, pain and rehab progress, bone density category, leg length difference and weight bearing
+fn orthopedicstracker_body_mass_index(weight_kg, height_m) -> f64 { if weight_kg <= 0 { return 0.0 } if height_m <= 0 { return 0.0 } return weight_kg * 1.0 / (height_m * height_m) }
+fn orthopedicstracker_knee_load_walking_kg(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 2.8 }
+fn orthopedicstracker_knee_load_stairs_kg(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 4.0 }
+fn orthopedicstracker_hip_load_walking_kg(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 2.5 }
+fn orthopedicstracker_range_of_motion_percent(measured_deg, normal_deg) -> f64 { if measured_deg < 0 { return 0.0 } if normal_deg <= 0 { return 0.0 } return measured_deg * 100.0 / normal_deg }
+fn orthopedicstracker_pain_reduction_percent(initial_pain, current_pain) -> f64 { if initial_pain <= 0 { return 0.0 } if current_pain < 0 { return 0.0 } return (initial_pain - current_pain) * 100.0 / initial_pain }
+fn orthopedicstracker_rehab_progress_percent(completed_sessions, total_sessions) -> f64 { if completed_sessions < 0 { return 0.0 } if total_sessions <= 0 { return 0.0 } return completed_sessions * 100.0 / total_sessions }
+fn orthopedicstracker_weight_bearing_kg(weight_kg, percent_allowed) -> f64 { if weight_kg <= 0 { return 0.0 } if percent_allowed < 0 { return 0.0 } if percent_allowed > 100 { return weight_kg * 1.0 } return weight_kg * percent_allowed / 100.0 }
+fn orthopedicstracker_leg_length_difference_mm(left_mm, right_mm) -> f64 { if left_mm <= 0 { return 0.0 } if right_mm <= 0 { return 0.0 } return abs(left_mm - right_mm) }
+fn orthopedicstracker_t_score_category(t_score) { if t_score >= -1.0 { return "normal bone density" } else { if t_score > -2.5 { return "osteopenia" } else { return "osteoporosis" } } }

@@ -1,0 +1,4 @@
+import "investingcalc"
+print(investingcalc_future_value(100000, 12, 10))
+print(investingcalc_cagr_percent(100000, 250000, 8))
+print(investingcalc_monthly_sip_future_value(10000, 12, 15))

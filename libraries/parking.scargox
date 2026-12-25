@@ -1,0 +1,61 @@
+// parking library: parking fees, duration, occupancy and pass savings
+// Invalid inputs return 0 or false instead of crashing.
+fn parking_fee(hours, hourly_rate) -> f64 {
+    // Fee for a stay, rounded up to whole started hours.
+    if hours <= 0 || hourly_rate < 0 { return 0 }
+    return ceil(hours * 1.0) * hourly_rate
+}
+fn parking_fee_with_grace(minutes, grace_minutes, hourly_rate) -> f64 {
+    // Free within the grace period, then per started hour.
+    if minutes <= 0 || grace_minutes < 0 || hourly_rate < 0 { return 0 }
+    if minutes <= grace_minutes { return 0 }
+    billable = minutes - grace_minutes
+    return ceil(billable * 1.0 / 60.0) * hourly_rate
+}
+fn parking_duration_minutes(entry_minute, exit_minute) -> i64 {
+    // Minutes between entry and exit, as minutes since midnight
+    // (0 to 1439). Exit before entry means an overnight stay.
+    if entry_minute < 0 || entry_minute > 1439 { return 0 }
+    if exit_minute < 0 || exit_minute > 1439 { return 0 }
+    diff = exit_minute - entry_minute
+    if diff < 0 { diff = diff + 1440 }
+    return diff
+}
+fn parking_free_spots(total_spots, occupied_spots) -> i64 {
+    // Spots still free; never below 0 even if overfull.
+    if total_spots <= 0 || occupied_spots < 0 { return 0 }
+    free = total_spots - occupied_spots
+    if free < 0 { return 0 }
+    return free
+}
+fn parking_occupancy_percent(occupied_spots, total_spots) -> f64 {
+    // How full the lot is, 0 to 100 percent.
+    if total_spots <= 0 || occupied_spots <= 0 { return 0 }
+    percent = occupied_spots * 100.0 / total_spots
+    if percent > 100.0 { return 100.0 }
+    return percent
+}
+fn parking_is_full(occupied_spots, total_spots) -> bool {
+    // True when every spot is taken.
+    if total_spots <= 0 || occupied_spots < 0 { return false }
+    return occupied_spots >= total_spots
+}
+fn parking_capped_fee(hours, hourly_rate, daily_cap) -> f64 {
+    // Hourly fee with a maximum charge per 24-hour day.
+    // A cap of 0 or less means no cap.
+    if hours <= 0 || hourly_rate < 0 { return 0 }
+    fee = ceil(hours * 1.0) * hourly_rate
+    if daily_cap <= 0 { return fee }
+    days = ceil(hours * 1.0 / 24.0)
+    cap_total = days * daily_cap
+    if fee > cap_total { return cap_total }
+    return fee
+}
+fn parking_monthly_pass_savings(daily_fee, days_per_month, monthly_pass_price) -> f64 {
+    // Money saved by a monthly pass versus paying daily;
+    // 0 when the pass does not save anything.
+    if daily_fee < 0 || days_per_month <= 0 || monthly_pass_price < 0 { return 0 }
+    savings = daily_fee * days_per_month - monthly_pass_price
+    if savings < 0 { return 0 }
+    return savings * 1.0
+}

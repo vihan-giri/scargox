@@ -1,0 +1,4 @@
+import "eldercarescheduler"
+print(eldercarescheduler_pill_supply_days(90, 3))
+print(eldercarescheduler_monthly_care_cost(20, 25))
+print(eldercarescheduler_care_level(24))

@@ -1,0 +1,11 @@
+// Hydraulics checker helpers: cylinder force and areas, piston speeds, hydraulic power, pump flow, motor torque, pipe velocity and pressure rating checks
+fn hydraulicschecker_piston_area_cm2(bore_mm) -> f64 { if bore_mm <= 0 { return 0.0 } return 3.14159265 * bore_mm * bore_mm / 400.0 }
+fn hydraulicschecker_annulus_area_cm2(bore_mm, rod_mm) -> f64 { if bore_mm <= 0 { return 0.0 } if rod_mm < 0 { return 0.0 } if rod_mm >= bore_mm { return 0.0 } return 3.14159265 * (bore_mm * bore_mm - rod_mm * rod_mm) / 400.0 }
+fn hydraulicschecker_cylinder_force_n(pressure_bar, area_cm2) -> f64 { if pressure_bar < 0 { return 0.0 } if area_cm2 <= 0 { return 0.0 } return pressure_bar * area_cm2 * 10.0 }
+fn hydraulicschecker_pressure_needed_bar(force_n, area_cm2) -> f64 { if force_n < 0 { return 0.0 } if area_cm2 <= 0 { return 0.0 } return force_n / (10.0 * area_cm2) }
+fn hydraulicschecker_piston_speed_mm_s(flow_l_min, area_cm2) -> f64 { if flow_l_min < 0 { return 0.0 } if area_cm2 <= 0 { return 0.0 } return flow_l_min * 10000.0 / (60.0 * area_cm2) }
+fn hydraulicschecker_hydraulic_power_kw(pressure_bar, flow_l_min) -> f64 { if pressure_bar < 0 { return 0.0 } if flow_l_min < 0 { return 0.0 } return pressure_bar * flow_l_min / 600.0 }
+fn hydraulicschecker_pump_flow_l_min(displacement_cm3_rev, rpm, efficiency) -> f64 { if displacement_cm3_rev <= 0 { return 0.0 } if rpm < 0 { return 0.0 } if efficiency <= 0 { return 0.0 } if efficiency > 1 { return 0.0 } return displacement_cm3_rev * rpm * efficiency / 1000.0 }
+fn hydraulicschecker_motor_torque_nm(displacement_cm3_rev, pressure_bar) -> f64 { if displacement_cm3_rev <= 0 { return 0.0 } if pressure_bar < 0 { return 0.0 } return displacement_cm3_rev * pressure_bar / 62.831853 }
+fn hydraulicschecker_pipe_velocity_m_s(flow_l_min, pipe_inner_mm) -> f64 { if flow_l_min < 0 { return 0.0 } if pipe_inner_mm <= 0 { return 0.0 } return 21.220659 * flow_l_min / (pipe_inner_mm * pipe_inner_mm) }
+fn hydraulicschecker_pressure_rating(pressure_bar, rated_bar) { if rated_bar <= 0 { return "unknown" } if pressure_bar < 0 { return "unknown" } if pressure_bar <= rated_bar * 0.8 { return "ok" } else { if pressure_bar <= rated_bar { return "near limit" } else { return "over pressure" } } }

@@ -1,0 +1,4 @@
+import "weddingconverter"
+print(weddingconverter_tables_needed(120, 8))
+print(weddingconverter_bottles_needed(120, 4, 5))
+print(weddingconverter_budget_per_guest(600000, 120))

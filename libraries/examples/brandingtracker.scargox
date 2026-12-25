@@ -1,0 +1,4 @@
+import "brandingtracker"
+print(brandingtracker_awareness_percent(420, 1000))
+print(brandingtracker_share_of_voice_percent(1800, 9000))
+print(brandingtracker_health_label(brandingtracker_brand_health_score(42.0, 35.0, 4.5)))

@@ -1,0 +1,4 @@
+import "visioncare"
+print("Spherical equivalent", visioncare_spherical_equivalent(-2.0, -1.0))
+print("20/40 logMAR", visioncare_snellen_to_logmar(20.0, 40.0))
+print("Estimated near add at 52", visioncare_estimated_near_add(52))

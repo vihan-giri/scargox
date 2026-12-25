@@ -1,0 +1,4 @@
+import "ecommerceanalyzer"
+print(ecommerceanalyzer_conversion_rate_percent(250, 10000))
+print(ecommerceanalyzer_average_order_value(125000, 250))
+print(ecommerceanalyzer_roas(50000, 10000))

@@ -1,0 +1,4 @@
+import "microbiologyconverter"
+print(microbiologyconverter_cfu_per_ml(85, 0.1, 10000))
+print(microbiologyconverter_cells_from_od600(0.6, 800000000))
+print(microbiologyconverter_agar_grams(0.5, 1.5))

@@ -1,0 +1,11 @@
+// Astrophysics tracker helpers: orbital motion, gravity, redshift, Hubble distance, and stellar radiation estimates using SI units unless noted.
+fn astrophysicstracker_escape_velocity_ms(mass_kg, radius_m) -> f64 { if mass_kg <= 0.0 { return 0.0 } if radius_m <= 0.0 { return 0.0 } return sqrt(2.0 * 0.000000000066743 * mass_kg / radius_m) }
+fn astrophysicstracker_orbital_velocity_ms(central_mass_kg, orbit_radius_m) -> f64 { if central_mass_kg <= 0.0 { return 0.0 } if orbit_radius_m <= 0.0 { return 0.0 } return sqrt(0.000000000066743 * central_mass_kg / orbit_radius_m) }
+fn astrophysicstracker_orbital_period_seconds(semi_major_axis_m, central_mass_kg) -> f64 { if semi_major_axis_m <= 0.0 { return 0.0 } if central_mass_kg <= 0.0 { return 0.0 } return 2.0 * 3.141592653589793 * sqrt(pow(semi_major_axis_m, 3.0) / (0.000000000066743 * central_mass_kg)) }
+fn astrophysicstracker_surface_gravity_ms2(mass_kg, radius_m) -> f64 { if mass_kg <= 0.0 { return 0.0 } if radius_m <= 0.0 { return 0.0 } return 0.000000000066743 * mass_kg / (radius_m * radius_m) }
+fn astrophysicstracker_schwarzschild_radius_m(mass_kg) -> f64 { if mass_kg <= 0.0 { return 0.0 } return 2.0 * 0.000000000066743 * mass_kg / 89875517873681764.0 }
+fn astrophysicstracker_redshift(observed_wavelength_nm, rest_wavelength_nm) -> f64 { if observed_wavelength_nm <= 0.0 { return 0.0 } if rest_wavelength_nm <= 0.0 { return 0.0 } return (observed_wavelength_nm - rest_wavelength_nm) / rest_wavelength_nm }
+fn astrophysicstracker_recessional_velocity_ms(redshift_z) -> f64 { if redshift_z <= -1.0 { return 0.0 } return 299792458.0 * redshift_z }
+fn astrophysicstracker_hubble_distance_mpc(recessional_velocity_km_s, hubble_constant_km_s_mpc) -> f64 { if recessional_velocity_km_s < 0.0 { return 0.0 } if hubble_constant_km_s_mpc <= 0.0 { return 0.0 } return recessional_velocity_km_s / hubble_constant_km_s_mpc }
+fn astrophysicstracker_stellar_luminosity_watts(radius_m, surface_temperature_k) -> f64 { if radius_m <= 0.0 { return 0.0 } if surface_temperature_k <= 0.0 { return 0.0 } return 4.0 * 3.141592653589793 * radius_m * radius_m * 0.00000005670374419 * pow(surface_temperature_k, 4.0) }
+fn astrophysicstracker_wien_peak_wavelength_nm(surface_temperature_k) -> f64 { if surface_temperature_k <= 0.0 { return 0.0 } return 2897771.955 / surface_temperature_k }

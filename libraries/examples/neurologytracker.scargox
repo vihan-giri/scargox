@@ -1,0 +1,4 @@
+import "neurologytracker"
+print(neurologytracker_annualized_relapse_rate(3, 18))
+print(neurologytracker_gcs_severity(3, 4, 5))
+print(neurologytracker_nerve_conduction_velocity_mps(250, 5))

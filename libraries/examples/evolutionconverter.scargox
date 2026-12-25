@@ -1,0 +1,4 @@
+import "evolutionconverter"
+print(evolutionconverter_generations_to_years(1000, 25))
+print(evolutionconverter_divergence_years(0.02, 0.000000001))
+print(evolutionconverter_effective_population(40, 60))

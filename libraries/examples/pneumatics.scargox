@@ -1,0 +1,4 @@
+import "pneumatics"
+print(pneumatics_cylinder_force(6.0, 50.0), pneumatics_rod_force(6.0, 50.0, 20.0))
+print(pneumatics_cylinder_volume_litres(50.0, 200.0), pneumatics_air_consumption_litres_per_min(50.0, 20.0, 200.0, 10.0, 6.0))
+print(pneumatics_bar_to_psi(6.0), pneumatics_required_bore_mm(1178.0, 6.0))

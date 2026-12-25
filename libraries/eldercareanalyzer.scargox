@@ -1,0 +1,11 @@
+// Eldercare analyzer helpers: creatinine clearance, frailty, ADL independence, hydration, protein, BMI, corrected calcium, polypharmacy, care cost, gait speed and mobility risk
+fn eldercareanalyzer_creatinine_clearance(age_years, weight_kg, creatinine_mg_dl, sex_factor) -> f64 { if age_years <= 0 { return 0.0 } if age_years >= 140 { return 0.0 } if weight_kg <= 0 { return 0.0 } if creatinine_mg_dl <= 0 { return 0.0 } if sex_factor <= 0 { return 0.0 } return (140.0 - age_years) * weight_kg * sex_factor / (72.0 * creatinine_mg_dl) }
+fn eldercareanalyzer_frailty_index(deficits_present, total_items_assessed) -> f64 { if total_items_assessed <= 0 { return 0.0 } if deficits_present < 0 { return 0.0 } if deficits_present > total_items_assessed { return 1.0 } return deficits_present * 1.0 / total_items_assessed }
+fn eldercareanalyzer_katz_adl_percent(independent_activities) -> f64 { if independent_activities < 0 { return 0.0 } if independent_activities > 6 { return 100.0 } return independent_activities * 100.0 / 6.0 }
+fn eldercareanalyzer_daily_hydration_ml(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 30.0 }
+fn eldercareanalyzer_daily_protein_grams(weight_kg, grams_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if grams_per_kg <= 0 { return 0.0 } return weight_kg * grams_per_kg }
+fn eldercareanalyzer_bmi(weight_kg, height_m) -> f64 { if weight_kg <= 0 { return 0.0 } if height_m <= 0 { return 0.0 } return weight_kg / (height_m * height_m) }
+fn eldercareanalyzer_corrected_calcium_mg_dl(measured_calcium, albumin_g_dl) -> f64 { if measured_calcium <= 0 { return 0.0 } if albumin_g_dl < 0 { return 0.0 } return measured_calcium + 0.8 * (4.0 - albumin_g_dl) }
+fn eldercareanalyzer_polypharmacy_excess(medication_count) -> i64 { if medication_count <= 5 { return 0 } return medication_count - 5 }
+fn eldercareanalyzer_monthly_care_cost(hours_per_day, hourly_rate, days_in_month) -> f64 { if hours_per_day < 0 { return 0.0 } if hourly_rate < 0 { return 0.0 } if days_in_month <= 0 { return 0.0 } return hours_per_day * hourly_rate * days_in_month }
+fn eldercareanalyzer_gait_speed_m_per_s(distance_m, seconds) -> f64 { if distance_m < 0 { return 0.0 } if seconds <= 0 { return 0.0 } return distance_m * 1.0 / seconds }

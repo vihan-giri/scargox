@@ -1,0 +1,4 @@
+import "nursingchecker"
+print(nursingchecker_drip_rate_gtt_per_min(1000, 480, 20))
+print(nursingchecker_mean_arterial_pressure(120, 80))
+print(nursingchecker_pulse_status(72))

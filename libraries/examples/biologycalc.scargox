@@ -1,0 +1,4 @@
+import "biologycalc"
+print(biologycalc_gc_content_percent(120, 130, 500))
+print(biologycalc_cells_after_generations(100, 10))
+print(biologycalc_dilution_final_concentration(10.0, 5.0, 50.0))

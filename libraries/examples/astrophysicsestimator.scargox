@@ -1,0 +1,4 @@
+import "astrophysicsestimator"
+print(astrophysicsestimator_escape_velocity_ms(5972000000000000000000000.0, 6371000.0))
+print(astrophysicsestimator_wien_peak_wavelength_m(5778.0))
+print(astrophysicsestimator_hubble_distance_mpc(7000.0, 70.0))

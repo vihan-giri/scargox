@@ -1,0 +1,4 @@
+import "cleaningconverter"
+print(cleaningconverter_concentrate_ml(1000, 0.5, 5))
+print(cleaningconverter_bleach_ppm(5, 20, 1000))
+print(cleaningconverter_strength_label(1000))

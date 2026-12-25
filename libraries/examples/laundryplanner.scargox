@@ -1,0 +1,4 @@
+import "laundryplanner"
+print(laundryplanner_loads_needed(11.0, 7.0))
+print(laundryplanner_detergent_ml(5.0, 1.0, 1.0))
+print(laundryplanner_cycle_advice(4.0, 7.0))

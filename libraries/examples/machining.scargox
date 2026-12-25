@@ -1,0 +1,4 @@
+import "machining"
+print("rpm", machining_rpm(120, 20), "cutting speed m/min", machining_cutting_speed(1910, 20))
+print("feed mm/min", machining_feed_rate(0.05, 4, 1910), "MRR cm3/min", machining_material_removal_rate(2, 10, 382))
+print("power kW", machining_cutting_power_kw(15, 1910), "M10x1.5 tap drill mm", machining_tap_drill_diameter(10, 1.5), "scallop mm", machining_scallop_height(5, 1))

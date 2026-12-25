@@ -1,0 +1,4 @@
+import "aviation"
+print(aviation_knots_to_kmh(250), aviation_feet_to_meters(35000), aviation_flight_level(35000))
+print(aviation_flight_time_hours(1500, 750), aviation_fuel_needed_liters(1500, 750, 3000), aviation_mach_to_kmh_at_sea_level(0.85))
+print(aviation_is_valid_airport_code("DEL"), aviation_is_valid_airport_code("D1"), aviation_pressure_altitude_feet(5000, 1000))

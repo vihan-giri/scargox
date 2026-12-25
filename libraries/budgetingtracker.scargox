@@ -1,0 +1,11 @@
+// Budgeting tracker helpers for remaining budget, spending pace, savings rate, projections, and daily allowances.
+fn budgetingtracker_remaining_budget(income, spent) -> f64 { if income < 0 { return 0.0 } if spent < 0 { return income * 1.0 } return income - spent }
+fn budgetingtracker_spent_percent(spent, budget) -> f64 { if budget <= 0 { return 0.0 } if spent <= 0 { return 0.0 } return spent * 100.0 / budget }
+fn budgetingtracker_daily_allowance(remaining, days_left) -> f64 { if days_left <= 0 { return 0.0 } if remaining <= 0 { return 0.0 } return remaining * 1.0 / days_left }
+fn budgetingtracker_savings_rate_percent(saved, income) -> f64 { if income <= 0 { return 0.0 } if saved <= 0 { return 0.0 } return saved * 100.0 / income }
+fn budgetingtracker_monthly_to_weekly(monthly_amount) -> f64 { if monthly_amount <= 0 { return 0.0 } return monthly_amount * 12.0 / 52.0 }
+fn budgetingtracker_projected_period_spend(spent_so_far, days_elapsed, days_in_period) -> f64 { if days_elapsed <= 0 { return 0.0 } if days_in_period <= 0 { return 0.0 } if spent_so_far <= 0 { return 0.0 } return spent_so_far * days_in_period * 1.0 / days_elapsed }
+fn budgetingtracker_category_share_percent(category_spent, total_spent) -> f64 { if total_spent <= 0 { return 0.0 } if category_spent <= 0 { return 0.0 } return category_spent * 100.0 / total_spent }
+fn budgetingtracker_days_budget_lasts(remaining, average_daily_spend) -> f64 { if average_daily_spend <= 0 { return 0.0 } if remaining <= 0 { return 0.0 } return floor(remaining * 1.0 / average_daily_spend) }
+fn budgetingtracker_savings_needed_per_day(target, already_saved, days_left) -> f64 { if days_left <= 0 { return 0.0 } if target <= already_saved { return 0.0 } return (target - already_saved) * 1.0 / days_left }
+fn budgetingtracker_status(spent, budget) { if budget <= 0 { return "no budget" } if spent > budget { return "over budget" } if spent > budget * 0.8 { return "near limit" } return "on track" }

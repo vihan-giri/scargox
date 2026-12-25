@@ -1,0 +1,4 @@
+import "evolutionestimator"
+print(evolutionestimator_allele_frequency(120, 500))
+print(evolutionestimator_effective_population_size(40, 60))
+print(evolutionestimator_divergence_time_generations(0.02, 0.00000001))

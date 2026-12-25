@@ -1,0 +1,6 @@
+import "plants"
+print(plants_watering_days_name(15), plants_watering_days_name(50), plants_needs_water(15), plants_needs_water(50))
+print(plants_sunlight_hours_name(1), plants_sunlight_hours_name(5), plants_sunlight_hours_name(7), plants_is_sunlight_enough(6, 6))
+print(plants_growth_cm_per_week(20, 34, 4), plants_next_pot_diameter_cm(15), plants_leaf_health_name(82), plants_leaf_health_name(40))
+print(plants_fertilizer_dilution_ml_per_litre(10, 2))
+print(plants_watering_days_name(120), plants_needs_water(-5), plants_sunlight_hours_name(25), plants_growth_cm_per_week(30, 20, 2), plants_next_pot_diameter_cm(0), plants_leaf_health_name(-1), plants_fertilizer_dilution_ml_per_litre(10, 0))

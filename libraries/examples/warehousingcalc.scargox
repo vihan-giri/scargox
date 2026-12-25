@@ -1,0 +1,4 @@
+import "warehousingcalc"
+print(warehousingcalc_storage_utilization_percent(850, 1000))
+print(warehousingcalc_required_pallet_positions(40, 14, 1.15))
+print(warehousingcalc_dock_doors_needed(36, 1.5, 16))

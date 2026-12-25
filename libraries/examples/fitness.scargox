@@ -1,0 +1,4 @@
+import "fitness"
+print("BMI", fitness_bmi(70, 175), fitness_bmi_category(fitness_bmi(70, 175)))
+print("Max heart rate", fitness_max_heart_rate(30), "target 70%", fitness_target_heart_rate(30, 70))
+print("Calories 30min run", fitness_calories_burned(70, 30, 9.8), "one rep max", fitness_one_rep_max(60, 10), "pace", fitness_pace_minutes_per_km(25, 5), "water litres", fitness_water_liters(70))

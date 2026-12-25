@@ -1,0 +1,9 @@
+// anatomy library: body measurements, heart rate, and composition helpers
+fn anatomy_bmi(weight_kg, height_m) -> f64 { if weight_kg <= 0 || height_m <= 0 { return 0.0 } return weight_kg * 1.0 / (height_m * height_m) }
+fn anatomy_bsa_mosteller(weight_kg, height_cm) -> f64 { if weight_kg <= 0 || height_cm <= 0 { return 0.0 } return sqrt(height_cm * weight_kg * 1.0 / 3600.0) }
+fn anatomy_ideal_weight_devine(height_cm, is_male) -> f64 { if height_cm <= 0 { return 0.0 } base = 45.5; if is_male == 1 { base = 50.0 } return base + 2.3 * ((height_cm - 152.4) / 2.54) }
+fn anatomy_blood_volume_litres(weight_kg, is_male) -> f64 { if weight_kg <= 0 { return 0.0 } if is_male == 1 { return weight_kg * 0.070 } return weight_kg * 0.065 }
+fn anatomy_max_heart_rate(age) { if age <= 0 || age >= 220 { return 0 } return 220 - age }
+fn anatomy_target_heart_rate(age, resting_bpm, intensity_percent) -> f64 { if age <= 0 || age >= 220 || resting_bpm <= 0 || intensity_percent < 0 || intensity_percent > 100 { return 0.0 } max_bpm = 220 - age; if resting_bpm >= max_bpm { return 0.0 } return resting_bpm + (intensity_percent * 1.0 / 100.0) * (max_bpm - resting_bpm) }
+fn anatomy_lean_body_mass(weight_kg, body_fat_percent) -> f64 { if weight_kg <= 0 || body_fat_percent < 0 || body_fat_percent > 100 { return 0.0 } return weight_kg * (1.0 - body_fat_percent * 1.0 / 100.0) }
+fn anatomy_waist_hip_ratio(waist_cm, hip_cm) -> f64 { if waist_cm <= 0 || hip_cm <= 0 { return 0.0 } return waist_cm * 1.0 / hip_cm }

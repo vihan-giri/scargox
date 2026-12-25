@@ -1,0 +1,4 @@
+import "landscapinganalyzer"
+print(landscapinganalyzer_mulch_volume_cubic_yards(500, 3))
+print(landscapinganalyzer_irrigation_gallons_per_week(2000, 1.5))
+print(landscapinganalyzer_sod_pallets_needed(3000, 450, 10))

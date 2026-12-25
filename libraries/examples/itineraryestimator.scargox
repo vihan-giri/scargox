@@ -1,0 +1,4 @@
+import "itineraryestimator"
+print(itineraryestimator_total_trip_cost(12000, 2500, 4, 1200, 5, 6000))
+print(itineraryestimator_daily_budget(40000, 5))
+print(itineraryestimator_pace_label(itineraryestimator_pace_score(3, 2, 1.5)))

@@ -1,0 +1,9 @@
+// athletics library: running pace, speed, race prediction, VO2 max, heart-rate and scoring helpers
+fn athletics_pace_seconds_per_km(distance_km, time_seconds) -> f64 { if distance_km <= 0 || time_seconds <= 0 { return 0.0 } return time_seconds * 1.0 / distance_km }
+fn athletics_speed_kmh(distance_km, time_seconds) -> f64 { if distance_km <= 0 || time_seconds <= 0 { return 0.0 } return distance_km * 3600.0 / time_seconds }
+fn athletics_race_time_seconds(distance_km, pace_seconds_per_km) -> f64 { if distance_km <= 0 || pace_seconds_per_km <= 0 { return 0.0 } return distance_km * pace_seconds_per_km * 1.0 }
+fn athletics_vo2_max_cooper(distance_metres_in_12_min) -> f64 { if distance_metres_in_12_min <= 504.9 { return 0.0 } return (distance_metres_in_12_min - 504.9) / 44.73 }
+fn athletics_target_heart_rate(age, intensity_percent) -> f64 { if age <= 0 || age >= 220 || intensity_percent <= 0 || intensity_percent > 100 { return 0.0 } return (220.0 - age) * intensity_percent / 100.0 }
+fn athletics_predicted_time_seconds(known_distance_km, known_time_seconds, target_distance_km) -> f64 { if known_distance_km <= 0 || known_time_seconds <= 0 || target_distance_km <= 0 { return 0.0 } return known_time_seconds * pow(target_distance_km * 1.0 / known_distance_km, 1.06) }
+fn athletics_calories_running(weight_kg, distance_km) -> f64 { if weight_kg <= 0 || distance_km <= 0 { return 0.0 } return weight_kg * distance_km * 1.036 }
+fn athletics_decathlon_100m_points(time_seconds) -> f64 { if time_seconds <= 0 || time_seconds >= 18.0 { return 0.0 } return floor(25.4347 * pow(18.0 - time_seconds, 1.81)) }

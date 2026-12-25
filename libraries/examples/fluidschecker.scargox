@@ -1,0 +1,4 @@
+import "fluidschecker"
+print(fluidschecker_reynolds_number(1000.0, 2.0, 0.1, 0.001))
+print(fluidschecker_darcy_pressure_drop(0.02, 50.0, 0.1, 1000.0, 2.0))
+print(fluidschecker_flow_regime(200000.0))

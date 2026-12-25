@@ -1,0 +1,4 @@
+import "geology"
+print(geology_mohs_name(7), geology_grain_size_name(0.5), geology_mineral_density(26.5, 10.0))
+print(geology_porosity_percent(30.0, 100.0), geology_layer_thickness(120.0, 175.0), geology_amplitude_ratio(7.0, 5.0))
+print(geology_dip_slope_percent(10.0, 100.0), geology_earthquake_energy_joules(5.0))

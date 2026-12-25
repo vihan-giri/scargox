@@ -1,0 +1,4 @@
+import "quantumconverter"
+print(quantumconverter_photon_energy_ev(532))
+print(quantumconverter_photon_flux_per_second(0.001, 532))
+print(quantumconverter_spectral_band(1550))

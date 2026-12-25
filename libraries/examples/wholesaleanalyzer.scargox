@@ -1,0 +1,4 @@
+import "wholesaleanalyzer"
+print(wholesaleanalyzer_gross_margin_percent(150, 100))
+print(wholesaleanalyzer_economic_order_quantity(10000, 50, 2))
+print(wholesaleanalyzer_reorder_point(40, 7, 100))

@@ -1,0 +1,9 @@
+// machining library: speeds, feeds, power, tap drill and tool-life helpers
+fn machining_rpm(cutting_speed_m_min, diameter_mm) -> f64 { if cutting_speed_m_min <= 0 || diameter_mm <= 0 { return 0.0 } return cutting_speed_m_min * 1000.0 / (3.141592653589793 * diameter_mm) }
+fn machining_cutting_speed(rpm, diameter_mm) -> f64 { if rpm <= 0 || diameter_mm <= 0 { return 0.0 } return 3.141592653589793 * diameter_mm * rpm / 1000.0 }
+fn machining_feed_rate(feed_per_tooth_mm, teeth, rpm) -> f64 { if feed_per_tooth_mm <= 0 || teeth <= 0 || rpm <= 0 { return 0.0 } return feed_per_tooth_mm * teeth * rpm }
+fn machining_material_removal_rate(depth_mm, width_mm, feed_mm_min) -> f64 { if depth_mm <= 0 || width_mm <= 0 || feed_mm_min <= 0 { return 0.0 } return depth_mm * width_mm * feed_mm_min / 1000.0 }
+fn machining_cutting_power_kw(torque_nm, rpm) -> f64 { if torque_nm <= 0 || rpm <= 0 { return 0.0 } return 2.0 * 3.141592653589793 * rpm * torque_nm / 60000.0 }
+fn machining_tap_drill_diameter(major_diameter_mm, pitch_mm) -> f64 { if major_diameter_mm <= 0 || pitch_mm <= 0 || pitch_mm >= major_diameter_mm { return 0.0 } return major_diameter_mm - pitch_mm }
+fn machining_tool_life_min(taylor_c, taylor_n, cutting_speed_m_min) -> f64 { if taylor_c <= 0 || taylor_n <= 0 || cutting_speed_m_min <= 0 { return 0.0 } return pow(taylor_c / cutting_speed_m_min, 1.0 / taylor_n) }
+fn machining_scallop_height(tool_radius_mm, stepover_mm) -> f64 { if tool_radius_mm <= 0 || stepover_mm < 0 || stepover_mm > 2.0 * tool_radius_mm { return 0.0 } half = stepover_mm / 2.0; return tool_radius_mm - sqrt(tool_radius_mm * tool_radius_mm - half * half) }

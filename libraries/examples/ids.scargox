@@ -1,0 +1,4 @@
+import "ids"
+print(ids_make("USR", 42, 5), ids_next("USR-00042"), ids_prefix("USR-00042"), ids_number("USR-00042"))
+print(ids_is_valid("USR-00042"), ids_check_digit("7992739871"), ids_has_valid_check("79927398713"), ids_slug_id("Hello World!", 42))
+print(ids_to_base36(46656), ids_from_base36("1000"), ids_next("item999"), ids_make("", 7, 3))

@@ -1,0 +1,4 @@
+import "parking"
+print(parking_fee(2.5, 50), parking_fee_with_grace(75, 15, 50), parking_capped_fee(10, 50, 300))
+print(parking_duration_minutes(1380, 60), parking_free_spots(120, 95), parking_occupancy_percent(95, 120))
+print(parking_is_full(120, 120), parking_monthly_pass_savings(200, 22, 3000))

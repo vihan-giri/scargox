@@ -1,0 +1,10 @@
+// Budgeting planner helpers: income allocation, savings rate, expense ratios, emergency fund, and goal timelines
+fn budgetingplanner_savings_rate(income, expenses) -> f64 { if income <= 0 { return 0.0 } return (income - expenses) * 100.0 / income }
+fn budgetingplanner_needs_budget(income) -> f64 { if income <= 0 { return 0.0 } return income * 0.5 }
+fn budgetingplanner_wants_budget(income) -> f64 { if income <= 0 { return 0.0 } return income * 0.3 }
+fn budgetingplanner_savings_budget(income) -> f64 { if income <= 0 { return 0.0 } return income * 0.2 }
+fn budgetingplanner_emergency_fund_target(monthly_expenses, months) -> f64 { if monthly_expenses <= 0 { return 0.0 } if months <= 0 { return 0.0 } return monthly_expenses * months * 1.0 }
+fn budgetingplanner_months_to_goal(goal, monthly_saving) -> f64 { if goal <= 0 { return 0.0 } if monthly_saving <= 0 { return 0.0 } return goal * 1.0 / monthly_saving }
+fn budgetingplanner_daily_spending_limit(monthly_budget, days) -> f64 { if monthly_budget <= 0 { return 0.0 } if days <= 0 { return 0.0 } return monthly_budget * 1.0 / days }
+fn budgetingplanner_expense_ratio(category_spend, income) -> f64 { if income <= 0 { return 0.0 } if category_spend < 0 { return 0.0 } return category_spend * 100.0 / income }
+fn budgetingplanner_annual_to_monthly(annual_amount) -> f64 { if annual_amount <= 0 { return 0.0 } return annual_amount * 1.0 / 12 }

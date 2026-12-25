@@ -1,0 +1,4 @@
+import "budgetingscheduler"
+print(budgetingscheduler_daily_allowance(30000, 30))
+print(budgetingscheduler_savings_per_period(50000, 10000, 10))
+print(budgetingscheduler_status(27000, 30000))

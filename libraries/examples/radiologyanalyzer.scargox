@@ -1,0 +1,4 @@
+import "radiologyanalyzer"
+print(radiologyanalyzer_effective_dose_from_dlp(450.0, 0.014))
+print(radiologyanalyzer_contrast_to_noise_ratio(85.0, 45.0, 8.0))
+print(radiologyanalyzer_percent_stenosis(1.8, 4.5))

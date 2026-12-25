@@ -1,0 +1,11 @@
+// Automotive tracker helpers: trip speed, ETA, fuel use and cost, device battery life, ping rate, idle fuel, and geofence distance.
+fn automotivetracker_average_speed_kmh(distance_km, hours) -> f64 { if distance_km < 0 { return 0.0 } if hours <= 0 { return 0.0 } return distance_km * 1.0 / hours }
+fn automotivetracker_eta_minutes(distance_km, speed_kmh) -> f64 { if distance_km < 0 { return 0.0 } if speed_kmh <= 0 { return 0.0 } return distance_km * 60.0 / speed_kmh }
+fn automotivetracker_fuel_used_litres(distance_km, km_per_litre) -> f64 { if distance_km < 0 { return 0.0 } if km_per_litre <= 0 { return 0.0 } return distance_km * 1.0 / km_per_litre }
+fn automotivetracker_fuel_cost(distance_km, km_per_litre, price_per_litre) -> f64 { if distance_km < 0 { return 0.0 } if km_per_litre <= 0 { return 0.0 } if price_per_litre < 0 { return 0.0 } return distance_km * price_per_litre / km_per_litre }
+fn automotivetracker_distance_km(speed_kmh, minutes) -> f64 { if speed_kmh < 0 { return 0.0 } if minutes < 0 { return 0.0 } return speed_kmh * minutes / 60.0 }
+fn automotivetracker_speed_mph_from_kmh(speed_kmh) -> f64 { if speed_kmh < 0 { return 0.0 } return speed_kmh * 0.621371 }
+fn automotivetracker_battery_days(battery_mah, daily_use_mah) -> f64 { if battery_mah <= 0 { return 0.0 } if daily_use_mah <= 0 { return 0.0 } return battery_mah * 1.0 / daily_use_mah }
+fn automotivetracker_pings_per_day(interval_minutes) -> i64 { if interval_minutes <= 0 { return 0 } return floor(1440.0 / interval_minutes) }
+fn automotivetracker_idle_fuel_litres(idle_minutes, litres_per_hour) -> f64 { if idle_minutes < 0 { return 0.0 } if litres_per_hour < 0 { return 0.0 } return idle_minutes * litres_per_hour / 60.0 }
+fn automotivetracker_geofence_distance_m(dx_m, dy_m) -> f64 { return sqrt(dx_m * dx_m + dy_m * dy_m) }

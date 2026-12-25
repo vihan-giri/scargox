@@ -1,0 +1,11 @@
+// Laundry converter helpers: load weight, wash temperature, detergent, water, fabric weight, and machine capacity conversions.
+fn laundryconverter_kg_to_pounds(kg) -> f64 { if kg <= 0 { return 0.0 } return kg * 2.20462 }
+fn laundryconverter_pounds_to_kg(pounds) -> f64 { if pounds <= 0 { return 0.0 } return pounds / 2.20462 }
+fn laundryconverter_fahrenheit_to_celsius(fahrenheit) -> f64 { if fahrenheit < -459.67 { return -273.15 } return (fahrenheit - 32.0) * 5.0 / 9.0 }
+fn laundryconverter_celsius_to_fahrenheit(celsius) -> f64 { if celsius < -273.15 { return -459.67 } return celsius * 9.0 / 5.0 + 32.0 }
+fn laundryconverter_detergent_ml_for_load(load_kg, ml_per_kg) -> f64 { if load_kg <= 0 { return 0.0 } if ml_per_kg <= 0 { return 0.0 } return load_kg * ml_per_kg }
+fn laundryconverter_water_liters_for_load(load_kg, liters_per_kg) -> f64 { if load_kg <= 0 { return 0.0 } if liters_per_kg <= 0 { return 0.0 } return load_kg * liters_per_kg }
+fn laundryconverter_gsm_to_oz_per_sqyd(gsm) -> f64 { if gsm <= 0 { return 0.0 } return gsm / 33.9057 }
+fn laundryconverter_oz_per_sqyd_to_gsm(oz_per_sqyd) -> f64 { if oz_per_sqyd <= 0 { return 0.0 } return oz_per_sqyd * 33.9057 }
+fn laundryconverter_load_percent(load_kg, capacity_kg) -> f64 { if load_kg <= 0 { return 0.0 } if capacity_kg <= 0 { return 0.0 } return load_kg * 100.0 / capacity_kg }
+fn laundryconverter_loads_needed(total_kg, capacity_kg) -> i64 { if total_kg <= 0 { return 0 } if capacity_kg <= 0 { return 0 } for n in 1 to 100 { if n * capacity_kg >= total_kg { return n } } return 100 }

@@ -1,0 +1,4 @@
+import "psychiatrytracker"
+print(psychiatrytracker_phq9_severity(16))
+print(psychiatrytracker_symptom_improvement_percent(20, 8))
+print(psychiatrytracker_medication_adherence_percent(26, 30))

@@ -1,0 +1,10 @@
+// Acoustics calculation helpers: speed of sound, wavelength, echo distance, reverberation time, room modes, pipe resonance, Doppler shift, and musical pitch.
+fn acousticscalc_speed_of_sound(temp_c) -> f64 { if temp_c <= -273.15 { return 0.0 } return 331.3 + 0.606 * temp_c }
+fn acousticscalc_wavelength(freq_hz, temp_c) -> f64 { if freq_hz <= 0 { return 0.0 } if temp_c <= -273.15 { return 0.0 } return (331.3 + 0.606 * temp_c) / freq_hz }
+fn acousticscalc_echo_distance(delay_seconds, temp_c) -> f64 { if delay_seconds < 0 { return 0.0 } if temp_c <= -273.15 { return 0.0 } return (331.3 + 0.606 * temp_c) * delay_seconds / 2.0 }
+fn acousticscalc_sabine_rt60(volume_m3, absorption_sabins) -> f64 { if volume_m3 <= 0 { return 0.0 } if absorption_sabins <= 0 { return 0.0 } return 0.161 * volume_m3 / absorption_sabins }
+fn acousticscalc_critical_distance(volume_m3, rt60_seconds, directivity) -> f64 { if volume_m3 <= 0 { return 0.0 } if rt60_seconds <= 0 { return 0.0 } if directivity <= 0 { return 0.0 } return 0.057 * sqrt(directivity * volume_m3 / rt60_seconds) }
+fn acousticscalc_axial_mode_freq(length_m, mode_number, temp_c) -> f64 { if length_m <= 0 { return 0.0 } if mode_number <= 0 { return 0.0 } if temp_c <= -273.15 { return 0.0 } return mode_number * (331.3 + 0.606 * temp_c) / (2.0 * length_m) }
+fn acousticscalc_closed_pipe_freq(length_m, temp_c) -> f64 { if length_m <= 0 { return 0.0 } if temp_c <= -273.15 { return 0.0 } return (331.3 + 0.606 * temp_c) / (4.0 * length_m) }
+fn acousticscalc_doppler_freq(freq_hz, observer_speed, source_speed, temp_c) -> f64 { if freq_hz <= 0 { return 0.0 } if temp_c <= -273.15 { return 0.0 } if 331.3 + 0.606 * temp_c - source_speed <= 0 { return 0.0 } if 331.3 + 0.606 * temp_c + observer_speed <= 0 { return 0.0 } return freq_hz * (331.3 + 0.606 * temp_c + observer_speed) / (331.3 + 0.606 * temp_c - source_speed) }
+fn acousticscalc_semitone_freq(freq_hz, semitones) -> f64 { if freq_hz <= 0 { return 0.0 } return freq_hz * pow(2.0, semitones / 12.0) }

@@ -1,0 +1,4 @@
+import "surgerychecker"
+print(surgerychecker_allowable_blood_loss_ml(70, 42, 30))
+print(surgerychecker_maintenance_fluid_ml_per_hour(70))
+print(surgerychecker_stop_bang_risk(5))

@@ -1,0 +1,4 @@
+import "electricalplanner"
+print(electricalplanner_load_current_single_phase(3680.0, 230.0, 0.9))
+print(electricalplanner_breaker_size_amps(17.8))
+print(electricalplanner_voltage_drop_percent(electricalplanner_voltage_drop_single_phase(17.8, 30.0, 7.41), 230.0))

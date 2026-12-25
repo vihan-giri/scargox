@@ -1,0 +1,11 @@
+// Ophthalmology checker helpers: refraction, keratometry, IOL power, IOP correction, vertex conversion, acuity and classification estimates
+fn ophthalmologychecker_spherical_equivalent(sphere, cylinder) -> f64 { return sphere + cylinder / 2.0 }
+fn ophthalmologychecker_corneal_power_from_radius(radius_mm) -> f64 { if radius_mm <= 0 { return 0.0 } return 337.5 / radius_mm }
+fn ophthalmologychecker_iol_power_srk(a_constant, axial_length_mm, corneal_power) -> f64 { if axial_length_mm <= 0 { return 0.0 } if corneal_power <= 0 { return 0.0 } return a_constant - 2.5 * axial_length_mm - 0.9 * corneal_power }
+fn ophthalmologychecker_iop_corrected_for_cct(measured_iop, cct_microns) -> f64 { if measured_iop <= 0 { return 0.0 } if cct_microns <= 0 { return 0.0 } return measured_iop + (545.0 - cct_microns) * 0.05 }
+fn ophthalmologychecker_vertex_converted_power(power, distance_change_mm) -> f64 { if 1.0 - distance_change_mm / 1000.0 * power == 0 { return 0.0 } return power / (1.0 - distance_change_mm / 1000.0 * power) }
+fn ophthalmologychecker_snellen_decimal_acuity(numerator, denominator) -> f64 { if numerator <= 0 { return 0.0 } if denominator <= 0 { return 0.0 } return numerator * 1.0 / denominator }
+fn ophthalmologychecker_focal_length_cm(diopters) -> f64 { if diopters == 0 { return 0.0 } return 100.0 / diopters }
+fn ophthalmologychecker_accommodation_amplitude_average(age) -> f64 { if age < 0 { return 0.0 } if age > 60 { return 0.0 } return 15.0 - 0.25 * age }
+fn ophthalmologychecker_refraction_class(spherical_equivalent) { if spherical_equivalent < -0.5 { return "myopia" } if spherical_equivalent > 0.5 { return "hyperopia" } return "emmetropia" }
+fn ophthalmologychecker_iop_class(iop_mmhg) { if iop_mmhg <= 0 { return "invalid" } if iop_mmhg < 10 { return "low" } if iop_mmhg <= 21 { return "normal" } return "high" }

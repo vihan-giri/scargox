@@ -1,0 +1,9 @@
+// botany library: plant growth, leaf, germination, spacing, irrigation and biomass helpers
+fn botany_growing_degree_days(t_max, t_min, base_temp) { if t_max < t_min { return 0.0 } avg = (t_max + t_min) / 2.0; if avg <= base_temp { return 0.0 } return avg - base_temp }
+fn botany_leaf_area(length_cm, width_cm) { if length_cm <= 0 || width_cm <= 0 { return 0.0 } return 3.14159265358979 * length_cm * width_cm / 4.0 }
+fn botany_leaf_area_index(total_leaf_area, ground_area) { if total_leaf_area < 0 || ground_area <= 0 { return 0.0 } return total_leaf_area * 1.0 / ground_area }
+fn botany_germination_percent(germinated, total_seeds) { if germinated < 0 || total_seeds <= 0 { return 0.0 } if germinated > total_seeds { return 100.0 } return germinated * 100.0 / total_seeds }
+fn botany_plants_per_hectare(row_spacing_m, plant_spacing_m) { if row_spacing_m <= 0 || plant_spacing_m <= 0 { return 0.0 } return 10000.0 / (row_spacing_m * plant_spacing_m) }
+fn botany_irrigation_litres(area_m2, depth_mm) { if area_m2 <= 0 || depth_mm <= 0 { return 0.0 } return area_m2 * 1.0 * depth_mm }
+fn botany_photosynthesis_rate(par, max_rate, half_saturation) { if par <= 0 || max_rate <= 0 || half_saturation <= 0 { return 0.0 } return max_rate * 1.0 * par / (par + half_saturation) }
+fn botany_tree_biomass_kg(dbh_cm, height_m, wood_density) { if dbh_cm <= 0 || height_m <= 0 || wood_density <= 0 { return 0.0 } return 0.0673 * pow(wood_density * dbh_cm * dbh_cm * height_m, 0.976) }

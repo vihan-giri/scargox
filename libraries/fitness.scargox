@@ -1,0 +1,10 @@
+// fitness library: BMI, heart rate, calories, pace and training helpers
+fn fitness_bmi(weight_kg, height_cm) -> f64 { if weight_kg <= 0 || height_cm <= 0 { return 0.0 } h = height_cm / 100.0; return weight_kg / (h * h) }
+fn fitness_bmi_category(bmi) -> str { if bmi <= 0 { return "" } if bmi < 18.5 { return "underweight" } if bmi < 25.0 { return "healthy" } if bmi < 30.0 { return "overweight" } return "obese" }
+fn fitness_max_heart_rate(age) -> i64 { if age <= 0 || age >= 220 { return 0 } return 220 - age }
+fn fitness_target_heart_rate(age, percent) -> f64 { if age <= 0 || age >= 220 || percent <= 0 || percent > 100 { return 0.0 } return (220 - age) * percent / 100.0 }
+fn fitness_calories_burned(weight_kg, minutes, met) -> f64 { if weight_kg <= 0 || minutes <= 0 || met <= 0 { return 0.0 } return met * 3.5 * weight_kg / 200.0 * minutes }
+fn fitness_one_rep_max(weight_kg, reps) -> f64 { if weight_kg <= 0 || reps <= 0 { return 0.0 } if reps == 1 { return weight_kg * 1.0 } return weight_kg * (1.0 + reps / 30.0) }
+fn fitness_pace_minutes_per_km(minutes, distance_km) -> f64 { if minutes <= 0 || distance_km <= 0 { return 0.0 } return minutes / (distance_km * 1.0) }
+fn fitness_water_liters(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 0.033 }
+fn fitness_waist_to_height_ratio(waist_cm, height_cm) -> f64 { if waist_cm <= 0 || height_cm <= 0 { return 0.0 } return waist_cm / (height_cm * 1.0) }

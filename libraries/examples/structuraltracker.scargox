@@ -1,0 +1,4 @@
+import "structuraltracker"
+print(structuraltracker_wind_pressure_pa(28.0))
+print(structuraltracker_overturning_moment_knm(480.0, 12.0, 1.8))
+print(structuraltracker_stability_status(structuraltracker_factor_of_safety(85.0, 42.0)))

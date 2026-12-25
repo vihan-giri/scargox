@@ -1,0 +1,4 @@
+import "cardiologychecker"
+print(cardiologychecker_mean_arterial_pressure(120, 80))
+print(cardiologychecker_cardiac_output(70, 72))
+print(cardiologychecker_corrected_qt_bazett(400, 60))

@@ -1,0 +1,46 @@
+// rentals library: rent, deposit, late-fee and rental-yield helpers
+// Money amounts are plain numbers (rupees/dollars); percents are
+// plain percents (10 means 10%). Invalid input returns 0/false.
+fn rentals_total_cost(daily_rate, days, deposit) -> f64 {
+    // total to pay up front: daily rate for the whole stay plus deposit
+    if daily_rate < 0 || days < 0 || deposit < 0 { return 0 }
+    return daily_rate * days * 1.0 + deposit
+}
+fn rentals_daily_rate(total_cost, days) -> f64 {
+    // per-day price hidden inside a total quote
+    if total_cost < 0 || days <= 0 { return 0 }
+    return total_cost * 1.0 / days
+}
+fn rentals_late_fee(daily_rate, late_days, fee_percent) -> f64 {
+    // late fee: fee_percent of the daily rate, charged per late day
+    if daily_rate < 0 || late_days < 0 || fee_percent < 0 { return 0 }
+    return daily_rate * late_days * fee_percent / 100.0
+}
+fn rentals_deposit_refund(deposit, deductions) -> f64 {
+    // deposit back after damage/late deductions, never below zero
+    if deposit < 0 || deductions < 0 { return 0 }
+    refund = deposit * 1.0 - deductions
+    if refund < 0 { return 0 }
+    return refund
+}
+fn rentals_prorated_rent(monthly_rent, days_in_month, days_occupied) -> f64 {
+    // rent for part of a month; a full month or more caps at monthly rent
+    if monthly_rent < 0 || days_in_month <= 0 || days_occupied < 0 { return 0 }
+    if days_occupied >= days_in_month { return monthly_rent * 1.0 }
+    return monthly_rent * days_occupied * 1.0 / days_in_month
+}
+fn rentals_rent_after_increase(monthly_rent, increase_percent) -> f64 {
+    // new monthly rent after a percent increase (negative = decrease)
+    if monthly_rent < 0 || increase_percent < -100 { return 0 }
+    return monthly_rent * (1.0 + increase_percent / 100.0)
+}
+fn rentals_is_affordable(monthly_rent, monthly_income) -> bool {
+    // common 30% rule: rent should stay at or under 30% of income
+    if monthly_rent < 0 || monthly_income <= 0 { return false }
+    return monthly_rent * 1.0 <= monthly_income * 0.3
+}
+fn rentals_annual_yield_percent(monthly_rent, property_price) -> f64 {
+    // gross rental yield: a year of rent as a percent of property price
+    if monthly_rent < 0 || property_price <= 0 { return 0 }
+    return monthly_rent * 12.0 * 100.0 / property_price
+}

@@ -1,0 +1,11 @@
+// Structural calculation helpers: beam moments and deflection, section properties, stress, buckling, bearing pressure, steel weight, and wind pressure estimates.
+fn structuralcalc_beam_moment_uniform(load_kn_per_m, span_m) -> f64 { if load_kn_per_m < 0 { return 0.0 } if span_m <= 0 { return 0.0 } return load_kn_per_m * span_m * span_m / 8.0 }
+fn structuralcalc_beam_deflection_uniform(load_kn_per_m, span_m, stiffness_ei_kn_m2) -> f64 { if load_kn_per_m < 0 { return 0.0 } if span_m <= 0 { return 0.0 } if stiffness_ei_kn_m2 <= 0 { return 0.0 } return 5.0 * load_kn_per_m * span_m * span_m * span_m * span_m / (384.0 * stiffness_ei_kn_m2) }
+fn structuralcalc_section_modulus_rectangular(width_mm, depth_mm) -> f64 { if width_mm <= 0 { return 0.0 } if depth_mm <= 0 { return 0.0 } return width_mm * depth_mm * depth_mm / 6.0 }
+fn structuralcalc_moment_of_inertia_rectangular(width_mm, depth_mm) -> f64 { if width_mm <= 0 { return 0.0 } if depth_mm <= 0 { return 0.0 } return width_mm * depth_mm * depth_mm * depth_mm / 12.0 }
+fn structuralcalc_axial_stress_mpa(load_kn, area_mm2) -> f64 { if area_mm2 <= 0 { return 0.0 } return abs(load_kn) * 1000.0 / area_mm2 }
+fn structuralcalc_column_euler_buckling_load_kn(stiffness_ei_kn_m2, effective_length_m) -> f64 { if stiffness_ei_kn_m2 <= 0 { return 0.0 } if effective_length_m <= 0 { return 0.0 } return 9.8696 * stiffness_ei_kn_m2 / (effective_length_m * effective_length_m) }
+fn structuralcalc_footing_bearing_pressure_kpa(load_kn, length_m, width_m) -> f64 { if load_kn < 0 { return 0.0 } if length_m <= 0 { return 0.0 } if width_m <= 0 { return 0.0 } return load_kn / (length_m * width_m) }
+fn structuralcalc_shear_stress_rectangular_mpa(shear_kn, width_mm, depth_mm) -> f64 { if width_mm <= 0 { return 0.0 } if depth_mm <= 0 { return 0.0 } return 1.5 * abs(shear_kn) * 1000.0 / (width_mm * depth_mm) }
+fn structuralcalc_steel_weight_kg(length_m, area_mm2) -> f64 { if length_m <= 0 { return 0.0 } if area_mm2 <= 0 { return 0.0 } return length_m * area_mm2 * 0.00785 }
+fn structuralcalc_wind_pressure_pa(velocity_m_per_s) -> f64 { if velocity_m_per_s < 0 { return 0.0 } return 0.613 * velocity_m_per_s * velocity_m_per_s }

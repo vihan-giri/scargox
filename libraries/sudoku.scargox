@@ -1,0 +1,10 @@
+// sudoku library: box number (0-8) and cell index (0-80) from row/col (each 0-8), row/col/box from cell index, valid digit check (1-9), given count and completeness (no zeros/dots) for 81-character puzzle text using digits 1-9 for givens and 0 or . for empty cells, and difficulty name by givens (36-81 easy, 32-35 medium, 28-31 hard, 17-27 expert); invalid input returns 0, "" or false
+fn sudoku_box_number(row: i64, col: i64) -> i64 { if row < 0 || row > 8 || col < 0 || col > 8 { return 0 } return (row - row % 3) / 3 * 3 + (col - col % 3) / 3 }
+fn sudoku_cell_index(row: i64, col: i64) -> i64 { if row < 0 || row > 8 || col < 0 || col > 8 { return 0 } return row * 9 + col }
+fn sudoku_row_from_index(index: i64) -> i64 { if index < 0 || index > 80 { return 0 } return (index - index % 9) / 9 }
+fn sudoku_col_from_index(index: i64) -> i64 { if index < 0 || index > 80 { return 0 } return index % 9 }
+fn sudoku_box_from_index(index: i64) -> i64 { if index < 0 || index > 80 { return 0 } return sudoku_box_number(sudoku_row_from_index(index), sudoku_col_from_index(index)) }
+fn sudoku_is_valid_digit(digit: i64) -> bool { return digit >= 1 && digit <= 9 }
+fn sudoku_given_count(text: str) -> i64 { sudoku_t_text = trim(text); if len(sudoku_t_text) != 81 { return 0 } count = 0; for i in 0..81 { if sudoku_t_text[i] >= 49 && sudoku_t_text[i] <= 57 { count = count + 1 } else { if sudoku_t_text[i] != 48 && sudoku_t_text[i] != 46 { return 0 } } } return count }
+fn sudoku_is_complete(text: str) -> bool { sudoku_t_text = trim(text); if len(sudoku_t_text) != 81 { return false } for i in 0..81 { if sudoku_t_text[i] < 49 || sudoku_t_text[i] > 57 { return false } } return true }
+fn sudoku_difficulty_name(givens: i64) -> str { if givens >= 36 && givens <= 81 { return "easy" } if givens >= 32 && givens <= 35 { return "medium" } if givens >= 28 && givens <= 31 { return "hard" } if givens >= 17 && givens <= 27 { return "expert" } return "" }

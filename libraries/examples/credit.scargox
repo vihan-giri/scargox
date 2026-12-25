@@ -1,0 +1,4 @@
+import "credit"
+print(credit_utilization_percent(30000, 100000), credit_available(30000, 100000), credit_score_band(760), credit_is_good_score(760))
+print(credit_luhn_valid("4111 1111 1111 1111"), credit_mask_card("4111 1111 1111 1111"), credit_payoff_months(10000, 18, 500))
+print(credit_monthly_interest(10000, 18), credit_minimum_payment(10000, 2), credit_debt_to_income_percent(15000, 50000))

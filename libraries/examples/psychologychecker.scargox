@@ -1,0 +1,4 @@
+import "psychologychecker"
+print(psychologychecker_cronbach_alpha(10, 8.5, 42.0))
+print(psychologychecker_standard_error_measurement(15.0, 0.91))
+print(psychologychecker_z_score(115.0, 100.0, 15.0))

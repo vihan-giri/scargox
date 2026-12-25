@@ -1,0 +1,4 @@
+import "petcareestimator"
+print(petcareestimator_daily_kcal(10, 1.6))
+print(petcareestimator_daily_food_grams(10, 2.5))
+print(petcareestimator_boarding_cost(7, 800, 2))

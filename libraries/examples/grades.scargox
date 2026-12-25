@@ -1,0 +1,4 @@
+import "grades"
+print(grades_percentage(450, 500), grades_letter(92), grades_gpa_points("A-"), grades_is_passing(92, 40))
+print(grades_remark(92), grades_division(92), grades_marks_needed(90, 500))
+print(grades_weighted_points(80, 25), grades_cgpa_to_percent(9), grades_percent_to_cgpa(95))

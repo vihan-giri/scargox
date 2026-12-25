@@ -1,0 +1,4 @@
+import "biologyplanner"
+print(biologyplanner_doubling_time_hours(0.35))
+print(biologyplanner_stock_volume_ml(10.0, 2.0, 50.0))
+print(biologyplanner_pcr_copies(100.0, 95.0, 25))

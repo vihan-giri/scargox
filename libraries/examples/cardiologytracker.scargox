@@ -1,0 +1,4 @@
+import "cardiologytracker"
+print(cardiologytracker_mean_arterial_pressure(120, 80))
+print(cardiologytracker_qtc_bazett_ms(400, 72))
+print(cardiologytracker_blood_pressure_category(118, 76))

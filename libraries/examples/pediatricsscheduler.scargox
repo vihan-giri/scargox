@@ -1,0 +1,4 @@
+import "pediatricsscheduler"
+print(pediatricsscheduler_next_well_child_months(7))
+print(pediatricsscheduler_slots_per_day(480, 20, 60))
+print(pediatricsscheduler_age_group(30))

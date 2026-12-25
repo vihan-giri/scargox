@@ -1,0 +1,10 @@
+// astronomy library: space distances, orbits, stars and the Moon
+fn astronomy_light_years_to_km(light_years) -> f64 { if light_years < 0 { return 0.0 } return light_years * 9460730472580.8 }
+fn astronomy_km_to_light_years(km) -> f64 { if km < 0 { return 0.0 } return km / 9460730472580.8 }
+fn astronomy_au_to_km(au) -> f64 { if au < 0 { return 0.0 } return au * 149597870.7 }
+fn astronomy_parsecs_to_light_years(parsecs) -> f64 { if parsecs < 0 { return 0.0 } return parsecs * 3.26156 }
+fn astronomy_orbital_period_years(distance_au) -> f64 { if distance_au <= 0 { return 0.0 } return sqrt(distance_au * distance_au * distance_au) }
+fn astronomy_absolute_magnitude(apparent_magnitude, distance_parsecs) -> f64 { if distance_parsecs <= 0 { return 0.0 } return apparent_magnitude - 5.0 * (log(distance_parsecs * 1.0 / 10.0) / log(10.0)) }
+fn astronomy_surface_gravity(mass_earth, radius_earth) -> f64 { if mass_earth <= 0 || radius_earth <= 0 { return 0.0 } return 9.80665 * mass_earth / (radius_earth * radius_earth) }
+fn astronomy_escape_velocity_km_s(mass_earth, radius_earth) -> f64 { if mass_earth <= 0 || radius_earth <= 0 { return 0.0 } return 11.186 * sqrt(mass_earth * 1.0 / radius_earth) }
+fn astronomy_moon_phase_name(age_days) -> str { if age_days < 0 { return "" } age = age_days - floor(age_days / 29.53059) * 29.53059; if age < 1.84566 { return "New Moon" } if age < 5.53699 { return "Waxing Crescent" } if age < 9.22831 { return "First Quarter" } if age < 12.91963 { return "Waxing Gibbous" } if age < 16.61096 { return "Full Moon" } if age < 20.30228 { return "Waning Gibbous" } if age < 23.99361 { return "Last Quarter" } if age < 27.68493 { return "Waning Crescent" } return "New Moon" }

@@ -1,0 +1,4 @@
+import "probability"
+print("dice six", probability_of(1, 6), probability_percent(probability_of(1, 6)))
+print("not heads", probability_not(0.5), "both heads", probability_both(0.5, 0.5), "either", probability_either(0.5, 0.5))
+print("choose", probability_choose(5, 2), "exactly 2 heads in 3 flips", probability_binomial(3, 2, 0.5), "odds", probability_odds(0.75), probability_from_odds(3.0), probability_is_valid(0.25))

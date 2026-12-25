@@ -1,0 +1,9 @@
+// movies library: runtime text, box office multiple, rating names, sequel gaps, watch time, ticket revenue, occupancy, and break-even tickets
+fn movies_runtime_text(minutes: i64) -> str { if minutes <= 0 { return "" } if minutes < 60 { return "" + minutes + "m" } return "" + (minutes / 60) + "h " + (minutes % 60) + "m" }
+fn movies_box_office_multiple(box_office, budget) -> f64 { if box_office < 0 { return 0.0 } if budget <= 0 { return 0.0 } return box_office * 1.0 / budget }
+fn movies_rating_name(score) -> str { if score < 0 { return "" } if score > 10 { return "" } if score >= 9 { return "masterpiece" } if score >= 8 { return "excellent" } if score >= 7 { return "good" } if score >= 6 { return "average" } if score >= 5 { return "mixed" } return "poor" }
+fn movies_sequel_gap_years(first_year, sequel_year) -> i64 { if first_year < 1888 { return 0 } if sequel_year < first_year { return 0 } return sequel_year - first_year }
+fn movies_watch_time_hours(runtime_minutes, movies_watched) -> f64 { if runtime_minutes <= 0 { return 0.0 } if movies_watched <= 0 { return 0.0 } return runtime_minutes * movies_watched / 60.0 }
+fn movies_ticket_revenue(tickets_sold, ticket_price) -> f64 { if tickets_sold < 0 { return 0.0 } if ticket_price < 0 { return 0.0 } return tickets_sold * ticket_price * 1.0 }
+fn movies_occupancy_percent(seats_filled, total_seats) -> f64 { if seats_filled < 0 { return 0.0 } if total_seats <= 0 { return 0.0 } if seats_filled > total_seats { return 0.0 } return seats_filled * 100.0 / total_seats }
+fn movies_break_even_tickets(budget, ticket_price) -> i64 { if budget <= 0 { return 0 } if ticket_price <= 0 { return 0 } return ceil(budget * 1.0 / ticket_price) as i64 }

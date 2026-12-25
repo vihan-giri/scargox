@@ -1,0 +1,4 @@
+import "cleaninganalyzer"
+print(cleaninganalyzer_concentrate_needed_ml(10, 20))
+print(cleaninganalyzer_cleaning_time_minutes(500, 100, 2))
+print(cleaninganalyzer_quality_grade(cleaninganalyzer_soil_removal_percent(50, 3)))

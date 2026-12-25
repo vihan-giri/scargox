@@ -1,0 +1,4 @@
+import "itinerarytracker"
+print(itinerarytracker_total_trip_cost(450.0, 90.0, 6, 45.0, 7, 180.0))
+print(itinerarytracker_travel_hours(1200.0, 750.0, 1.5))
+print(itinerarytracker_pace_label(itinerarytracker_schedule_density(21, 7)))

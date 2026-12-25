@@ -1,0 +1,116 @@
+// dotenv library: parse and edit .env KEY=value settings text
+fn dotenv_clean_value(raw: str) -> str {
+    dotenv_value_text = trim(raw)
+    if len(dotenv_value_text) >= 2 && ((starts_with(dotenv_value_text, "\"") && ends_with(dotenv_value_text, "\"")) || (starts_with(dotenv_value_text, "'") && ends_with(dotenv_value_text, "'"))) {
+        return substr(dotenv_value_text, 1, len(dotenv_value_text) - 2)
+    }
+    hash = index_of(dotenv_value_text, " #")
+    if hash >= 0 { dotenv_value_text = trim(substr(dotenv_value_text, 0, hash)) }
+    return dotenv_value_text
+}
+fn dotenv_line_key(line: str) -> str {
+    text = trim(line)
+    if text == "" || starts_with(text, "#") { return "" }
+    if starts_with(text, "export ") { text = trim(substr(text, 7, len(text))) }
+    eq = index_of(text, "=")
+    if eq <= 0 { return "" }
+    return trim(substr(text, 0, eq))
+}
+fn dotenv_is_valid_key(key: str) -> bool {
+    if len(key) == 0 { return false }
+    for i in 0..len(key) {
+        c = key[i]
+        letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95
+        digit = c >= 48 && c <= 57
+        if i == 0 && !letter { return false }
+        if i > 0 && !letter && !digit { return false }
+    }
+    return true
+}
+fn dotenv_get(text: str, key: str) -> str {
+    // value of key (last definition wins), "" when missing
+    dotenv_result_text = ""
+    i = 0
+    while i < len(text) {
+        j = index_of(substr(text, i, len(text)), "\n")
+        line = substr(text, i, len(text))
+        if j >= 0 { line = substr(text, i, j) }
+        i = i + len(line) + 1
+        if key != "" && dotenv_line_key(line) == key {
+            trimmed = trim(line)
+            if starts_with(trimmed, "export ") { trimmed = trim(substr(trimmed, 7, len(trimmed))) }
+            eq = index_of(trimmed, "=")
+            dotenv_result_text = dotenv_clean_value(substr(trimmed, eq + 1, len(trimmed)))
+        }
+        if j < 0 { break }
+    }
+    return dotenv_result_text
+}
+fn dotenv_has(text: str, key: str) -> bool {
+    i = 0
+    while i < len(text) {
+        j = index_of(substr(text, i, len(text)), "\n")
+        line = substr(text, i, len(text))
+        if j >= 0 { line = substr(text, i, j) }
+        i = i + len(line) + 1
+        if key != "" && dotenv_line_key(line) == key { return true }
+        if j < 0 { break }
+    }
+    return false
+}
+fn dotenv_get_or(text: str, key: str, fallback: str) -> str {
+    if dotenv_has(text, key) { return dotenv_get(text, key) }
+    return fallback
+}
+fn dotenv_int_or(text: str, key: str, fallback) -> i64 {
+    dotenv_value_text = dotenv_get_or(text, key, "")
+    if dotenv_value_text == "" { return fallback }
+    start = 0
+    if dotenv_value_text[0] == 45 { start = 1 }
+    if start >= len(dotenv_value_text) || dotenv_value_text[start] < 48 || dotenv_value_text[start] > 57 { return fallback }
+    return parse_int(dotenv_value_text)
+}
+fn dotenv_flag(text: str, key: str) -> bool {
+    dotenv_value_text = lower(dotenv_get(text, key))
+    return dotenv_value_text == "true" || dotenv_value_text == "yes" || dotenv_value_text == "on" || dotenv_value_text == "1"
+}
+fn dotenv_keys(text: str) -> str {
+    // unique keys in file order, joined with ", "
+    out = ""
+    i = 0
+    while i < len(text) {
+        j = index_of(substr(text, i, len(text)), "\n")
+        line = substr(text, i, len(text))
+        if j >= 0 { line = substr(text, i, j) }
+        i = i + len(line) + 1
+        key = dotenv_line_key(line)
+        if key != "" && !str_contains(", " + out + ", ", ", " + key + ", ") {
+            if out != "" { out = out + ", " }
+            out = out + key
+        }
+        if j < 0 { break }
+    }
+    return out
+}
+fn dotenv_set(text: str, key: str, dotenv_value_text: str) -> str {
+    // new text with key set: replaces its line (dropping later
+    // duplicates) or appends it; comments/other lines are kept
+    if !dotenv_is_valid_key(key) { return text }
+    out = ""
+    done = false
+    i = 0
+    while i < len(text) {
+        j = index_of(substr(text, i, len(text)), "\n")
+        line = substr(text, i, len(text))
+        if j >= 0 { line = substr(text, i, j) }
+        i = i + len(line) + 1
+        if dotenv_line_key(line) == key {
+            if !done { out = out + key + "=" + dotenv_value_text + "\n"; done = true }
+        } else {
+            out = out + line + "\n"
+        }
+        if j < 0 { break }
+    }
+    if !done { out = out + key + "=" + dotenv_value_text + "\n" }
+    return out
+}

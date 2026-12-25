@@ -1,0 +1,11 @@
+// Neurology calc helpers: coma and stroke scores, cerebral perfusion, hemorrhage volume, nerve conduction, phenytoin correction, osmolality and EEG bands
+fn neurologycalc_glasgow_coma_total(eye, verbal, motor) -> i64 { if eye < 1 { return 0 } if eye > 4 { return 0 } if verbal < 1 { return 0 } if verbal > 5 { return 0 } if motor < 1 { return 0 } if motor > 6 { return 0 } return eye + verbal + motor }
+fn neurologycalc_glasgow_severity(total) { if total < 3 { return "invalid" } if total > 15 { return "invalid" } if total <= 8 { return "severe" } if total <= 12 { return "moderate" } return "mild" }
+fn neurologycalc_mean_arterial_pressure(systolic, diastolic) -> f64 { if systolic <= 0 { return 0.0 } if diastolic <= 0 { return 0.0 } if systolic < diastolic { return 0.0 } return (diastolic * 1.0) + ((systolic - diastolic) * 1.0 / 3.0) }
+fn neurologycalc_cerebral_perfusion_pressure(mean_arterial, intracranial) -> f64 { if mean_arterial <= 0 { return 0.0 } if intracranial < 0 { return 0.0 } return mean_arterial * 1.0 - intracranial * 1.0 }
+fn neurologycalc_hemorrhage_volume_abc2(a_cm, b_cm, c_cm) -> f64 { if a_cm <= 0 { return 0.0 } if b_cm <= 0 { return 0.0 } if c_cm <= 0 { return 0.0 } return a_cm * 1.0 * b_cm * c_cm / 2.0 }
+fn neurologycalc_nerve_conduction_velocity(distance_mm, latency_ms) -> f64 { if distance_mm <= 0 { return 0.0 } if latency_ms <= 0 { return 0.0 } return distance_mm * 1.0 / latency_ms }
+fn neurologycalc_corrected_phenytoin(measured, albumin) -> f64 { if measured < 0 { return 0.0 } if albumin <= 0 { return 0.0 } return measured * 1.0 / (0.2 * albumin + 0.1) }
+fn neurologycalc_serum_osmolality(sodium, glucose, bun) -> f64 { if sodium <= 0 { return 0.0 } if glucose < 0 { return 0.0 } if bun < 0 { return 0.0 } return 2.0 * sodium + glucose * 1.0 / 18.0 + bun * 1.0 / 2.8 }
+fn neurologycalc_eeg_band(frequency_hz) { if frequency_hz <= 0 { return "invalid" } if frequency_hz < 4 { return "delta" } if frequency_hz < 8 { return "theta" } if frequency_hz <= 13 { return "alpha" } if frequency_hz <= 30 { return "beta" } return "gamma" }
+fn neurologycalc_nihss_severity(score) { if score < 0 { return "invalid" } if score > 42 { return "invalid" } if score == 0 { return "no stroke symptoms" } if score <= 4 { return "minor" } if score <= 15 { return "moderate" } if score <= 20 { return "moderate to severe" } return "severe" }

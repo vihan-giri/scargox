@@ -1,0 +1,4 @@
+import "aerospaceestimator"
+print(aerospaceestimator_lift_force(1.225, 60.0, 16.0, 0.5))
+print(aerospaceestimator_stall_speed(12000.0, 1.225, 16.0, 1.6))
+print(aerospaceestimator_mach_number(250.0, 340.0))

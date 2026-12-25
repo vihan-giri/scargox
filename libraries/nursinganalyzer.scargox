@@ -1,0 +1,11 @@
+// Nursing analyzer helpers: IV rates, drug dosing, MAP, BSA, BMI, urine output, and Apgar scoring
+fn nursinganalyzer_iv_drops_per_minute(volume_ml, hours, drop_factor) -> f64 { if volume_ml <= 0 { return 0.0 } if hours <= 0 { return 0.0 } if drop_factor <= 0 { return 0.0 } return volume_ml * drop_factor * 1.0 / (hours * 60.0) }
+fn nursinganalyzer_infusion_ml_per_hour(volume_ml, hours) -> f64 { if volume_ml <= 0 { return 0.0 } if hours <= 0 { return 0.0 } return volume_ml * 1.0 / hours }
+fn nursinganalyzer_dose_mg_for_weight(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if mg_per_kg <= 0 { return 0.0 } return weight_kg * mg_per_kg * 1.0 }
+fn nursinganalyzer_tablets_needed(ordered_mg, tablet_mg) -> f64 { if ordered_mg <= 0 { return 0.0 } if tablet_mg <= 0 { return 0.0 } return ordered_mg * 1.0 / tablet_mg }
+fn nursinganalyzer_mean_arterial_pressure(systolic, diastolic) -> f64 { if systolic <= 0 { return 0.0 } if diastolic <= 0 { return 0.0 } if diastolic >= systolic { return 0.0 } return (systolic + 2.0 * diastolic) / 3.0 }
+fn nursinganalyzer_body_surface_area(height_cm, weight_kg) -> f64 { if height_cm <= 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } return sqrt(height_cm * weight_kg * 1.0 / 3600.0) }
+fn nursinganalyzer_bmi(weight_kg, height_m) -> f64 { if weight_kg <= 0 { return 0.0 } if height_m <= 0 { return 0.0 } return weight_kg * 1.0 / (height_m * height_m) }
+fn nursinganalyzer_urine_output_ml_per_kg_hour(volume_ml, weight_kg, hours) -> f64 { if volume_ml < 0 { return 0.0 } if weight_kg <= 0 { return 0.0 } if hours <= 0 { return 0.0 } return volume_ml * 1.0 / (weight_kg * hours) }
+fn nursinganalyzer_apgar_total(appearance, pulse, grimace, activity, respiration) -> i64 { if appearance < 0 { return 0 } if appearance > 2 { return 0 } if pulse < 0 { return 0 } if pulse > 2 { return 0 } if grimace < 0 { return 0 } if grimace > 2 { return 0 } if activity < 0 { return 0 } if activity > 2 { return 0 } if respiration < 0 { return 0 } if respiration > 2 { return 0 } return appearance + pulse + grimace + activity + respiration }
+fn nursinganalyzer_clark_pediatric_dose_mg(child_weight_lb, adult_dose_mg) -> f64 { if child_weight_lb <= 0 { return 0.0 } if adult_dose_mg <= 0 { return 0.0 } return child_weight_lb * adult_dose_mg * 1.0 / 150.0 }

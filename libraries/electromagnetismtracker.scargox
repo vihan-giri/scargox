@@ -1,0 +1,11 @@
+// Electromagnetism tracker helpers: Coulomb force, fields, potential, charged-particle gyromotion, E x B drift, flux, induced EMF, LC resonance and wavelength
+fn electromagnetismtracker_coulomb_force(charge1_c, charge2_c, distance_m) -> f64 { if distance_m <= 0.0 { return 0.0 } return 8987551787.0 * charge1_c * charge2_c / (distance_m * distance_m) }
+fn electromagnetismtracker_electric_field_strength(charge_c, distance_m) -> f64 { if distance_m <= 0.0 { return 0.0 } return 8987551787.0 * charge_c / (distance_m * distance_m) }
+fn electromagnetismtracker_electric_potential(charge_c, distance_m) -> f64 { if distance_m <= 0.0 { return 0.0 } return 8987551787.0 * charge_c / distance_m }
+fn electromagnetismtracker_gyroradius(mass_kg, speed_perp_ms, charge_c, magnetic_field_t) -> f64 { if mass_kg <= 0.0 { return 0.0 } if speed_perp_ms < 0.0 { return 0.0 } if charge_c == 0.0 { return 0.0 } if magnetic_field_t == 0.0 { return 0.0 } return mass_kg * speed_perp_ms / (abs(charge_c) * abs(magnetic_field_t)) }
+fn electromagnetismtracker_cyclotron_frequency(charge_c, magnetic_field_t, mass_kg) -> f64 { if mass_kg <= 0.0 { return 0.0 } return abs(charge_c) * abs(magnetic_field_t) / (6.283185307 * mass_kg) }
+fn electromagnetismtracker_exb_drift_speed(electric_field_vm, magnetic_field_t) -> f64 { if magnetic_field_t == 0.0 { return 0.0 } return abs(electric_field_vm) / abs(magnetic_field_t) }
+fn electromagnetismtracker_magnetic_flux(magnetic_field_t, area_m2, cos_angle) -> f64 { if area_m2 < 0.0 { return 0.0 } if cos_angle < -1.0 { return 0.0 } if cos_angle > 1.0 { return 0.0 } return magnetic_field_t * area_m2 * cos_angle }
+fn electromagnetismtracker_induced_emf_magnitude(flux_change_wb, time_s, turns) -> f64 { if time_s <= 0.0 { return 0.0 } if turns < 0.0 { return 0.0 } return turns * abs(flux_change_wb) / time_s }
+fn electromagnetismtracker_resonant_frequency_lc(inductance_h, capacitance_f) -> f64 { if inductance_h <= 0.0 { return 0.0 } if capacitance_f <= 0.0 { return 0.0 } return 1.0 / (6.283185307 * sqrt(inductance_h * capacitance_f)) }
+fn electromagnetismtracker_wavelength_from_frequency(frequency_hz) -> f64 { if frequency_hz <= 0.0 { return 0.0 } return 299792458.0 / frequency_hz }

@@ -1,0 +1,4 @@
+import "meteorologyscheduler"
+print(meteorologyscheduler_obs_count(24, 60))
+print(meteorologyscheduler_daylight_hours(6.5, 18.75))
+print(meteorologyscheduler_report_priority(4, 3))

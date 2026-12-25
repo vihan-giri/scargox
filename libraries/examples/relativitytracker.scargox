@@ -1,0 +1,4 @@
+import "relativitytracker"
+print(relativitytracker_lorentz_factor(0.8))
+print(relativitytracker_time_dilation_seconds(3600.0, 0.8))
+print(relativitytracker_schwarzschild_radius_m(5972000000000000000000000.0))

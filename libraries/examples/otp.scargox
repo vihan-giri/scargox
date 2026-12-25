@@ -1,0 +1,6 @@
+import "otp"
+seed_random(42)
+code = otp_make(6)
+print("code", code, "shown", otp_format(code), "masked", otp_mask(code))
+print("valid", otp_is_valid(code, 6), "matches", otp_matches(code, code), "cleaned", otp_clean("12-34 56"))
+print("seconds left", otp_seconds_left(1000, 60, 16000), "expired", otp_is_expired(1000, 60, 16000), "attempts left", otp_attempts_left(2, 5))

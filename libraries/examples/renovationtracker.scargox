@@ -1,0 +1,4 @@
+import "renovationtracker"
+print(renovationtracker_budget_used_percent(450000, 600000))
+print(renovationtracker_tiles_needed(45, 0.36, 10))
+print(renovationtracker_schedule_status(20, 60, 18, 40))

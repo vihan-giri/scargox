@@ -1,0 +1,4 @@
+import "pharmacyconverter"
+print(pharmacyconverter_mg_to_mcg(0.5))
+print(pharmacyconverter_percent_wv_to_mg_per_ml(2.0))
+print(pharmacyconverter_drip_rate_drops_per_min(500.0, 20.0, 240.0))

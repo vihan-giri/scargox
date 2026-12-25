@@ -1,0 +1,11 @@
+// Quantum calculation helpers: photon energy, de Broglie wavelength, hydrogen levels, particle-in-a-box, tunnelling, uncertainty, oscillator energy and Grover iterations
+fn quantumcalc_photon_energy_ev(wavelength_nm) -> f64 { if wavelength_nm <= 0 { return 0.0 } return 1239.841984 / wavelength_nm }
+fn quantumcalc_wavelength_nm_from_ev(energy_ev) -> f64 { if energy_ev <= 0 { return 0.0 } return 1239.841984 / energy_ev }
+fn quantumcalc_photon_frequency_thz(wavelength_nm) -> f64 { if wavelength_nm <= 0 { return 0.0 } return 299792.458 / wavelength_nm }
+fn quantumcalc_electron_de_broglie_pm(kinetic_energy_ev) -> f64 { if kinetic_energy_ev <= 0 { return 0.0 } return 1227.0 / sqrt(kinetic_energy_ev) }
+fn quantumcalc_hydrogen_energy_ev(n) -> f64 { if n < 1 { return 0.0 } return -13.605693 / (n * n * 1.0) }
+fn quantumcalc_hydrogen_radius_pm(n) -> f64 { if n < 1 { return 0.0 } return 52.917721 * n * n }
+fn quantumcalc_electron_box_energy_ev(n, width_nm) -> f64 { if n < 1 { return 0.0 } if width_nm <= 0 { return 0.0 } return 0.37603 * n * n / (width_nm * width_nm) }
+fn quantumcalc_tunnelling_probability(barrier_ev, width_nm) -> f64 { if barrier_ev <= 0 { return 1.0 } if width_nm < 0 { return 0.0 } return pow(2.718281828, -10.246 * sqrt(barrier_ev) * width_nm) }
+fn quantumcalc_min_position_uncertainty_nm(momentum_uncertainty_e24) -> f64 { if momentum_uncertainty_e24 <= 0 { return 0.0 } return 0.052735 / momentum_uncertainty_e24 }
+fn quantumcalc_grover_iterations(items) -> f64 { if items < 1 { return 0.0 } return floor(0.785398 * sqrt(items)) }

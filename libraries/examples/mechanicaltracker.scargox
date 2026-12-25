@@ -1,0 +1,4 @@
+import "mechanicaltracker"
+print(mechanicaltracker_gear_ratio(120, 20))
+print(mechanicaltracker_output_torque_nm(2.5, 60, 85))
+print(mechanicaltracker_slew_time_minutes(90, 0.5))

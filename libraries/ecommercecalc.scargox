@@ -1,0 +1,11 @@
+// Ecommerce calc helpers: discounted and taxed prices, cart totals, margins, conversion, acquisition cost, lifetime value, and shipping boxes.
+fn ecommercecalc_discounted_price(price, discount_percent) -> f64 { if price < 0 { return 0.0 } if discount_percent < 0 { return price * 1.0 } if discount_percent > 100 { return 0.0 } return price * (1.0 - discount_percent / 100.0) }
+fn ecommercecalc_price_with_tax(price, tax_percent) -> f64 { if price < 0 { return 0.0 } if tax_percent < 0 { return price * 1.0 } return price * (1.0 + tax_percent / 100.0) }
+fn ecommercecalc_cart_total(unit_price, quantity, discount_percent, tax_percent, shipping) -> f64 { if unit_price < 0 { return 0.0 } if quantity <= 0 { return 0.0 } if discount_percent < 0 { return 0.0 } if discount_percent > 100 { return 0.0 } if tax_percent < 0 { return 0.0 } if shipping < 0 { return 0.0 } return unit_price * quantity * (1.0 - discount_percent / 100.0) * (1.0 + tax_percent / 100.0) + shipping }
+fn ecommercecalc_profit_margin_percent(revenue, total_cost) -> f64 { if revenue <= 0 { return 0.0 } if total_cost < 0 { return 0.0 } return (revenue - total_cost) * 100.0 / revenue }
+fn ecommercecalc_markup_percent(cost, selling_price) -> f64 { if cost <= 0 { return 0.0 } if selling_price < 0 { return 0.0 } return (selling_price - cost) * 100.0 / cost }
+fn ecommercecalc_break_even_units(fixed_cost, price_per_unit, variable_cost_per_unit) -> f64 { if fixed_cost < 0 { return 0.0 } if price_per_unit <= variable_cost_per_unit { return 0.0 } return fixed_cost * 1.0 / (price_per_unit - variable_cost_per_unit) }
+fn ecommercecalc_average_order_value(total_revenue, orders) -> f64 { if total_revenue < 0 { return 0.0 } if orders <= 0 { return 0.0 } return total_revenue * 1.0 / orders }
+fn ecommercecalc_conversion_rate_percent(orders, visitors) -> f64 { if orders < 0 { return 0.0 } if visitors <= 0 { return 0.0 } if orders > visitors { return 100.0 } return orders * 100.0 / visitors }
+fn ecommercecalc_customer_acquisition_cost(marketing_spend, new_customers) -> f64 { if marketing_spend < 0 { return 0.0 } if new_customers <= 0 { return 0.0 } return marketing_spend * 1.0 / new_customers }
+fn ecommercecalc_shipping_boxes_needed(items, items_per_box) -> i64 { if items <= 0 { return 0 } if items_per_box <= 0 { return 0 } return (items + items_per_box - 1) / items_per_box }

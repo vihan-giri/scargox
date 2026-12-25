@@ -1,0 +1,4 @@
+import "chemicalestimator"
+print(chemicalestimator_moles_from_mass(58.44, 58.44))
+print(chemicalestimator_dilution_stock_volume_liters(2.0, 0.5, 1.0))
+print(chemicalestimator_percent_yield(8.5, 10.0))

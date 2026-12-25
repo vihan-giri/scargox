@@ -1,0 +1,4 @@
+import "salesplanner"
+print(salesplanner_quota_attainment_percent(75000, 100000))
+print(salesplanner_pipeline_needed(25000, 25))
+print(salesplanner_daily_sales_target(25000, 10))

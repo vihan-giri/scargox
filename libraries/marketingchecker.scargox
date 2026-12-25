@@ -1,0 +1,11 @@
+// Marketing checker helpers: CTR, CPC, CPA, conversion rate, ROAS, break-even ROAS, email open rate, impressions needed, campaign health score and verdict
+fn marketingchecker_click_through_rate_percent(clicks, impressions) -> f64 { if clicks < 0 || impressions <= 0 || clicks > impressions { return 0.0 } return clicks * 100.0 / impressions }
+fn marketingchecker_cost_per_click(spend, clicks) -> f64 { if spend < 0 || clicks <= 0 { return 0.0 } return spend * 1.0 / clicks }
+fn marketingchecker_cost_per_acquisition(spend, conversions) -> f64 { if spend < 0 || conversions <= 0 { return 0.0 } return spend * 1.0 / conversions }
+fn marketingchecker_conversion_rate_percent(conversions, visitors) -> f64 { if conversions < 0 || visitors <= 0 || conversions > visitors { return 0.0 } return conversions * 100.0 / visitors }
+fn marketingchecker_return_on_ad_spend(revenue, spend) -> f64 { if revenue < 0 || spend <= 0 { return 0.0 } return revenue * 1.0 / spend }
+fn marketingchecker_break_even_roas(gross_margin_percent) -> f64 { if gross_margin_percent <= 0 || gross_margin_percent > 100 { return 0.0 } return 100.0 / gross_margin_percent }
+fn marketingchecker_email_open_rate_percent(opens, delivered) -> f64 { if opens < 0 || delivered <= 0 || opens > delivered { return 0.0 } return opens * 100.0 / delivered }
+fn marketingchecker_impressions_needed_for_clicks(desired_clicks, ctr_percent) -> i64 { if desired_clicks <= 0 || ctr_percent <= 0 || ctr_percent > 100 { return 0 } return floor(desired_clicks * 100.0 / ctr_percent + 0.5) }
+fn marketingchecker_campaign_health_score(ctr_percent, conversion_percent, roas) -> i64 { if ctr_percent < 0 || conversion_percent < 0 || roas < 0 { return 0 } if ctr_percent * 6.0 + conversion_percent * 4.0 + roas * 12.0 > 100.0 { return 100 } return floor(ctr_percent * 6.0 + conversion_percent * 4.0 + roas * 12.0) }
+fn marketingchecker_campaign_verdict(roas, break_even_roas) { if roas < 0 || break_even_roas <= 0 { return "invalid" } if roas >= break_even_roas * 1.5 { return "strong" } if roas >= break_even_roas { return "profitable" } return "losing" }

@@ -1,0 +1,24 @@
+// carpentry library: board feet, plank count for an area, wood volume, screw spacing count, shelf load name, cut list total length with kerf, and plywood sheets needed
+fn carpentry_board_feet(thickness_in, width_in, length_ft) -> f64 { if thickness_in <= 0 { return 0.0 } if width_in <= 0 { return 0.0 } if length_ft <= 0 { return 0.0 } return thickness_in * width_in * length_ft / 12.0 }
+fn carpentry_plank_count(area_sqft, plank_width_in, plank_length_ft) -> f64 { if area_sqft <= 0 { return 0.0 } if plank_width_in <= 0 { return 0.0 } if plank_length_ft <= 0 { return 0.0 } return ceil(area_sqft / (plank_width_in / 12.0 * plank_length_ft)) }
+fn carpentry_wood_volume_cuft(thickness_in, width_in, length_ft) -> f64 { if thickness_in <= 0 { return 0.0 } if width_in <= 0 { return 0.0 } if length_ft <= 0 { return 0.0 } return thickness_in * width_in * length_ft / 144.0 }
+fn carpentry_screw_count(length_in, spacing_in) -> f64 { if length_in <= 0 { return 0.0 } if spacing_in <= 0 { return 0.0 } return floor(length_in / spacing_in) + 1 }
+fn carpentry_shelf_load_name(load_kg) -> str { if load_kg < 0 { return "" } if load_kg < 10 { return "light" } if load_kg < 25 { return "medium" } if load_kg < 50 { return "heavy" } return "extra heavy" }
+fn carpentry_cut_list_total_length(piece_length_in, piece_count, kerf_in) -> f64 { if piece_length_in <= 0 { return 0.0 } if piece_count < 1 { return 0.0 } if kerf_in < 0 { return 0.0 } return piece_length_in * piece_count + kerf_in * (piece_count - 1) }
+fn carpentry_plywood_sheets_needed(area_sqft, sheet_width_ft, sheet_length_ft, waste_percent) -> f64 { if area_sqft <= 0 { return 0.0 } if sheet_width_ft <= 0 { return 0.0 } if sheet_length_ft <= 0 { return 0.0 } if waste_percent < 0 { return 0.0 } if waste_percent > 100 { return 0.0 } return ceil(area_sqft * (1 + waste_percent / 100.0) / (sheet_width_ft * sheet_length_ft)) }
+
+fn carpentry_stud_count(wall_length_ft, spacing_in) -> i64 { if wall_length_ft <= 0 { return 0 } if spacing_in <= 0 { return 0 } return ceil(wall_length_ft * 12.0 / spacing_in - 0.000000001) as i64 + 1 }
+
+fn carpentry_miter_angle_deg(sides) -> f64 { if sides < 3 { return 0.0 } return 180.0 / sides }
+
+fn carpentry_rafter_length_ft(run_ft, pitch_rise_per_12) -> f64 { if run_ft <= 0 { return 0.0 } if pitch_rise_per_12 < 0 { return 0.0 } slope = pitch_rise_per_12 / 12.0; return run_ft * sqrt(1.0 + slope * slope) }
+
+fn carpentry_shelf_opening_in(total_height_in, shelf_count, shelf_thickness_in) -> f64 { if total_height_in <= 0 { return 0.0 } if shelf_count < 0 { return 0.0 } if shelf_thickness_in < 0 { return 0.0 } opening = (total_height_in - shelf_count * shelf_thickness_in) / (shelf_count + 1.0); if opening <= 0 { return 0.0 } return opening }
+
+fn carpentry_pieces_per_board(stock_length_in, piece_length_in, kerf_in) -> i64 { if stock_length_in <= 0 { return 0 } if piece_length_in <= 0 { return 0 } if kerf_in < 0 { return 0 } return floor((stock_length_in + kerf_in) / (piece_length_in + kerf_in) + 0.000000001) as i64 }
+
+fn carpentry_board_weight_lb(thickness_in, width_in, length_ft, density_lb_per_cuft) -> f64 { if thickness_in <= 0 { return 0.0 } if width_in <= 0 { return 0.0 } if length_ft <= 0 { return 0.0 } if density_lb_per_cuft <= 0 { return 0.0 } return thickness_in * width_in * length_ft / 144.0 * density_lb_per_cuft }
+
+fn carpentry_stair_riser_count(total_rise_in, max_riser_in) -> i64 { if total_rise_in <= 0 { return 0 } if max_riser_in <= 0 { return 0 } return ceil(total_rise_in / max_riser_in - 0.000000001) as i64 }
+
+fn carpentry_diagonal_in(width_in, height_in) -> f64 { if width_in <= 0 { return 0.0 } if height_in <= 0 { return 0.0 } return sqrt(width_in * width_in + height_in * height_in) }

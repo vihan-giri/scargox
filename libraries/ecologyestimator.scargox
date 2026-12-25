@@ -1,0 +1,11 @@
+// Ecology estimator helpers: basal area, tree biomass and carbon, mark-recapture, diversity, leaf area, growth and habitat edge estimates
+fn ecologyestimator_basal_area_m2(dbh_cm) -> f64 { if dbh_cm <= 0 { return 0.0 } return 3.14159265 * pow(dbh_cm / 200.0, 2.0) }
+fn ecologyestimator_tree_biomass_kg(dbh_cm, height_m, wood_density_g_cm3) -> f64 { if dbh_cm <= 0 { return 0.0 } if height_m <= 0 { return 0.0 } if wood_density_g_cm3 <= 0 { return 0.0 } return 0.0673 * pow(wood_density_g_cm3 * dbh_cm * dbh_cm * height_m, 0.976) }
+fn ecologyestimator_biomass_carbon_kg(dry_biomass_kg) -> f64 { if dry_biomass_kg <= 0 { return 0.0 } return dry_biomass_kg * 0.47 }
+fn ecologyestimator_carbon_co2e_kg(carbon_kg) -> f64 { if carbon_kg <= 0 { return 0.0 } return carbon_kg * 3.6667 }
+fn ecologyestimator_mark_recapture_population(marked, captured, recaptured) -> f64 { if marked <= 0 { return 0.0 } if captured <= 0 { return 0.0 } if recaptured <= 0 { return 0.0 } if recaptured > captured { return 0.0 } return marked * 1.0 * captured / recaptured }
+fn ecologyestimator_simpson_diversity_two_species(count_a, count_b) -> f64 { if count_a < 0 { return 0.0 } if count_b < 0 { return 0.0 } if count_a + count_b <= 0 { return 0.0 } return 1.0 - pow(count_a * 1.0 / (count_a + count_b), 2.0) - pow(count_b * 1.0 / (count_a + count_b), 2.0) }
+fn ecologyestimator_leaf_area_index(leaf_area_m2, ground_area_m2) -> f64 { if leaf_area_m2 < 0 { return 0.0 } if ground_area_m2 <= 0 { return 0.0 } return leaf_area_m2 * 1.0 / ground_area_m2 }
+fn ecologyestimator_population_growth(initial_population, annual_rate_percent, years) -> f64 { if initial_population <= 0 { return 0.0 } if years < 0 { return 0.0 } if annual_rate_percent <= -100 { return 0.0 } return initial_population * pow(1.0 + annual_rate_percent / 100.0, years) }
+fn ecologyestimator_edge_density_m_per_ha(perimeter_m, area_ha) -> f64 { if perimeter_m < 0 { return 0.0 } if area_ha <= 0 { return 0.0 } return perimeter_m * 1.0 / area_ha }
+fn ecologyestimator_diversity_label(simpson_index) { if simpson_index < 0 { return "invalid" } if simpson_index < 0.3 { return "low diversity" } if simpson_index < 0.6 { return "moderate diversity" } if simpson_index <= 1.0 { return "high diversity" } return "invalid" }

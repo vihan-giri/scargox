@@ -1,0 +1,4 @@
+import "laundrycalc"
+print(laundrycalc_water_liters(5.0, 10.0))
+print(laundrycalc_cost_per_load(50.0, 40.0, 0.8, 8.0, 60.0, 300.0))
+print(laundrycalc_drying_time_minutes(5.0, 1200.0))

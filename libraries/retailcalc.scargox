@@ -1,0 +1,11 @@
+// Retail calc helpers: markup, margin, discounts, sales per area, sell-through, inventory turnover, conversion, basket, shrinkage, and break-even units
+fn retailcalc_markup_price(cost, markup_percent) -> f64 { if cost < 0 { return 0.0 } if markup_percent < 0 { return cost * 1.0 } return cost * (1.0 + markup_percent / 100.0) }
+fn retailcalc_gross_margin_percent(price, cost) -> f64 { if price <= 0 { return 0.0 } if cost < 0 { return 0.0 } return (price - cost) * 100.0 / price }
+fn retailcalc_discounted_price(price, discount_percent) -> f64 { if price < 0 { return 0.0 } if discount_percent <= 0 { return price * 1.0 } if discount_percent >= 100 { return 0.0 } return price * (1.0 - discount_percent / 100.0) }
+fn retailcalc_sales_per_square_foot(total_sales, area_sqft) -> f64 { if area_sqft <= 0 { return 0.0 } if total_sales < 0 { return 0.0 } return total_sales * 1.0 / area_sqft }
+fn retailcalc_sell_through_percent(units_sold, units_received) -> f64 { if units_received <= 0 { return 0.0 } if units_sold < 0 { return 0.0 } return units_sold * 100.0 / units_received }
+fn retailcalc_inventory_turnover(cost_of_goods_sold, average_inventory_value) -> f64 { if average_inventory_value <= 0 { return 0.0 } if cost_of_goods_sold < 0 { return 0.0 } return cost_of_goods_sold * 1.0 / average_inventory_value }
+fn retailcalc_conversion_rate_percent(buyers, visitors) -> f64 { if visitors <= 0 { return 0.0 } if buyers < 0 { return 0.0 } return buyers * 100.0 / visitors }
+fn retailcalc_average_basket_value(total_sales, transactions) -> f64 { if transactions <= 0 { return 0.0 } if total_sales < 0 { return 0.0 } return total_sales * 1.0 / transactions }
+fn retailcalc_shrinkage_percent(book_inventory_value, counted_inventory_value) -> f64 { if book_inventory_value <= 0 { return 0.0 } if counted_inventory_value < 0 { return 0.0 } return (book_inventory_value - counted_inventory_value) * 100.0 / book_inventory_value }
+fn retailcalc_break_even_units(fixed_costs, price_per_unit, variable_cost_per_unit) -> i64 { if price_per_unit <= variable_cost_per_unit { return 0 } if fixed_costs <= 0 { return 0 } return floor(fixed_costs * 1.0 / (price_per_unit - variable_cost_per_unit) + 0.999999) }

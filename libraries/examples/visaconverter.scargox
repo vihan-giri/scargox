@@ -1,0 +1,4 @@
+import "visaconverter"
+print(visaconverter_schengen_remaining_days(45))
+print(visaconverter_fee_in_home_currency(80, 83.5))
+print(visaconverter_passport_validity_status(14))

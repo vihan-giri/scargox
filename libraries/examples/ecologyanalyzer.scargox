@@ -1,0 +1,4 @@
+import "ecologyanalyzer"
+print(ecologyanalyzer_aboveground_biomass_kg(45.0, 28.0, 0.65))
+print(ecologyanalyzer_lincoln_petersen_estimate(120, 150, 30))
+print(ecologyanalyzer_sorensen_similarity(18, 40, 35))

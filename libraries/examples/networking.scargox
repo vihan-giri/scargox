@@ -1,0 +1,5 @@
+import "networking"
+print("download_seconds", networking_download_seconds(100, 50), "ping_quality", networking_ping_quality(35), "subnet_hosts", networking_subnet_hosts(24))
+print("bandwidth_share_percent", networking_bandwidth_share_percent(25, 100), "latency_remaining_ms", networking_latency_budget_remaining_ms(150, 90), "packet_loss_percent", networking_packet_loss_percent(5, 200))
+print("mb_per_second", networking_mbps_to_mb_per_second(80), "data_used_mb", networking_data_used_mb(80, 60), "subnet_31", networking_subnet_hosts(31), "subnet_32", networking_subnet_hosts(32))
+print("invalid", networking_download_seconds(100, 0), networking_ping_quality(0 - 5), networking_subnet_hosts(33), networking_bandwidth_share_percent(150, 100), networking_packet_loss_percent(10, 5))

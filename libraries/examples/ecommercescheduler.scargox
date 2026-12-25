@@ -1,0 +1,4 @@
+import "ecommercescheduler"
+print(ecommercescheduler_slots_needed(250, 40))
+print(ecommercescheduler_staff_needed(180, 25))
+print(ecommercescheduler_schedule_status(ecommercescheduler_utilization_percent(85, 100)))

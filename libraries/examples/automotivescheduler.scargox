@@ -1,0 +1,4 @@
+import "automotivescheduler"
+print(automotivescheduler_km_until_service(45200, 40000, 10000))
+print(automotivescheduler_trip_minutes(180, 60))
+print(automotivescheduler_urgency_label(5))

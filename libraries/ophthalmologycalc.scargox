@@ -1,0 +1,11 @@
+// Ophthalmology calculation helpers: refraction, keratometry, IOL power, prism, perfusion pressure and accommodation estimates.
+fn ophthalmologycalc_spherical_equivalent(sphere, cylinder) -> f64 { return sphere + cylinder / 2.0 }
+fn ophthalmologycalc_focal_length_mm(diopters) -> f64 { if diopters == 0 { return 0.0 } return 1000.0 / diopters }
+fn ophthalmologycalc_contact_lens_power(spectacle_power, vertex_mm) -> f64 { if vertex_mm < 0 { return 0.0 } if abs(1.0 - vertex_mm * spectacle_power / 1000.0) < 0.001 { return 0.0 } return spectacle_power / (1.0 - vertex_mm * spectacle_power / 1000.0) }
+fn ophthalmologycalc_iol_power_srk(a_constant, axial_length_mm, keratometry_d) -> f64 { if a_constant <= 0 { return 0.0 } if axial_length_mm <= 0 { return 0.0 } if keratometry_d <= 0 { return 0.0 } return a_constant - 2.5 * axial_length_mm - 0.9 * keratometry_d }
+fn ophthalmologycalc_corneal_power_from_radius(radius_mm) -> f64 { if radius_mm <= 0 { return 0.0 } return 337.5 / radius_mm }
+fn ophthalmologycalc_corneal_radius_from_power(power_d) -> f64 { if power_d <= 0 { return 0.0 } return 337.5 / power_d }
+fn ophthalmologycalc_prentice_prism(decentration_mm, lens_power_d) -> f64 { return decentration_mm * lens_power_d / 10.0 }
+fn ophthalmologycalc_mean_ocular_perfusion_pressure(systolic, diastolic, iop) -> f64 { if systolic <= 0 { return 0.0 } if diastolic <= 0 { return 0.0 } if diastolic > systolic { return 0.0 } if iop < 0 { return 0.0 } return (2.0 / 3.0) * (diastolic + (systolic - diastolic) / 3.0) - iop }
+fn ophthalmologycalc_amplitude_accommodation_average(age_years) -> f64 { if age_years < 0 { return 0.0 } if age_years >= 60 { return 0.0 } return 15.0 - 0.25 * age_years }
+fn ophthalmologycalc_snellen_decimal_acuity(numerator, denominator) -> f64 { if numerator <= 0 { return 0.0 } if denominator <= 0 { return 0.0 } return numerator * 1.0 / denominator }

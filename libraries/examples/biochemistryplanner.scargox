@@ -1,0 +1,4 @@
+import "biochemistryplanner"
+print(biochemistryplanner_stock_volume_ml(10.0, 0.5, 100.0))
+print(biochemistryplanner_michaelis_menten_rate(120.0, 2.0, 0.5))
+print(biochemistryplanner_primer_melting_temp_c(9, 11))

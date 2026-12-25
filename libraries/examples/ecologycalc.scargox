@@ -1,0 +1,4 @@
+import "ecologycalc"
+print(ecologycalc_population_density(450, 30))
+print(ecologycalc_mark_recapture_estimate(80, 100, 20))
+print(ecologycalc_carbon_storage_tonnes(1200, 250))

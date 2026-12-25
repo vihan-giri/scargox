@@ -1,0 +1,15 @@
+// beekeeping library: honey yield, feeding, varroa mite and colony health helpers
+// A fully capped Langstroth deep frame holds about 2.7 kg of honey.
+fn beekeeping_honey_yield_kg(frames, fill_percent) -> f64 { if frames <= 0 || fill_percent <= 0 { return 0.0 } fill = fill_percent; if fill > 100 { fill = 100 } return frames * 2.7 * fill / 100.0 }
+fn beekeeping_frames_needed(target_kg, fill_percent) -> i64 { if target_kg <= 0 || fill_percent <= 0 { return 0 } fill = fill_percent; if fill > 100 { fill = 100 } per_frame = 2.7 * fill / 100.0; return ceil(target_kg / per_frame) }
+// Cappings wax recovered at extraction is roughly 1.5 percent of the honey weight.
+fn beekeeping_wax_kg(honey_kg) -> f64 { if honey_kg <= 0 { return 0.0 } return honey_kg * 0.015 }
+// Sugar for syrup: ratio 1 means 1:1 (spring build-up), ratio 2 means 2:1 (autumn feeding), kg sugar per litre of water.
+fn beekeeping_sugar_kg(water_litres, ratio) -> f64 { if water_litres <= 0 || ratio <= 0 { return 0.0 } return water_litres * ratio }
+// Varroa infestation from an alcohol wash or sugar roll sample.
+fn beekeeping_mite_percent(mites, bees_sampled) -> f64 { if mites < 0 || bees_sampled <= 0 { return 0.0 } return mites * 100.0 / bees_sampled }
+// Common IPM action threshold: treat at 3 percent mites or above.
+fn beekeeping_mite_treatment_needed(mites, bees_sampled) -> bool { if mites < 0 || bees_sampled <= 0 { return false } return mites * 100.0 / bees_sampled >= 3.0 }
+fn beekeeping_colony_strength(frames_of_bees) -> str { if frames_of_bees <= 0 { return "" } if frames_of_bees < 4 { return "weak" } if frames_of_bees < 8 { return "medium" } return "strong" }
+// Ripe honey keeps without fermenting at 18.6 percent moisture or below.
+fn beekeeping_honey_moisture_ok(moisture_percent) -> bool { return moisture_percent > 0 && moisture_percent <= 18.6 }

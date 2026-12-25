@@ -1,0 +1,9 @@
+// climatology library: climate normals, degree days, lapse rate and aridity helpers
+fn climatology_temperature_anomaly(observed_c, baseline_c) -> f64 { return observed_c * 1.0 - baseline_c }
+fn climatology_heating_degree_days(mean_temp_c, base_c) -> f64 { d = base_c * 1.0 - mean_temp_c; if d < 0.0 { return 0.0 } return d }
+fn climatology_cooling_degree_days(mean_temp_c, base_c) -> f64 { d = mean_temp_c * 1.0 - base_c; if d < 0.0 { return 0.0 } return d }
+fn climatology_lapse_rate_temperature(temp_at_base_c, elevation_m) -> f64 { if elevation_m < 0 { return 0.0 } return temp_at_base_c * 1.0 - 6.5 * elevation_m / 1000.0 }
+fn climatology_aridity_index(precip_mm, potential_evapotranspiration_mm) -> f64 { if precip_mm < 0 || potential_evapotranspiration_mm <= 0 { return 0.0 } return precip_mm * 1.0 / potential_evapotranspiration_mm }
+fn climatology_rainfall_intensity(total_rain_mm, hours) -> f64 { if total_rain_mm < 0 || hours <= 0 { return 0.0 } return total_rain_mm * 1.0 / hours }
+fn climatology_diurnal_range(high_c, low_c) -> f64 { if high_c < low_c { return 0.0 } return high_c * 1.0 - low_c }
+fn climatology_climate_zone(mean_temp_c, annual_rain_mm) -> str { if annual_rain_mm < 0 { return "" } if mean_temp_c < 0 { return "polar" } if annual_rain_mm < 250 { return "arid" } if mean_temp_c >= 18 && annual_rain_mm >= 1500 { return "tropical" } if mean_temp_c < 10 { return "continental" } return "temperate" }

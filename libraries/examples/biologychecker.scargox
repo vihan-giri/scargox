@@ -1,0 +1,4 @@
+import "biologychecker"
+print(biologychecker_gc_percent(45, 100))
+print(biologychecker_melting_temp_short(10, 10))
+print(biologychecker_purity_status(1.9))

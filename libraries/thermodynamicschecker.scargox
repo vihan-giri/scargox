@@ -1,0 +1,11 @@
+// Thermodynamics checker helpers: temperature conversion, ideal gas law, heat transfer, Carnot efficiency, conduction, expansion and entropy checks
+fn thermodynamicschecker_celsius_to_kelvin(celsius) -> f64 { if celsius < -273.15 { return 0.0 } return celsius + 273.15 }
+fn thermodynamicschecker_kelvin_to_celsius(kelvin) -> f64 { if kelvin < 0.0 { return -273.15 } return kelvin - 273.15 }
+fn thermodynamicschecker_ideal_gas_pressure_pa(moles, temp_kelvin, volume_m3) -> f64 { if moles < 0.0 { return 0.0 } if temp_kelvin <= 0.0 { return 0.0 } if volume_m3 <= 0.0 { return 0.0 } return moles * 8.314 * temp_kelvin / volume_m3 }
+fn thermodynamicschecker_ideal_gas_volume_m3(moles, temp_kelvin, pressure_pa) -> f64 { if moles < 0.0 { return 0.0 } if temp_kelvin <= 0.0 { return 0.0 } if pressure_pa <= 0.0 { return 0.0 } return moles * 8.314 * temp_kelvin / pressure_pa }
+fn thermodynamicschecker_heat_transfer_joules(mass_kg, specific_heat_j_per_kg_k, delta_temp_k) -> f64 { if mass_kg < 0.0 { return 0.0 } if specific_heat_j_per_kg_k <= 0.0 { return 0.0 } return mass_kg * specific_heat_j_per_kg_k * delta_temp_k }
+fn thermodynamicschecker_carnot_efficiency(hot_kelvin, cold_kelvin) -> f64 { if hot_kelvin <= 0.0 { return 0.0 } if cold_kelvin < 0.0 { return 0.0 } if cold_kelvin >= hot_kelvin { return 0.0 } return 1.0 - cold_kelvin / hot_kelvin }
+fn thermodynamicschecker_conduction_heat_watts(conductivity_w_per_m_k, area_m2, delta_temp_k, thickness_m) -> f64 { if conductivity_w_per_m_k < 0.0 { return 0.0 } if area_m2 < 0.0 { return 0.0 } if thickness_m <= 0.0 { return 0.0 } return conductivity_w_per_m_k * area_m2 * delta_temp_k / thickness_m }
+fn thermodynamicschecker_thermal_expansion_m(length_m, alpha_per_k, delta_temp_k) -> f64 { if length_m < 0.0 { return 0.0 } return length_m * alpha_per_k * delta_temp_k }
+fn thermodynamicschecker_entropy_change_j_per_k(heat_joules, temp_kelvin) -> f64 { if temp_kelvin <= 0.0 { return 0.0 } return heat_joules / temp_kelvin }
+fn thermodynamicschecker_efficiency_verdict(efficiency, carnot_limit) { if efficiency < 0.0 { return "invalid: negative efficiency" } if carnot_limit <= 0.0 { return "invalid: no Carnot limit" } if efficiency > carnot_limit { return "impossible: exceeds Carnot limit" } if efficiency > 1.0 { return "impossible: over 100 percent" } return "possible: within Carnot limit" }

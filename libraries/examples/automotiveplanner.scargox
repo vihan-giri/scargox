@@ -1,0 +1,4 @@
+import "automotiveplanner"
+print(automotiveplanner_trip_hours(360, 60))
+print(automotiveplanner_fuel_cost(360, 6.5, 105))
+print(automotiveplanner_loan_monthly_payment(800000, 9.5, 60))

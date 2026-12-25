@@ -1,0 +1,11 @@
+// Marine calculation helpers: displacement, hull speed, voyage time, fuel, conversions, propeller slip, anchor chain, draft change, tide range and sea state
+fn marinecalc_displacement_tonnes(length_m, beam_m, draft_m, block_coeff) -> f64 { if length_m <= 0 { return 0.0 } if beam_m <= 0 { return 0.0 } if draft_m <= 0 { return 0.0 } if block_coeff <= 0 { return 0.0 } if block_coeff > 1 { return 0.0 } return length_m * beam_m * draft_m * block_coeff * 1.025 }
+fn marinecalc_hull_speed_knots(waterline_ft) -> f64 { if waterline_ft <= 0 { return 0.0 } return 1.34 * sqrt(waterline_ft) }
+fn marinecalc_voyage_hours(distance_nm, speed_knots) -> f64 { if distance_nm < 0 { return 0.0 } if speed_knots <= 0 { return 0.0 } return distance_nm * 1.0 / speed_knots }
+fn marinecalc_fuel_litres(distance_nm, speed_knots, litres_per_hour) -> f64 { if distance_nm < 0 { return 0.0 } if speed_knots <= 0 { return 0.0 } if litres_per_hour < 0 { return 0.0 } return distance_nm * 1.0 / speed_knots * litres_per_hour }
+fn marinecalc_nautical_miles_from_km(km) -> f64 { if km < 0 { return 0.0 } return km * 1.0 / 1.852 }
+fn marinecalc_propeller_slip_percent(pitch_m, rpm, speed_knots) -> f64 { if pitch_m <= 0 { return 0.0 } if rpm <= 0 { return 0.0 } if speed_knots < 0 { return 0.0 } return (pitch_m * rpm / 60.0 - speed_knots * 0.514444) / (pitch_m * rpm / 60.0) * 100.0 }
+fn marinecalc_anchor_chain_length_m(depth_m, scope_ratio) -> f64 { if depth_m <= 0 { return 0.0 } if scope_ratio <= 0 { return 0.0 } return depth_m * scope_ratio }
+fn marinecalc_draft_change_cm(weight_added_tonnes, tonnes_per_cm) -> f64 { if weight_added_tonnes < 0 { return 0.0 } if tonnes_per_cm <= 0 { return 0.0 } return weight_added_tonnes * 1.0 / tonnes_per_cm }
+fn marinecalc_tide_range_m(high_m, low_m) -> f64 { return abs(high_m - low_m) }
+fn marinecalc_sea_state_label(wind_knots) { if wind_knots < 0 { return "unknown" } if wind_knots < 1 { return "calm" } if wind_knots < 7 { return "light breeze" } if wind_knots < 11 { return "gentle breeze" } if wind_knots < 17 { return "moderate breeze" } if wind_knots < 22 { return "fresh breeze" } if wind_knots < 28 { return "strong breeze" } if wind_knots < 34 { return "near gale" } return "gale or stronger" }

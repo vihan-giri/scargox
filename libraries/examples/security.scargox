@@ -1,0 +1,4 @@
+import "security"
+print(security_password_strength("Correct-Horse9!"), security_password_entropy_bits("Correct-Horse9!"))
+print(security_constant_time_equal("token123", "token123"), security_mask_secret("sk-live-9876", 4), security_escape_html("<b>Tom & 'Jerry'</b>"))
+print(security_is_safe_path("docs/report.txt"), security_is_safe_path("../secret.txt"), security_looks_like_sql_injection("x' OR 1=1 --"), security_lockout_seconds(5))

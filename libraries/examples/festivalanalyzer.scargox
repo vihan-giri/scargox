@@ -1,0 +1,4 @@
+import "festivalanalyzer"
+print(festivalanalyzer_crowd_density(12000, 8000))
+print(festivalanalyzer_break_even_tickets(500000, 999, 199))
+print(festivalanalyzer_crowd_safety_level(1.5))

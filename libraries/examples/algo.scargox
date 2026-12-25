@@ -1,0 +1,4 @@
+import "algo"
+print(algo_fibonacci(10), algo_is_prime(17), algo_next_prime(20), algo_collatz_steps(27))
+print(algo_binary_search_steps(1000), algo_bubble_sort_comparisons(10), algo_hanoi_moves(10))
+print(algo_digit_sum(12345), algo_reverse_number(12345), algo_is_palindrome_number(12321))

@@ -1,0 +1,11 @@
+// petcarecalc: pet care estimates - resting/daily energy needs, food and water amounts, human-equivalent age, ideal weight from body condition score, and weight-based dosing
+fn petcarecalc_resting_energy_kcal(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return 70.0 * pow(weight_kg, 0.75) }
+fn petcarecalc_daily_energy_kcal(weight_kg, activity_factor) -> f64 { if weight_kg <= 0 { return 0.0 } if activity_factor <= 0 { return 0.0 } return 70.0 * pow(weight_kg, 0.75) * activity_factor }
+fn petcarecalc_food_grams_per_day(daily_kcal, kcal_per_100g) -> f64 { if daily_kcal <= 0 { return 0.0 } if kcal_per_100g <= 0 { return 0.0 } return daily_kcal * 100.0 / kcal_per_100g }
+fn petcarecalc_food_cups_per_day(food_grams, grams_per_cup) -> f64 { if food_grams <= 0 { return 0.0 } if grams_per_cup <= 0 { return 0.0 } return food_grams * 1.0 / grams_per_cup }
+fn petcarecalc_treat_kcal_limit(daily_kcal) -> f64 { if daily_kcal <= 0 { return 0.0 } return daily_kcal * 0.1 }
+fn petcarecalc_water_ml_per_day(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 50.0 }
+fn petcarecalc_dog_human_age(age_years) -> i64 { if age_years <= 0 { return 0 } if age_years == 1 { return 15 } if age_years == 2 { return 24 } return 24 + 5 * (age_years - 2) }
+fn petcarecalc_cat_human_age(age_years) -> i64 { if age_years <= 0 { return 0 } if age_years == 1 { return 15 } if age_years == 2 { return 24 } return 24 + 4 * (age_years - 2) }
+fn petcarecalc_ideal_weight_kg(current_kg, bcs_score) -> f64 { if current_kg <= 0 { return 0.0 } if bcs_score < 1 { return 0.0 } if bcs_score > 9 { return 0.0 } return current_kg * 1.0 / (1.0 + 0.1 * (bcs_score - 5)) }
+fn petcarecalc_dose_mg(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if mg_per_kg <= 0 { return 0.0 } return weight_kg * mg_per_kg }

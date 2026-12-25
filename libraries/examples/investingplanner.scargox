@@ -1,0 +1,4 @@
+import "investingplanner"
+print(investingplanner_future_value(100000, 12, 10))
+print(investingplanner_monthly_sip_future_value(10000, 12, 15))
+print(investingplanner_required_monthly(10000000, 12, 20))

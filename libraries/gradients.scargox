@@ -1,0 +1,113 @@
+// gradients library: CSS gradients, hex color mixing, palettes and stops
+fn gradients_is_hex(text: str) -> bool {
+    gradients_s_text = lower(trim(text))
+    if starts_with(gradients_s_text, "#") { gradients_s_text = substr(gradients_s_text, 1, len(gradients_s_text)) }
+    if len(gradients_s_text) != 3 && len(gradients_s_text) != 6 { return false }
+    hex = "0123456789abcdef"
+    for i in 0..len(gradients_s_text) {
+        if index_of(hex, substr(gradients_s_text, i, 1)) < 0 { return false }
+    }
+    return true
+}
+fn gradients_hex_value(text: str) -> i64 {
+    // "#f80" or "#ff8800" -> 16746496; 0 if invalid
+    if !gradients_is_hex(text) { return 0 }
+    gradients_s_text = lower(trim(text))
+    if starts_with(gradients_s_text, "#") { gradients_s_text = substr(gradients_s_text, 1, len(gradients_s_text)) }
+    if len(gradients_s_text) == 3 {
+        gradients_s_text = substr(gradients_s_text, 0, 1) + substr(gradients_s_text, 0, 1) + substr(gradients_s_text, 1, 1) +
+            substr(gradients_s_text, 1, 1) + substr(gradients_s_text, 2, 1) + substr(gradients_s_text, 2, 1)
+    }
+    hex = "0123456789abcdef"
+    value = 0
+    for i in 0..6 {
+        value = value * 16 + index_of(hex, substr(gradients_s_text, i, 1))
+    }
+    return value
+}
+fn gradients_rgb_to_hex(red: i64, green: i64, blue: i64) -> str {
+    // channels clamped to 0-255, e.g. (255, 136, 0) -> "#ff8800"
+    hex = "0123456789abcdef"
+    r = red
+    g = green
+    b = blue
+    if r < 0 { r = 0 }
+    if r > 255 { r = 255 }
+    if g < 0 { g = 0 }
+    if g > 255 { g = 255 }
+    if b < 0 { b = 0 }
+    if b > 255 { b = 255 }
+    return "#" + substr(hex, r / 16, 1) + substr(hex, r % 16, 1) +
+        substr(hex, g / 16, 1) + substr(hex, g % 16, 1) +
+        substr(hex, b / 16, 1) + substr(hex, b % 16, 1)
+}
+fn gradients_mix_hex(first: str, second: str, percent) -> str {
+    // percent 0 = first color, 100 = second, 50 = halfway; "" if invalid
+    if !gradients_is_hex(first) || !gradients_is_hex(second) { return "" }
+    t = percent / 100.0
+    if t < 0 { t = 0 }
+    if t > 1 { t = 1 }
+    a = gradients_hex_value(first)
+    b = gradients_hex_value(second)
+    r = floor(((a >> 16) & 255) * (1.0 - t) + ((b >> 16) & 255) * t + 0.5) as i64
+    g = floor(((a >> 8) & 255) * (1.0 - t) + ((b >> 8) & 255) * t + 0.5) as i64
+    blue = floor((a & 255) * (1.0 - t) + (b & 255) * t + 0.5) as i64
+    return gradients_rgb_to_hex(r, g, blue)
+}
+fn gradients_css_linear(angle, first: str, second: str) -> str {
+    // e.g. "linear-gradient(90deg, #ff8800, #336699)"; "" if invalid
+    if !gradients_is_hex(first) || !gradients_is_hex(second) { return "" }
+    a = angle % 360
+    if a < 0 { a = a + 360 }
+    return "linear-gradient(" + a + "deg, " +
+        gradients_mix_hex(first, first, 0) + ", " +
+        gradients_mix_hex(second, second, 0) + ")"
+}
+fn gradients_css_radial(first: str, second: str) -> str {
+    // e.g. "radial-gradient(circle, #ffffff, #336699)"; "" if invalid
+    if !gradients_is_hex(first) || !gradients_is_hex(second) { return "" }
+    return "radial-gradient(circle, " +
+        gradients_mix_hex(first, first, 0) + ", " +
+        gradients_mix_hex(second, second, 0) + ")"
+}
+fn gradients_stop_percent(index, count) -> i64 {
+    // position of stop index (from 0) among count stops: 0, 50, 100...
+    if count <= 1 { return 0 }
+    i = index
+    if i < 0 { i = 0 }
+    if i > count - 1 { i = count - 1 }
+    return floor(i * 100.0 / (count - 1) + 0.5) as i64
+}
+fn gradients_palette(first: str, second: str, steps) -> str {
+    // evenly spaced colors from first to second, comma separated
+    if !gradients_is_hex(first) || !gradients_is_hex(second) { return "" }
+    n = steps
+    if n < 2 { return gradients_mix_hex(first, first, 0) }
+    if n > 20 { n = 20 }
+    out = ""
+    for i in 0..n {
+        if i > 0 { out = out + ", " }
+        out = out + gradients_mix_hex(first, second, i * 100.0 / (n - 1))
+    }
+    return out
+}
+fn gradients_smooth_percent(percent) -> f64 {
+    // smoothstep easing of a 0-100 position, for gentler color change
+    p = percent * 1.0
+    if p < 0 { p = 0 }
+    if p > 100 { p = 100 }
+    t = p / 100.0
+    return floor(t * t * (3.0 - 2.0 * t) * 10000.0 + 0.5) / 100.0
+}
+fn gradients_text_on(first: str, second: str) -> str {
+    // readable text color over this gradient: "#ffffff" or "#000000"
+    if !gradients_is_hex(first) || !gradients_is_hex(second) { return "" }
+    a = gradients_hex_value(first)
+    b = gradients_hex_value(second)
+    light_a = (299 * ((a >> 16) & 255) + 587 * ((a >> 8) & 255) +
+        114 * (a & 255)) / 1000
+    light_b = (299 * ((b >> 16) & 255) + 587 * ((b >> 8) & 255) +
+        114 * (b & 255)) / 1000
+    if (light_a + light_b) / 2 < 128 { return "#ffffff" }
+    return "#000000"
+}

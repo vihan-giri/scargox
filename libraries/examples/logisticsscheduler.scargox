@@ -1,0 +1,4 @@
+import "logisticsscheduler"
+print(logisticsscheduler_eta_minutes(120, 40, 6, 10))
+print(logisticsscheduler_vehicles_needed(8500, 3000))
+print(logisticsscheduler_on_time_rate_percent(47, 50))

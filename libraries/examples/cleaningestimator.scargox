@@ -1,0 +1,4 @@
+import "cleaningestimator"
+print(cleaningestimator_hours_for_area(1800, 450))
+print(cleaningestimator_total_cost(4, 25, 18))
+print(cleaningestimator_cleaner_ml(1000, 9))

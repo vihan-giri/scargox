@@ -1,0 +1,4 @@
+import "hydraulicstracker"
+print(hydraulicstracker_extend_force_newtons(210, 80))
+print(hydraulicstracker_piston_speed_mm_per_second(40, 80))
+print(hydraulicstracker_hydraulic_power_kw(210, 40))

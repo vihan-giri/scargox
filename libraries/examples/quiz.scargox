@@ -1,0 +1,4 @@
+import "quiz"
+print(quiz_percent(8, 10), quiz_grade(80), quiz_passed(8, 10, 60), quiz_feedback(8, 10))
+print(quiz_points(8, 5), quiz_score_with_penalty(8, 2, 5, 1), quiz_needed_to_pass(3, 10, 60))
+print(quiz_answer_matches(" Paris ", "paris"), quiz_choice_letter(2), quiz_letter_index("b"))

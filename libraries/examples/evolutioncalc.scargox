@@ -1,0 +1,4 @@
+import "evolutioncalc"
+print(evolutioncalc_heterozygote_frequency(0.6))
+print(evolutioncalc_effective_population_size(40, 60))
+print(evolutioncalc_divergence_generations(0.02, 0.00000001))

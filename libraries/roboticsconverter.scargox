@@ -1,0 +1,11 @@
+// Robotics converter helpers: speed, angle, gear, wheel, encoder, motor power and servo conversions
+fn roboticsconverter_rpm_to_rad_per_sec(rpm) -> f64 { return rpm * 0.10471975511965977 }
+fn roboticsconverter_rad_per_sec_to_rpm(rad_per_sec) -> f64 { return rad_per_sec * 9.54929658551372 }
+fn roboticsconverter_degrees_to_radians(degrees) -> f64 { return degrees * 0.017453292519943295 }
+fn roboticsconverter_radians_to_degrees(radians) -> f64 { return radians * 57.29577951308232 }
+fn roboticsconverter_gear_output_rpm(input_rpm, gear_ratio) -> f64 { if gear_ratio <= 0 { return 0.0 } return input_rpm * 1.0 / gear_ratio }
+fn roboticsconverter_gear_output_torque_nm(input_torque_nm, gear_ratio, efficiency_percent) -> f64 { if gear_ratio <= 0 { return 0.0 } if efficiency_percent <= 0 { return 0.0 } if efficiency_percent > 100 { return input_torque_nm * gear_ratio } return input_torque_nm * gear_ratio * efficiency_percent / 100.0 }
+fn roboticsconverter_wheel_speed_m_per_sec(rpm, wheel_diameter_m) -> f64 { if wheel_diameter_m <= 0 { return 0.0 } return 3.141592653589793 * wheel_diameter_m * rpm / 60.0 }
+fn roboticsconverter_encoder_angle_degrees(ticks, ticks_per_revolution) -> f64 { if ticks_per_revolution <= 0 { return 0.0 } return ticks * 360.0 / ticks_per_revolution }
+fn roboticsconverter_motor_power_watts(torque_nm, rpm) -> f64 { return abs(torque_nm) * abs(rpm) * 0.10471975511965977 }
+fn roboticsconverter_servo_angle_from_pulse_degrees(pulse_us, min_pulse_us, max_pulse_us, max_angle_degrees) -> f64 { if max_pulse_us <= min_pulse_us { return 0.0 } if max_angle_degrees <= 0 { return 0.0 } if pulse_us <= min_pulse_us { return 0.0 } if pulse_us >= max_pulse_us { return max_angle_degrees } return (pulse_us - min_pulse_us) * max_angle_degrees / (max_pulse_us - min_pulse_us) }

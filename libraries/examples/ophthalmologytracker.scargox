@@ -1,0 +1,4 @@
+import "ophthalmologytracker"
+print(ophthalmologytracker_spherical_equivalent(-3.0, -1.0))
+print(ophthalmologytracker_srk_iol_power(118.4, 23.5, 44.0))
+print(ophthalmologytracker_iop_category(18))

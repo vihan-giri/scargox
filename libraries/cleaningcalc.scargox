@@ -1,0 +1,11 @@
+// Cleaning calculation helpers: dilution ratios, chemical dosing, coverage, time, staffing and cost estimates
+fn cleaningcalc_concentrate_ml(total_ml, water_parts) -> f64 { if total_ml <= 0 || water_parts < 0 { return 0.0 } return total_ml * 1.0 / (1.0 + water_parts) }
+fn cleaningcalc_water_ml(total_ml, water_parts) -> f64 { if total_ml <= 0 || water_parts < 0 { return 0.0 } return total_ml * water_parts * 1.0 / (1.0 + water_parts) }
+fn cleaningcalc_stock_volume_ml(stock_percent, target_percent, total_ml) -> f64 { if stock_percent <= 0 || target_percent < 0 || target_percent > stock_percent || total_ml <= 0 { return 0.0 } return target_percent * total_ml * 1.0 / stock_percent }
+fn cleaningcalc_solution_percent(solute_grams, solution_grams) -> f64 { if solute_grams < 0 || solution_grams <= 0 || solute_grams > solution_grams { return 0.0 } return solute_grams * 100.0 / solution_grams }
+fn cleaningcalc_detergent_grams(load_kg, grams_per_kg) -> f64 { if load_kg <= 0 || grams_per_kg <= 0 { return 0.0 } return load_kg * grams_per_kg * 1.0 }
+fn cleaningcalc_shampoo_ml(area_sqm, ml_per_sqm) -> f64 { if area_sqm <= 0 || ml_per_sqm <= 0 { return 0.0 } return area_sqm * ml_per_sqm * 1.0 }
+fn cleaningcalc_cleaning_minutes(area_sqm, sqm_per_hour) -> f64 { if area_sqm <= 0 || sqm_per_hour <= 0 { return 0.0 } return area_sqm * 60.0 / sqm_per_hour }
+fn cleaningcalc_cost_per_sqm(total_cost, area_sqm) -> f64 { if total_cost < 0 || area_sqm <= 0 { return 0.0 } return total_cost * 1.0 / area_sqm }
+fn cleaningcalc_mop_heads_needed(area_sqm, sqm_per_head) -> i64 { if area_sqm <= 0 || sqm_per_head <= 0 { return 0 } return floor((area_sqm + sqm_per_head - 1.0) / sqm_per_head) }
+fn cleaningcalc_staff_needed(area_sqm, sqm_per_hour_each, hours) -> i64 { if area_sqm <= 0 || sqm_per_hour_each <= 0 || hours <= 0 { return 0 } return floor((area_sqm + sqm_per_hour_each * hours - 1.0) / (sqm_per_hour_each * hours)) }

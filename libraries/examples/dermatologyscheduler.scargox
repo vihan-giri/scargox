@@ -1,0 +1,4 @@
+import "dermatologyscheduler"
+print(dermatologyscheduler_slots_per_day(480, 15, 5))
+print(dermatologyscheduler_followup_interval_days(3, 1))
+print(dermatologyscheduler_phototherapy_weeks_remaining(30, 12, 3))

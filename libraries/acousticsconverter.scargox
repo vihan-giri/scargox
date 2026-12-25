@@ -1,0 +1,11 @@
+// Acoustics converter helpers: sound speed, wavelength, period, pitch shift, propagation delay and inverse-square intensity conversions.
+fn acousticsconverter_speed_of_sound_mps(temperature_c) -> f64 { if temperature_c <= -273.15 { return 0.0 } return 331.3 + 0.606 * temperature_c }
+fn acousticsconverter_wavelength_meters(frequency_hz, temperature_c) -> f64 { if frequency_hz <= 0 { return 0.0 } if temperature_c <= -273.15 { return 0.0 } return (331.3 + 0.606 * temperature_c) / frequency_hz }
+fn acousticsconverter_frequency_from_wavelength_hz(wavelength_meters, temperature_c) -> f64 { if wavelength_meters <= 0 { return 0.0 } if temperature_c <= -273.15 { return 0.0 } return (331.3 + 0.606 * temperature_c) / wavelength_meters }
+fn acousticsconverter_period_milliseconds(frequency_hz) -> f64 { if frequency_hz <= 0 { return 0.0 } return 1000.0 / frequency_hz }
+fn acousticsconverter_frequency_from_period_hz(period_milliseconds) -> f64 { if period_milliseconds <= 0 { return 0.0 } return 1000.0 / period_milliseconds }
+fn acousticsconverter_semitone_shifted_hz(frequency_hz, semitones) -> f64 { if frequency_hz <= 0 { return 0.0 } if semitones < -120 { return 0.0 } if semitones > 120 { return 0.0 } return frequency_hz * pow(2.0, semitones * 1.0 / 12.0) }
+fn acousticsconverter_octave_shifted_hz(frequency_hz, octaves) -> f64 { if frequency_hz <= 0 { return 0.0 } if octaves < -10 { return 0.0 } if octaves > 10 { return 0.0 } return frequency_hz * pow(2.0, octaves * 1.0) }
+fn acousticsconverter_delay_milliseconds_for_distance(distance_meters, temperature_c) -> f64 { if distance_meters < 0 { return 0.0 } if temperature_c <= -273.15 { return 0.0 } return distance_meters * 1000.0 / (331.3 + 0.606 * temperature_c) }
+fn acousticsconverter_distance_meters_for_delay(delay_milliseconds, temperature_c) -> f64 { if delay_milliseconds < 0 { return 0.0 } if temperature_c <= -273.15 { return 0.0 } return delay_milliseconds * (331.3 + 0.606 * temperature_c) / 1000.0 }
+fn acousticsconverter_intensity_at_distance(intensity, reference_distance_meters, new_distance_meters) -> f64 { if intensity <= 0 { return 0.0 } if reference_distance_meters <= 0 { return 0.0 } if new_distance_meters <= 0 { return 0.0 } return intensity * pow(reference_distance_meters * 1.0 / new_distance_meters, 2.0) }

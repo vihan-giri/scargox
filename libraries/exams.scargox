@@ -1,0 +1,23 @@
+// exams library: score with negative marking, accuracy percent, attempts needed, percentile from rank/total, time per question minutes, cutoff margin, mock improvement percent, pass check
+fn exams_score(correct, wrong, marks_per_correct, negative_per_wrong) -> f64 { if correct < 0 || wrong < 0 || marks_per_correct <= 0 || negative_per_wrong < 0 { return 0.0 } return correct * 1.0 * marks_per_correct - wrong * 1.0 * negative_per_wrong }
+fn exams_accuracy_percent(correct, attempted) -> f64 { if attempted <= 0 || correct < 0 || correct > attempted { return 0.0 } return correct * 100.0 / attempted }
+fn exams_attempts_needed(target_score, marks_per_correct) -> i64 { if target_score <= 0 || marks_per_correct <= 0 { return 0 } return ceil(target_score * 1.0 / marks_per_correct) as i64 }
+fn exams_percentile(rank, total) -> f64 { if rank <= 0 || total <= 0 || rank > total { return 0.0 } return (total - rank) * 100.0 / total }
+fn exams_time_per_question_minutes(total_minutes, questions) -> f64 { if total_minutes <= 0 || questions <= 0 { return 0.0 } return total_minutes * 1.0 / questions }
+fn exams_cutoff_margin(score, cutoff) -> f64 { if cutoff < 0 { return 0.0 } return score * 1.0 - cutoff }
+fn exams_mock_improvement_percent(old_score, new_score) -> f64 { if old_score == 0 { return 0.0 } return (new_score - old_score) * 100.0 / abs(old_score) }
+fn exams_passed(score, cutoff) -> bool { if cutoff < 0 { return false } return score >= cutoff }
+
+fn exams_percentage(obtained, total) -> f64 { if total <= 0 || obtained < 0 { return 0.0 } return obtained * 100.0 / total }
+
+fn exams_grade(percentage) -> str { if percentage < 0 || percentage > 100 { return "" } if percentage >= 90 { return "A+" } if percentage >= 80 { return "A" } if percentage >= 70 { return "B" } if percentage >= 60 { return "C" } if percentage >= 50 { return "D" } if percentage >= 40 { return "E" } return "F" }
+
+fn exams_marks_needed(obtained, total, target_percent) -> f64 { if total <= 0 || obtained < 0 || target_percent < 0 || target_percent > 100 { return 0.0 } needed = target_percent * total / 100.0 - obtained; if needed < 0 { return 0.0 } return needed }
+
+fn exams_cgpa_to_percentage(cgpa) -> f64 { if cgpa < 0 || cgpa > 10 { return 0.0 } return cgpa * 9.5 }
+
+fn exams_percentage_to_cgpa(percentage) -> f64 { if percentage < 0 || percentage > 100 { return 0.0 } cgpa = percentage / 9.5; if cgpa > 10.0 { return 10.0 } return cgpa }
+
+fn exams_negative_marking_score(correct, wrong, marks_per_correct, penalty_per_wrong) -> f64 { if correct < 0 || wrong < 0 || marks_per_correct < 0 || penalty_per_wrong < 0 { return 0.0 } return correct * marks_per_correct - wrong * penalty_per_wrong }
+
+fn exams_study_hours_per_day(total_topics, topics_per_hour, days_left) -> f64 { if total_topics < 0 || topics_per_hour <= 0 || days_left <= 0 { return 0.0 } return total_topics / (topics_per_hour * days_left) }

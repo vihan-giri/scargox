@@ -1,0 +1,4 @@
+import "hydraulicsconverter"
+print(hydraulicsconverter_bar_to_psi(210.0))
+print(hydraulicsconverter_cylinder_force_n(210.0, 80.0))
+print(hydraulicsconverter_power_kw_bar_lpm(210.0, 40.0))

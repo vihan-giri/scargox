@@ -1,0 +1,5 @@
+import "cli"
+args = "--verbose --name Vihan --port=8080 notes.txt"
+print(cli_usage_line("myapp", "does useful things"))
+print(cli_has_flag(args, "verbose"), cli_flag_value(args, "name"), cli_flag_int(args, "port", 3000), cli_positional(args, 0), cli_positional_count(args))
+print(cli_progress_bar(3, 4, 10), cli_yes_no("Yes"), cli_flag_name("--output=file.txt"), cli_is_flag("-5"))

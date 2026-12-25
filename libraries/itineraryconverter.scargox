@@ -1,0 +1,11 @@
+// Itinerary converter helpers: layover, travel time, trip cost, pace and schedule conversions
+fn itineraryconverter_total_trip_minutes(flight_minutes, layover_minutes, transfer_minutes) -> f64 { if flight_minutes < 0 { return 0.0 } if layover_minutes < 0 { return 0.0 } if transfer_minutes < 0 { return 0.0 } return flight_minutes + layover_minutes + transfer_minutes }
+fn itineraryconverter_minutes_to_hours(minutes) -> f64 { if minutes < 0 { return 0.0 } return minutes * 1.0 / 60.0 }
+fn itineraryconverter_hours_to_days(hours) -> f64 { if hours < 0 { return 0.0 } return hours * 1.0 / 24.0 }
+fn itineraryconverter_layover_risk_score(layover_minutes, min_connect_minutes) -> f64 { if layover_minutes < 0 { return 0.0 } if min_connect_minutes <= 0 { return 0.0 } if layover_minutes < min_connect_minutes { return 100.0 } return floor(100.0 * min_connect_minutes * 1.0 / layover_minutes) }
+fn itineraryconverter_cost_per_day(total_cost, days) -> f64 { if total_cost < 0 { return 0.0 } if days <= 0 { return 0.0 } return total_cost * 1.0 / days }
+fn itineraryconverter_average_speed_kmh(distance_km, travel_minutes) -> f64 { if distance_km < 0 { return 0.0 } if travel_minutes <= 0 { return 0.0 } return distance_km * 60.0 / travel_minutes }
+fn itineraryconverter_buffer_minutes_needed(segments, base_buffer) -> i64 { if segments <= 0 { return 0 } if base_buffer < 0 { return 0 } return floor(segments * base_buffer * 1.15) }
+fn itineraryconverter_arrival_clock_hour(departure_hour, flight_hours, timezone_shift) -> f64 { if departure_hour < 0 { return 0.0 } if flight_hours < 0 { return 0.0 } let h = departure_hour + flight_hours + timezone_shift for n in 1 to 9 { if h >= 24.0 { h = h - 24.0 } } if h < 0 { h = h + 24.0 } return h }
+fn itineraryconverter_stops_per_day(stops, days) -> f64 { if stops < 0 { return 0.0 } if days <= 0 { return 0.0 } return stops * 1.0 / days }
+fn itineraryconverter_pace_label(stops_per_day) { if stops_per_day < 0 { return "invalid" } if stops_per_day <= 2 { return "relaxed" } if stops_per_day <= 4 { return "balanced" } return "packed" }

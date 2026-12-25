@@ -1,0 +1,4 @@
+import "psychologytracker"
+print(psychologytracker_phq9_percent(14))
+print(psychologytracker_phq9_severity(14))
+print(psychologytracker_reliable_change_index(20, 12, 5, 0.85))

@@ -1,0 +1,4 @@
+import "physiotherapychecker"
+print(physiotherapychecker_rom_percent(110, 135))
+print(physiotherapychecker_oswestry_disability_percent(18, 10))
+print(physiotherapychecker_tug_mobility_band(14))

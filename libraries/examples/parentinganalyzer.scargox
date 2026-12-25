@@ -1,0 +1,4 @@
+import "parentinganalyzer"
+print(parentinganalyzer_sleep_hours_needed(8))
+print(parentinganalyzer_child_bmi(28.0, 1.3))
+print(parentinganalyzer_bedtime_hour(7.0, 8))

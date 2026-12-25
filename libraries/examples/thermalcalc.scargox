@@ -1,0 +1,4 @@
+import "thermalcalc"
+print(thermalcalc_heat_energy_joules(2.0, 4186.0, 50.0))
+print(thermalcalc_time_to_heat_minutes(2.0, 4186.0, 50.0, 2000.0, 0.9))
+print(thermalcalc_heatsink_rating(25.0, 30.0, 85.0))

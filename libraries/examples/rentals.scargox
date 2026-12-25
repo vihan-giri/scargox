@@ -1,0 +1,4 @@
+import "rentals"
+print(rentals_total_cost(500, 10, 2000), rentals_daily_rate(5000, 10), rentals_late_fee(500, 3, 10))
+print(rentals_deposit_refund(2000, 350), rentals_prorated_rent(15000, 30, 10), rentals_rent_after_increase(15000, 5))
+print(rentals_is_affordable(15000, 60000), rentals_annual_yield_percent(15000, 5000000))

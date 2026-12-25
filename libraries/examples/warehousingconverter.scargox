@@ -1,0 +1,4 @@
+import "warehousingconverter"
+print(warehousingconverter_cartons_per_pallet(120, 100, 40, 30, 180, 15, 25))
+print(warehousingconverter_chargeable_weight_kg(12.5, 60, 40, 40, 5000))
+print(warehousingconverter_rack_bays_needed(240, 4, 3))

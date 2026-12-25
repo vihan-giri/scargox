@@ -1,0 +1,10 @@
+// svg library: build SVG images as text (shapes, text and whole documents)
+fn svg_escape(s: str) -> str { svg_r_text = replace(s, "&", "&amp;"); svg_r_text = replace(svg_r_text, "<", "&lt;"); svg_r_text = replace(svg_r_text, ">", "&gt;"); svg_r_text = replace(svg_r_text, "\"", "&quot;"); return svg_r_text }
+fn svg_open(width: i64, height: i64) -> str { if width <= 0 || height <= 0 { return "" } return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + width + "\" height=\"" + height + "\" viewBox=\"0 0 " + width + " " + height + "\">" }
+fn svg_close() -> str { return "</svg>" }
+fn svg_rect(x: i64, y: i64, width: i64, height: i64, fill: str) -> str { if width <= 0 || height <= 0 || len(trim(fill)) == 0 { return "" } return "<rect x=\"" + x + "\" y=\"" + y + "\" width=\"" + width + "\" height=\"" + height + "\" fill=\"" + svg_escape(trim(fill)) + "\"/>" }
+fn svg_circle(cx: i64, cy: i64, radius: i64, fill: str) -> str { if radius <= 0 || len(trim(fill)) == 0 { return "" } return "<circle cx=\"" + cx + "\" cy=\"" + cy + "\" r=\"" + radius + "\" fill=\"" + svg_escape(trim(fill)) + "\"/>" }
+fn svg_ellipse(cx: i64, cy: i64, rx: i64, ry: i64, fill: str) -> str { if rx <= 0 || ry <= 0 || len(trim(fill)) == 0 { return "" } return "<ellipse cx=\"" + cx + "\" cy=\"" + cy + "\" rx=\"" + rx + "\" ry=\"" + ry + "\" fill=\"" + svg_escape(trim(fill)) + "\"/>" }
+fn svg_line(x1: i64, y1: i64, x2: i64, y2: i64, stroke: str, stroke_width: i64) -> str { if stroke_width <= 0 || len(trim(stroke)) == 0 { return "" } return "<line x1=\"" + x1 + "\" y1=\"" + y1 + "\" x2=\"" + x2 + "\" y2=\"" + y2 + "\" stroke=\"" + svg_escape(trim(stroke)) + "\" stroke-width=\"" + stroke_width + "\"/>" }
+fn svg_text(x: i64, y: i64, content: str, size: i64, fill: str) -> str { if size <= 0 || len(trim(fill)) == 0 { return "" } return "<text x=\"" + x + "\" y=\"" + y + "\" font-size=\"" + size + "\" fill=\"" + svg_escape(trim(fill)) + "\">" + svg_escape(content) + "</text>" }
+fn svg_document(width: i64, height: i64, inner: str) -> str { if width <= 0 || height <= 0 { return "" } return svg_open(width, height) + inner + svg_close() }

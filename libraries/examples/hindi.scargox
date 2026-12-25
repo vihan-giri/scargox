@@ -1,0 +1,4 @@
+import "hindi"
+print(hindi_greeting(9), hindi_number(2026), hindi_to_number("१२३४"), hindi_number_word(7))
+print(hindi_day_name(1), hindi_month_name(12), hindi_rupees(123456))
+print(hindi_is_devanagari("नमस्ते"), hindi_count_devanagari("नमस्ते"), hindi_digit(5))

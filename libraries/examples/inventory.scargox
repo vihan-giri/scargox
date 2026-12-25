@@ -1,0 +1,4 @@
+import "inventory"
+print(inventory_status(8, 10), inventory_is_low_stock(8, 10), inventory_reorder_quantity(8, 10, 50))
+print(inventory_stock_value(8, 250), inventory_days_left(100, 6), inventory_boxes_needed(95, 12))
+print(inventory_turnover(600, 150), inventory_margin_percent(80, 100), inventory_usable_quantity(200, 5), inventory_fill_percent(75, 100))

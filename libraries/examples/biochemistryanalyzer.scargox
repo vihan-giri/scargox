@@ -1,0 +1,4 @@
+import "biochemistryanalyzer"
+print(biochemistryanalyzer_enzyme_activity_u_per_l(0.05, 1.1, 0.1, 6.22, 1.0))
+print(biochemistryanalyzer_friedewald_ldl_mg_dl(200.0, 50.0, 150.0))
+print(biochemistryanalyzer_calculated_osmolality_mosm_kg(140.0, 90.0, 14.0))

@@ -1,0 +1,11 @@
+// Zoology analyzer helpers: metabolic rate, body surface, population estimates, wing loading, feeding, survival and stride speed
+fn zoologyanalyzer_kleiber_bmr_kcal_day(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 70.0 * pow(mass_kg, 0.75) }
+fn zoologyanalyzer_body_surface_area_cm2(mass_g, meeh_k) -> f64 { if mass_g <= 0 { return 0.0 } if meeh_k <= 0 { return 0.0 } return meeh_k * pow(mass_g, 0.6667) }
+fn zoologyanalyzer_capture_recapture_population(marked, caught, recaptured) -> f64 { if marked <= 0 { return 0.0 } if caught <= 0 { return 0.0 } if recaptured <= 0 { return 0.0 } return marked * 1.0 * caught / recaptured }
+fn zoologyanalyzer_population_density_per_km2(count, area_km2) -> f64 { if count < 0 { return 0.0 } if area_km2 <= 0 { return 0.0 } return count * 1.0 / area_km2 }
+fn zoologyanalyzer_population_after_years(initial, growth_rate, years) -> f64 { if initial <= 0 { return 0.0 } if growth_rate <= -1 { return 0.0 } if years < 0 { return 0.0 } return initial * pow(1.0 + growth_rate, years) }
+fn zoologyanalyzer_wing_loading_n_per_m2(mass_kg, wing_area_m2) -> f64 { if mass_kg <= 0 { return 0.0 } if wing_area_m2 <= 0 { return 0.0 } return mass_kg * 9.81 / wing_area_m2 }
+fn zoologyanalyzer_daily_food_kg(mass_kg, percent_body_weight) -> f64 { if mass_kg <= 0 { return 0.0 } if percent_body_weight < 0 { return 0.0 } return mass_kg * percent_body_weight / 100.0 }
+fn zoologyanalyzer_survival_rate_percent(survived, total) -> f64 { if survived < 0 { return 0.0 } if total <= 0 { return 0.0 } if survived > total { return 100.0 } return survived * 100.0 / total }
+fn zoologyanalyzer_stride_speed_ms(stride_m, leg_length_m) -> f64 { if stride_m <= 0 { return 0.0 } if leg_length_m <= 0 { return 0.0 } return 0.25 * sqrt(9.81) * pow(stride_m, 1.67) / pow(leg_length_m, 1.17) }
+fn zoologyanalyzer_body_condition_label(score) { if score < 1 { return "invalid" } if score <= 3 { return "underconditioned" } if score <= 5 { return "ideal" } if score <= 7 { return "overconditioned" } if score <= 9 { return "obese" } return "invalid" }

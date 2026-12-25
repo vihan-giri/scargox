@@ -1,0 +1,4 @@
+import "farming"
+print(farming_acres_to_hectares(10), farming_acres_to_bigha_approx(5), farming_plant_population_per_acre(0.6, 0.2))
+print(farming_seed_kg_total(5, 40), farming_fertilizer_bags_needed(5, 50, 45), farming_profit(100, 2200, 80000))
+print(farming_irrigation_hours(-100, 0), farming_yield_quintals_total(-2, 20))

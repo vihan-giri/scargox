@@ -1,0 +1,4 @@
+import "cardiologyanalyzer"
+print(cardiologyanalyzer_mean_arterial_pressure(120.0, 80.0))
+print(cardiologyanalyzer_ejection_fraction_percent(120.0, 50.0))
+print(cardiologyanalyzer_blood_pressure_category(145.0, 92.0))

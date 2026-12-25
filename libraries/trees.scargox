@@ -1,0 +1,9 @@
+// trees library: binary and m-ary tree size, height and shape helpers
+fn trees_level_nodes(level) { if level < 0 || level > 60 { return 0 } r = 1; for i in 1 to level { r = r * 2 } return r }
+fn trees_nodes_perfect(height) { if height < 0 || height > 59 { return 0 } return trees_level_nodes(height + 1) - 1 }
+fn trees_leaves_perfect(height) { if height < 0 || height > 60 { return 0 } return trees_level_nodes(height) }
+fn trees_internal_perfect(height) { if height < 0 || height > 60 { return 0 } return trees_level_nodes(height) - 1 }
+fn trees_edges(nodes) { if nodes <= 0 { return 0 } return nodes - 1 }
+fn trees_height_min(nodes) { if nodes <= 0 { return 0 } height = 0; capacity = 1; while capacity < nodes { height = height + 1; if capacity > 2305843009213693951 { return height } capacity = capacity * 2 + 1 } return height }
+fn trees_max_nodes_ary(arity, height) { if arity <= 0 || height < 0 || height > 60 { return 0 } if arity == 1 { return height + 1 } total = 0; level_count = 1; for level in 0 to height { if total > 9223372036854775807 - level_count { return 0 } total = total + level_count; if level < height { if level_count > 9223372036854775807 / arity { return 0 } level_count = level_count * arity } } return total }
+fn trees_is_perfect_count(nodes) -> bool { if nodes <= 0 { return false } if nodes == 9223372036854775807 { return true } n = nodes + 1; while n % 2 == 0 { n = n / 2 } return n == 1 }

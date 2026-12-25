@@ -1,0 +1,4 @@
+import "thermalestimator"
+print(thermalestimator_conduction_heat_flow_watts(0.04, 10.0, 20.0, 0.1))
+print(thermalestimator_heat_needed_joules(2.0, 4186.0, 80.0))
+print(thermalestimator_junction_temperature_celsius(25.0, 65.0, 0.5))

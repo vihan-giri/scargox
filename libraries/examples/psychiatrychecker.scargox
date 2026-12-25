@@ -1,0 +1,4 @@
+import "psychiatrychecker"
+print(psychiatrychecker_phq9_severity_label(16))
+print(psychiatrychecker_percent_improvement(20, 8))
+print(psychiatrychecker_sleep_efficiency_percent(6.5, 8.0))

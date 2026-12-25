@@ -1,0 +1,4 @@
+import "petcareplanner"
+print(petcareplanner_dog_daily_calories(20, 1.6))
+print(petcareplanner_food_grams_per_day(1050, 3500))
+print(petcareplanner_days_until_vaccine(300, 365))

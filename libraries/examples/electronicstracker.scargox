@@ -1,0 +1,4 @@
+import "electronicstracker"
+print(electronicstracker_battery_life_days(5000, 0.05, 120, 2, 300))
+print(electronicstracker_pings_per_day(300))
+print(electronicstracker_signal_quality_percent(-75))

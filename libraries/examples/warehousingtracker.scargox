@@ -1,0 +1,4 @@
+import "warehousingtracker"
+print(warehousingtracker_storage_utilization_percent(850, 1000))
+print(warehousingtracker_reorder_point(120, 5, 200))
+print(warehousingtracker_stock_status(4, 7))

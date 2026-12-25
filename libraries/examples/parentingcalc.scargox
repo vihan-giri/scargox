@@ -1,0 +1,4 @@
+import "parentingcalc"
+print(parentingcalc_daily_milk_ml(6.0))
+print(parentingcalc_child_bmi(20.0, 115.0))
+print(parentingcalc_mid_parental_height_cm(175.0, 162.0, 1))

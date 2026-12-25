@@ -1,0 +1,5 @@
+import "podcast"
+print("file MB 45min@128kbps:", podcast_episode_file_mb(45, 128), "playback at 1.5x:", podcast_playback_minutes(45, 1.5), "saved:", podcast_time_saved_minutes(45, 1.5))
+print("chapters every 10min:", podcast_chapters_approx(45, 10), "download sec 43.2MB@50Mbps:", podcast_download_seconds(43.2, 50), "loudness -16 LUFS:", podcast_loudness_name(-16))
+print("season 12x45min:", podcast_season_total_minutes(12, 45), "length 45min:", podcast_episode_length_name(45), "length 75min:", podcast_episode_length_name(75))
+print("invalid:", podcast_episode_file_mb(-45, 128), podcast_playback_minutes(45, 0), podcast_chapters_approx(45, 0), podcast_download_seconds(43.2, 0), podcast_loudness_name(5), podcast_season_total_minutes(0, 45), podcast_episode_length_name(0))

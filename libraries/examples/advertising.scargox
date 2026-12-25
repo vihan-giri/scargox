@@ -1,0 +1,4 @@
+import "advertising"
+print(advertising_ctr(250, 10000), advertising_cpc(500, 250), advertising_cpm(500, 10000))
+print(advertising_conversion_rate(25, 250), advertising_roas(2000, 500), advertising_cost_per_conversion(500, 25))
+print(advertising_frequency(10000, 4000), advertising_budget_for_clicks(1000, 2))

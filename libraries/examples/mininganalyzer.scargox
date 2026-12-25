@@ -1,0 +1,4 @@
+import "mininganalyzer"
+print(mininganalyzer_cutoff_grade_g_per_tonne(45.0, 65.0, 0.92))
+print(mininganalyzer_bond_specific_energy_kwh_per_tonne(14.0, 10000.0, 150.0))
+print(mininganalyzer_grade_class(3.2))

@@ -1,0 +1,4 @@
+import "psychologyscheduler"
+print(psychologyscheduler_weekly_session_capacity(20, 50, 10))
+print(psychologyscheduler_schedule_utilization_percent(18, 20))
+print(psychologyscheduler_waitlist_wait_weeks(24, 4))

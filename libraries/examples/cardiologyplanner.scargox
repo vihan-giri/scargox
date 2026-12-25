@@ -1,0 +1,4 @@
+import "cardiologyplanner"
+print(cardiologyplanner_max_heart_rate(40))
+print(cardiologyplanner_mean_arterial_pressure(120, 80))
+print(cardiologyplanner_ejection_fraction_percent(120, 50))

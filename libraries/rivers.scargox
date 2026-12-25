@@ -1,0 +1,9 @@
+// rivers library: river flow, discharge and channel hydraulics helpers
+fn rivers_discharge(width_m, depth_m, velocity_mps) -> f64 { if width_m <= 0 || depth_m <= 0 || velocity_mps < 0 { return 0.0 } return width_m * 1.0 * depth_m * velocity_mps }
+fn rivers_mean_velocity(discharge_m3s, cross_section_area_m2) -> f64 { if discharge_m3s < 0 || cross_section_area_m2 <= 0 { return 0.0 } return discharge_m3s * 1.0 / cross_section_area_m2 }
+fn rivers_hydraulic_radius(width_m, depth_m) -> f64 { if width_m <= 0 || depth_m <= 0 { return 0.0 } return width_m * 1.0 * depth_m / (width_m + 2.0 * depth_m) }
+fn rivers_manning_velocity(hydraulic_radius_m, slope, roughness_n) -> f64 { if hydraulic_radius_m <= 0 || slope <= 0 || roughness_n <= 0 { return 0.0 } return pow(hydraulic_radius_m * 1.0, 2.0 / 3.0) * sqrt(slope * 1.0) / roughness_n }
+fn rivers_froude_number(velocity_mps, depth_m) -> f64 { if velocity_mps < 0 || depth_m <= 0 { return 0.0 } return velocity_mps * 1.0 / sqrt(9.81 * depth_m) }
+fn rivers_is_supercritical(velocity_mps, depth_m) -> bool { if velocity_mps < 0 || depth_m <= 0 { return false } return rivers_froude_number(velocity_mps, depth_m) > 1.0 }
+fn rivers_gradient(drop_m, length_km) -> f64 { if drop_m < 0 || length_km <= 0 { return 0.0 } return drop_m * 1.0 / length_km }
+fn rivers_travel_time_hours(length_km, velocity_mps) -> f64 { if length_km < 0 || velocity_mps <= 0 { return 0.0 } return length_km * 1000.0 / (velocity_mps * 3600.0) }

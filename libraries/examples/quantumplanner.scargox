@@ -1,0 +1,4 @@
+import "quantumplanner"
+print(quantumplanner_state_vector_memory_gb(30))
+print(quantumplanner_shots_for_margin(0.5, 0.01))
+print(quantumplanner_surface_code_physical_qubits(10, 5))

@@ -1,0 +1,11 @@
+// Meteorology converter helpers: temperature, wind speed, pressure and rainfall unit conversions plus dew point and wind chill estimates
+fn meteorologyconverter_c_to_f(c) -> f64 { if c < -273.15 { return -459.67 } return c * 9.0 / 5.0 + 32.0 }
+fn meteorologyconverter_f_to_c(f) -> f64 { if f < -459.67 { return -273.15 } return (f - 32.0) * 5.0 / 9.0 }
+fn meteorologyconverter_c_to_kelvin(c) -> f64 { if c < -273.15 { return 0.0 } return c + 273.15 }
+fn meteorologyconverter_ms_to_knots(ms) -> f64 { if ms < 0.0 { return 0.0 } return ms * 1.943844 }
+fn meteorologyconverter_kmh_to_mph(kmh) -> f64 { if kmh < 0.0 { return 0.0 } return kmh * 0.621371 }
+fn meteorologyconverter_hpa_to_inhg(hpa) -> f64 { if hpa <= 0.0 { return 0.0 } return hpa * 0.02953 }
+fn meteorologyconverter_inhg_to_hpa(inhg) -> f64 { if inhg <= 0.0 { return 0.0 } return inhg * 33.8639 }
+fn meteorologyconverter_mm_to_inches(mm) -> f64 { if mm < 0.0 { return 0.0 } return mm / 25.4 }
+fn meteorologyconverter_dewpoint_approx(temp_c, relative_humidity) -> f64 { if relative_humidity < 0.0 { return temp_c - 20.0 } if relative_humidity > 100.0 { return temp_c } return temp_c - (100.0 - relative_humidity) / 5.0 }
+fn meteorologyconverter_wind_chill(temp_c, wind_kmh) -> f64 { if wind_kmh < 0.0 { return temp_c } if temp_c > 10.0 { return temp_c } return 13.12 + 0.6215 * temp_c - 11.37 * pow(wind_kmh, 0.16) + 0.3965 * temp_c * pow(wind_kmh, 0.16) }

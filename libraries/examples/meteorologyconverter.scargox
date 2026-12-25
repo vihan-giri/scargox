@@ -1,0 +1,4 @@
+import "meteorologyconverter"
+print(meteorologyconverter_c_to_f(25.0))
+print(meteorologyconverter_hpa_to_inhg(1013.25))
+print(meteorologyconverter_wind_chill(-5.0, 30.0))

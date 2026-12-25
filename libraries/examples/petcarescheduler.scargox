@@ -1,0 +1,4 @@
+import "petcarescheduler"
+print(petcarescheduler_daily_food_grams(12, 20))
+print(petcarescheduler_minutes_per_walk(90, 3))
+print(petcarescheduler_boarding_cost(5, 800, 10))

@@ -1,0 +1,4 @@
+import "relativityscheduler"
+print(relativityscheduler_gamma_factor(0.8))
+print(relativityscheduler_light_delay_seconds(149597870.7))
+print(relativityscheduler_remote_deadline_seconds(3600.0, 0.6, 299792.458))

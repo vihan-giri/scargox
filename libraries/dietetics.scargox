@@ -1,0 +1,9 @@
+// dietetics library: BMI, BMR/TDEE, macro calories, protein, water and ideal-weight helpers
+fn dietetics_bmi(weight_kg, height_m) -> f64 { if weight_kg <= 0.0 || height_m <= 0.0 { return 0.0 } return weight_kg / (height_m * height_m) }
+fn dietetics_bmi_category(bmi) -> str { if bmi <= 0.0 { return "" } if bmi < 18.5 { return "underweight" } if bmi < 25.0 { return "healthy" } if bmi < 30.0 { return "overweight" } return "obese" }
+fn dietetics_bmr(weight_kg, height_cm, age_years, is_male) -> f64 { if weight_kg <= 0.0 || height_cm <= 0.0 || age_years <= 0.0 { return 0.0 } base = 10.0 * weight_kg + 6.25 * height_cm - 5.0 * age_years; if is_male == 1 { return base + 5.0 } if is_male == 0 { return base - 161.0 } return 0.0 }
+fn dietetics_tdee(bmr, activity_level) -> f64 { if bmr <= 0.0 { return 0.0 } if activity_level == 1 { return bmr * 1.2 } if activity_level == 2 { return bmr * 1.375 } if activity_level == 3 { return bmr * 1.55 } if activity_level == 4 { return bmr * 1.725 } if activity_level == 5 { return bmr * 1.9 } return 0.0 }
+fn dietetics_calories_from_macros(protein_g, carbs_g, fat_g) -> f64 { if protein_g < 0.0 || carbs_g < 0.0 || fat_g < 0.0 { return 0.0 } return protein_g * 4.0 + carbs_g * 4.0 + fat_g * 9.0 }
+fn dietetics_protein_target_g(weight_kg, grams_per_kg) -> f64 { if weight_kg <= 0.0 || grams_per_kg <= 0.0 { return 0.0 } return weight_kg * grams_per_kg }
+fn dietetics_water_liters(weight_kg) -> f64 { if weight_kg <= 0.0 { return 0.0 } return weight_kg * 0.035 }
+fn dietetics_ideal_weight_kg(height_cm, is_male) -> f64 { if height_cm <= 0.0 { return 0.0 } inches_over = height_cm / 2.54 - 60.0; result = 0.0; if is_male == 1 { result = 50.0 + 2.3 * inches_over } elif is_male == 0 { result = 45.5 + 2.3 * inches_over } else { return 0.0 } if result <= 0.0 { return 0.0 } return result }

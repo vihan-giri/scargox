@@ -1,0 +1,11 @@
+// childcarecalc: childcare cost, staff ratio, nap, feeding, and capacity estimates for nurseries and daycare centres
+fn childcarecalc_monthly_cost(hourly_rate, hours_per_day, days_per_month) -> f64 { if hourly_rate <= 0 { return 0.0 } if hours_per_day <= 0 { return 0.0 } if days_per_month <= 0 { return 0.0 } return hourly_rate * hours_per_day * days_per_month }
+fn childcarecalc_staff_needed(children, children_per_staff) -> i64 { if children <= 0 { return 0 } if children_per_staff <= 0 { return 0 } return floor((children + children_per_staff - 1) / children_per_staff) }
+fn childcarecalc_cost_per_child(total_monthly_cost, children) -> f64 { if total_monthly_cost <= 0 { return 0.0 } if children <= 0 { return 0.0 } return total_monthly_cost * 1.0 / children }
+fn childcarecalc_annual_cost(monthly_cost, months_attending) -> f64 { if monthly_cost <= 0 { return 0.0 } if months_attending <= 0 { return 0.0 } if months_attending > 12 { return monthly_cost * 12 } return monthly_cost * months_attending }
+fn childcarecalc_nap_minutes(age_months) -> i64 { if age_months <= 0 { return 0 } if age_months < 4 { return 240 } if age_months < 12 { return 180 } if age_months < 24 { return 150 } if age_months < 36 { return 120 } if age_months < 60 { return 60 } return 0 }
+fn childcarecalc_feedings_per_day(age_months) -> i64 { if age_months <= 0 { return 8 } if age_months < 4 { return 8 } if age_months < 6 { return 6 } if age_months < 12 { return 5 } if age_months < 24 { return 4 } return 3 }
+fn childcarecalc_diapers_per_day(age_months) -> i64 { if age_months <= 0 { return 10 } if age_months < 3 { return 10 } if age_months < 12 { return 8 } if age_months < 24 { return 6 } if age_months < 36 { return 5 } return 0 }
+fn childcarecalc_space_per_child(room_area_sqm, children) -> f64 { if room_area_sqm <= 0 { return 0.0 } if children <= 0 { return 0.0 } return room_area_sqm * 1.0 / children }
+fn childcarecalc_max_capacity(room_area_sqm, sqm_per_child) -> i64 { if room_area_sqm <= 0 { return 0 } if sqm_per_child <= 0 { return 0 } return floor(room_area_sqm / sqm_per_child) }
+fn childcarecalc_sibling_discount_cost(monthly_cost, children) -> f64 { if monthly_cost <= 0 { return 0.0 } if children <= 0 { return 0.0 } if children == 1 { return monthly_cost } return monthly_cost + monthly_cost * 0.9 * (children - 1) }

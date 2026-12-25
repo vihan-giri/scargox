@@ -1,0 +1,11 @@
+// Sales converter helpers: conversion rate, revenue per visitor, lift, leads needed, funnel stage yield, and required traffic estimates
+fn salesconverter_conversion_rate(orders, visitors) -> f64 { if visitors <= 0 { return 0.0 } if orders < 0 { return 0.0 } return orders * 100.0 / visitors }
+fn salesconverter_revenue_per_visitor(revenue, visitors) -> f64 { if visitors <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / visitors }
+fn salesconverter_revenue_per_order(revenue, orders) -> f64 { if orders <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / orders }
+fn salesconverter_orders_needed(revenue_goal, avg_order_value) -> i64 { if avg_order_value <= 0 { return 0 } if revenue_goal <= 0 { return 0 } return floor(revenue_goal / avg_order_value + 0.999999) }
+fn salesconverter_visitors_needed(orders_wanted, conversion_percent) -> i64 { if conversion_percent <= 0 { return 0 } if orders_wanted <= 0 { return 0 } return floor(orders_wanted * 100.0 / conversion_percent + 0.999999) }
+fn salesconverter_lift_percent(new_rate, old_rate) -> f64 { if old_rate <= 0 { return 0.0 } return (new_rate - old_rate) * 100.0 / old_rate }
+fn salesconverter_extra_orders_from_lift(visitors, old_percent, new_percent) -> f64 { if visitors <= 0 { return 0.0 } return visitors * (new_percent - old_percent) / 100.0 }
+fn salesconverter_funnel_stage_rate(passed_to_next, entered_stage) -> f64 { if entered_stage <= 0 { return 0.0 } if passed_to_next < 0 { return 0.0 } return passed_to_next * 100.0 / entered_stage }
+fn salesconverter_leads_needed(sales_wanted, close_percent) -> i64 { if close_percent <= 0 { return 0 } if sales_wanted <= 0 { return 0 } return floor(sales_wanted * 100.0 / close_percent + 0.999999) }
+fn salesconverter_cost_per_order(ad_spend, orders) -> f64 { if orders <= 0 { return 0.0 } if ad_spend < 0 { return 0.0 } return ad_spend * 1.0 / orders }

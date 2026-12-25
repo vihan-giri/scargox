@@ -1,0 +1,4 @@
+import "cart"
+print(cart_line_total(499, 2), cart_discounted_total(998, 10), cart_savings(998, 10))
+print(cart_tax_amount(898.2, 18), cart_shipping_fee(898.2, 999, 49), cart_is_free_shipping(898.2, 999), cart_amount_to_free_shipping(898.2, 999))
+print(cart_unit_price(998, 2), cart_coupon_discount(" save10 ", 998), cart_grand_total(998, 10, 18, 999, 49))

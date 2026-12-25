@@ -1,0 +1,9 @@
+// plants library: watering timing by soil moisture, sunlight names, growth rate, pot size-up, leaf health and fertilizer dilution helpers
+fn plants_watering_days_name(moisture_percent) -> str { if moisture_percent < 0 || moisture_percent > 100 { return "" } if moisture_percent < 20 { return "water today" } if moisture_percent < 40 { return "water in 1-2 days" } if moisture_percent < 60 { return "water in 3-4 days" } if moisture_percent < 80 { return "water in 5-7 days" } return "wait, soil is wet" }
+fn plants_needs_water(moisture_percent) -> bool { if moisture_percent < 0 || moisture_percent > 100 { return false } return moisture_percent < 30 }
+fn plants_sunlight_hours_name(hours) -> str { if hours < 0 || hours > 24 { return "" } if hours < 2 { return "low light" } if hours < 4 { return "medium light" } if hours < 6 { return "bright indirect light" } if hours < 8 { return "full sun" } return "very strong sun" }
+fn plants_is_sunlight_enough(hours, needed_hours) -> bool { if hours < 0 || hours > 24 || needed_hours <= 0 || needed_hours > 24 { return false } return hours >= needed_hours }
+fn plants_growth_cm_per_week(start_height_cm, end_height_cm, weeks) -> f64 { if start_height_cm < 0 || end_height_cm < start_height_cm || weeks <= 0 { return 0.0 } return (end_height_cm - start_height_cm) * 1.0 / weeks }
+fn plants_next_pot_diameter_cm(current_diameter_cm) -> f64 { if current_diameter_cm <= 0 { return 0.0 } return ceil((current_diameter_cm + 4.0) / 2.0) * 2.0 }
+fn plants_leaf_health_name(green_percent) -> str { if green_percent < 0 || green_percent > 100 { return "" } if green_percent >= 90 { return "excellent" } if green_percent >= 75 { return "healthy" } if green_percent >= 50 { return "stressed" } if green_percent >= 25 { return "poor" } return "critical" }
+fn plants_fertilizer_dilution_ml_per_litre(fertilizer_ml, water_litres) -> f64 { if fertilizer_ml < 0 || water_litres <= 0 { return 0.0 } return fertilizer_ml * 1.0 / water_litres }

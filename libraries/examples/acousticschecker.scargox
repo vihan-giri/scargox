@@ -1,0 +1,4 @@
+import "acousticschecker"
+print(acousticschecker_rt60_sabine(120.0, 30.0))
+print(acousticschecker_axial_mode_hz(5.0, 1.0, 20.0))
+print(acousticschecker_critical_distance_m(2.0, 120.0, 0.64))

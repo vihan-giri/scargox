@@ -1,0 +1,74 @@
+// accessibility library: WCAG contrast, readable text, touch targets and alt-text helpers
+fn accessibility_relative_luminance(red, green, blue) -> f64 {
+    // WCAG relative luminance 0.0 (black) to 1.0 (white); channels clamped 0-255
+    r = red * 1.0
+    g = green * 1.0
+    b = blue * 1.0
+    if r < 0 { r = 0 }
+    if r > 255 { r = 255 }
+    if g < 0 { g = 0 }
+    if g > 255 { g = 255 }
+    if b < 0 { b = 0 }
+    if b > 255 { b = 255 }
+    r = r / 255.0
+    g = g / 255.0
+    b = b / 255.0
+    if r <= 0.03928 { r = r / 12.92 } else { r = pow((r + 0.055) / 1.055, 2.4) }
+    if g <= 0.03928 { g = g / 12.92 } else { g = pow((g + 0.055) / 1.055, 2.4) }
+    if b <= 0.03928 { b = b / 12.92 } else { b = pow((b + 0.055) / 1.055, 2.4) }
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+fn accessibility_contrast_ratio(red1, green1, blue1, red2, green2, blue2) -> f64 {
+    // WCAG contrast ratio 1.0 (identical) to 21.0 (black on white)
+    first = accessibility_relative_luminance(red1, green1, blue1)
+    second = accessibility_relative_luminance(red2, green2, blue2)
+    lighter = max(first, second)
+    darker = min(first, second)
+    return (lighter + 0.05) / (darker + 0.05)
+}
+fn accessibility_wcag_level(ratio, is_large_text) -> str {
+    // is_large_text: 1 for large text (18pt+, or 14pt+ bold), 0 otherwise
+    // returns "AAA", "AA", or "fail"; invalid ratio returns "fail"
+    if ratio < 1.0 { return "fail" }
+    if is_large_text == 1 {
+        if ratio >= 4.5 { return "AAA" }
+        if ratio >= 3.0 { return "AA" }
+        return "fail"
+    }
+    if ratio >= 7.0 { return "AAA" }
+    if ratio >= 4.5 { return "AA" }
+    return "fail"
+}
+fn accessibility_best_text_on(red, green, blue) -> str {
+    // "#000000" or "#ffffff", whichever contrasts more on this background
+    with_black = accessibility_contrast_ratio(red, green, blue, 0, 0, 0)
+    with_white = accessibility_contrast_ratio(red, green, blue, 255, 255, 255)
+    if with_black >= with_white { return "#000000" }
+    return "#ffffff"
+}
+fn accessibility_touch_target_ok(width_px, height_px) -> bool {
+    // true when both sides reach the 44px minimum comfortable touch target
+    if width_px <= 0 || height_px <= 0 { return false }
+    return width_px >= 44 && height_px >= 44
+}
+fn accessibility_scaled_font_size(base_px, scale_percent) -> f64 {
+    // font size after user text scaling, e.g. 16px at 150 percent -> 24.0
+    if base_px <= 0 || scale_percent <= 0 { return 0 }
+    return base_px * scale_percent / 100.0
+}
+fn accessibility_reading_time_minutes(text: str, words_per_minute) -> f64 {
+    // estimated minutes to read text aloud/at screen-reader pace; 0 if invalid
+    if words_per_minute <= 0 { return 0 }
+    words = count_words(text)
+    if words <= 0 { return 0 }
+    return words * 1.0 / words_per_minute
+}
+fn accessibility_alt_text_ok(alt: str) -> bool {
+    // good alt text: non-empty, at most 125 chars, no redundant "image of" opener
+    cleaned = lower(trim(alt))
+    if len(cleaned) == 0 || len(cleaned) > 125 { return false }
+    if starts_with(cleaned, "image of") { return false }
+    if starts_with(cleaned, "picture of") { return false }
+    if starts_with(cleaned, "photo of") { return false }
+    return true
+}

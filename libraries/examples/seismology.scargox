@@ -1,0 +1,4 @@
+import "seismology"
+print(seismology_magnitude_class(6.5), seismology_energy_joules(6.5))
+print(seismology_distance_km(10.0), seismology_depth_class(35.0))
+print(seismology_energy_ratio(5.0, 7.0), seismology_amplitude_ratio(5.0, 7.0))

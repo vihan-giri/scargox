@@ -1,0 +1,4 @@
+import "zoologyconverter"
+print(zoologyconverter_kg_to_lb(70.0))
+print(zoologyconverter_kleiber_bmr_kcal_day(70.0))
+print(zoologyconverter_heart_rate_allometric_bpm(0.02))

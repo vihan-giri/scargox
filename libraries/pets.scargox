@@ -1,0 +1,18 @@
+// pets library: dog and cat human-year estimates, food, water, vet visits, weight class, exercise and senior checks
+// All values are rough estimates only, not vet advice; actual needs vary by species, breed, size, health and age, so ask a veterinarian.
+fn pets_dog_human_years(age_years) -> f64 { if age_years <= 0 || age_years > 30 { return 0.0 } if age_years < 1 { return floor(age_years * 15.0 * 10.0 + 0.5) / 10.0 } if age_years <= 2 { return floor((15.0 + (age_years - 1.0) * 9.0) * 10.0 + 0.5) / 10.0 } return floor((24.0 + (age_years - 2.0) * 5.0) * 10.0 + 0.5) / 10.0 }
+fn pets_cat_human_years(age_years) -> f64 { if age_years <= 0 || age_years > 35 { return 0.0 } if age_years < 1 { return floor(age_years * 15.0 * 10.0 + 0.5) / 10.0 } if age_years <= 2 { return floor((15.0 + (age_years - 1.0) * 9.0) * 10.0 + 0.5) / 10.0 } return floor((24.0 + (age_years - 2.0) * 4.0) * 10.0 + 0.5) / 10.0 }
+fn pets_food_grams_per_day(weight_kg, activity: str) -> f64 { pets_a_text = lower(trim(activity)); if weight_kg <= 0 || weight_kg > 100 { return 0.0 } if pets_a_text == "low" || pets_a_text == "sedentary" { return floor(weight_kg * 20.0 + 0.5) } if pets_a_text == "normal" || pets_a_text == "moderate" { return floor(weight_kg * 25.0 + 0.5) } if pets_a_text == "high" || pets_a_text == "active" { return floor(weight_kg * 30.0 + 0.5) } return 0.0 }
+fn pets_water_ml_per_day(weight_kg) -> f64 { if weight_kg <= 0 || weight_kg > 100 { return 0.0 } return floor(weight_kg * 50.0 + 0.5) }
+fn pets_vet_visit_interval_name(age_years) -> str { if age_years <= 0 || age_years > 35 { return "" } if age_years < 1 { return "every 3-4 weeks" } if age_years < 7 { return "every 12 months" } return "every 6 months" }
+fn pets_weight_class_name(weight_kg) -> str { if weight_kg <= 0 || weight_kg > 100 { return "" } if weight_kg < 5 { return "toy" } if weight_kg < 10 { return "small" } if weight_kg < 25 { return "medium" } if weight_kg < 45 { return "large" } return "giant" }
+fn pets_exercise_minutes_per_day(energy_level: str) -> i64 { pets_e_text = lower(trim(energy_level)); if pets_e_text == "low" { return 30 } if pets_e_text == "moderate" || pets_e_text == "medium" || pets_e_text == "normal" { return 60 } if pets_e_text == "high" { return 90 } if pets_e_text == "very high" { return 120 } return 0 }
+fn pets_is_senior(species: str, age_years) -> bool { pets_s_text = lower(trim(species)); if age_years <= 0 || age_years > 35 { return false } if pets_s_text == "dog" { return age_years >= 7 } if pets_s_text == "cat" { return age_years >= 11 } return false }
+
+fn pets_resting_energy(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return 70.0 * pow(weight_kg, 0.75) }
+
+fn pets_daily_calories(weight_kg, factor) -> f64 { if weight_kg <= 0 || factor <= 0 { return 0.0 } return pets_resting_energy(weight_kg) * factor }
+
+fn pets_bcs_category(score) -> str { if score < 1 || score > 9 { return "" } if score <= 3 { return "underweight" } if score <= 5 { return "ideal" } if score <= 7 { return "overweight" } return "obese" }
+
+fn pets_vet_visits_per_year(age) -> i64 { if age < 0 { return 0 } if age < 1 { return 4 } if age >= 7 { return 2 } return 1 }

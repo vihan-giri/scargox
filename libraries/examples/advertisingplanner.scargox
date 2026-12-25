@@ -1,0 +1,4 @@
+import "advertisingplanner"
+print(advertisingplanner_impressions_for_budget(50000, 250))
+print(advertisingplanner_click_through_rate_percent(4500, 200000))
+print(advertisingplanner_gross_rating_points(35, 4.2))

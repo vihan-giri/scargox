@@ -1,0 +1,4 @@
+import "psychiatryanalyzer"
+print(psychiatryanalyzer_phq9_severity(16))
+print(psychiatryanalyzer_score_improvement_percent(20, 8))
+print(psychiatryanalyzer_qtc_bazett_ms(400, 75))

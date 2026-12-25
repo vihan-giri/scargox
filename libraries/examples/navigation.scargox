@@ -1,0 +1,4 @@
+import "navigation"
+print("Heading 725 degrees is", navigation_normalize_heading(725), navigation_compass_point(725))
+print("From 350 to 40 degrees: turn", navigation_turn_instruction(350, 40), navigation_heading_difference(350, 40), "degrees")
+print("120 km at 60 km/h takes", navigation_eta_minutes(120, 60), "minutes; 111.32 km north from latitude 28 reaches", navigation_destination_latitude(28, 111.32, 0))

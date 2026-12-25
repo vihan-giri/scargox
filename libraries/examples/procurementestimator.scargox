@@ -1,0 +1,4 @@
+import "procurementestimator"
+print(procurementestimator_landed_cost(50.0, 1000, 2000.0, 10.0, 500.0))
+print(procurementestimator_economic_order_quantity(12000, 75.0, 2.5))
+print(procurementestimator_reorder_point(40, 7, 120))

@@ -1,0 +1,4 @@
+import "oncologytracker"
+print(oncologytracker_body_surface_area_m2(170.0, 70.0))
+print(oncologytracker_carboplatin_dose_mg(5.0, 80.0))
+print(oncologytracker_lesion_change_percent(60.0, 42.0))

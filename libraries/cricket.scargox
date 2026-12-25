@@ -1,0 +1,11 @@
+// cricket library: batting, bowling and match run-rate helpers
+fn cricket_run_rate(runs, overs) -> f64 { if runs < 0 || overs <= 0 { return 0.0 } return runs * 1.0 / overs }
+fn cricket_required_run_rate(target, scored, overs_left) -> f64 { if target < 0 || scored < 0 || overs_left <= 0 || scored >= target { return 0.0 } return (target - scored) * 1.0 / overs_left }
+fn cricket_batting_average(runs, innings, not_outs) -> f64 { if runs < 0 || innings <= 0 || not_outs < 0 || not_outs > innings { return 0.0 } dismissals = innings - not_outs; if dismissals <= 0 { return runs * 1.0 } return runs * 1.0 / dismissals }
+fn cricket_batting_strike_rate(runs, balls) -> f64 { if runs < 0 || balls <= 0 { return 0.0 } return runs * 100.0 / balls }
+fn cricket_bowling_economy(runs_conceded, overs) -> f64 { if runs_conceded < 0 || overs <= 0 { return 0.0 } return runs_conceded * 1.0 / overs }
+fn cricket_bowling_average(runs_conceded, wickets) -> f64 { if runs_conceded < 0 || wickets <= 0 { return 0.0 } return runs_conceded * 1.0 / wickets }
+fn cricket_net_run_rate(runs_for, overs_for, runs_against, overs_against) -> f64 { if runs_for < 0 || overs_for <= 0 || runs_against < 0 || overs_against <= 0 { return 0.0 } return cricket_run_rate(runs_for, overs_for) - cricket_run_rate(runs_against, overs_against) }
+fn cricket_balls_to_overs_text(balls) -> str { if balls < 0 { return "" } complete = 0; left = balls; while left >= 6 { left = left - 6; complete = complete + 1 } return "" + complete + "." + left }
+fn cricket_milestone(runs) -> str { if runs < 0 { return "" } if runs == 0 { return "duck" } if runs < 50 { return "start" } if runs < 100 { return "fifty" } if runs < 200 { return "century" } return "double century" }
+fn cricket_runs_needed(target, scored) -> i64 { if target < 0 || scored < 0 || scored >= target { return 0 } return target - scored }

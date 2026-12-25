@@ -1,0 +1,4 @@
+import "electromagnetismanalyzer"
+print(electromagnetismanalyzer_coulomb_force_newtons(0.000001, 0.000002, 0.1))
+print(electromagnetismanalyzer_lc_resonant_frequency_hz(0.001, 0.0000001))
+print(electromagnetismanalyzer_skin_depth_meters(0.0000000168, 1000000, 1))

@@ -1,0 +1,4 @@
+import "orthopedicschecker"
+print(orthopedicschecker_knee_load_kg(70.0, 3.5))
+print(orthopedicschecker_t_score(0.85, 1.0, 0.12))
+print(orthopedicschecker_cobb_severity(32.0))

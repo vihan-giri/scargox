@@ -1,0 +1,4 @@
+import "orthopedicscalc"
+print(orthopedicscalc_knee_load_kg(70.0, 3.0))
+print(orthopedicscalc_bone_density_t_score(0.75, 1.0, 0.12))
+print(orthopedicscalc_cobb_angle_severity(32.0))

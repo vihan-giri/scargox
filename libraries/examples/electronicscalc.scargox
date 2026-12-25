@@ -1,0 +1,4 @@
+import "electronicscalc"
+print(electronicscalc_ohms_law_voltage(0.5, 220.0))
+print(electronicscalc_voltage_divider_output(12.0, 10000.0, 10000.0))
+print(electronicscalc_led_series_resistor(5.0, 2.0, 0.02))

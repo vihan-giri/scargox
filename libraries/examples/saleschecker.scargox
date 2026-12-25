@@ -1,0 +1,4 @@
+import "saleschecker"
+print(saleschecker_conversion_rate(250, 10000))
+print(saleschecker_average_order_value(125000, 250))
+print(saleschecker_performance_grade(92))

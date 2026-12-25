@@ -1,0 +1,4 @@
+import "cardiologycalc"
+print(cardiologycalc_mean_arterial_pressure(120, 80))
+print(cardiologycalc_cardiac_output_l_min(72, 70))
+print(cardiologycalc_bp_category(128, 82))

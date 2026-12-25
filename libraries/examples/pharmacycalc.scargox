@@ -1,0 +1,4 @@
+import "pharmacycalc"
+print(pharmacycalc_dose_mg(70, 10))
+print(pharmacycalc_iv_drops_per_minute(1000, 8, 20))
+print(pharmacycalc_creatinine_clearance(60, 70, 1.2, 0))

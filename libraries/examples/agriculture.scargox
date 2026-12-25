@@ -1,0 +1,4 @@
+import "agriculture"
+print(agriculture_yield_per_hectare(12000, 3), agriculture_plant_population_per_hectare(0.5, 0.2))
+print(agriculture_seed_needed_kg(2, 25, 80), agriculture_fertilizer_kg(2, 60, 46))
+print(agriculture_irrigation_litres(1, 25), agriculture_germination_percent(85, 100))

@@ -1,0 +1,4 @@
+import "retailcalc"
+print(retailcalc_markup_price(800, 25))
+print(retailcalc_gross_margin_percent(1000, 800))
+print(retailcalc_break_even_units(50000, 500, 300))

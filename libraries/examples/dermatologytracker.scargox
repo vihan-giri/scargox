@@ -1,0 +1,4 @@
+import "dermatologytracker"
+print(dermatologytracker_pasi_score(2, 6, 3, 8, 2, 5, 4, 9))
+print(dermatologytracker_lesion_change_percent(8.0, 6.0))
+print(dermatologytracker_treatment_adherence_percent(24, 28))

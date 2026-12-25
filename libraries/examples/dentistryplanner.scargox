@@ -1,0 +1,4 @@
+import "dentistryplanner"
+print(dentistryplanner_slots_per_day(480, 45, 15))
+print(dentistryplanner_patient_share_after_insurance(1200, 80, 100))
+print(dentistryplanner_plaque_risk_label(dentistryplanner_plaque_score_percent(18, 112)))

@@ -1,0 +1,4 @@
+import "radiologyplanner"
+print(radiologyplanner_slots_per_day(480, 30))
+print(radiologyplanner_utilization_percent(14, 16))
+print(radiologyplanner_effective_dose_msv(600, 0.014))

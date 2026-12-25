@@ -1,0 +1,4 @@
+import "ecommerceplanner"
+print(ecommerceplanner_revenue(250, 499))
+print(ecommerceplanner_conversion_rate_percent(85, 4200))
+print(ecommerceplanner_break_even_units(50000, 499, 320))

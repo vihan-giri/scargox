@@ -1,0 +1,4 @@
+import "pediatricsplanner"
+print(pediatricsplanner_expected_weight_kg(6.0))
+print(pediatricsplanner_maintenance_fluid_ml_per_hour(20.0))
+print(pediatricsplanner_drug_dose_mg(20.0, 15.0))

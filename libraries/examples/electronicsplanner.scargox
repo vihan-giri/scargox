@@ -1,0 +1,4 @@
+import "electronicsplanner"
+print(electronicsplanner_current_amps(12.0, 470.0))
+print(electronicsplanner_voltage_divider_volts(5.0, 10000.0, 10000.0))
+print(electronicsplanner_led_series_resistor_ohms(5.0, 2.0, 20.0))

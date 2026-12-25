@@ -1,0 +1,4 @@
+import "chemicalanalyzer"
+print(chemicalanalyzer_molarity(0.5, 2.0))
+print(chemicalanalyzer_concentration_from_absorbance(0.42, 14000, 1.0))
+print(chemicalanalyzer_percent_yield(8.5, 10.0))

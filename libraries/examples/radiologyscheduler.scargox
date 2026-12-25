@@ -1,0 +1,4 @@
+import "radiologyscheduler"
+print(radiologyscheduler_utilization_percent(420, 480))
+print(radiologyscheduler_exams_per_day(480, 30, 10))
+print(radiologyscheduler_backlog_clearance_days(120, 24, 18))

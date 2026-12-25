@@ -1,0 +1,4 @@
+import "roboticschecker"
+print(roboticschecker_payload_safety_factor(10, 6))
+print(roboticschecker_motor_power_watts(5, 3000))
+print(roboticschecker_safety_status(1.67))

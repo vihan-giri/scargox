@@ -1,0 +1,4 @@
+import "electricity"
+print(electricity_voltage(2, 12), electricity_current(230, 46), electricity_power_watts(230, 5))
+print(electricity_energy_kwh(1000, 3), electricity_bill_cost(3, 8), electricity_parallel_resistance(6, 3))
+print(electricity_series_resistance(10, 15), electricity_charge_coulombs(2, 60), electricity_resistance(24, 2))

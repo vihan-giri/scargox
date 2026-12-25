@@ -1,0 +1,11 @@
+// Electronics estimator helpers: voltage drop, power, resistance, reactance, resonance, battery runtime and LED resistor estimates
+fn electronicsestimator_voltage_drop(current_amps, resistance_ohms) -> f64 { if current_amps < 0 { return 0.0 } if resistance_ohms < 0 { return 0.0 } return current_amps * resistance_ohms }
+fn electronicsestimator_power_dissipation(voltage_volts, current_amps) -> f64 { if voltage_volts < 0 { return 0.0 } if current_amps < 0 { return 0.0 } return voltage_volts * current_amps }
+fn electronicsestimator_series_resistance(resistance1_ohms, resistance2_ohms) -> f64 { if resistance1_ohms < 0 { return 0.0 } if resistance2_ohms < 0 { return 0.0 } return resistance1_ohms + resistance2_ohms }
+fn electronicsestimator_parallel_resistance(resistance1_ohms, resistance2_ohms) -> f64 { if resistance1_ohms <= 0 { return 0.0 } if resistance2_ohms <= 0 { return 0.0 } return resistance1_ohms * resistance2_ohms / (resistance1_ohms + resistance2_ohms) }
+fn electronicsestimator_capacitor_reactance(frequency_hz, capacitance_farads) -> f64 { if frequency_hz <= 0 { return 0.0 } if capacitance_farads <= 0 { return 0.0 } return 1.0 / (2.0 * 3.14159265 * frequency_hz * capacitance_farads) }
+fn electronicsestimator_inductor_reactance(frequency_hz, inductance_henries) -> f64 { if frequency_hz < 0 { return 0.0 } if inductance_henries < 0 { return 0.0 } return 2.0 * 3.14159265 * frequency_hz * inductance_henries }
+fn electronicsestimator_rc_time_constant(resistance_ohms, capacitance_farads) -> f64 { if resistance_ohms < 0 { return 0.0 } if capacitance_farads < 0 { return 0.0 } return resistance_ohms * capacitance_farads }
+fn electronicsestimator_resonant_frequency(inductance_henries, capacitance_farads) -> f64 { if inductance_henries <= 0 { return 0.0 } if capacitance_farads <= 0 { return 0.0 } return 1.0 / (2.0 * 3.14159265 * sqrt(inductance_henries * capacitance_farads)) }
+fn electronicsestimator_battery_runtime_hours(capacity_mah, load_ma) -> f64 { if capacity_mah <= 0 { return 0.0 } if load_ma <= 0 { return 0.0 } return capacity_mah * 1.0 / load_ma }
+fn electronicsestimator_led_series_resistor(supply_volts, led_forward_volts, current_ma) -> f64 { if supply_volts <= led_forward_volts { return 0.0 } if current_ma <= 0 { return 0.0 } return (supply_volts - led_forward_volts) * 1000.0 / current_ma }

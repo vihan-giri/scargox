@@ -1,0 +1,4 @@
+import "warehousingchecker"
+print(warehousingchecker_utilization_percent(850, 1000))
+print(warehousingchecker_pallet_positions_needed(1250, 48))
+print(warehousingchecker_pick_errors_per_thousand_lines(7, 4200))

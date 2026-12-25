@@ -1,0 +1,4 @@
+import "warehousingplanner"
+print(warehousingplanner_required_pallet_positions(800, 1.25, 10))
+print(warehousingplanner_dock_doors_needed(40, 1.5, 16))
+print(warehousingplanner_space_utilization_percent(850, 1000))

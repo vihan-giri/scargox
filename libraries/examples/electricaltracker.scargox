@@ -1,0 +1,4 @@
+import "electricaltracker"
+print(electricaltracker_current_from_power(2300.0, 230.0))
+print(electricaltracker_monthly_cost(1000.0, 5.0, 30.0, 8.0))
+print(electricaltracker_voltage_drop(16.0, 7.41, 25.0))

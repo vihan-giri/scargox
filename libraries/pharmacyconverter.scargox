@@ -1,0 +1,11 @@
+// Pharmacy converter helpers: mass, strength, milliequivalent, molar, dilution and drip-rate conversions
+fn pharmacyconverter_mg_to_mcg(mg) -> f64 { if mg < 0 { return 0.0 } return mg * 1000.0 }
+fn pharmacyconverter_mcg_to_mg(mcg) -> f64 { if mcg < 0 { return 0.0 } return mcg / 1000.0 }
+fn pharmacyconverter_grains_to_mg(grains) -> f64 { if grains < 0 { return 0.0 } return grains * 64.79891 }
+fn pharmacyconverter_percent_wv_to_mg_per_ml(percent) -> f64 { if percent < 0 { return 0.0 } return percent * 10.0 }
+fn pharmacyconverter_ratio_strength_to_mg_per_ml(ratio_denominator) -> f64 { if ratio_denominator <= 0 { return 0.0 } return 1000.0 / ratio_denominator }
+fn pharmacyconverter_mg_to_meq(mg, molecular_weight, valence) -> f64 { if mg < 0 { return 0.0 } if molecular_weight <= 0 { return 0.0 } if valence <= 0 { return 0.0 } return mg * valence / molecular_weight }
+fn pharmacyconverter_meq_to_mg(meq, molecular_weight, valence) -> f64 { if meq < 0 { return 0.0 } if molecular_weight <= 0 { return 0.0 } if valence <= 0 { return 0.0 } return meq * molecular_weight / valence }
+fn pharmacyconverter_mmol_to_mg(mmol, molecular_weight) -> f64 { if mmol < 0 { return 0.0 } if molecular_weight <= 0 { return 0.0 } return mmol * molecular_weight }
+fn pharmacyconverter_dilution_stock_volume_ml(stock_concentration, target_concentration, target_volume_ml) -> f64 { if stock_concentration <= 0 { return 0.0 } if target_concentration < 0 { return 0.0 } if target_volume_ml < 0 { return 0.0 } if target_concentration > stock_concentration { return 0.0 } return target_concentration * target_volume_ml / stock_concentration }
+fn pharmacyconverter_drip_rate_drops_per_min(volume_ml, drop_factor_drops_per_ml, minutes) -> f64 { if volume_ml < 0 { return 0.0 } if drop_factor_drops_per_ml <= 0 { return 0.0 } if minutes <= 0 { return 0.0 } return volume_ml * drop_factor_drops_per_ml / minutes }

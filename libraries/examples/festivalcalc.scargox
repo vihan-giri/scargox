@@ -1,0 +1,4 @@
+import "festivalcalc"
+print(festivalcalc_crowd_capacity(5000, 0.5))
+print(festivalcalc_break_even_tickets(500000, 500, 100))
+print(festivalcalc_drinking_water_liters(10000, 8, 0.25))

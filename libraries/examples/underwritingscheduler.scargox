@@ -1,0 +1,4 @@
+import "underwritingscheduler"
+print(underwritingscheduler_required_underwriters(480, 12, 5))
+print(underwritingscheduler_backlog_clear_days(300, 90, 60))
+print(underwritingscheduler_load_band(underwritingscheduler_utilization_percent(34, 40)))

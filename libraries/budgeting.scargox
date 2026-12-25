@@ -1,0 +1,50 @@
+// budgeting library: income, spending, savings and goal helpers
+// Amounts are plain numbers (rupees or any currency). Invalid
+// input (negative amounts, zero divisors) returns 0 or false.
+fn budgeting_remaining(income, spent) -> f64 {
+    // money left after spending; negative when overspent
+    if income < 0 || spent < 0 { return 0 }
+    return income * 1.0 - spent
+}
+fn budgeting_spent_percent(income, spent) -> f64 {
+    // spent as a percent of income; 0 when income is not positive
+    if income <= 0 || spent < 0 { return 0 }
+    return spent * 100.0 / income
+}
+fn budgeting_daily_allowance(remaining, days_left) -> f64 {
+    // even daily amount for the rest of the period
+    if remaining <= 0 || days_left < 1 { return 0 }
+    return remaining * 1.0 / days_left
+}
+fn budgeting_savings_target(income, percent) -> f64 {
+    // amount to save when aiming to save percent of income;
+    // percent is clamped to 0..100
+    if income <= 0 || percent <= 0 { return 0 }
+    p = percent * 1.0
+    if p > 100.0 { p = 100.0 }
+    return income * p / 100.0
+}
+fn budgeting_fifty_thirty_twenty(income, part) -> f64 {
+    // 50/30/20 rule: part 1 = needs (50%), 2 = wants (30%),
+    // 3 = savings (20%); any other part returns 0
+    if income <= 0 { return 0 }
+    if part == 1 { return income * 0.5 }
+    if part == 2 { return income * 0.3 }
+    if part == 3 { return income * 0.2 }
+    return 0
+}
+fn budgeting_months_to_goal(goal, monthly_saving) -> i64 {
+    // whole months needed to reach a savings goal, rounded up
+    if goal <= 0 || monthly_saving <= 0 { return 0 }
+    return ceil(goal * 1.0 / monthly_saving) as i64
+}
+fn budgeting_is_over_budget(budget, spent) -> bool {
+    // true only when spending has passed a valid budget
+    if budget < 0 || spent < 0 { return false }
+    return spent > budget
+}
+fn budgeting_weekly_to_monthly(weekly) -> f64 {
+    // average monthly cost of a weekly expense (52 weeks / 12)
+    if weekly < 0 { return 0 }
+    return weekly * 52.0 / 12.0
+}

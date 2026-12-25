@@ -1,0 +1,11 @@
+// Warehousing scheduler helpers for pick rates, staffing, dock utilization, waves, trucks, overtime, and labor cost
+fn warehousingscheduler_picks_per_hour(picks, hours) -> f64 { if picks < 0 { return 0.0 } if hours <= 0 { return 0.0 } return picks * 1.0 / hours }
+fn warehousingscheduler_workers_needed(total_picks, picks_per_worker_hour, shift_hours) -> i64 { if total_picks <= 0 { return 0 } if picks_per_worker_hour <= 0 { return 0 } if shift_hours <= 0 { return 0 } return floor((total_picks * 1.0 - 1.0) / (picks_per_worker_hour * shift_hours)) + 1 }
+fn warehousingscheduler_shift_hours_needed(total_picks, workers, picks_per_worker_hour) -> f64 { if total_picks < 0 { return 0.0 } if workers <= 0 { return 0.0 } if picks_per_worker_hour <= 0 { return 0.0 } return total_picks * 1.0 / (workers * picks_per_worker_hour) }
+fn warehousingscheduler_pick_time_minutes(picks, picks_per_hour) -> f64 { if picks < 0 { return 0.0 } if picks_per_hour <= 0 { return 0.0 } return picks * 60.0 / picks_per_hour }
+fn warehousingscheduler_dock_utilization_percent(busy_hours, available_hours) -> f64 { if busy_hours < 0 { return 0.0 } if available_hours <= 0 { return 0.0 } return busy_hours * 100.0 / available_hours }
+fn warehousingscheduler_trucks_per_day(orders, orders_per_truck) -> i64 { if orders <= 0 { return 0 } if orders_per_truck <= 0 { return 0 } return floor((orders * 1.0 - 1.0) / orders_per_truck) + 1 }
+fn warehousingscheduler_wave_completion_percent(picked, total) -> f64 { if picked < 0 { return 0.0 } if total <= 0 { return 0.0 } if picked >= total { return 100.0 } return picked * 100.0 / total }
+fn warehousingscheduler_overtime_hours(required_hours, regular_hours) -> f64 { if required_hours < 0 { return 0.0 } if regular_hours < 0 { return 0.0 } if required_hours <= regular_hours { return 0.0 } return required_hours * 1.0 - regular_hours }
+fn warehousingscheduler_labor_cost(workers, hours, hourly_rate) -> f64 { if workers < 0 { return 0.0 } if hours < 0 { return 0.0 } if hourly_rate < 0 { return 0.0 } return workers * hours * hourly_rate * 1.0 }
+fn warehousingscheduler_schedule_status(utilization_percent) { if utilization_percent < 0 { return "invalid" } if utilization_percent < 70 { return "underutilized" } if utilization_percent <= 90 { return "balanced" } return "overloaded" }

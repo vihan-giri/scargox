@@ -1,0 +1,4 @@
+import "particleestimator"
+print(particleestimator_momentum_mev_c(938.272, 0.9))
+print(particleestimator_de_broglie_wavelength_pm(1000.0))
+print(particleestimator_decay_length_mm(26.0, 0.99))

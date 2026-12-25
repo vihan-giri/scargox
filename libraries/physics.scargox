@@ -1,0 +1,13 @@
+// physics library: speed, force, energy, momentum and other everyday physics
+// Units are SI: metres, seconds, kilograms, newtons, joules, watts.
+// Invalid input (negative mass, zero time/area/volume) returns 0.
+fn physics_speed(distance, time) -> f64 { if time <= 0 || distance < 0 { return 0.0 } return distance * 1.0 / time }
+fn physics_force(mass, acceleration) -> f64 { if mass < 0 { return 0.0 } return mass * 1.0 * acceleration }
+fn physics_weight(mass) -> f64 { if mass < 0 { return 0.0 } return mass * 9.81 }
+fn physics_momentum(mass, velocity) -> f64 { if mass < 0 { return 0.0 } return mass * 1.0 * velocity }
+fn physics_kinetic_energy(mass, velocity) -> f64 { if mass < 0 { return 0.0 } return 0.5 * mass * velocity * velocity }
+fn physics_potential_energy(mass, height) -> f64 { if mass < 0 || height < 0 { return 0.0 } return mass * 9.81 * height }
+fn physics_work(force, distance) -> f64 { if distance < 0 { return 0.0 } return force * 1.0 * distance }
+fn physics_pressure(force, area) -> f64 { if area <= 0 { return 0.0 } return force * 1.0 / area }
+fn physics_density(mass, volume) -> f64 { if mass < 0 || volume <= 0 { return 0.0 } return mass * 1.0 / volume }
+fn physics_voltage(current, resistance) -> f64 { if resistance < 0 { return 0.0 } return current * 1.0 * resistance }

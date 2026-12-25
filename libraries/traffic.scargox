@@ -1,0 +1,52 @@
+// traffic library: flow, density, headway, spacing and traffic-signal helpers
+fn traffic_flow_vehicles_per_hour(density_vehicles_per_km, speed_kmh) -> f64 {
+    // fundamental relation: flow = density * speed
+    if density_vehicles_per_km < 0 || speed_kmh < 0 { return 0.0 }
+    return density_vehicles_per_km * 1.0 * speed_kmh
+}
+fn traffic_density_vehicles_per_km(flow_vehicles_per_hour, speed_kmh) -> f64 {
+    // density = flow / speed; 0 if speed is not positive
+    if flow_vehicles_per_hour < 0 || speed_kmh <= 0 { return 0.0 }
+    return flow_vehicles_per_hour * 1.0 / speed_kmh
+}
+fn traffic_headway_seconds(flow_vehicles_per_hour) -> f64 {
+    // average time gap between vehicles passing a point: 3600 / flow
+    if flow_vehicles_per_hour <= 0 { return 0.0 }
+    return 3600.0 / flow_vehicles_per_hour
+}
+fn traffic_spacing_metres(density_vehicles_per_km) -> f64 {
+    // average front-to-front spacing between vehicles: 1000 / density
+    if density_vehicles_per_km <= 0 { return 0.0 }
+    return 1000.0 / density_vehicles_per_km
+}
+fn traffic_webster_cycle_seconds(lost_time_seconds, flow_ratio_sum) -> f64 {
+    // Webster optimum signal cycle: (1.5 * lost time + 5) / (1 - Y),
+    // where Y is the sum of critical flow ratios and must be below 1
+    if lost_time_seconds < 0 || flow_ratio_sum < 0 || flow_ratio_sum >= 1 { return 0.0 }
+    return (1.5 * lost_time_seconds + 5.0) / (1.0 - flow_ratio_sum)
+}
+fn traffic_signal_capacity_vehicles_per_hour(saturation_flow, green_seconds, cycle_seconds) -> f64 {
+    // lane capacity = saturation flow * green / cycle
+    if saturation_flow < 0 || green_seconds < 0 || cycle_seconds <= 0 || green_seconds > cycle_seconds { return 0.0 }
+    return saturation_flow * 1.0 * green_seconds / cycle_seconds
+}
+fn traffic_uniform_delay_seconds(cycle_seconds, green_seconds, saturation_degree) -> f64 {
+    // Webster uniform delay: C * (1 - g/C)^2 / (2 * (1 - (g/C) * x)),
+    // where x is the degree of saturation (flow / capacity)
+    if cycle_seconds <= 0 || green_seconds < 0 || green_seconds > cycle_seconds || saturation_degree < 0 { return 0.0 }
+    green_ratio = green_seconds * 1.0 / cycle_seconds
+    denominator = 2.0 * (1.0 - green_ratio * saturation_degree)
+    if denominator <= 0 { return 0.0 }
+    return cycle_seconds * (1.0 - green_ratio) * (1.0 - green_ratio) / denominator
+}
+fn traffic_level_of_service(delay_seconds) -> str {
+    // HCM signalised-intersection bands by average delay per vehicle;
+    // empty text for invalid (negative) delay
+    if delay_seconds < 0 { return "" }
+    if delay_seconds <= 10 { return "A" }
+    if delay_seconds <= 20 { return "B" }
+    if delay_seconds <= 35 { return "C" }
+    if delay_seconds <= 55 { return "D" }
+    if delay_seconds <= 80 { return "E" }
+    return "F"
+}

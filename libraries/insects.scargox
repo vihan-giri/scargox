@@ -1,0 +1,9 @@
+// insects library: insect identification, development, population and colony helpers
+fn insects_is_insect(legs, body_parts, antennae_pairs) -> bool { return legs == 6 && body_parts == 3 && antennae_pairs == 1 }
+fn insects_cricket_temperature_c(chirps_per_minute) -> f64 { if chirps_per_minute <= 0 { return 0.0 } temp_f = 50.0 + (chirps_per_minute - 40.0) / 4.0; return (temp_f - 32.0) * 5.0 / 9.0 }
+fn insects_degree_days(temp_c, base_temp_c, days) -> f64 { if days <= 0 || temp_c <= base_temp_c { return 0.0 } return (temp_c - base_temp_c) * days }
+fn insects_development_days(degree_days_needed, temp_c, base_temp_c) -> f64 { if degree_days_needed <= 0 || temp_c <= base_temp_c { return 0.0 } return degree_days_needed / (temp_c - base_temp_c) }
+fn insects_population_after(start, daily_growth_percent, days) -> f64 { if start <= 0 || days < 0 || daily_growth_percent <= 0 - 100 { return 0.0 } return start * pow(1.0 + daily_growth_percent / 100.0, days) }
+fn insects_hatch_percent(hatched, total) -> f64 { if hatched < 0 || total <= 0 { return 0.0 } if hatched >= total { return 100.0 } return hatched * 100.0 / total }
+fn insects_metamorphosis_kind(stages) -> str { if stages == 4 { return "complete" } if stages == 3 { return "incomplete" } return "" }
+fn insects_colony_food_kg(bees, grams_per_bee_day, days) -> f64 { if bees <= 0 || grams_per_bee_day <= 0 || days <= 0 { return 0.0 } return bees * grams_per_bee_day * days / 1000.0 }

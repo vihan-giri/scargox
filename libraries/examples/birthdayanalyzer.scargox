@@ -1,0 +1,4 @@
+import "birthdayanalyzer"
+print(birthdayanalyzer_age_years(2000, 2026))
+print(birthdayanalyzer_birthday_paradox_probability(23))
+print(birthdayanalyzer_weekday_code(2026, 12, 25))

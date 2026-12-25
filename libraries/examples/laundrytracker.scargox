@@ -1,0 +1,4 @@
+import "laundrytracker"
+print(laundrytracker_loads_needed(37, 12))
+print(laundrytracker_detergent_ml(5, 12, 1.2))
+print(laundrytracker_completion_percent(18, 24))

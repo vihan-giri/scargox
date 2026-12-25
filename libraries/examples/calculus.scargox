@@ -1,0 +1,4 @@
+import "calculus"
+print(calculus_derivative_power(3, 2, 2), calculus_integral_power(1, 2, 0, 3), calculus_slope_between(1, 2, 3, 8))
+print(calculus_tangent_line_y(12, 2, 12, 3), calculus_critical_point_quadratic(1, 0 - 4), calculus_newton_step(2, 2, 4))
+print(calculus_trapezoid_area(2, 4, 3), calculus_simpson_estimate(0, 1, 4, 2), calculus_exp_series(1, 10), calculus_geometric_series_sum(1, 0.5, 4))

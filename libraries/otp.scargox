@@ -1,0 +1,11 @@
+// otp library: one-time password codes, checking, masking and expiry
+fn otp_make(digits) -> str { if digits < 1 || digits > 12 { return "" } otp_r_text = ""; for i in 1 to digits { otp_r_text = otp_r_text + random_range(0, 9) } return otp_r_text }
+fn otp_clean(code: str) -> str { otp_r_text = ""; for i in 0..len(code) { c = code[i]; if c >= 48 && c <= 57 { otp_r_text = otp_r_text + chr(c) } } return otp_r_text }
+fn otp_is_digits(code: str) -> bool { if len(code) == 0 { return false } for i in 0..len(code) { c = code[i]; if c < 48 || c > 57 { return false } } return true }
+fn otp_is_valid(code: str, digits) -> bool { if digits < 1 || digits > 12 { return false } return len(code) == digits && otp_is_digits(code) }
+fn otp_matches(entered: str, expected: str) -> bool { otp_a_text = trim(entered); otp_b_text = trim(expected); if len(otp_a_text) == 0 || len(otp_b_text) == 0 { return false } return otp_a_text == otp_b_text }
+fn otp_mask(code: str) -> str { n = len(code); if n == 0 { return "" } if n <= 2 { return "**" } otp_r_text = ""; for i in 1 to n - 2 { otp_r_text = otp_r_text + "*" } return otp_r_text + substr(code, n - 2, 2) }
+fn otp_format(code: str) -> str { if !otp_is_digits(code) { return "" } n = len(code); if n <= 3 { return code } half = n / 2; return substr(code, 0, half) + " " + substr(code, half, n - half) }
+fn otp_seconds_left(created_ms, expiry_seconds, now_ms) -> i64 { if created_ms < 0 || expiry_seconds <= 0 || now_ms < 0 { return 0 } left_ms = created_ms + expiry_seconds * 1000 - now_ms; if left_ms <= 0 { return 0 } return left_ms / 1000 }
+fn otp_is_expired(created_ms, expiry_seconds, now_ms) -> bool { if created_ms < 0 || expiry_seconds <= 0 || now_ms < 0 { return true } return now_ms >= created_ms + expiry_seconds * 1000 }
+fn otp_attempts_left(used, max_attempts) -> i64 { if max_attempts <= 0 { return 0 } if used <= 0 { return max_attempts } if used >= max_attempts { return 0 } return max_attempts - used }

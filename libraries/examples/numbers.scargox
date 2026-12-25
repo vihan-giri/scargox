@@ -1,0 +1,4 @@
+import "numbers"
+print(numbers_with_commas(1234567), numbers_ordinal(23), numbers_roman(2026))
+print(numbers_digit_sum(9875), numbers_digit_count(9875), numbers_reverse_digits(1204), numbers_is_palindrome(12321), numbers_is_prime(29))
+print(numbers_parse_or_zero(" -42 "), numbers_parse_or_zero("12x"), numbers_pad_zeros(42, 5))

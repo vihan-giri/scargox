@@ -1,0 +1,11 @@
+// Interior checker helpers: room area, furniture fit, walkway clearance, door swing, paint, flooring, rug coverage, lighting and TV distance checks.
+fn interiorchecker_room_area_sqm(length_m, width_m) -> f64 { if length_m <= 0 { return 0.0 } if width_m <= 0 { return 0.0 } return length_m * width_m }
+fn interiorchecker_furniture_footprint_percent(room_area_sqm, furniture_area_sqm) -> f64 { if room_area_sqm <= 0 { return 0.0 } if furniture_area_sqm < 0 { return 0.0 } return furniture_area_sqm * 100.0 / room_area_sqm }
+fn interiorchecker_walkway_clearance_cm(available_cm, furniture_depth_cm) -> f64 { if available_cm <= 0 { return 0.0 } if furniture_depth_cm < 0 { return 0.0 } return available_cm - furniture_depth_cm }
+fn interiorchecker_walkway_rating(width_cm) { if width_cm >= 120 { return "comfortable" } if width_cm >= 90 { return "adequate" } if width_cm >= 60 { return "tight" } return "too narrow" }
+fn interiorchecker_door_swing_area_sqm(door_width_m) -> f64 { if door_width_m <= 0 { return 0.0 } return 3.14159 * door_width_m * door_width_m / 4.0 }
+fn interiorchecker_wall_paint_litres(wall_area_sqm, coats, coverage_sqm_per_litre) -> f64 { if wall_area_sqm <= 0 { return 0.0 } if coats <= 0 { return 0.0 } if coverage_sqm_per_litre <= 0 { return 0.0 } return wall_area_sqm * coats / coverage_sqm_per_litre }
+fn interiorchecker_flooring_boxes_needed(room_area_sqm, box_coverage_sqm, waste_percent) -> i64 { if room_area_sqm <= 0 { return 0 } if box_coverage_sqm <= 0 { return 0 } if waste_percent < 0 { return 0 } return floor(room_area_sqm * (100.0 + waste_percent) / 100.0 / box_coverage_sqm + 0.999999) }
+fn interiorchecker_rug_coverage_percent(rug_length_m, rug_width_m, room_length_m, room_width_m) -> f64 { if rug_length_m <= 0 { return 0.0 } if rug_width_m <= 0 { return 0.0 } if room_length_m <= 0 { return 0.0 } if room_width_m <= 0 { return 0.0 } return rug_length_m * rug_width_m * 100.0 / (room_length_m * room_width_m) }
+fn interiorchecker_lighting_lumens_needed(room_area_sqm, lux_target) -> f64 { if room_area_sqm <= 0 { return 0.0 } if lux_target <= 0 { return 0.0 } return room_area_sqm * lux_target }
+fn interiorchecker_tv_viewing_distance_m(screen_diagonal_inches) -> f64 { if screen_diagonal_inches <= 0 { return 0.0 } return screen_diagonal_inches * 0.0254 * 1.5 }

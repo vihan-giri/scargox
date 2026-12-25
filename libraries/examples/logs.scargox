@@ -1,0 +1,4 @@
+import "logs"
+print(logs_format("info", "server started"), logs_with_time(1250, "warn", "disk almost full"))
+print(logs_level_number("error"), logs_level_name(30), logs_should_log("debug", "info"), logs_is_error("[ERROR] failed to save"))
+print(logs_message("[INFO] user logged in"), logs_count_level("INFO ok ERROR bad INFO again", "info"), logs_truncate("a very long log message here", 12))

@@ -1,0 +1,4 @@
+import "ophthalmologyscheduler"
+print(ophthalmologyscheduler_slots_per_session(240, 20, 5))
+print(ophthalmologyscheduler_surgery_block_minutes(6, 35, 10))
+print(ophthalmologyscheduler_triage_category(ophthalmologyscheduler_waitlist_priority_score(30, 3, 2)))

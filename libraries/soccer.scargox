@@ -1,0 +1,10 @@
+// soccer library: points, results, scoring rates and formations
+fn soccer_points(wins, draws) -> i64 { if wins < 0 || draws < 0 { return 0 } return wins * 3 + draws }
+fn soccer_goal_difference(scored, conceded) -> i64 { if scored < 0 || conceded < 0 { return 0 } return scored - conceded }
+fn soccer_win_percent(wins, played) -> f64 { if played <= 0 || wins < 0 || wins > played { return 0.0 } return wins * 100.0 / played }
+fn soccer_goals_per_match(goals, matches) -> f64 { if matches <= 0 || goals < 0 { return 0.0 } return goals * 1.0 / matches }
+fn soccer_result(home_goals, away_goals) -> str { if home_goals < 0 || away_goals < 0 { return "" } if home_goals > away_goals { return "home win" } if away_goals > home_goals { return "away win" } return "draw" }
+fn soccer_clean_sheet(conceded) -> bool { if conceded < 0 { return false } return conceded == 0 }
+fn soccer_is_hat_trick(goals) -> bool { return goals >= 3 }
+fn soccer_formation_outfield_players(formation: str) -> i64 { total = 0; for i in 0..len(formation) { c = formation[i]; if c >= 49 && c <= 57 { total = total + c - 48 } } return total }
+fn soccer_minute_label(minute: i64) -> str { if minute < 1 || minute > 130 { return "" } if minute < 10 { return chr(48 + minute) + "'" } if minute < 100 { return chr(48 + minute / 10) + chr(48 + minute % 10) + "'" } return chr(48 + minute / 100) + chr(48 + minute / 10 % 10) + chr(48 + minute % 10) + "'" }

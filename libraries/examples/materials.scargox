@@ -1,0 +1,4 @@
+import "materials"
+print("density kg/m3", materials_density(7850, 1))
+print("stress Pa", materials_stress(10000, 0.01), "strain", materials_strain(2, 1000))
+print("thermal expansion m", materials_thermal_expansion(10, 0.000012, 50))

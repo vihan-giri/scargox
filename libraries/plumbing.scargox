@@ -1,0 +1,27 @@
+// plumbing library: approximate pipe flow, tank volume, pressure head, pipe length with wastage, tap drip waste and drain slope helpers (approximations only: flow assumes full pipe at given velocity ignoring friction/fittings, pressure uses about 9.81 kPa per metre of water head, drip size varies, typical drain slope guide 1 to 2.5 percent)
+fn plumbing_pipe_flow_litres_per_min(diameter_mm, velocity_m_s) -> f64 { if diameter_mm <= 0 || velocity_m_s <= 0 { return 0.0 } return 3.14159265 * (diameter_mm / 2000.0) * (diameter_mm / 2000.0) * velocity_m_s * 60000.0 }
+fn plumbing_tank_litres(length_m, width_m, height_m) -> f64 { if length_m <= 0 || width_m <= 0 || height_m <= 0 { return 0.0 } return length_m * width_m * height_m * 1000.0 }
+fn plumbing_round_tank_litres(diameter_m, height_m) -> f64 { if diameter_m <= 0 || height_m <= 0 { return 0.0 } return 3.14159265 * (diameter_m / 2.0) * (diameter_m / 2.0) * height_m * 1000.0 }
+fn plumbing_pressure_kpa_from_height(height_m) -> f64 { if height_m <= 0 { return 0.0 } return height_m * 9.81 }
+fn plumbing_height_m_from_pressure_kpa(pressure_kpa) -> f64 { if pressure_kpa <= 0 { return 0.0 } return pressure_kpa / 9.81 }
+fn plumbing_pipe_length_with_wastage_m(length_m, wastage_percent) -> f64 { if length_m <= 0 || wastage_percent < 0 { return 0.0 } return length_m * (1.0 + wastage_percent / 100.0) }
+fn plumbing_tap_drip_waste_litres_per_day(drips_per_min, ml_per_drip) -> f64 { if drips_per_min <= 0 || ml_per_drip <= 0 { return 0.0 } return drips_per_min * ml_per_drip * 1440.0 / 1000.0 }
+fn plumbing_slope_fall_cm(length_m, slope_percent) -> f64 { if length_m <= 0 || slope_percent < 0 { return 0.0 } return length_m * slope_percent * 1.0 }
+fn plumbing_slope_percent(fall_cm, length_m) -> f64 { if fall_cm < 0 || length_m <= 0 { return 0.0 } return fall_cm * 1.0 / length_m }
+fn plumbing_is_drain_slope_ok(slope_percent) -> bool { if slope_percent < 1 { return false } if slope_percent > 2.5 { return false } return true }
+
+fn plumbing_pipe_volume_litres(diameter_mm, length_m) -> f64 { if diameter_mm <= 0.0 || length_m <= 0.0 { return 0.0 } r = diameter_mm / 2000.0; return 3.141592653589793 * r * r * length_m * 1000.0 }
+
+fn plumbing_flow_litres_per_min(diameter_mm, velocity_mps) -> f64 { if diameter_mm <= 0.0 || velocity_mps <= 0.0 { return 0.0 } r = diameter_mm / 2000.0; return 3.141592653589793 * r * r * velocity_mps * 60000.0 }
+
+fn plumbing_pressure_bar_from_head_m(head_m) -> f64 { if head_m <= 0.0 { return 0.0 } return head_m * 0.0981 }
+
+fn plumbing_head_m_from_pressure_bar(bar) -> f64 { if bar <= 0.0 { return 0.0 } return bar / 0.0981 }
+
+fn plumbing_drain_drop_mm(length_m, slope_percent) -> f64 { if length_m <= 0.0 || slope_percent <= 0.0 { return 0.0 } return length_m * slope_percent * 10.0 }
+
+fn plumbing_pipe_length_with_waste_m(length_m, waste_percent) -> f64 { if length_m <= 0.0 || waste_percent < 0.0 { return 0.0 } return length_m * (1.0 + waste_percent / 100.0) }
+
+fn plumbing_water_heating_kwh(litres, from_c, to_c) -> f64 { if litres <= 0.0 || to_c <= from_c { return 0.0 } return litres * 4.186 * (to_c - from_c) / 3600.0 }
+
+fn plumbing_recommended_pipe_mm(flow_litres_per_min, max_velocity_mps) -> f64 { if flow_litres_per_min <= 0.0 || max_velocity_mps <= 0.0 { return 0.0 } q = flow_litres_per_min / 60000.0; return sqrt(4.0 * q / (3.141592653589793 * max_velocity_mps)) * 1000.0 }

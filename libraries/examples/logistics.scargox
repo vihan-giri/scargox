@@ -1,0 +1,4 @@
+import "logistics"
+print(logistics_volumetric_weight_kg(50, 40, 30, 5000), logistics_chargeable_weight_kg(8, 12))
+print(logistics_shipping_cost(12.2, 60, 100), logistics_delivery_days(950, 400))
+print(logistics_fuel_litres(950, 12.5), logistics_pallets_needed(1050, 200), logistics_warehouse_use_percent(750, 1000), logistics_reorder_point(40, 5, 60))

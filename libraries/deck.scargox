@@ -1,0 +1,11 @@
+// deck library: playing-card helpers for a standard 52-card deck (cards numbered 0-51)
+fn deck_is_valid_card(n) -> bool { return n >= 0 && n <= 51 }
+fn deck_card_rank(n) -> i64 { if !deck_is_valid_card(n) { return 0 } return n % 13 + 1 }
+fn deck_rank_name(rank: i64) -> str { if rank == 1 { return "Ace" } if rank == 2 { return "Two" } if rank == 3 { return "Three" } if rank == 4 { return "Four" } if rank == 5 { return "Five" } if rank == 6 { return "Six" } if rank == 7 { return "Seven" } if rank == 8 { return "Eight" } if rank == 9 { return "Nine" } if rank == 10 { return "Ten" } if rank == 11 { return "Jack" } if rank == 12 { return "Queen" } if rank == 13 { return "King" } return "" }
+fn deck_card_suit(n) -> str { if !deck_is_valid_card(n) { return "" } if n < 13 { return "Spades" } if n < 26 { return "Hearts" } if n < 39 { return "Diamonds" } return "Clubs" }
+fn deck_card_name(n: i64) -> str { if !deck_is_valid_card(n) { return "" } return deck_rank_name(deck_card_rank(n)) + " of " + deck_card_suit(n) }
+fn deck_card_code(n: i64) -> str { if !deck_is_valid_card(n) { return "" } r = deck_card_rank(n); code = ""; if r == 1 { code = "A" } elif r == 11 { code = "J" } elif r == 12 { code = "Q" } elif r == 13 { code = "K" } else { code = "" + r } return code + substr(deck_card_suit(n), 0, 1) }
+fn deck_is_red(n: i64) -> bool { if !deck_is_valid_card(n) { return false } return n >= 13 && n < 39 }
+fn deck_is_face_card(n: i64) -> bool { if !deck_is_valid_card(n) { return false } return deck_card_rank(n) >= 11 }
+fn deck_blackjack_value(n: i64) -> i64 { if !deck_is_valid_card(n) { return 0 } r = deck_card_rank(n); if r == 1 { return 11 } if r > 10 { return 10 } return r }
+fn deck_cards_left(dealt: i64) -> i64 { if dealt < 0 { return 52 } if dealt > 52 { return 0 } return 52 - dealt }

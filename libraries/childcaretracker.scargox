@@ -1,0 +1,11 @@
+// Childcare tracker helpers for staff ratios, attendance, fees, meals, naps, feeds and room capacity
+fn childcaretracker_children_per_carer(children, staff) -> f64 { if children < 0 { return 0.0 } if staff <= 0 { return 0.0 } return children * 1.0 / staff }
+fn childcaretracker_required_carers(children, max_per_carer) -> i64 { if children <= 0 { return 0 } if max_per_carer <= 0 { return 0 } return (children + max_per_carer - 1) / max_per_carer }
+fn childcaretracker_daily_fee_per_child(total_daily_cost, children) -> f64 { if total_daily_cost < 0 { return 0.0 } if children <= 0 { return 0.0 } return total_daily_cost * 1.0 / children }
+fn childcaretracker_weekly_hours(hours_per_day, days_per_week) -> f64 { if hours_per_day <= 0 { return 0.0 } if hours_per_day > 24 { return 0.0 } if days_per_week <= 0 { return 0.0 } if days_per_week > 7 { return 0.0 } return hours_per_day * days_per_week * 1.0 }
+fn childcaretracker_attendance_rate(days_present, days_enrolled) -> f64 { if days_present < 0 { return 0.0 } if days_enrolled <= 0 { return 0.0 } if days_present > days_enrolled { return 100.0 } return days_present * 100.0 / days_enrolled }
+fn childcaretracker_meals_needed(children, meals_per_child, spare_percent) -> f64 { if children <= 0 { return 0.0 } if meals_per_child <= 0 { return 0.0 } if spare_percent < 0 { return 0.0 } return children * meals_per_child * (100.0 + spare_percent) / 100.0 }
+fn childcaretracker_nap_minutes_needed(age_months) -> i64 { if age_months < 0 { return 0 } if age_months < 12 { return 180 } if age_months < 24 { return 150 } if age_months < 36 { return 120 } if age_months < 60 { return 90 } return 0 }
+fn childcaretracker_milk_ml_per_feed(weight_kg, feeds_per_day) -> f64 { if weight_kg <= 0 { return 0.0 } if feeds_per_day <= 0 { return 0.0 } return weight_kg * 150.0 / feeds_per_day }
+fn childcaretracker_room_capacity(area_sqm, sqm_per_child) -> f64 { if area_sqm <= 0 { return 0.0 } if sqm_per_child <= 0 { return 0.0 } return floor(area_sqm * 1.0 / sqm_per_child) }
+fn childcaretracker_ratio_status(children, staff, max_per_carer) { if children < 0 { return "invalid" } if staff <= 0 { return "invalid" } if max_per_carer <= 0 { return "invalid" } if children * 1.0 / staff <= max_per_carer { return "within ratio" } return "over ratio" }

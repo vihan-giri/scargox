@@ -1,0 +1,4 @@
+import "fluidsplanner"
+print(fluidsplanner_time_to_fill_hours(5000, 800, 200))
+print(fluidsplanner_pipe_velocity_mps(10, 100))
+print(fluidsplanner_pump_power_kw(10, 20, 70))

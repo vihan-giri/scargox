@@ -1,0 +1,9 @@
+// fishing library: fish weight, tackle sizing, catch rate and yield helpers
+fn fishing_weight_from_length_grams(length_cm, condition_k) { if length_cm <= 0.0 || condition_k <= 0.0 { return 0.0 } return condition_k * length_cm * length_cm * length_cm / 100.0 }
+fn fishing_length_from_weight_cm(weight_grams, condition_k) { if weight_grams <= 0.0 || condition_k <= 0.0 { return 0.0 } return pow(weight_grams * 100.0 / condition_k, 0.3333333333) }
+fn fishing_line_needed_kg(fish_weight_kg, safety_factor) { if fish_weight_kg <= 0.0 || safety_factor < 1.0 { return 0.0 } return fish_weight_kg * safety_factor }
+fn fishing_drag_setting_kg(line_strength_kg) { if line_strength_kg <= 0.0 { return 0.0 } return line_strength_kg / 3.0 }
+fn fishing_catch_rate_per_hour(catches, hours) { if catches < 0.0 || hours <= 0.0 { return 0.0 } return catches / hours }
+fn fishing_is_keeper(length_cm, min_length_cm) -> bool { if length_cm <= 0.0 || min_length_cm <= 0.0 { return false } return length_cm >= min_length_cm }
+fn fishing_fillet_yield_grams(whole_weight_grams, yield_percent) { if whole_weight_grams <= 0.0 || yield_percent <= 0.0 || yield_percent > 100.0 { return 0.0 } return whole_weight_grams * yield_percent / 100.0 }
+fn fishing_spool_capacity_m(rated_m, rated_diameter_mm, new_diameter_mm) { if rated_m <= 0.0 || rated_diameter_mm <= 0.0 || new_diameter_mm <= 0.0 { return 0.0 } r = rated_diameter_mm / new_diameter_mm; return rated_m * r * r }

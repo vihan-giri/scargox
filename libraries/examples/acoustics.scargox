@@ -1,0 +1,4 @@
+import "acoustics"
+print("Speed of sound at 20C (m/s):", acoustics_speed_of_sound(20))
+print("Wavelength of 440 Hz at 20C (m):", acoustics_wavelength(440, 20))
+print("90 dB at 1 m heard at 10 m (dB):", acoustics_spl_at_distance(90, 1, 10))

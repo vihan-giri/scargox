@@ -1,0 +1,4 @@
+import "ecologyconverter"
+print(ecologyconverter_carbon_to_co2(100))
+print(ecologyconverter_methane_co2e_kg(10))
+print(ecologyconverter_leaf_area_index(450, 100))

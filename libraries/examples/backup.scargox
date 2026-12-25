@@ -1,0 +1,4 @@
+import "backup"
+print(backup_name("report.txt", "2026-12-25"), backup_version_name("report.txt", 3), backup_is_backup_name("report-backup-2026-12-25.txt"))
+print(backup_is_due(10, 17, 7), backup_next_due_day(10, 7), backup_status(2, 7), backup_should_keep(30, 30))
+print(backup_storage_needed_mb(250, 4), backup_rotation_slot(17, 7))

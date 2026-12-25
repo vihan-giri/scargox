@@ -1,0 +1,4 @@
+import "marinecalc"
+print(marinecalc_displacement_tonnes(120.0, 20.0, 8.0, 0.7))
+print(marinecalc_hull_speed_knots(36.0))
+print(marinecalc_voyage_hours(240.0, 12.0))

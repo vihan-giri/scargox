@@ -1,0 +1,4 @@
+import "logisticstracker"
+print(logisticstracker_eta_hours(450, 60))
+print(logisticstracker_progress_percent(180, 450))
+print(logisticstracker_volumetric_weight_kg(60, 40, 50))

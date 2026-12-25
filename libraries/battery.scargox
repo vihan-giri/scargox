@@ -1,0 +1,24 @@
+// battery library: backup hours, charging time, usable energy by depth of discharge, series/parallel helpers, health and cycles remaining
+fn battery_backup_hours(ah, volts, watts) -> f64 { if ah <= 0 { return 0.0 } if volts <= 0 { return 0.0 } if watts <= 0 { return 0.0 } return ah * volts * 1.0 / watts }
+fn battery_charging_hours(ah, charger_amps, efficiency_percent) -> f64 { if ah <= 0 { return 0.0 } if charger_amps <= 0 { return 0.0 } if efficiency_percent <= 0 { return 0.0 } if efficiency_percent > 100 { return 0.0 } return ah * 100.0 / (charger_amps * efficiency_percent) }
+fn battery_usable_wh(ah, volts, dod_percent) -> f64 { if ah <= 0 { return 0.0 } if volts <= 0 { return 0.0 } if dod_percent <= 0 { return 0.0 } if dod_percent > 100 { return 0.0 } return ah * volts * dod_percent / 100.0 }
+fn battery_series_volts(volts_each, count) -> f64 { if volts_each <= 0 { return 0.0 } if count < 1 { return 0.0 } return volts_each * count * 1.0 }
+fn battery_series_ah(ah_each, count) -> f64 { if ah_each <= 0 { return 0.0 } if count < 1 { return 0.0 } return ah_each * 1.0 }
+fn battery_parallel_volts(volts_each, count) -> f64 { if volts_each <= 0 { return 0.0 } if count < 1 { return 0.0 } return volts_each * 1.0 }
+fn battery_parallel_ah(ah_each, count) -> f64 { if ah_each <= 0 { return 0.0 } if count < 1 { return 0.0 } return ah_each * count * 1.0 }
+fn battery_health_percent(current_ah, rated_ah) -> f64 { if current_ah < 0 { return 0.0 } if rated_ah <= 0 { return 0.0 } if current_ah >= rated_ah { return 100.0 } return current_ah * 100.0 / rated_ah }
+fn battery_cycles_remaining(used_cycles, rated_cycles) -> i64 { if used_cycles < 0 { return 0 } if rated_cycles <= 0 { return 0 } if used_cycles >= rated_cycles { return 0 } return rated_cycles - used_cycles }
+
+fn battery_percent(remaining_mah, capacity_mah) -> f64 { if capacity_mah <= 0 || remaining_mah < 0 { return 0.0 } p = remaining_mah * 100.0 / capacity_mah; if p > 100.0 { return 100.0 } return p }
+
+fn battery_energy_wh(capacity_mah, voltage) -> f64 { if capacity_mah <= 0 || voltage <= 0 { return 0.0 } return capacity_mah / 1000.0 * voltage }
+
+fn battery_runtime_hours(capacity_mah, load_ma) -> f64 { if capacity_mah <= 0 || load_ma <= 0 { return 0.0 } return capacity_mah * 1.0 / load_ma }
+
+fn battery_charge_time_hours(capacity_mah, charge_ma, efficiency_percent) -> f64 { if capacity_mah <= 0 || charge_ma <= 0 || efficiency_percent <= 0 || efficiency_percent > 100 { return 0.0 } return capacity_mah * 100.0 / (charge_ma * efficiency_percent) }
+
+fn battery_remaining_mah(capacity_mah, percent) -> f64 { if capacity_mah <= 0 || percent < 0 || percent > 100 { return 0.0 } return capacity_mah * percent / 100.0 }
+
+fn battery_is_low(percent) -> bool { if percent < 0 || percent > 100 { return false } return percent <= 20 }
+
+fn battery_status(percent) -> str { if percent < 0 || percent > 100 { return "" } if percent >= 95 { return "full" } if percent >= 50 { return "good" } if percent > 20 { return "medium" } if percent > 10 { return "low" } return "critical" }

@@ -1,0 +1,4 @@
+import "salesestimator"
+print(salesestimator_expected_revenue(40, 25000, 25))
+print(salesestimator_deals_needed(1000000, 25000, 25))
+print(salesestimator_health_label(3.2, 85))

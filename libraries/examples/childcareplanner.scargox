@@ -1,0 +1,4 @@
+import "childcareplanner"
+print(childcareplanner_staff_needed(23, 6))
+print(childcareplanner_monthly_tuition(45, 5))
+print(childcareplanner_age_group(30))

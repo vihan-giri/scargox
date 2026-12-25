@@ -1,0 +1,4 @@
+import "birthdayestimator"
+print(birthdayestimator_collision_probability(23))
+print(birthdayestimator_people_needed_for_probability(0.5))
+print(birthdayestimator_days_until_next_birthday(100, 250))

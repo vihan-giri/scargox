@@ -1,0 +1,10 @@
+// Zoology tracker helpers: population estimates, density, capture rates, metabolism, home range, movement and survival
+fn zoologytracker_population_density(individuals, area_km2) -> f64 { if individuals < 0 { return 0.0 } if area_km2 <= 0 { return 0.0 } return individuals * 1.0 / area_km2 }
+fn zoologytracker_lincoln_petersen_estimate(marked_first, caught_second, recaptured) -> f64 { if marked_first <= 0 { return 0.0 } if caught_second <= 0 { return 0.0 } if recaptured <= 0 { return 0.0 } if recaptured > caught_second { return 0.0 } return marked_first * caught_second * 1.0 / recaptured }
+fn zoologytracker_chapman_estimate(marked_first, caught_second, recaptured) -> f64 { if marked_first < 0 { return 0.0 } if caught_second < 0 { return 0.0 } if recaptured < 0 { return 0.0 } if recaptured > caught_second { return 0.0 } return (marked_first + 1) * (caught_second + 1) * 1.0 / (recaptured + 1) - 1.0 }
+fn zoologytracker_capture_rate_per_100_trap_nights(captures, traps, nights) -> f64 { if captures < 0 { return 0.0 } if traps <= 0 { return 0.0 } if nights <= 0 { return 0.0 } return captures * 100.0 / (traps * nights) }
+fn zoologytracker_basal_metabolic_rate_kcal_day(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 70.0 * pow(mass_kg, 0.75) }
+fn zoologytracker_home_range_area_km2(radius_km) -> f64 { if radius_km < 0 { return 0.0 } return 3.141592653589793 * radius_km * radius_km }
+fn zoologytracker_straightness_index(displacement_km, path_length_km) -> f64 { if displacement_km < 0 { return 0.0 } if path_length_km <= 0 { return 0.0 } if displacement_km > path_length_km { return 1.0 } return displacement_km * 1.0 / path_length_km }
+fn zoologytracker_survival_rate_percent(survivors, initial) -> f64 { if survivors < 0 { return 0.0 } if initial <= 0 { return 0.0 } if survivors > initial { return 100.0 } return survivors * 100.0 / initial }
+fn zoologytracker_movement_class(km_per_day) { if km_per_day < 0 { return "invalid" } if km_per_day < 1 { return "sedentary" } if km_per_day < 5 { return "local" } if km_per_day < 20 { return "ranging" } return "wide-ranging" }

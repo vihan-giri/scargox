@@ -1,0 +1,4 @@
+import "petroleumcalc"
+print(petroleumcalc_api_gravity(0.85))
+print(petroleumcalc_hydrostatic_pressure_psi(10.0, 8000.0))
+print(petroleumcalc_stock_tank_oil_in_place_barrels(640.0, 50.0, 0.2, 0.3, 1.2))

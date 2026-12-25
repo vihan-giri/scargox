@@ -1,0 +1,22 @@
+// robotics library: wheel rpm from speed and diameter, gear output rpm and torque, servo angle clamp and name, two-link arm reach, battery runtime, encoder ticks and distance
+fn robotics_wheel_rpm(speed_m_per_sec, diameter_m) -> f64 { if speed_m_per_sec < 0 { return 0.0 } if diameter_m <= 0 { return 0.0 } return speed_m_per_sec * 60.0 / (3.141592653589793 * diameter_m) }
+fn robotics_gear_output_rpm(input_rpm, gear_ratio) -> f64 { if input_rpm < 0 { return 0.0 } if gear_ratio <= 0 { return 0.0 } return input_rpm * 1.0 / gear_ratio }
+fn robotics_gear_output_torque(input_torque_nm, gear_ratio, efficiency_percent) -> f64 { if input_torque_nm < 0 { return 0.0 } if gear_ratio <= 0 { return 0.0 } if efficiency_percent <= 0 { return 0.0 } if efficiency_percent > 100 { return 0.0 } return input_torque_nm * gear_ratio * efficiency_percent / 100.0 }
+fn robotics_servo_clamp_angle(angle, min_angle, max_angle) -> f64 { if min_angle < 0 { return 0.0 } if max_angle > 360 { return 0.0 } if min_angle > max_angle { return 0.0 } return min(max(angle * 1.0, min_angle * 1.0), max_angle * 1.0) }
+fn robotics_servo_angle_name(angle) -> str { if angle < 0 { return "" } if angle > 180 { return "" } if angle < 85 { return "left" } if angle <= 95 { return "center" } return "right" }
+fn robotics_arm_reach(link1_m, link2_m) -> f64 { if link1_m <= 0 { return 0.0 } if link2_m <= 0 { return 0.0 } return link1_m * 1.0 + link2_m }
+fn robotics_battery_runtime_hours(capacity_ah, volts, load_watts) -> f64 { if capacity_ah <= 0 { return 0.0 } if volts <= 0 { return 0.0 } if load_watts <= 0 { return 0.0 } return capacity_ah * volts * 1.0 / load_watts }
+fn robotics_encoder_distance(ticks, ticks_per_revolution, wheel_diameter_m) -> f64 { if ticks < 0 { return 0.0 } if ticks_per_revolution <= 0 { return 0.0 } if wheel_diameter_m <= 0 { return 0.0 } return ticks * 3.141592653589793 * wheel_diameter_m / ticks_per_revolution }
+fn robotics_encoder_ticks_for_distance(distance_m, ticks_per_revolution, wheel_diameter_m) -> f64 { if distance_m < 0 { return 0.0 } if ticks_per_revolution <= 0 { return 0.0 } if wheel_diameter_m <= 0 { return 0.0 } return distance_m * ticks_per_revolution / (3.141592653589793 * wheel_diameter_m) }
+
+fn robotics_wheel_distance(radius_m, rotations) -> f64 { if radius_m <= 0 { return 0.0 } return 2.0 * 3.141592653589793 * radius_m * rotations }
+
+fn robotics_rpm_to_rad_per_sec(rpm) -> f64 { return rpm * 2.0 * 3.141592653589793 / 60.0 }
+
+fn robotics_linear_speed(radius_m, rpm) -> f64 { if radius_m <= 0 { return 0.0 } return robotics_rpm_to_rad_per_sec(rpm) * radius_m }
+
+fn robotics_angular_velocity(left_speed, right_speed, wheel_base_m) -> f64 { if wheel_base_m <= 0 { return 0.0 } return (right_speed - left_speed) * 1.0 / wheel_base_m }
+
+fn robotics_pid_output(kp, ki, kd, error, integral, derivative) -> f64 { return kp * error + ki * integral + kd * derivative }
+
+fn robotics_stopping_distance(speed_mps, deceleration_mps2) -> f64 { if deceleration_mps2 <= 0 { return 0.0 } return speed_mps * speed_mps / (2.0 * deceleration_mps2) }

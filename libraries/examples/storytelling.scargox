@@ -1,0 +1,4 @@
+import "storytelling"
+print(storytelling_chapter_title(3, "The Locked Door"), storytelling_act_for_progress(80))
+print(storytelling_reading_minutes(5000, 200), storytelling_dialogue_percent(300, 1000))
+print(storytelling_sentence_count("She ran. Was it too late? No!"), storytelling_average_sentence_length("She ran fast. He followed her home."), storytelling_has_cliffhanger_ending("Then the door opened..."))

@@ -1,0 +1,4 @@
+import "pediatricschecker"
+print(pediatricschecker_weight_based_dose_mg(18.0, 15.0, 1000.0))
+print(pediatricschecker_maintenance_fluid_ml_per_hour(18.0))
+print(pediatricschecker_body_surface_area_m2(110.0, 18.0))

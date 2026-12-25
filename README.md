@@ -60,7 +60,7 @@ of lines, and still get a tiny, fast, native binary at the end.
 
 > **Status:** Scargox is young and moving fast. The core language, native
 > compiler, website/game/Android/LLM generators, Windows and macOS program
-> generation, and 40 standard libraries work and are tested. The ecosystem
+> generation, and 853 standard libraries work and are tested. The ecosystem
 > is small compared to Rust or Python — see
 > [Honest comparison](#honest-comparison--wins-and-losses) for exactly
 > where Scargox wins and where it still loses.
@@ -87,7 +87,7 @@ of lines, and still get a tiny, fast, native binary at the end.
   - [Compact mode (for AI agents)](#compact-mode-for-ai-agents)
   - [Typed mode](#typed-mode)
   - [Errors that help instead of scaring](#errors-that-help-instead-of-scaring)
-- [Standard libraries (26)](#standard-libraries-26)
+- [Standard libraries (853)](#standard-libraries-853)
 - [Benchmarks](#benchmarks)
   - [Startup, binary size, compile time](#startup-binary-size-compile-time)
   - [Runtime speed](#runtime-speed)
@@ -215,7 +215,7 @@ Useful commands:
 ./scargox playground                      # browser editor, http://localhost:8765
 ./scargox voice "set score to ninety five print score" --run
 ./scargox pack program.scargox             # compressed bundle program.scargoxz
-./scargox libs                            # list the 40 standard libraries
+./scargox libs                            # list the 853 standard libraries
 ./scargox add math                        # copy a library into your project
 ```
 
@@ -794,7 +794,7 @@ or a silent crash.
 
 ---
 
-## Standard libraries (40)
+## Standard libraries (853)
 
 Zero-install standard libraries. Import in one line:
 
@@ -834,7 +834,7 @@ Or in plain English: `use the math library`.
 | validation | 8 | is_email, is_indian_phone, is_url, password_label... |
 | web | 5 | site, launch, add_feature... |
 
-**40 libraries, 314 functions**, each with an example in
+**853 libraries, 8230 functions**, each with an example in
 `libraries/examples/` and tests in `tests/libraries_test.py`
 (114/114 passing). `./scargox libs` lists them; `./scargox add math` copies
 one into your project's `scargox_packages/` and records it in
@@ -1056,7 +1056,7 @@ Where Scargox wins today (measured):
 
 Where Scargox loses today (stated, not hidden):
 
-- **Libraries/ecosystem:** 40 libraries / 314 functions vs Rust's
+- **Libraries/ecosystem:** 853 libraries / 8230 functions vs Rust's
   ~150,000 crates and Python's ~500,000 packages. **Lose by far.** The
   plan is zero-install built-ins for the common 80%, then tested library
   batches with community growth.

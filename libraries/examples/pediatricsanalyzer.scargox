@@ -1,0 +1,4 @@
+import "pediatricsanalyzer"
+print(pediatricsanalyzer_dose_mg(20, 15))
+print(pediatricsanalyzer_daily_fluid_ml(20))
+print(pediatricsanalyzer_bsa_m2(110, 20))

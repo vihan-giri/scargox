@@ -1,0 +1,4 @@
+import "dentistryanalyzer"
+print(dentistryanalyzer_dmft_index(3, 1, 4))
+print(dentistryanalyzer_plaque_percent(18, 112))
+print(dentistryanalyzer_bolton_anterior_ratio_percent(36.5, 47.3))

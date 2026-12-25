@@ -1,0 +1,4 @@
+import "orthopedicsestimator"
+print(orthopedicsestimator_knee_joint_load_kg(70.0, 3.0))
+print(orthopedicsestimator_t_score(0.85, 1.0, 0.12))
+print(orthopedicsestimator_bone_density_category(-2.8))

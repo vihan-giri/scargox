@@ -1,0 +1,4 @@
+import "telemetry"
+print(telemetry_rate_per_second(1200, 60), telemetry_error_rate_percent(15, 1000))
+print(telemetry_apdex(900, 80, 1000), telemetry_ewma(100, 120, 0.25))
+print(telemetry_slo_burn_rate(0.5, 0.1), telemetry_should_sample(42, 10), telemetry_histogram_bucket_start(237, 50))

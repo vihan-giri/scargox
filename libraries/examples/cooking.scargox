@@ -1,0 +1,4 @@
+import "cooking"
+print("flour for 6 servings (g):", cooking_scale_amount(200, 4, 6), "2 cups in ml:", cooking_cups_to_ml(2))
+print("gas mark for 180C:", cooking_gas_mark(180), "cook time:", cooking_time_text(90), "water for 2 cups rice:", cooking_rice_water_cups(2))
+print("chicken at 75C safe:", cooking_is_safe_temperature(75, "Chicken"), "hard egg minutes:", cooking_egg_boil_minutes("hard"))

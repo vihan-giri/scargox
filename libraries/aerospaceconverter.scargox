@@ -1,0 +1,11 @@
+// Aerospace converter helpers: knots, Mach, altitude, distance, and thrust unit conversions
+fn aerospaceconverter_knots_to_kmh(knots) -> f64 { if knots < 0 { return 0.0 } return knots * 1.852 }
+fn aerospaceconverter_kmh_to_knots(kmh) -> f64 { if kmh < 0 { return 0.0 } return kmh / 1.852 }
+fn aerospaceconverter_mach_to_ms(mach, speed_of_sound_ms) -> f64 { if mach < 0 { return 0.0 } if speed_of_sound_ms <= 0 { return 0.0 } return mach * speed_of_sound_ms }
+fn aerospaceconverter_ms_to_mach(speed_ms, speed_of_sound_ms) -> f64 { if speed_ms < 0 { return 0.0 } if speed_of_sound_ms <= 0 { return 0.0 } return speed_ms / speed_of_sound_ms }
+fn aerospaceconverter_feet_to_meters(feet) -> f64 { if feet < 0 { return 0.0 } return feet * 0.3048 }
+fn aerospaceconverter_meters_to_feet(meters) -> f64 { if meters < 0 { return 0.0 } return meters / 0.3048 }
+fn aerospaceconverter_nautical_miles_to_km(nautical_miles) -> f64 { if nautical_miles < 0 { return 0.0 } return nautical_miles * 1.852 }
+fn aerospaceconverter_km_to_nautical_miles(km) -> f64 { if km < 0 { return 0.0 } return km / 1.852 }
+fn aerospaceconverter_pounds_thrust_to_newtons(pounds_thrust) -> f64 { if pounds_thrust < 0 { return 0.0 } return pounds_thrust * 4.4482216152605 }
+fn aerospaceconverter_flight_level_to_feet(flight_level) -> i64 { if flight_level < 0 { return 0 } return flight_level * 100 }

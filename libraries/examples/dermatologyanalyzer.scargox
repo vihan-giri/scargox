@@ -1,0 +1,4 @@
+import "dermatologyanalyzer"
+print(dermatologyanalyzer_lesion_area_mm2(8, 6))
+print(dermatologyanalyzer_scorad_score(45, 9, 8))
+print(dermatologyanalyzer_uv_minutes_to_med(250, 6))

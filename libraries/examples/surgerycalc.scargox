@@ -1,0 +1,4 @@
+import "surgerycalc"
+print(surgerycalc_bmi(70.0, 1.75))
+print(surgerycalc_maintenance_fluid_ml_per_hour(70.0))
+print(surgerycalc_allowable_blood_loss_ml(70.0, 42.0, 30.0))

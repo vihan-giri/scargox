@@ -1,0 +1,11 @@
+// Astrophysics planner helpers: parallax distance, light travel time, stellar luminosity, Wien peak, escape velocity, Kepler orbital period, Schwarzschild radius, Hubble distance, radiative flux, and telescope resolution.
+fn astrophysicsplanner_parsecs_from_parallax(parallax_arcsec) -> f64 { if parallax_arcsec <= 0 { return 0.0 } return 1.0 / parallax_arcsec }
+fn astrophysicsplanner_light_travel_years(distance_parsecs) -> f64 { if distance_parsecs < 0 { return 0.0 } return distance_parsecs * 3.26156 }
+fn astrophysicsplanner_luminosity_solar(radius_solar, temperature_kelvin) -> f64 { if radius_solar <= 0 { return 0.0 } if temperature_kelvin <= 0 { return 0.0 } return pow(radius_solar, 2.0) * pow(temperature_kelvin / 5778.0, 4.0) }
+fn astrophysicsplanner_wien_peak_nanometers(temperature_kelvin) -> f64 { if temperature_kelvin <= 0 { return 0.0 } return 2897771.955 / temperature_kelvin }
+fn astrophysicsplanner_escape_velocity_kms(mass_kg, radius_meters) -> f64 { if mass_kg <= 0 { return 0.0 } if radius_meters <= 0 { return 0.0 } return sqrt(2.0 * 6.67430e-11 * mass_kg / radius_meters) / 1000.0 }
+fn astrophysicsplanner_orbital_period_years(semi_major_axis_au, central_mass_solar) -> f64 { if semi_major_axis_au <= 0 { return 0.0 } if central_mass_solar <= 0 { return 0.0 } return sqrt(pow(semi_major_axis_au, 3.0) / central_mass_solar) }
+fn astrophysicsplanner_schwarzschild_radius_km(mass_solar) -> f64 { if mass_solar <= 0 { return 0.0 } return 2.95325 * mass_solar }
+fn astrophysicsplanner_hubble_distance_megaparsecs(recession_velocity_kms) -> f64 { if recession_velocity_kms < 0 { return 0.0 } return recession_velocity_kms / 70.0 }
+fn astrophysicsplanner_flux_watts_per_square_meter(luminosity_watts, distance_meters) -> f64 { if luminosity_watts < 0 { return 0.0 } if distance_meters <= 0 { return 0.0 } return luminosity_watts / (4.0 * 3.141592653589793 * pow(distance_meters, 2.0)) }
+fn astrophysicsplanner_telescope_resolution_arcseconds(wavelength_nanometers, aperture_meters) -> f64 { if wavelength_nanometers <= 0 { return 0.0 } if aperture_meters <= 0 { return 0.0 } return 0.000251643 * wavelength_nanometers / aperture_meters }

@@ -1,0 +1,4 @@
+import "structuralplanner"
+print(structuralplanner_beam_moment_uniform(20.0, 6.0))
+print(structuralplanner_slab_concrete_volume(10.0, 8.0, 0.15, 5.0))
+print(structuralplanner_footing_area_required(900.0, 200.0))

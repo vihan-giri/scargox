@@ -1,0 +1,4 @@
+import "logisticscalc"
+print(logisticscalc_volumetric_weight_kg(100, 80, 60, 5000))
+print(logisticscalc_freight_cost(250, 45, 96))
+print(logisticscalc_delivery_time_hours(600, 50, 4))

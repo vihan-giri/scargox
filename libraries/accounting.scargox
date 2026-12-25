@@ -1,0 +1,53 @@
+// accounting library: profit, ratios, depreciation and invoice helpers
+// Money amounts are plain numbers (rupees/dollars); percents are
+// numbers like 18 for 18%. Invalid input returns 0 or false.
+fn accounting_gross_profit(revenue, cost_of_goods) -> f64 {
+    // revenue minus the direct cost of what was sold
+    if revenue < 0 || cost_of_goods < 0 { return 0 }
+    return (revenue - cost_of_goods) * 1.0
+}
+fn accounting_net_income(revenue, cost_of_goods, expenses, tax) -> f64 {
+    // what is left after goods, running expenses and tax;
+    // a negative result is a real loss, so it is kept
+    if revenue < 0 || cost_of_goods < 0 || expenses < 0 || tax < 0 { return 0 }
+    return (revenue - cost_of_goods - expenses - tax) * 1.0
+}
+fn accounting_current_ratio(current_assets, current_liabilities) -> f64 {
+    // assets per unit of short-term debt; above 1 is healthier,
+    // 0 when there is no debt to divide by
+    if current_assets < 0 || current_liabilities <= 0 { return 0 }
+    return current_assets * 1.0 / current_liabilities
+}
+fn accounting_debt_to_equity(total_liabilities, equity) -> f64 {
+    // borrowed money per unit of owners' money;
+    // 0 when equity is not positive
+    if total_liabilities < 0 || equity <= 0 { return 0 }
+    return total_liabilities * 1.0 / equity
+}
+fn accounting_straight_line_depreciation(cost, salvage_value, years) -> f64 {
+    // equal yearly write-off from cost down to salvage value
+    if cost < 0 || salvage_value < 0 || salvage_value > cost || years <= 0 { return 0 }
+    return (cost - salvage_value) * 1.0 / years
+}
+fn accounting_book_value(cost, salvage_value, years, years_used) -> f64 {
+    // value left on the books after years_used of straight-line
+    // depreciation, never dropping below the salvage value
+    if cost < 0 || salvage_value < 0 || salvage_value > cost || years <= 0 || years_used < 0 { return 0 }
+    used = years_used
+    if used > years { used = years }
+    yearly = (cost - salvage_value) * 1.0 / years
+    return cost - yearly * used
+}
+fn accounting_invoice_total(quantity, unit_price, tax_percent, discount_percent) -> f64 {
+    // quantity x price, minus discount, plus tax on the
+    // discounted amount (the usual invoice order)
+    if quantity < 0 || unit_price < 0 || tax_percent < 0 || discount_percent < 0 || discount_percent > 100 { return 0 }
+    discounted = quantity * unit_price * (100.0 - discount_percent) / 100.0
+    return discounted * (100.0 + tax_percent) / 100.0
+}
+fn accounting_is_balanced(total_debits, total_credits) -> bool {
+    // double-entry check: debits must equal credits,
+    // allowing half a paisa/cent of rounding
+    if total_debits < 0 || total_credits < 0 { return false }
+    return abs(total_debits - total_credits) < 0.005
+}

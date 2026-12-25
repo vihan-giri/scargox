@@ -1,0 +1,11 @@
+// tasks library: to-do progress, priority, deadline and time helpers
+fn tasks_progress_percent(done, total) -> f64 { if total <= 0 { return 0.0 } if done <= 0 { return 0.0 } if done >= total { return 100.0 } return done * 100.0 / total }
+fn tasks_remaining(done, total) -> i64 { if total <= 0 { return 0 } if done < 0 { return total } if done >= total { return 0 } return total - done }
+fn tasks_is_complete(done, total) -> bool { return total > 0 && done >= total }
+fn tasks_priority_score(urgency, importance) -> i64 { u = urgency; v = importance; if u < 0 { u = 0 } if u > 10 { u = 10 } if v < 0 { v = 0 } if v > 10 { v = 10 } return u * 6 + v * 4 }
+fn tasks_priority_label(score) -> str { if score >= 80 { return "urgent" } if score >= 50 { return "high" } if score >= 20 { return "normal" } if score > 0 { return "low" } return "none" }
+fn tasks_checkbox(is_done) -> str { if is_done > 0 { return "[x]" } return "[ ]" }
+fn tasks_format(title: str, done, total) -> str { p = 0; if total > 0 && done > 0 { if done >= total { p = 100 } else { p = floor(done * 100.0 / total) } } box = "[ ]"; if total > 0 && done >= total { box = "[x]" } d = done; if d < 0 { d = 0 } if total > 0 && d > total { d = total } t = total; if t < 0 { t = 0 } name = trim(title); if len(name) == 0 { name = "Untitled task" } return box + " " + name + " (" + d + "/" + t + " - " + p + "%)" }
+fn tasks_estimate_minutes(task_count, minutes_each) -> i64 { if task_count <= 0 || minutes_each <= 0 { return 0 } return task_count * minutes_each }
+fn tasks_time_label(minutes) -> str { if minutes <= 0 { return "0m" } h = floor(minutes / 60); m = minutes - h * 60; if h == 0 { return m + "m" } if m == 0 { return h + "h" } return h + "h " + m + "m" }
+fn tasks_is_overdue(due_day, today_day, is_done) -> bool { return is_done <= 0 && today_day > due_day }

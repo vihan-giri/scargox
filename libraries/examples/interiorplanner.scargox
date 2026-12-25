@@ -1,0 +1,4 @@
+import "interiorplanner"
+print(interiorplanner_room_area_sqft(14, 11))
+print(interiorplanner_paint_litres_needed(320, 110, 2))
+print(interiorplanner_lighting_lumens_needed(154, 300))

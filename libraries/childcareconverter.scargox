@@ -1,0 +1,11 @@
+// Childcare converter helpers: formula volume, child weight and height, caregiver ratios, dosing, temperature, BMI and sleep guidance conversions.
+fn childcareconverter_formula_oz_to_ml(oz) -> f64 { if oz <= 0 { return 0.0 } return oz * 29.5735 }
+fn childcareconverter_formula_ml_to_oz(ml) -> f64 { if ml <= 0 { return 0.0 } return ml / 29.5735 }
+fn childcareconverter_child_weight_lb_to_kg(lb) -> f64 { if lb <= 0 { return 0.0 } return lb * 0.453592 }
+fn childcareconverter_child_height_in_to_cm(inches) -> f64 { if inches <= 0 { return 0.0 } return inches * 2.54 }
+fn childcareconverter_caregivers_needed(children, children_per_caregiver) -> i64 { if children <= 0 { return 0 } if children_per_caregiver <= 0 { return 0 } return (children + children_per_caregiver - 1) / children_per_caregiver }
+fn childcareconverter_daily_formula_ml(feeds_per_day, ml_per_feed) -> f64 { if feeds_per_day <= 0 { return 0.0 } if ml_per_feed <= 0 { return 0.0 } return feeds_per_day * ml_per_feed * 1.0 }
+fn childcareconverter_dose_mg(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if mg_per_kg <= 0 { return 0.0 } return weight_kg * mg_per_kg }
+fn childcareconverter_fahrenheit_to_celsius(fahrenheit) -> f64 { if fahrenheit < -459.67 { return -273.15 } return (fahrenheit - 32.0) * 5.0 / 9.0 }
+fn childcareconverter_child_bmi(weight_kg, height_cm) -> f64 { if weight_kg <= 0 { return 0.0 } if height_cm <= 0 { return 0.0 } return weight_kg / pow(height_cm / 100.0, 2.0) }
+fn childcareconverter_sleep_guidance(age_months) { if age_months < 0 { return "unknown" } if age_months < 4 { return "14-17 hours per day including naps" } if age_months < 12 { return "12-16 hours per day including naps" } if age_months < 24 { return "11-14 hours per day including naps" } if age_months < 60 { return "10-13 hours per day including naps" } return "9-12 hours per day" }

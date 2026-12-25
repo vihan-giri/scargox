@@ -1,0 +1,4 @@
+import "retailtracker"
+print(retailtracker_conversion_rate_pct(180, 1200))
+print(retailtracker_average_basket_value(54000, 180))
+print(retailtracker_sell_through_pct(850, 1000))

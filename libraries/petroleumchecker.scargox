@@ -1,0 +1,11 @@
+// Petroleum checker helpers: API gravity, specific gravity, volume and mass conversions, water cut, sulfur, and crude classification checks
+fn petroleumchecker_api_gravity(specific_gravity) -> f64 { if specific_gravity <= 0 { return 0.0 } return 141.5 / specific_gravity - 131.5 }
+fn petroleumchecker_specific_gravity(api_gravity) -> f64 { if api_gravity <= -131.5 { return 0.0 } return 141.5 / (api_gravity + 131.5) }
+fn petroleumchecker_density_kg_per_litre(api_gravity) -> f64 { if api_gravity <= -131.5 { return 0.0 } return 141.5 / (api_gravity + 131.5) * 0.999 }
+fn petroleumchecker_barrels_to_litres(barrels) -> f64 { if barrels < 0 { return 0.0 } return barrels * 158.987294928 }
+fn petroleumchecker_litres_to_barrels(litres) -> f64 { if litres < 0 { return 0.0 } return litres / 158.987294928 }
+fn petroleumchecker_mass_kg(litres, density_kg_per_litre) -> f64 { if litres < 0 { return 0.0 } if density_kg_per_litre <= 0 { return 0.0 } return litres * density_kg_per_litre }
+fn petroleumchecker_corrected_volume_litres(observed_litres, observed_temp_c, expansion_per_c) -> f64 { if observed_litres < 0 { return 0.0 } if expansion_per_c < 0 { return 0.0 } return observed_litres * (1.0 - expansion_per_c * (observed_temp_c - 15.0)) }
+fn petroleumchecker_water_cut_percent(water_litres, oil_litres) -> f64 { if water_litres < 0 { return 0.0 } if oil_litres < 0 { return 0.0 } if water_litres + oil_litres <= 0 { return 0.0 } return water_litres * 100.0 / (water_litres + oil_litres) }
+fn petroleumchecker_sulfur_percent_from_ppm(sulfur_ppm) -> f64 { if sulfur_ppm < 0 { return 0.0 } return sulfur_ppm / 10000.0 }
+fn petroleumchecker_crude_class(api_gravity) { if api_gravity > 31.1 { return "light crude" } else if api_gravity >= 22.3 { return "medium crude" } else if api_gravity >= 10.0 { return "heavy crude" } else { return "extra heavy crude" } }

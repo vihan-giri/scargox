@@ -1,0 +1,4 @@
+import "interiorscheduler"
+print(interiorscheduler_task_days(1200, 4, 60))
+print(interiorscheduler_crew_needed(1200, 60, 4))
+print(interiorscheduler_finish_day(8, 5))

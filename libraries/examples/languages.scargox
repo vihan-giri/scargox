@@ -1,0 +1,12 @@
+import "languages"
+print("hi name:", languages_name_from_code("hi"), "| en name:", languages_name_from_code(" EN "))
+print("bn script:", languages_script_name("bn"), "| pa script:", languages_script_name("pa"), "| ur script:", languages_script_name("ur"))
+print("en rank:", languages_speakers_rank_name("en"), "| hi rank:", languages_speakers_rank_name("hi"), "| ta rank:", languages_speakers_rank_name("ta"))
+print("hi greeting:", languages_greeting("hi"), "| ta greeting:", languages_greeting("ta"), "| pa greeting:", languages_greeting("pa"))
+print("te family:", languages_family_name("te"), "| mr family:", languages_family_name("mr"), "| en family:", languages_family_name("en"))
+print("hi is Indian:", languages_is_indian_language("hi"), "| en is Indian:", languages_is_indian_language("en"))
+print("ml known:", languages_is_known_code("ml"), "| supported count:", languages_supported_count())
+print("code for Gujarati:", languages_code_from_name("Gujarati"), "| code for Kannada:", languages_code_from_name(" kannada "))
+print("invalid name:", languages_name_from_code("xx"), "| invalid script:", languages_script_name(""), "| invalid rank:", languages_speakers_rank_name("zz"))
+print("invalid greeting:", languages_greeting("xx"), "| invalid family:", languages_family_name("xx"), "| invalid Indian check:", languages_is_indian_language("xx"))
+print("invalid known check:", languages_is_known_code("xx"), "| invalid code from name:", languages_code_from_name("Klingon"))

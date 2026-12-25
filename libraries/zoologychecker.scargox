@@ -1,0 +1,11 @@
+// Zoology checker helpers: fish condition, metabolic scaling, population estimates, wing loading, Q10 temperature correction and diversity checks
+fn zoologychecker_fulton_condition_factor(weight_g, length_cm) -> f64 { if weight_g <= 0 { return 0.0 } if length_cm <= 0 { return 0.0 } return 100.0 * weight_g / pow(length_cm, 3.0) }
+fn zoologychecker_kleiber_bmr_kcal_day(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 70.0 * pow(mass_kg, 0.75) }
+fn zoologychecker_resting_heart_rate_bpm(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 241.0 * pow(mass_kg, -0.25) }
+fn zoologychecker_lincoln_petersen_population(marked, caught, recaptured) -> f64 { if marked <= 0 { return 0.0 } if caught <= 0 { return 0.0 } if recaptured <= 0 { return 0.0 } return marked * 1.0 * caught / recaptured }
+fn zoologychecker_population_density_per_km2(count, area_km2) -> f64 { if count < 0 { return 0.0 } if area_km2 <= 0 { return 0.0 } return count * 1.0 / area_km2 }
+fn zoologychecker_wing_loading_g_per_cm2(mass_g, wing_area_cm2) -> f64 { if mass_g <= 0 { return 0.0 } if wing_area_cm2 <= 0 { return 0.0 } return mass_g * 1.0 / wing_area_cm2 }
+fn zoologychecker_q10_adjusted_rate(rate, q10, temp_from_c, temp_to_c) -> f64 { if rate < 0 { return 0.0 } if q10 <= 0 { return 0.0 } return rate * pow(q10, (temp_to_c - temp_from_c) / 10.0) }
+fn zoologychecker_simpson_diversity_3species(p1, p2, p3) -> f64 { if p1 < 0 { return 0.0 } if p2 < 0 { return 0.0 } if p3 < 0 { return 0.0 } if p1 + p2 + p3 <= 0 { return 0.0 } if p1 + p2 + p3 > 1.001 { return 0.0 } return 1.0 - (p1 * p1 + p2 * p2 + p3 * p3) }
+fn zoologychecker_body_condition_label(condition_factor) { if condition_factor <= 0 { return "invalid" } if condition_factor < 0.9 { return "thin - check feeding and health" } if condition_factor <= 1.2 { return "good condition" } return "heavy - check for overfeeding" }
+fn zoologychecker_age_class_code(age_years, maturity_years) -> i64 { if age_years < 0 { return 0 } if maturity_years <= 0 { return 0 } if age_years < maturity_years { return 1 } return 2 }

@@ -1,0 +1,9 @@
+// aquaculture library: pond volume, stocking, biomass, feed, survival, growth and dissolved-oxygen helpers
+fn aquaculture_pond_volume_liters(length_m, width_m, depth_m) -> f64 { if length_m <= 0 || width_m <= 0 || depth_m <= 0 { return 0.0 } return length_m * width_m * depth_m * 1000.0 }
+fn aquaculture_stocking_density_per_m3(fish_count, volume_m3) -> f64 { if fish_count < 0 || volume_m3 <= 0 { return 0.0 } return fish_count * 1.0 / volume_m3 }
+fn aquaculture_biomass_kg(fish_count, avg_weight_g) -> f64 { if fish_count < 0 || avg_weight_g < 0 { return 0.0 } return fish_count * avg_weight_g / 1000.0 }
+fn aquaculture_feed_conversion_ratio(feed_kg, weight_gain_kg) -> f64 { if feed_kg < 0 || weight_gain_kg <= 0 { return 0.0 } return feed_kg * 1.0 / weight_gain_kg }
+fn aquaculture_daily_feed_kg(biomass_kg, percent_body_weight) -> f64 { if biomass_kg < 0 || percent_body_weight < 0 { return 0.0 } return biomass_kg * percent_body_weight / 100.0 }
+fn aquaculture_survival_rate_percent(survived, stocked) -> f64 { if survived < 0 || stocked <= 0 || survived > stocked { return 0.0 } return survived * 100.0 / stocked }
+fn aquaculture_specific_growth_rate_percent(initial_weight_g, final_weight_g, days) -> f64 { if initial_weight_g <= 0 || final_weight_g <= 0 || days <= 0 { return 0.0 } return 100.0 * (log(final_weight_g * 1.0) - log(initial_weight_g * 1.0)) / days }
+fn aquaculture_dissolved_oxygen_saturation_mg_l(temp_c) -> f64 { if temp_c < 0 || temp_c > 40 { return 0.0 } return 14.652 - 0.41022 * temp_c + 0.007991 * temp_c * temp_c - 0.000077774 * temp_c * temp_c * temp_c }

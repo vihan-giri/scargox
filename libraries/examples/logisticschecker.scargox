@@ -1,0 +1,4 @@
+import "logisticschecker"
+print(logisticschecker_volumetric_weight_kg(60, 40, 50))
+print(logisticschecker_cartons_needed(250, 24))
+print(logisticschecker_delivery_days_estimate(850, 400, 1))

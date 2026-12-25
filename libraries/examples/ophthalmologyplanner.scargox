@@ -1,0 +1,4 @@
+import "ophthalmologyplanner"
+print(ophthalmologyplanner_spherical_equivalent(-2.0, -1.0))
+print(ophthalmologyplanner_srk_iol_power(118.5, 23.5, 43.5))
+print(ophthalmologyplanner_corrected_iop(22.0, 600.0))

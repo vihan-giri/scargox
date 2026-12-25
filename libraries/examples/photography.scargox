@@ -1,0 +1,13 @@
+import "photography"
+print(photography_aperture_stops(2.8, 5.6))
+print(photography_shutter_speed_name(0.004))
+print(photography_iso_noise_name(1600))
+print(photography_exposure_value(8.0, 0.008))
+print(photography_megapixels(6000, 4000))
+print(photography_print_size_inches(6000, 300))
+print(photography_focal_length_crop_equivalent(35, 1.5))
+print(photography_depth_of_field_name(1.8))
+print(photography_aperture_stops(0, 5.6))
+print(photography_shutter_speed_name(0))
+print(photography_megapixels(0, 4000))
+print(photography_print_size_inches(6000, 0))

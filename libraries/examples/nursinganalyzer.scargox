@@ -1,0 +1,4 @@
+import "nursinganalyzer"
+print(nursinganalyzer_iv_drops_per_minute(1000, 8, 20))
+print(nursinganalyzer_mean_arterial_pressure(120, 80))
+print(nursinganalyzer_apgar_total(2, 2, 1, 2, 2))

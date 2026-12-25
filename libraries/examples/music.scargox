@@ -1,0 +1,4 @@
+import "music"
+print(music_midi_number("A4"), music_note_name(60), music_frequency_of_midi(69), music_transpose("C4", 7), music_interval_name(7))
+print(music_scale_notes("C", "major"), "|", music_chord_notes("A", "minor"))
+print(music_tempo_name(132), music_beat_seconds(120), music_bar_seconds(120, 4))

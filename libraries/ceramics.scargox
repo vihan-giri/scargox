@@ -1,0 +1,9 @@
+// ceramics library: shrinkage, absorption, glaze and clay quantity helpers for pottery
+fn ceramics_shrinkage_percent(wet_mm, fired_mm) { if wet_mm <= 0 || fired_mm < 0 || fired_mm > wet_mm { return 0.0 } return (wet_mm - fired_mm) * 100.0 / wet_mm }
+fn ceramics_fired_size_mm(wet_mm, shrinkage_pct) { if wet_mm < 0 || shrinkage_pct < 0 || shrinkage_pct >= 100 { return 0.0 } return wet_mm * (1.0 - shrinkage_pct / 100.0) }
+fn ceramics_wet_size_for_fired_mm(target_fired_mm, shrinkage_pct) { if target_fired_mm < 0 || shrinkage_pct < 0 || shrinkage_pct >= 100 { return 0.0 } return target_fired_mm / (1.0 - shrinkage_pct / 100.0) }
+fn ceramics_absorption_percent(dry_g, saturated_g) { if dry_g <= 0 || saturated_g < dry_g { return 0.0 } return (saturated_g - dry_g) * 100.0 / dry_g }
+fn ceramics_water_content_percent(wet_g, dry_g) { if dry_g <= 0 || wet_g < dry_g { return 0.0 } return (wet_g - dry_g) * 100.0 / dry_g }
+fn ceramics_specific_gravity(weight_g, volume_ml) { if weight_g < 0 || volume_ml <= 0 { return 0.0 } return weight_g * 1.0 / volume_ml }
+fn ceramics_glaze_ingredient_grams(batch_total_g, percent) { if batch_total_g < 0 || percent < 0 || percent > 100 { return 0.0 } return batch_total_g * percent / 100.0 }
+fn ceramics_cylinder_clay_grams(radius_cm, height_cm, wall_cm, density_g_per_cm3) { if radius_cm <= 0 || height_cm <= 0 || wall_cm <= 0 || wall_cm >= radius_cm || wall_cm >= height_cm || density_g_per_cm3 <= 0 { return 0.0 } pi = 3.141592653589793; outer = pi * radius_cm * radius_cm * height_cm; inner_radius = radius_cm - wall_cm; inner = pi * inner_radius * inner_radius * (height_cm - wall_cm); return (outer - inner) * density_g_per_cm3 }

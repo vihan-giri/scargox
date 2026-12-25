@@ -1,0 +1,9 @@
+// networking library: download time from MB/Mbps, ping quality, subnet hosts from prefix, bandwidth share, latency budget, packet loss and rate conversions
+fn networking_download_seconds(size_mb, speed_mbps) -> f64 { if size_mb <= 0 || speed_mbps <= 0 { return 0.0 } return size_mb * 8.0 / speed_mbps }
+fn networking_ping_quality(ping_ms) -> str { if ping_ms < 0 { return "" } if ping_ms < 20 { return "Excellent" } if ping_ms < 50 { return "Good" } if ping_ms < 100 { return "Fair" } if ping_ms < 200 { return "Poor" } return "Very poor" }
+fn networking_subnet_hosts(prefix) -> i64 { if prefix < 0 || prefix > 32 || floor(prefix * 1.0) != prefix { return 0 } if prefix == 32 { return 1 } if prefix == 31 { return 2 } return floor(pow(2.0, 32.0 - prefix) - 2.0) as i64 }
+fn networking_bandwidth_share_percent(used_mbps, total_mbps) -> f64 { if used_mbps < 0 || total_mbps <= 0 || used_mbps > total_mbps { return 0.0 } return used_mbps * 100.0 / total_mbps }
+fn networking_latency_budget_remaining_ms(budget_ms, used_ms) -> f64 { if budget_ms <= 0 || used_ms < 0 { return 0.0 } return budget_ms * 1.0 - used_ms }
+fn networking_packet_loss_percent(lost_packets, sent_packets) -> f64 { if lost_packets < 0 || sent_packets <= 0 || lost_packets > sent_packets { return 0.0 } return lost_packets * 100.0 / sent_packets }
+fn networking_mbps_to_mb_per_second(speed_mbps) -> f64 { if speed_mbps < 0 { return 0.0 } return speed_mbps / 8.0 }
+fn networking_data_used_mb(speed_mbps, seconds) -> f64 { if speed_mbps < 0 || seconds < 0 { return 0.0 } return speed_mbps * seconds / 8.0 }

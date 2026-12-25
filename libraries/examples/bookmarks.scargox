@@ -1,0 +1,7 @@
+import "bookmarks"
+saved = bookmarks_add("", "Scargox", "https://www.scargox.dev/")
+saved = bookmarks_add(saved, "", "example.com/learn-scargox-now.html")
+saved = bookmarks_add(saved, "Duplicate", "https://www.scargox.dev")
+print(bookmarks_make("", "example.com/learn-scargox-now"), bookmarks_domain("https://www.Scargox.dev/docs"))
+print(bookmarks_count(saved), bookmarks_search(saved, "scargox"))
+print(bookmarks_is_valid_url("https://example.com"), bookmarks_is_valid_url("not a url"), bookmarks_entry_title("Docs|example.com/guide"), bookmarks_entry_url("Docs|example.com/guide"))

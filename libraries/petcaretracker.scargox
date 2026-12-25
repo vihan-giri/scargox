@@ -1,0 +1,11 @@
+// Pet care tracker helpers: daily calories, food and water amounts, medication dose, weight change, dog age in human years, vaccination/flea-treatment due dates, body mass index, and weight status
+fn petcaretracker_dog_daily_calories(weight_kg, activity_factor) -> f64 { if weight_kg <= 0 { return 0.0 } if activity_factor <= 0 { return 0.0 } return 70.0 * pow(weight_kg, 0.75) * activity_factor }
+fn petcaretracker_cat_daily_calories(weight_kg, activity_factor) -> f64 { if weight_kg <= 0 { return 0.0 } if activity_factor <= 0 { return 0.0 } return 100.0 * pow(weight_kg, 0.67) * activity_factor }
+fn petcaretracker_food_grams_per_day(daily_calories, kcal_per_100g) -> f64 { if daily_calories <= 0 { return 0.0 } if kcal_per_100g <= 0 { return 0.0 } return daily_calories * 100.0 / kcal_per_100g }
+fn petcaretracker_water_ml_per_day(weight_kg) -> f64 { if weight_kg <= 0 { return 0.0 } return weight_kg * 50.0 }
+fn petcaretracker_medication_dose_mg(weight_kg, mg_per_kg) -> f64 { if weight_kg <= 0 { return 0.0 } if mg_per_kg <= 0 { return 0.0 } return weight_kg * mg_per_kg }
+fn petcaretracker_weight_change_percent(old_weight_kg, new_weight_kg) -> f64 { if old_weight_kg <= 0 { return 0.0 } if new_weight_kg <= 0 { return 0.0 } return (new_weight_kg - old_weight_kg) * 100.0 / old_weight_kg }
+fn petcaretracker_dog_age_human_years(age_years) -> f64 { if age_years <= 0 { return 0.0 } if age_years <= 1 { return age_years * 15.0 } if age_years <= 2 { return 15.0 + (age_years - 1.0) * 9.0 } return 24.0 + (age_years - 2.0) * 5.0 }
+fn petcaretracker_days_until_due(last_day, interval_days, today) -> i64 { if interval_days <= 0 { return 0 } if today < 0 { return 0 } return last_day + interval_days - today }
+fn petcaretracker_body_mass_index(weight_kg, height_m) -> f64 { if weight_kg <= 0 { return 0.0 } if height_m <= 0 { return 0.0 } return weight_kg / (height_m * height_m) }
+fn petcaretracker_weight_status(change_percent) { if change_percent <= -5.0 { return "losing weight fast - check with a vet" } if change_percent < -1.0 { return "losing weight" } if change_percent <= 1.0 { return "stable weight" } if change_percent < 5.0 { return "gaining weight" } return "gaining weight fast - check with a vet" }

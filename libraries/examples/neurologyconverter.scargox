@@ -1,0 +1,4 @@
+import "neurologyconverter"
+print(neurologyconverter_nerve_conduction_velocity_m_per_s(250.0, 5.0))
+print(neurologyconverter_cerebral_perfusion_pressure_mmhg(90.0, 15.0))
+print(neurologyconverter_eeg_band_name(10.0))

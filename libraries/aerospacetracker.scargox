@@ -1,0 +1,11 @@
+// Aerospace tracker helpers: circular-orbit speed and period, escape velocity, horizon and slant range, signal delay, Doppler shift, altitude from period, azimuth wrapping, and visibility window estimates (Earth mu 398600.4418 km^3/s^2, radius 6371 km)
+fn aerospacetracker_orbital_velocity_km_s(altitude_km) -> f64 { if altitude_km < 0 { return 0.0 } return sqrt(398600.4418 / (6371.0 + altitude_km)) }
+fn aerospacetracker_orbital_period_minutes(altitude_km) -> f64 { if altitude_km < 0 { return 0.0 } return 2.0 * 3.14159265 * sqrt(pow(6371.0 + altitude_km, 3.0) / 398600.4418) / 60.0 }
+fn aerospacetracker_escape_velocity_km_s(altitude_km) -> f64 { if altitude_km < 0 { return 0.0 } return sqrt(2.0 * 398600.4418 / (6371.0 + altitude_km)) }
+fn aerospacetracker_horizon_distance_km(altitude_km) -> f64 { if altitude_km < 0 { return 0.0 } return sqrt(pow(6371.0 + altitude_km, 2.0) - pow(6371.0, 2.0)) }
+fn aerospacetracker_slant_range_km(altitude_km, ground_distance_km) -> f64 { if altitude_km < 0 { return 0.0 } if ground_distance_km < 0 { return 0.0 } return sqrt(altitude_km * altitude_km + ground_distance_km * ground_distance_km) }
+fn aerospacetracker_signal_delay_ms(distance_km) -> f64 { if distance_km < 0 { return 0.0 } return distance_km / 299792.458 * 1000.0 }
+fn aerospacetracker_doppler_shift_hz(frequency_mhz, radial_velocity_km_s) -> f64 { if frequency_mhz <= 0 { return 0.0 } return frequency_mhz * 1000000.0 * radial_velocity_km_s / 299792.458 }
+fn aerospacetracker_altitude_from_period_km(period_minutes) -> f64 { if period_minutes <= 0 { return 0.0 } return pow(398600.4418 * pow(period_minutes * 60.0 / (2.0 * 3.14159265), 2.0), 0.333333333) - 6371.0 }
+fn aerospacetracker_azimuth_normalized_deg(azimuth_deg) -> f64 { return azimuth_deg - 360.0 * floor(azimuth_deg / 360.0) }
+fn aerospacetracker_visibility_window_minutes(altitude_km) -> f64 { if altitude_km < 0 { return 0.0 } return 2.0 * sqrt(pow(6371.0 + altitude_km, 2.0) - pow(6371.0, 2.0)) / (sqrt(398600.4418 / (6371.0 + altitude_km)) * 6371.0 / (6371.0 + altitude_km)) / 60.0 }

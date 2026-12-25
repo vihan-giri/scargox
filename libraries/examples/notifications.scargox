@@ -1,0 +1,11 @@
+import "notifications"
+print("open rate % (250/1000):", notifications_open_rate_percent(250, 1000))
+print("quiet 23 in 22-7:", notifications_is_quiet_hour(23, 22, 7), "quiet 3 in 22-7:", notifications_is_quiet_hour(3, 22, 7), "quiet 12 in 22-7:", notifications_is_quiet_hour(12, 22, 7), "quiet 7 in 22-7 (end exclusive):", notifications_is_quiet_hour(7, 22, 7))
+print("quiet length 22-7:", notifications_quiet_hours_length(22, 7), "quiet length 13-15:", notifications_quiet_hours_length(13, 15))
+print("batches 1000 by 300:", notifications_batch_count(1000, 300), "batches 900 by 300:", notifications_batch_count(900, 300))
+print("priority 0/1/2/3:", notifications_priority_name(0), notifications_priority_name(1), notifications_priority_name(2), notifications_priority_name(3))
+print("delivery success % (950/1000):", notifications_delivery_success_percent(950, 1000))
+print("fatigue 0/2/5/10/20 per day:", notifications_fatigue_name(0), notifications_fatigue_name(2), notifications_fatigue_name(5), notifications_fatigue_name(10), notifications_fatigue_name(20))
+print("click rate % (50/950):", notifications_click_rate_percent(50, 950))
+print("send normal at 23 (quiet 22-7):", notifications_should_send_now(23, 22, 7, 1), "send urgent at 23:", notifications_should_send_now(23, 22, 7, 3), "send normal at 12:", notifications_should_send_now(12, 22, 7, 1))
+print("invalid:", notifications_open_rate_percent(10, 0), notifications_is_quiet_hour(24, 22, 7), notifications_quiet_hours_length(-1, 7), notifications_batch_count(100, 0), notifications_priority_name(9), notifications_delivery_success_percent(1100, 1000), notifications_fatigue_name(-1), notifications_click_rate_percent(-5, 100), notifications_should_send_now(23, 22, 7, 9))

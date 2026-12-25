@@ -1,0 +1,4 @@
+import "biochemistryconverter"
+print(biochemistryconverter_molarity_from_grams(5.844, 58.44, 1.0))
+print(biochemistryconverter_michaelis_menten_rate(100.0, 2.0, 0.5))
+print(biochemistryconverter_mg_dl_glucose_to_mmol_l(180.0))

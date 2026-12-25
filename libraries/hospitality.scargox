@@ -1,0 +1,48 @@
+// hospitality library: hotel room bills, occupancy, RevPAR, tips and guest helpers
+fn hospitality_room_bill(nightly_rate, nights, tax_percent) -> f64 {
+    // total for a stay: rate x nights, plus tax, rounded to 2 decimals
+    if nightly_rate < 0 || nights <= 0 || tax_percent < 0 { return 0 }
+    subtotal = nightly_rate * 1.0 * nights
+    total = subtotal + subtotal * tax_percent / 100.0
+    return floor(total * 100.0 + 0.5) / 100.0
+}
+fn hospitality_occupancy_percent(occupied_rooms, total_rooms) -> f64 {
+    // share of rooms occupied, as a percent (0 to 100)
+    if total_rooms <= 0 || occupied_rooms < 0 || occupied_rooms > total_rooms { return 0 }
+    return floor(occupied_rooms * 10000.0 / total_rooms + 0.5) / 100.0
+}
+fn hospitality_revpar(nightly_rate, occupancy_percent) -> f64 {
+    // revenue per available room: rate x occupancy share
+    if nightly_rate < 0 || occupancy_percent < 0 || occupancy_percent > 100 { return 0 }
+    return floor(nightly_rate * occupancy_percent + 0.5) / 100.0
+}
+fn hospitality_tip_amount(bill, tip_percent) -> f64 {
+    // tip on a restaurant bill, rounded to 2 decimals
+    if bill < 0 || tip_percent < 0 { return 0 }
+    return floor(bill * tip_percent + 0.5) / 100.0
+}
+fn hospitality_split_bill(total, people) -> f64 {
+    // each person's share of a shared bill, rounded up to the paisa/cent
+    if total < 0 || people <= 0 { return 0 }
+    return ceil(total * 100.0 / people) / 100.0
+}
+fn hospitality_rooms_needed(guests, guests_per_room) -> i64 {
+    // whole rooms needed so every guest fits
+    if guests <= 0 || guests_per_room <= 0 { return 0 }
+    return (guests + guests_per_room - 1) / guests_per_room
+}
+fn hospitality_discounted_stay(nightly_rate, nights, discount_percent) -> f64 {
+    // stay total after a percent discount, rounded to 2 decimals
+    if nightly_rate < 0 || nights <= 0 || discount_percent < 0 || discount_percent > 100 { return 0 }
+    total = nightly_rate * 1.0 * nights * (100.0 - discount_percent) / 100.0
+    return floor(total * 100.0 + 0.5) / 100.0
+}
+fn hospitality_rating_label(score) -> str {
+    // words for a guest rating out of 5; empty text if score is invalid
+    if score <= 0 || score > 5 { return "" }
+    if score >= 4.5 { return "Excellent" }
+    if score >= 4.0 { return "Very good" }
+    if score >= 3.5 { return "Good" }
+    if score >= 3.0 { return "Average" }
+    return "Poor"
+}

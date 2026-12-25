@@ -1,0 +1,9 @@
+// transit library: public transit trip, fare, wait and schedule helpers
+fn transit_trip_minutes(distance_km, speed_kmh) -> f64 { if distance_km < 0 || speed_kmh <= 0 { return 0 } return distance_km * 60.0 / speed_kmh }
+fn transit_wait_minutes(headway_min, minutes_since_last) { if headway_min <= 0 || minutes_since_last < 0 { return 0 } r = minutes_since_last % headway_min; if r == 0 { return 0 } return headway_min - r }
+fn transit_fare(base_fare, per_km, distance_km) { if base_fare < 0 || per_km < 0 || distance_km < 0 { return 0 } return base_fare + per_km * distance_km }
+fn transit_stops_between(first_stop, last_stop) { return abs(last_stop - first_stop) }
+fn transit_average_speed(distance_km, minutes) -> f64 { if distance_km < 0 || minutes <= 0 { return 0 } return distance_km * 60.0 / minutes }
+fn transit_arrival_minutes(departure_min, travel_min, delay_min) { if departure_min < 0 || travel_min < 0 || delay_min < 0 { return 0 } return departure_min + travel_min + delay_min }
+fn transit_is_on_time(delay_min, tolerance_min) -> bool { if tolerance_min < 0 { return false } return delay_min <= tolerance_min }
+fn transit_pass_savings(single_fare, trips, pass_price) { if single_fare < 0 || trips < 0 || pass_price < 0 { return 0 } return single_fare * trips - pass_price }

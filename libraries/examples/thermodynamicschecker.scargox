@@ -1,0 +1,4 @@
+import "thermodynamicschecker"
+print(thermodynamicschecker_ideal_gas_pressure_pa(1.0, 298.15, 0.0245))
+print(thermodynamicschecker_carnot_efficiency(600.0, 300.0))
+print(thermodynamicschecker_efficiency_verdict(0.35, 0.5))

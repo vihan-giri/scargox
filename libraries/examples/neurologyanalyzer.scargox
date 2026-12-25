@@ -1,0 +1,4 @@
+import "neurologyanalyzer"
+print(neurologyanalyzer_gcs_total(3, 4, 5))
+print(neurologyanalyzer_cerebral_perfusion_pressure(neurologyanalyzer_mean_arterial_pressure(120, 80), 15))
+print(neurologyanalyzer_nerve_conduction_velocity(250, 5))

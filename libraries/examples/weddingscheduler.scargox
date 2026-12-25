@@ -1,0 +1,4 @@
+import "weddingscheduler"
+print(weddingscheduler_total_event_minutes(45, 240, 60, 30))
+print(weddingscheduler_tables_needed(180, 8))
+print(weddingscheduler_cost_per_guest(45000, 180))

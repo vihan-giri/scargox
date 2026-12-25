@@ -1,0 +1,4 @@
+import "auditingscheduler"
+print(auditingscheduler_utilization_percent(340, 400))
+print(auditingscheduler_backlog_clearance_days(60, 5, 2))
+print(auditingscheduler_status(auditingscheduler_slack_days(30, 20, 5)))

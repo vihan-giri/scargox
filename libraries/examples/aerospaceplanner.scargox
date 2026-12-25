@@ -1,0 +1,4 @@
+import "aerospaceplanner"
+print(aerospaceplanner_stall_speed_ms(1200, 1.225, 16.2, 1.6))
+print(aerospaceplanner_range_km(850, aerospaceplanner_endurance_hours(20000, 2500), 0.75))
+print(aerospaceplanner_turn_radius_m(70, 2.0))

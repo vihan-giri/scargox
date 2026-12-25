@@ -1,0 +1,5 @@
+import "cards"
+print(cards_rank_name(1), cards_rank_name(13), cards_suit_name(0), cards_suit_name(1), cards_card_text(1, 0), cards_card_text(12, 2))
+print(cards_blackjack_value(1), cards_blackjack_value(10), cards_blackjack_value(13), cards_is_face_card(11), cards_is_face_card(10), cards_is_ace(1), cards_is_red_suit(1), cards_is_red_suit(3), cards_is_valid_card(13, 3))
+print(cards_hand_total(1, 13), cards_hand_total(1, 1), cards_hand_total(1, 9), cards_hand_total(13, 12), cards_deck_remaining(0), cards_deck_remaining(10), cards_deck_remaining(52))
+print("invalid:", cards_rank_name(0), cards_rank_name(14), cards_suit_name(4), cards_card_text(14, 0), cards_blackjack_value(0), cards_is_face_card(14), cards_hand_total(1, 14), cards_deck_remaining(53), cards_deck_remaining(-1), cards_is_valid_card(0, 0))

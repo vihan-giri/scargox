@@ -1,0 +1,4 @@
+import "pharmacyanalyzer"
+print(pharmacyanalyzer_dose_for_weight(10.0, 70.0))
+print(pharmacyanalyzer_iv_drops_per_minute(1000.0, 8.0, 20.0))
+print(pharmacyanalyzer_creatinine_clearance(60.0, 70.0, 1.2, 0.0))

@@ -1,0 +1,11 @@
+// Astrophysics checker helpers: black-hole, star, orbit, distance and radiation estimates in solar and everyday units
+fn astrophysicschecker_schwarzschild_radius_km(mass_solar) -> f64 { if mass_solar <= 0 { return 0.0 } return mass_solar * 2.953 }
+fn astrophysicschecker_escape_velocity_km_s(mass_solar, radius_solar) -> f64 { if mass_solar <= 0 { return 0.0 } if radius_solar <= 0 { return 0.0 } return 617.7 * sqrt(mass_solar * 1.0 / radius_solar) }
+fn astrophysicschecker_luminosity_solar(radius_solar, temp_k) -> f64 { if radius_solar <= 0 { return 0.0 } if temp_k <= 0 { return 0.0 } return radius_solar * radius_solar * pow(temp_k * 1.0 / 5778.0, 4) }
+fn astrophysicschecker_wien_peak_nm(temp_k) -> f64 { if temp_k <= 0 { return 0.0 } return 2898000.0 / temp_k }
+fn astrophysicschecker_hubble_distance_mpc(velocity_km_s) -> f64 { if velocity_km_s <= 0 { return 0.0 } return velocity_km_s * 1.0 / 70.0 }
+fn astrophysicschecker_orbital_period_years(semi_major_au, mass_solar) -> f64 { if semi_major_au <= 0 { return 0.0 } if mass_solar <= 0 { return 0.0 } return sqrt(pow(semi_major_au, 3) * 1.0 / mass_solar) }
+fn astrophysicschecker_parallax_distance_pc(parallax_arcsec) -> f64 { if parallax_arcsec <= 0 { return 0.0 } return 1.0 / parallax_arcsec }
+fn astrophysicschecker_photon_energy_ev(wavelength_nm) -> f64 { if wavelength_nm <= 0 { return 0.0 } return 1240.0 / wavelength_nm }
+fn astrophysicschecker_main_sequence_lifetime_years(mass_solar) -> f64 { if mass_solar <= 0 { return 0.0 } return 10000000000.0 / pow(mass_solar, 2.5) }
+fn astrophysicschecker_stellar_class(temp_k) { if temp_k <= 0 { return "unknown" } if temp_k >= 30000 { return "O" } if temp_k >= 10000 { return "B" } if temp_k >= 7500 { return "A" } if temp_k >= 6000 { return "F" } if temp_k >= 5200 { return "G" } if temp_k >= 3700 { return "K" } return "M" }

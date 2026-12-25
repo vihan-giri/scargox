@@ -1,0 +1,4 @@
+import "relativityanalyzer"
+print(relativityanalyzer_lorentz_factor(0.8))
+print(relativityanalyzer_time_dilation_seconds(10.0, 0.8))
+print(relativityanalyzer_kinetic_energy_joules(1.0, 0.8))

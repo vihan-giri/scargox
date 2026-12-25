@@ -1,0 +1,4 @@
+import "quantumscheduler"
+print(quantumscheduler_shots_needed_for_std_error(0.25, 0.01))
+print(quantumscheduler_circuit_success_probability(0.001, 0.01, 200.0, 50.0))
+print(quantumscheduler_queue_wait_minutes(12.0, 4.0, 3.0))

@@ -1,0 +1,11 @@
+// Ecommerce analyzer helpers: conversion rate, AOV, ROAS, cart abandonment, revenue, LTV, CAC, return rate, profit per order
+fn ecommerceanalyzer_conversion_rate_percent(orders, sessions) -> f64 { if sessions <= 0 { return 0.0 } if orders < 0 { return 0.0 } return orders * 100.0 / sessions }
+fn ecommerceanalyzer_average_order_value(revenue, orders) -> f64 { if orders <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / orders }
+fn ecommerceanalyzer_roas(revenue_from_ads, ad_spend) -> f64 { if ad_spend <= 0 { return 0.0 } if revenue_from_ads < 0 { return 0.0 } return revenue_from_ads * 1.0 / ad_spend }
+fn ecommerceanalyzer_cart_abandonment_percent(carts_created, orders_completed) -> f64 { if carts_created <= 0 { return 0.0 } if orders_completed < 0 { return 0.0 } if orders_completed > carts_created { return 0.0 } return (carts_created - orders_completed) * 100.0 / carts_created }
+fn ecommerceanalyzer_revenue_per_session(revenue, sessions) -> f64 { if sessions <= 0 { return 0.0 } if revenue < 0 { return 0.0 } return revenue * 1.0 / sessions }
+fn ecommerceanalyzer_customer_lifetime_value(aov, purchases_per_year, years) -> f64 { if aov < 0 { return 0.0 } if purchases_per_year < 0 { return 0.0 } if years < 0 { return 0.0 } return aov * purchases_per_year * years * 1.0 }
+fn ecommerceanalyzer_customer_acquisition_cost(marketing_spend, new_customers) -> f64 { if new_customers <= 0 { return 0.0 } if marketing_spend < 0 { return 0.0 } return marketing_spend * 1.0 / new_customers }
+fn ecommerceanalyzer_return_rate_percent(returns, orders) -> f64 { if orders <= 0 { return 0.0 } if returns < 0 { return 0.0 } return returns * 100.0 / orders }
+fn ecommerceanalyzer_profit_per_order(revenue, total_cost, orders) -> f64 { if orders <= 0 { return 0.0 } return (revenue - total_cost) * 1.0 / orders }
+fn ecommerceanalyzer_gross_margin_percent(revenue, cost_of_goods) -> f64 { if revenue <= 0 { return 0.0 } if cost_of_goods < 0 { return 0.0 } return (revenue - cost_of_goods) * 100.0 / revenue }

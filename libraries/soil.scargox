@@ -1,0 +1,9 @@
+// soil library: pH, moisture, density, porosity, texture and nutrient helpers
+fn soil_ph_category(ph) -> str { if ph < 0 || ph > 14 { return "" } if ph < 5.5 { return "strongly acidic" } if ph < 6.5 { return "slightly acidic" } if ph <= 7.5 { return "neutral" } if ph <= 8.5 { return "alkaline" } return "strongly alkaline" }
+fn soil_moisture_percent(wet_mass, dry_mass) -> f64 { if dry_mass <= 0 || wet_mass < dry_mass { return 0.0 } return (wet_mass - dry_mass) * 100.0 / dry_mass }
+fn soil_bulk_density(dry_mass_g, volume_cm3) -> f64 { if dry_mass_g < 0 || volume_cm3 <= 0 { return 0.0 } return dry_mass_g * 1.0 / volume_cm3 }
+fn soil_porosity_percent(bulk_density, particle_density) -> f64 { if bulk_density < 0 || particle_density <= 0 || bulk_density > particle_density { return 0.0 } return (1.0 - bulk_density * 1.0 / particle_density) * 100.0 }
+fn soil_texture_class(sand, silt, clay) -> str { if sand < 0 || silt < 0 || clay < 0 { return "" } total = sand + silt + clay; if total <= 0 { return "" } sa = sand * 100.0 / total; si = silt * 100.0 / total; cl = clay * 100.0 / total; if cl >= 40 { return "clay" } if sa >= 70 { return "sandy" } if si >= 80 { return "silty" } if cl >= 27 { return "clay loam" } if sa >= 50 { return "sandy loam" } if si >= 50 { return "silt loam" } return "loam" }
+fn soil_organic_matter_percent(organic_carbon_percent) -> f64 { if organic_carbon_percent < 0 || organic_carbon_percent > 100 { return 0.0 } return organic_carbon_percent * 1.724 }
+fn soil_nutrient_kg_per_ha(concentration_mg_per_kg, depth_cm, bulk_density) -> f64 { if concentration_mg_per_kg < 0 || depth_cm <= 0 || bulk_density <= 0 { return 0.0 } return 0.1 * concentration_mg_per_kg * depth_cm * bulk_density }
+fn soil_is_suitable_ph(ph, min_ph, max_ph) -> bool { if ph < 0 || ph > 14 || min_ph < 0 || max_ph > 14 || min_ph > max_ph { return false } return ph >= min_ph && ph <= max_ph }

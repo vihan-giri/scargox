@@ -1,0 +1,4 @@
+import "petroleumplanner"
+print(petroleumplanner_api_gravity(0.85))
+print(petroleumplanner_hydrostatic_pressure_psi(10.5, 8000.0))
+print(petroleumplanner_oil_in_place_bbl(640.0, 50.0, 0.2, 0.3, 1.2))

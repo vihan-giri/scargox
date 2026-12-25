@@ -1,0 +1,4 @@
+import "advertisingcalc"
+print(advertisingcalc_cpm(500, 20000))
+print(advertisingcalc_ctr_percent(250, 20000))
+print(advertisingcalc_roas(15000, 5000))

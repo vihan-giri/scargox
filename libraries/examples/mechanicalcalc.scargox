@@ -1,0 +1,4 @@
+import "mechanicalcalc"
+print(mechanicalcalc_torque_nm(250, 0.4))
+print(mechanicalcalc_shaft_power_kw(100, 1450))
+print(mechanicalcalc_hydraulic_force_n(160, 50))

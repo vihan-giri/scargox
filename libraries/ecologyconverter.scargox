@@ -1,0 +1,11 @@
+// Ecology converter helpers: carbon and CO2 equivalents, biomass carbon storage, productivity and land-area unit conversions
+fn ecologyconverter_carbon_to_co2(carbon_kg) -> f64 { if carbon_kg < 0 { return 0.0 } return carbon_kg * 44.0 / 12.0 }
+fn ecologyconverter_co2_to_carbon(co2_kg) -> f64 { if co2_kg < 0 { return 0.0 } return co2_kg * 12.0 / 44.0 }
+fn ecologyconverter_biomass_carbon_kg(dry_biomass_kg) -> f64 { if dry_biomass_kg < 0 { return 0.0 } return dry_biomass_kg * 0.47 }
+fn ecologyconverter_methane_co2e_kg(methane_kg) -> f64 { if methane_kg < 0 { return 0.0 } return methane_kg * 28.0 }
+fn ecologyconverter_nitrous_oxide_co2e_kg(n2o_kg) -> f64 { if n2o_kg < 0 { return 0.0 } return n2o_kg * 273.0 }
+fn ecologyconverter_hectares_to_acres(hectares) -> f64 { if hectares < 0 { return 0.0 } return hectares * 2.47105 }
+fn ecologyconverter_acres_to_hectares(acres) -> f64 { if acres < 0 { return 0.0 } return acres * 0.404686 }
+fn ecologyconverter_productivity_t_per_ha(g_carbon_per_m2_year) -> f64 { if g_carbon_per_m2_year < 0 { return 0.0 } return g_carbon_per_m2_year * 0.01 }
+fn ecologyconverter_kg_per_ha_to_lb_per_acre(kg_per_ha) -> f64 { if kg_per_ha < 0 { return 0.0 } return kg_per_ha * 0.892179 }
+fn ecologyconverter_leaf_area_index(leaf_area_m2, ground_area_m2) -> f64 { if leaf_area_m2 < 0 { return 0.0 } if ground_area_m2 <= 0 { return 0.0 } return leaf_area_m2 * 1.0 / ground_area_m2 }

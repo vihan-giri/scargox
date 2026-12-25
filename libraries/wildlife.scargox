@@ -1,0 +1,9 @@
+// wildlife library: animal metabolism, population growth, diversity and conservation helpers
+fn wildlife_basal_metabolic_rate(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 3.4 * pow(mass_kg * 1.0, 0.75) }
+fn wildlife_heart_rate_estimate(mass_kg) -> f64 { if mass_kg <= 0 { return 0.0 } return 241.0 * pow(mass_kg * 1.0, -0.25) }
+fn wildlife_population_growth(population, annual_rate_percent, years) -> f64 { if population <= 0 || years < 0 || annual_rate_percent <= -100 { return 0.0 } return population * pow(1.0 + annual_rate_percent / 100.0, years * 1.0) }
+fn wildlife_logistic_next_year(population, capacity, annual_rate_percent) -> f64 { if population <= 0 || capacity <= 0 || annual_rate_percent < 0 { return 0.0 } next_pop = population + (annual_rate_percent / 100.0) * population * (1.0 - population * 1.0 / capacity); if next_pop < 0 { return 0.0 } return next_pop }
+fn wildlife_shannon_diversity(count_a, count_b, count_c) -> f64 { if count_a < 0 || count_b < 0 || count_c < 0 { return 0.0 } total = count_a + count_b + count_c; if total <= 0 { return 0.0 } counts = [count_a, count_b, count_c]; diversity = 0.0; for n in counts { if n > 0 { p = n * 1.0 / total; diversity = diversity - p * log(p) } } return diversity }
+fn wildlife_speed_kmh(distance_m, seconds) -> f64 { if distance_m < 0 || seconds <= 0 { return 0.0 } return distance_m * 3.6 / seconds }
+fn wildlife_territory_area_km2(radius_km) -> f64 { if radius_km < 0 { return 0.0 } return 3.141592653589793 * radius_km * radius_km }
+fn wildlife_conservation_status(population) -> str { if population < 0 { return "" } if population == 0 { return "extinct" } if population < 250 { return "critically endangered" } if population < 2500 { return "endangered" } if population < 10000 { return "vulnerable" } return "least concern" }
