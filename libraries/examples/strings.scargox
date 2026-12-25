@@ -1,2 +1,3 @@
 import "strings"
 print(shout("hello"), reverse_text("scargox"))
+print(title_words("hello world from scargox"))
