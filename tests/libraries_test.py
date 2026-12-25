@@ -571,6 +571,14 @@ print(path_is_absolute("/etc"), path_is_absolute("etc"),
                        r.returncode == 0 and len(r.stdout) > 0,
                        f"rc={r.returncode} err={r.stderr[:200]}")
 
+        check("strings title_words", """
+import "strings"
+print(title_words("hello WORLD from scargox"))
+print(title_words("vihan-labs  plain   english"))
+print("[" + title_words("") + "]", title_words("don't stop"))
+""", "Hello World From Scargox\nVihan-Labs  Plain   English\n"
+            "[] Don't Stop\n", tmp)
+
         # all libraries import together and work together
         src = "".join(f'import "{os.path.basename(p)[:-7]}"\n' for p in libs)
         src += ('print(clamp(150, 0, 100), slugify("Hi There"), '
