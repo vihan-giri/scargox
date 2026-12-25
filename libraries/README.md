@@ -42,7 +42,7 @@ Or plain English: `use the math library`.
 | semver | 10 | version_compare, bump major/minor/patch... |
 | shapes | 9 | circle/triangle/polygon area, point tests... |
 | stats | 10 | numbers_from_text, average, median, sort_numbers... |
-| strings | 10 | shout, reverse_text, pad_left, word_at... |
+| strings | 11 | shout, reverse_text, pad_left, title_words... |
 | testing | 3 | expect_eq, expect_true, expect_text |
 | text | 9 | slugify, truncate_text, initials, camel/snake case, plural |
 | time | 5 | now_ms, elapsed_ms, format_seconds... |
@@ -52,7 +52,7 @@ Or plain English: `use the math library`.
 | web | 5 | site, launch, add_feature... |
 | words | 8 | palindrome, anagram, edit distance, word counts... |
 
-40 libraries, 314 functions. Examples: `libraries/examples/`
+40 libraries, 315 functions. Examples: `libraries/examples/`
 (one per library). Tests: `tests/libraries_test.py`.
 `./scargox libs` lists them. `./scargox add math` copies one into
 your project's `scargox_packages/` and records it in `scargox.toml`;
