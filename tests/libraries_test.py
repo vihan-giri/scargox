@@ -557,7 +557,7 @@ print(path_is_absolute("/etc"), path_is_absolute("etc"),
         # every library has an example, and every example runs
         libs = sorted(glob.glob(os.path.join(ROOT, "libraries", "*.scargox")))
         for lib in libs:
-            name = os.path.basename(lib)[:-7]
+            name = os.path.splitext(os.path.basename(lib))[0]
             example = os.path.join(ROOT, "libraries", "examples",
                                    name + ".scargox")
             report(f"example exists {name}", os.path.exists(example))
@@ -571,16 +571,18 @@ print(path_is_absolute("/etc"), path_is_absolute("etc"),
                        r.returncode == 0 and len(r.stdout) > 0,
                        f"rc={r.returncode} err={r.stderr[:200]}")
 
-        check("strings title_words", """
+        check("strings title_each_word", """
 import "strings"
-print(title_words("hello WORLD from scargox"))
-print(title_words("vihan-labs  plain   english"))
-print("[" + title_words("") + "]", title_words("don't stop"))
+print(title_each_word("hello WORLD from scargox"))
+print(title_each_word("vihan-labs  plain   english"))
+print("[" + title_each_word("") + "]", title_each_word("don't stop"))
 """, "Hello World From Scargox\nVihan-Labs  Plain   English\n"
             "[] Don't Stop\n", tmp)
 
         # all libraries import together and work together
-        src = "".join(f'import "{os.path.basename(p)[:-7]}"\n' for p in libs)
+        src = "".join(
+            f'import "{os.path.splitext(os.path.basename(p))[0]}"\n'
+            for p in libs)
         src += ('print(clamp(150, 0, 100), slugify("Hi There"), '
                 'indian_format(100000), weekday_name(2026, 12, 21))\n')
         check("all libraries together", src,
