@@ -6,8 +6,8 @@ koi type likhne ki tension nahi. Bas code likho, chalao.
 
 **Ek sach baat pehle:** abhi Scargox ka compiler computer par chalta hai,
 phone app abhi nahi bana hai. Agar tumhare paas sirf phone hai, to ye
-tutorial padho, code khud likh ke socho output kya hoga, aur Muse ko
-bhej ke chalwa ke check kar lo. Seekhna phone se bhi ho jayega.
+tutorial padho, code khud likh ke socho output kya hoga, aur kisi
+computer par chalwa ke check kar lo. Seekhna phone se bhi ho jayega.
 
 Program chalane ka command (computer par):
 

@@ -304,7 +304,7 @@ page("/agents", agents)
 
 // ---------- faq page ----------
 faq = heading("Questions and answers")
-faq = faq + faq_item("Who made Scargox?", owner + " from " + country + ", working from a phone, with Muse building on its computer.")
+faq = faq + faq_item("Who made Scargox?", owner + " from " + country + ", working from a phone.")
 faq = faq + faq_item("Is Scargox faster than Rust?", "On one heavy test, about 9% ahead. Both are native, so nobody is 10x faster than Rust. We report measured percent.")
 faq = faq + faq_item("Is Scargox faster than Python?", "Yes - native code, " + startup_ms + " ms startup vs " + python_startup_ms + " ms, and websites at " + requests_per_second + " vs " + python_requests + " requests per second.")
 faq = faq + faq_item("Can a beginner learn it?", "Yes. Plain English sentences, only " + symbol_percent + "% symbols, friendly errors, and a one-day tutorial.")
