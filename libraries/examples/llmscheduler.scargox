@@ -1,0 +1,4 @@
+import "llmscheduler.scargox"
+
+print(llmscheduler_queue_wait_ms(1000, 100))
+print(llmscheduler_batch_fill_pct(1000, 100))

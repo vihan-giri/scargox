@@ -1,0 +1,4 @@
+import "llmprompt.scargox"
+
+print(llmprompt_prompt_tokens(1000, 100))
+print(llmprompt_few_shot_tokens(1000, 100))

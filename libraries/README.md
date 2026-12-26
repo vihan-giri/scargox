@@ -402,6 +402,56 @@ Or plain English: `use the math library`.
 | laundrytracker | 10 | Laundry tracker helpers for loads, water, detergent, cost, energy, drying time, and progress |
 | lighting | 8 | lux, lumens, fixtures, efficacy and running-cost helpers |
 | literature | 8 | reading time, book length, readability, sentence and syllable counting, haiku check |
+| llmactivation | 10 | activation helpers values x1000 |
+| llmalignment | 10 | alignment and preference tuning |
+| llmattention | 10 | attention mechanism math |
+| llmbatching | 10 | batch sizing and padding |
+| llmchattemplate | 10 | chat template token accounting |
+| llmcheckpoint | 10 | checkpoint size and rotation |
+| llmcompression | 10 | model compression estimates |
+| llmcontext | 10 | context window accounting |
+| llmcputraining | 10 | cpu training estimates |
+| llmdatacleaning | 10 | data cleaning quality |
+| llmdataloader | 10 | dataloader throughput |
+| llmdataset | 10 | dataset splits and tokens |
+| llmdedup | 10 | deduplication estimates |
+| llmdistillation | 10 | teacher student distillation |
+| llmembedding | 10 | embedding table math |
+| llmevaluation | 10 | benchmark evaluation metrics |
+| llmexport | 10 | model export formats |
+| llmfinetuning | 10 | fine tuning and lora |
+| llmgradcheckpoint | 10 | gradient checkpointing |
+| llmgradient | 10 | gradient math |
+| llminference | 10 | inference latency throughput |
+| llminitialization | 10 | weight initialization |
+| llmkvcache | 10 | kv cache sizing |
+| llmlora | 10 | lora adapters |
+| llmloss | 10 | loss functions scaled |
+| llmmemory | 10 | gpu memory estimates |
+| llmmixedprecision | 10 | mixed precision training |
+| llmmoe | 10 | mixture of experts |
+| llmnormalization | 10 | normalization layers |
+| llmoneclick | 10 | one click llm setup |
+| llmoptimizer | 10 | optimizers adam sgd |
+| llmparallelism | 10 | parallel training |
+| llmperplexity | 10 | perplexity from loss |
+| llmpositional | 10 | positional encoding |
+| llmprompt | 10 | prompt engineering tokens |
+| llmpruning | 10 | pruning sparsity |
+| llmquantization | 10 | quantization bits |
+| llmrag | 10 | retrieval augmented generation |
+| llmregularization | 10 | regularization methods |
+| llmrope | 10 | rotary position embeddings |
+| llmsafetyfilter | 10 | safety filtering |
+| llmsampling | 10 | decoding sampling |
+| llmscheduler | 10 | request scheduling |
+| llmserving | 10 | llm serving capacity |
+| llmsharding | 10 | model sharding |
+| llmstreaming | 10 | streaming generation |
+| llmtokenizer | 10 | bpe tokenizer math |
+| llmtraining | 10 | training run estimates |
+| llmtransformer | 10 | transformer architecture |
+| llmvocab | 10 | vocabulary coverage |
 | logistics | 8 | shipping weight, cost, delivery time, fuel, pallets, warehouse and reorder helpers |
 | logisticsanalyzer | 10 | EOQ, reorder point, safety stock, inventory cost, fill rate, transport cost, cube use, tonne-km, on-time ra... |
 | logisticscalc | 10 | Logistics calculation helpers for volumetric weight, freight cost, delivery time, fuel, warehouse use and r... |
@@ -866,7 +916,7 @@ Or plain English: `use the math library`.
 | zoologytracker | 9 | population estimates, density, capture rates, metabolism, home range, movement and survival |
 
 
-853 libraries, 8231 functions. Examples: `libraries/examples/`
+903 libraries, 8731 functions. Examples: `libraries/examples/`
 (one per library). Tests: `tests/libraries_test.py`.
 `./scargox libs` lists them. `./scargox add math` copies one into
 your project's `scargox_packages/` and records it in `scargox.toml`;

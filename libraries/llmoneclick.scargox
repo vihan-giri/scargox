@@ -1,0 +1,13 @@
+// llmoneclick - one click llm setup
+// Scargox standard library
+
+fn llmoneclick_download_mb(a: int, b: int) -> int { return a * b / 8000000 }
+fn llmoneclick_setup_min(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmoneclick_disk_needed_mb(a: int, b: int) -> int { return a * 3 / 2 }
+fn llmoneclick_ram_needed_mb(a: int, b: int) -> int { return a * 18 / 10 }
+fn llmoneclick_first_token_sec(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmoneclick_model_choices(a: int, b: int) -> int { return a }
+fn llmoneclick_quant_options(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmoneclick_ready_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmoneclick_steps_saved(a: int, b: int) -> int { return a - b }
+fn llmoneclick_bundle_mb(a: int, b: int) -> int { return a + b * 100 }

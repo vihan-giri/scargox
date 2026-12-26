@@ -1,0 +1,13 @@
+// llmparallelism - parallel training
+// Scargox standard library
+
+fn llmparallelism_dp_degree(a: int, b: int) -> int { return a }
+fn llmparallelism_tp_degree(a: int, b: int) -> int { return a }
+fn llmparallelism_pp_degree(a: int, b: int) -> int { return a }
+fn llmparallelism_total_gpus(a: int, b: int) -> int { return a * b }
+fn llmparallelism_per_gpu_mb(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmparallelism_comm_mb(a: int, b: int) -> int { return a * b / 1000 }
+fn llmparallelism_scaling_eff_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmparallelism_bubble_pct(a: int, b: int) -> int { return a * 100 / max(a + b, 1) }
+fn llmparallelism_micro_batches(a: int, b: int) -> int { return a * b }
+fn llmparallelism_throughput_gain_x100(a: int, b: int) -> int { return a * 100 / max(b, 1) }

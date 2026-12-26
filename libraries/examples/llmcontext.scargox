@@ -1,0 +1,4 @@
+import "llmcontext.scargox"
+
+print(llmcontext_remaining_tokens(1000, 100))
+print(llmcontext_used_pct(1000, 100))

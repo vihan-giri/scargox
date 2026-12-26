@@ -1,0 +1,13 @@
+// llmprompt - prompt engineering tokens
+// Scargox standard library
+
+fn llmprompt_prompt_tokens(a: int, b: int) -> int { return a * 4 / 3 }
+fn llmprompt_few_shot_tokens(a: int, b: int) -> int { return a * b }
+fn llmprompt_system_tokens(a: int, b: int) -> int { return a }
+fn llmprompt_user_tokens(a: int, b: int) -> int { return a }
+fn llmprompt_total_input(a: int, b: int) -> int { return a + b }
+fn llmprompt_output_budget(a: int, b: int) -> int { return a - b }
+fn llmprompt_shot_cost_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmprompt_compression_pct(a: int, b: int) -> int { return 100 - a * 100 / max(b, 1) }
+fn llmprompt_avg_example_tokens(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmprompt_cache_hit_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }

@@ -1,0 +1,4 @@
+import "llmdistillation.scargox"
+
+print(llmdistillation_student_params(1000, 100))
+print(llmdistillation_size_ratio_x100(1000, 100))

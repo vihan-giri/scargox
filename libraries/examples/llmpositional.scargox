@@ -1,0 +1,4 @@
+import "llmpositional.scargox"
+
+print(llmpositional_sin_x1000(1000, 100))
+print(llmpositional_cos_x1000(1000, 100))

@@ -1,0 +1,13 @@
+// llmpruning - pruning sparsity
+// Scargox standard library
+
+fn llmpruning_pruned_params(a: int, b: int) -> int { return a * b / 100 }
+fn llmpruning_kept_params(a: int, b: int) -> int { return a * (100 - b) / 100 }
+fn llmpruning_sparsity_pct(a: int, b: int) -> int { return b }
+fn llmpruning_structured_kept(a: int, b: int) -> int { return a * (100 - b) / 100 }
+fn llmpruning_speedup_x100(a: int, b: int) -> int { return 10000 / max(100 - b, 1) }
+fn llmpruning_size_after_mb(a: int, b: int) -> int { return a * (100 - b) / 100 / 1000000 }
+fn llmpruning_magnitude_threshold_x1000(a: int, b: int) -> int { return a * b / 1000 }
+fn llmpruning_accuracy_drop_x100(a: int, b: int) -> int { return a * b / 100 }
+fn llmpruning_regrowth_pct(a: int, b: int) -> int { return a }
+fn llmpruning_nnz(a: int, b: int) -> int { return a * (100 - b) / 100 }

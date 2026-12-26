@@ -1,0 +1,4 @@
+import "llmdataset.scargox"
+
+print(llmdataset_train_rows(1000, 100))
+print(llmdataset_val_rows(1000, 100))

@@ -1,0 +1,4 @@
+import "llmchattemplate.scargox"
+
+print(llmchattemplate_template_overhead(1000, 100))
+print(llmchattemplate_turns_fit(1000, 100))

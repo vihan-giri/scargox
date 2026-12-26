@@ -1,0 +1,13 @@
+// llmmixedprecision - mixed precision training
+// Scargox standard library
+
+fn llmmixedprecision_fp16_mb(a: int, b: int) -> int { return a * 2 / 1000000 }
+fn llmmixedprecision_bf16_mb(a: int, b: int) -> int { return a * 2 / 1000000 }
+fn llmmixedprecision_fp32_master_mb(a: int, b: int) -> int { return a * 4 / 1000000 }
+fn llmmixedprecision_saving_pct(a: int, b: int) -> int { return 100 - a * 100 / max(b, 1) }
+fn llmmixedprecision_loss_scale(a: int, b: int) -> int { return a * b }
+fn llmmixedprecision_scaled_loss_x1000(a: int, b: int) -> int { return a * b / 1000 }
+fn llmmixedprecision_overflow_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmmixedprecision_speedup_x100(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmmixedprecision_grad_fp16_mb(a: int, b: int) -> int { return a * 2 / 1000000 }
+fn llmmixedprecision_dynamic_scale(a: int, b: int) -> int { return a / max(b, 1) }

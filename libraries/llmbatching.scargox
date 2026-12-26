@@ -1,0 +1,13 @@
+// llmbatching - batch sizing and padding
+// Scargox standard library
+
+fn llmbatching_tokens_per_batch(a: int, b: int) -> int { return a * b }
+fn llmbatching_padded_tokens(a: int, b: int) -> int { return a * b }
+fn llmbatching_pad_waste_pct(a: int, b: int) -> int { return (a - b) * 100 / max(a, 1) }
+fn llmbatching_batches_needed(a: int, b: int) -> int { return (a + b - 1) / max(b, 1) }
+fn llmbatching_last_batch_size(a: int, b: int) -> int { return a % max(b, 1) }
+fn llmbatching_micro_batches(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmbatching_grad_accum_steps(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmbatching_effective_batch(a: int, b: int) -> int { return a * b }
+fn llmbatching_sort_gain_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmbatching_bucket_count(a: int, b: int) -> int { return (a + b - 1) / max(b, 1) }

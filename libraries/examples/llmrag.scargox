@@ -1,0 +1,4 @@
+import "llmrag.scargox"
+
+print(llmrag_chunk_count(1000, 100))
+print(llmrag_topk_tokens(1000, 100))

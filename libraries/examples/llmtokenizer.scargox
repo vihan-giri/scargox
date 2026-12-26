@@ -1,0 +1,4 @@
+import "llmtokenizer.scargox"
+
+print(llmtokenizer_tokens_from_chars(1000, 100))
+print(llmtokenizer_chars_per_token_x10(1000, 100))

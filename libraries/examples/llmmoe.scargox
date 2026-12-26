@@ -1,0 +1,4 @@
+import "llmmoe.scargox"
+
+print(llmmoe_active_params(1000, 100))
+print(llmmoe_expert_params(1000, 100))

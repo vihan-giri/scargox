@@ -1,0 +1,13 @@
+// llmfinetuning - fine tuning and lora
+// Scargox standard library
+
+fn llmfinetuning_lora_params(a: int, b: int) -> int { return a * b * 2 }
+fn llmfinetuning_trainable_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmfinetuning_adapter_mb(a: int, b: int) -> int { return a * b * 4 / 1000000 }
+fn llmfinetuning_steps_total(a: int, b: int) -> int { return a * b }
+fn llmfinetuning_warmup_steps(a: int, b: int) -> int { return a * b / 100 }
+fn llmfinetuning_frozen_pct(a: int, b: int) -> int { return 100 - a * 100 / max(b, 1) }
+fn llmfinetuning_rank_alpha_ratio(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmfinetuning_examples_seen(a: int, b: int) -> int { return a * b }
+fn llmfinetuning_lr_x1e6(a: int, b: int) -> int { return a * 1000000 / max(b, 1) }
+fn llmfinetuning_merged_mb(a: int, b: int) -> int { return a * 2 / 1000000 }

@@ -1,0 +1,13 @@
+// llmgradient - gradient math
+// Scargox standard library
+
+fn llmgradient_clip_scale_x1000(a: int, b: int) -> int { return min(1000, a * 1000 / max(b, 1)) }
+fn llmgradient_norm_sq(a: int, b: int) -> int { return a * a + b * b }
+fn llmgradient_accum_grad(a: int, b: int) -> int { return a * b }
+fn llmgradient_grad_bytes(a: int, b: int) -> int { return a * 4 }
+fn llmgradient_zero_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmgradient_update_x1000(a: int, b: int) -> int { return a * b / 1000 }
+fn llmgradient_vanishing_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmgradient_exploding_flag(a: int, b: int) -> int { return min(a / max(b, 1), 1) }
+fn llmgradient_allreduce_mb(a: int, b: int) -> int { return a * 4 / 1000000 }
+fn llmgradient_grad_per_param_x1000(a: int, b: int) -> int { return a * 1000 / max(b, 1) }

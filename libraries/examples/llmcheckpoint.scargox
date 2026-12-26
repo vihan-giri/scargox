@@ -1,0 +1,4 @@
+import "llmcheckpoint.scargox"
+
+print(llmcheckpoint_size_mb(1000, 100))
+print(llmcheckpoint_optimizer_state_mb(1000, 100))

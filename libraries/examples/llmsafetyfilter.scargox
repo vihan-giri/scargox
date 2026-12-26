@@ -1,0 +1,4 @@
+import "llmsafetyfilter.scargox"
+
+print(llmsafetyfilter_blocked_pct(1000, 100))
+print(llmsafetyfilter_toxicity_x1000(1000, 100))

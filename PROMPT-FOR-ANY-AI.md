@@ -126,7 +126,7 @@ SQLite: db_open("app.db") db_exec(sql) db_query(sql)
 Tensors/ML: zeros ones fill zeros32 ones32 fill32, w[i], push pop
   sum dot matmul relu softmax adam attention embed (+ grad forms)
 
-LIBRARIES (853 libraries, 8230 functions, zero install, import in
+LIBRARIES (903 libraries, 8230 functions, zero install, import in
 1 line: import "math")
 math, strings, json, http, csv, time, random, ai, web, testing,
 files, dates, patterns, crypto, image, audio, data, validation,

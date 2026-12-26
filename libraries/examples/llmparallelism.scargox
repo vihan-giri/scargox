@@ -1,0 +1,4 @@
+import "llmparallelism.scargox"
+
+print(llmparallelism_dp_degree(1000, 100))
+print(llmparallelism_tp_degree(1000, 100))

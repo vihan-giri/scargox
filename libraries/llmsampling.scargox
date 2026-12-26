@@ -1,0 +1,13 @@
+// llmsampling - decoding sampling
+// Scargox standard library
+
+fn llmsampling_temp_scaled_x1000(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llmsampling_topk_kept(a: int, b: int) -> int { return min(a, b) }
+fn llmsampling_topp_mass_x1000(a: int, b: int) -> int { return a * b / 100 }
+fn llmsampling_rep_penalty_x1000(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llmsampling_beam_width(a: int, b: int) -> int { return a }
+fn llmsampling_beam_score_x1000(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmsampling_greedy_flag(a: int, b: int) -> int { return min(a, 1) }
+fn llmsampling_entropy_x1000(a: int, b: int) -> int { return a * 693 / 1000 }
+fn llmsampling_min_p_kept(a: int, b: int) -> int { return a * b / 1000 }
+fn llmsampling_seed_space(a: int, b: int) -> int { return a * b }

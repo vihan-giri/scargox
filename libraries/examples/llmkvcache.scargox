@@ -1,0 +1,4 @@
+import "llmkvcache.scargox"
+
+print(llmkvcache_cache_mb(1000, 100))
+print(llmkvcache_bytes_per_token(1000, 100))

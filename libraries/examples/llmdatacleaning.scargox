@@ -1,0 +1,4 @@
+import "llmdatacleaning.scargox"
+
+print(llmdatacleaning_kept_rows(1000, 100))
+print(llmdatacleaning_drop_pct(1000, 100))

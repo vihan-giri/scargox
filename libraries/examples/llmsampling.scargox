@@ -1,0 +1,4 @@
+import "llmsampling.scargox"
+
+print(llmsampling_temp_scaled_x1000(1000, 100))
+print(llmsampling_topk_kept(1000, 100))

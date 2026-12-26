@@ -1,0 +1,13 @@
+// llmcontext - context window accounting
+// Scargox standard library
+
+fn llmcontext_remaining_tokens(a: int, b: int) -> int { return a - b }
+fn llmcontext_used_pct(a: int, b: int) -> int { return b * 100 / max(a, 1) }
+fn llmcontext_chunks_needed(a: int, b: int) -> int { return (a + b - 1) / max(b, 1) }
+fn llmcontext_overlap_tokens(a: int, b: int) -> int { return a * b / 100 }
+fn llmcontext_effective_window(a: int, b: int) -> int { return a - b }
+fn llmcontext_truncated_tokens(a: int, b: int) -> int { return max(a - b, 0) }
+fn llmcontext_pages_fit(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmcontext_sliding_steps(a: int, b: int) -> int { return a / max(b / 2, 1) }
+fn llmcontext_reserve_output(a: int, b: int) -> int { return a - b }
+fn llmcontext_fits_flag(a: int, b: int) -> int { return min(a / max(b, 1), 1) }

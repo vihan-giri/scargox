@@ -1,0 +1,13 @@
+// llmnormalization - normalization layers
+// Scargox standard library
+
+fn llmnormalization_rms_x1000(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llmnormalization_layernorm_params(a: int, b: int) -> int { return a * 2 }
+fn llmnormalization_batchnorm_params(a: int, b: int) -> int { return a * 4 }
+fn llmnormalization_mean_x1000(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llmnormalization_variance_x1000(a: int, b: int) -> int { return a * a / max(b, 1) }
+fn llmnormalization_eps_scaled(a: int, b: int) -> int { return a + b }
+fn llmnormalization_norm_gain_x1000(a: int, b: int) -> int { return a * b / 1000 }
+fn llmnormalization_pre_norm_layers(a: int, b: int) -> int { return a }
+fn llmnormalization_post_norm_layers(a: int, b: int) -> int { return a }
+fn llmnormalization_norm_flops(a: int, b: int) -> int { return a * b * 5 }

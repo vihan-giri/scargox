@@ -1,0 +1,4 @@
+import "llmstreaming.scargox"
+
+print(llmstreaming_tokens_per_sec(1000, 100))
+print(llmstreaming_chunk_tokens(1000, 100))

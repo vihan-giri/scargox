@@ -1,0 +1,4 @@
+import "llmvocab.scargox"
+
+print(llmvocab_coverage_pct(1000, 100))
+print(llmvocab_oov_pct(1000, 100))

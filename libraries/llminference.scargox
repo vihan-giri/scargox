@@ -1,0 +1,13 @@
+// llminference - inference latency throughput
+// Scargox standard library
+
+fn llminference_tokens_per_sec(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llminference_ttft_ms(a: int, b: int) -> int { return a + b }
+fn llminference_decode_ms_per_token(a: int, b: int) -> int { return a / max(b, 1) }
+fn llminference_total_latency_ms(a: int, b: int) -> int { return a + b * 10 }
+fn llminference_batch_throughput(a: int, b: int) -> int { return a * b }
+fn llminference_kv_read_mb(a: int, b: int) -> int { return a * b / 1000 }
+fn llminference_prefill_ms(a: int, b: int) -> int { return a / max(b, 1) }
+fn llminference_speedup_x100(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llminference_cost_per_1k_x1000(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llminference_concurrent_seqs(a: int, b: int) -> int { return a / max(b, 1) }

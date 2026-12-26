@@ -1,0 +1,13 @@
+// llmtransformer - transformer architecture
+// Scargox standard library
+
+fn llmtransformer_params_approx(a: int, b: int) -> int { return a * a * 12 * b }
+fn llmtransformer_attn_flops(a: int, b: int) -> int { return a * a * b }
+fn llmtransformer_head_dim(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmtransformer_ffn_dim(a: int, b: int) -> int { return a * 4 }
+fn llmtransformer_attn_params(a: int, b: int) -> int { return a * a * 4 }
+fn llmtransformer_ffn_params(a: int, b: int) -> int { return a * a * 8 }
+fn llmtransformer_layer_params(a: int, b: int) -> int { return a * a * 12 }
+fn llmtransformer_kv_heads(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmtransformer_scale_x1000(a: int, b: int) -> int { return 1000 / max(a, 1) }
+fn llmtransformer_total_params(a: int, b: int) -> int { return a * b * 12 }

@@ -1,0 +1,13 @@
+// llmevaluation - benchmark evaluation metrics
+// Scargox standard library
+
+fn llmevaluation_accuracy_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmevaluation_pass_at_k_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmevaluation_exact_match_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmevaluation_f1_x1000(a: int, b: int) -> int { return 2 * a * b / max(a + b, 1) }
+fn llmevaluation_precision_pct(a: int, b: int) -> int { return a * 100 / max(a + b, 1) }
+fn llmevaluation_recall_pct(a: int, b: int) -> int { return a * 100 / max(a + b, 1) }
+fn llmevaluation_bleu_approx_x1000(a: int, b: int) -> int { return a * b / 1000 }
+fn llmevaluation_win_rate_pct(a: int, b: int) -> int { return a * 100 / max(a + b, 1) }
+fn llmevaluation_stderr_x1000(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmevaluation_score_delta(a: int, b: int) -> int { return a - b }

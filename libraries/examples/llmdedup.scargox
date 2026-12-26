@@ -1,0 +1,4 @@
+import "llmdedup.scargox"
+
+print(llmdedup_unique_docs(1000, 100))
+print(llmdedup_dup_pct(1000, 100))

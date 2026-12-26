@@ -1,0 +1,4 @@
+import "llmtraining.scargox"
+
+print(llmtraining_total_flops_e12(1000, 100))
+print(llmtraining_steps(1000, 100))

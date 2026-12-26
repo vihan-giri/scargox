@@ -1,0 +1,4 @@
+import "llmactivation.scargox"
+
+print(llmactivation_relu_x1000(1000, 100))
+print(llmactivation_leaky_relu_x1000(1000, 100))

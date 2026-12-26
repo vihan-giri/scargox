@@ -1,0 +1,4 @@
+import "llmfinetuning.scargox"
+
+print(llmfinetuning_lora_params(1000, 100))
+print(llmfinetuning_trainable_pct(1000, 100))

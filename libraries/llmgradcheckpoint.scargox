@@ -1,0 +1,13 @@
+// llmgradcheckpoint - gradient checkpointing
+// Scargox standard library
+
+fn llmgradcheckpoint_saved_mb(a: int, b: int) -> int { return a * b / 1000000 }
+fn llmgradcheckpoint_recompute_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmgradcheckpoint_segments(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmgradcheckpoint_memory_saving_pct(a: int, b: int) -> int { return 100 - a * 100 / max(b, 1) }
+fn llmgradcheckpoint_extra_flops_pct(a: int, b: int) -> int { return a * 33 / 100 }
+fn llmgradcheckpoint_checkpoint_layers(a: int, b: int) -> int { return a }
+fn llmgradcheckpoint_peak_mb(a: int, b: int) -> int { return a * b / 2000000 }
+fn llmgradcheckpoint_throughput_loss_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmgradcheckpoint_selective_mb(a: int, b: int) -> int { return a * b / 4000000 }
+fn llmgradcheckpoint_fits_flag(a: int, b: int) -> int { return min(a / max(b, 1), 1) }

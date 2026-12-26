@@ -1,0 +1,4 @@
+import "llmpruning.scargox"
+
+print(llmpruning_pruned_params(1000, 100))
+print(llmpruning_kept_params(1000, 100))

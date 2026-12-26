@@ -1,0 +1,4 @@
+import "llmexport.scargox"
+
+print(llmexport_gguf_mb(1000, 100))
+print(llmexport_onnx_mb(1000, 100))

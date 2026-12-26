@@ -1,0 +1,4 @@
+import "llmlora.scargox"
+
+print(llmlora_adapter_params(1000, 100))
+print(llmlora_rank(1000, 100))

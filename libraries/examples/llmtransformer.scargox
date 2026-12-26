@@ -1,0 +1,4 @@
+import "llmtransformer.scargox"
+
+print(llmtransformer_params_approx(1000, 100))
+print(llmtransformer_attn_flops(1000, 100))

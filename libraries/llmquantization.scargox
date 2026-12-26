@@ -1,0 +1,13 @@
+// llmquantization - quantization bits
+// Scargox standard library
+
+fn llmquantization_int8_mb(a: int, b: int) -> int { return a / 1000000 }
+fn llmquantization_int4_mb(a: int, b: int) -> int { return a / 2000000 }
+fn llmquantization_nf4_mb(a: int, b: int) -> int { return a / 2000000 }
+fn llmquantization_gptq_mb(a: int, b: int) -> int { return a * b / 8000000 }
+fn llmquantization_awq_mb(a: int, b: int) -> int { return a * b / 8000000 }
+fn llmquantization_group_count(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmquantization_scale_bytes(a: int, b: int) -> int { return a / max(b, 1) * 2 }
+fn llmquantization_error_x1000(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llmquantization_saving_pct(a: int, b: int) -> int { return 100 - b * 100 / 16 }
+fn llmquantization_dequant_flops(a: int, b: int) -> int { return a * b }

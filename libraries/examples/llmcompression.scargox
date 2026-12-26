@@ -1,0 +1,4 @@
+import "llmcompression.scargox"
+
+print(llmcompression_compressed_mb(1000, 100))
+print(llmcompression_savings_pct(1000, 100))

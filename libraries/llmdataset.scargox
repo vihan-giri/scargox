@@ -1,0 +1,13 @@
+// llmdataset - dataset splits and tokens
+// Scargox standard library
+
+fn llmdataset_train_rows(a: int, b: int) -> int { return a * 90 / 100 }
+fn llmdataset_val_rows(a: int, b: int) -> int { return a * 5 / 100 }
+fn llmdataset_test_rows(a: int, b: int) -> int { return a - a * 95 / 100 }
+fn llmdataset_total_tokens(a: int, b: int) -> int { return a * b }
+fn llmdataset_avg_tokens(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmdataset_epochs_tokens(a: int, b: int) -> int { return a * b }
+fn llmdataset_unique_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmdataset_size_mb(a: int, b: int) -> int { return a * b / 1000000 }
+fn llmdataset_shards(a: int, b: int) -> int { return (a + b - 1) / max(b, 1) }
+fn llmdataset_tokens_per_param_x10(a: int, b: int) -> int { return a * 10 / max(b, 1) }

@@ -1,0 +1,13 @@
+// llmoptimizer - optimizers adam sgd
+// Scargox standard library
+
+fn llmoptimizer_adam_state_mb(a: int, b: int) -> int { return a * 8 / 1000000 }
+fn llmoptimizer_sgd_momentum_mb(a: int, b: int) -> int { return a * 4 / 1000000 }
+fn llmoptimizer_update_x1000(a: int, b: int) -> int { return a * b / 1000 }
+fn llmoptimizer_beta1_decay_x1000(a: int, b: int) -> int { return a * 900 / 1000 }
+fn llmoptimizer_beta2_decay_x1000(a: int, b: int) -> int { return a * 999 / 1000 }
+fn llmoptimizer_weight_decay_x1000(a: int, b: int) -> int { return a * b / 100000 }
+fn llmoptimizer_eps_guard(a: int, b: int) -> int { return a + 1 }
+fn llmoptimizer_lr_times_grad(a: int, b: int) -> int { return a * b }
+fn llmoptimizer_steps_to_converge(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmoptimizer_param_update_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }

@@ -1,0 +1,4 @@
+import "llminitialization.scargox"
+
+print(llminitialization_xavier_limit_x1000(1000, 100))
+print(llminitialization_he_std_x1000(1000, 100))

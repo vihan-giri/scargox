@@ -1,0 +1,13 @@
+// llmchattemplate - chat template token accounting
+// Scargox standard library
+
+fn llmchattemplate_template_overhead(a: int, b: int) -> int { return a - b }
+fn llmchattemplate_turns_fit(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmchattemplate_system_share_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmchattemplate_role_tokens_total(a: int, b: int) -> int { return a * b }
+fn llmchattemplate_conversation_tokens(a: int, b: int) -> int { return a + b * 4 }
+fn llmchattemplate_special_tokens(a: int, b: int) -> int { return a * 3 + b }
+fn llmchattemplate_prompt_plus_history(a: int, b: int) -> int { return a + b }
+fn llmchattemplate_history_budget(a: int, b: int) -> int { return a - b }
+fn llmchattemplate_avg_turn_tokens(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmchattemplate_expansion_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }

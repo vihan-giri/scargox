@@ -1,0 +1,4 @@
+import "llmgradient.scargox"
+
+print(llmgradient_clip_scale_x1000(1000, 100))
+print(llmgradient_norm_sq(1000, 100))

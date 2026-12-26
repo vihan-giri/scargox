@@ -1,0 +1,4 @@
+import "llmmixedprecision.scargox"
+
+print(llmmixedprecision_fp16_mb(1000, 100))
+print(llmmixedprecision_bf16_mb(1000, 100))

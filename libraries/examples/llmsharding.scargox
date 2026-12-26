@@ -1,0 +1,4 @@
+import "llmsharding.scargox"
+
+print(llmsharding_shard_mb(1000, 100))
+print(llmsharding_shards_needed(1000, 100))

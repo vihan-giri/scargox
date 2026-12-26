@@ -1,0 +1,4 @@
+import "llmloss.scargox"
+
+print(llmloss_cross_entropy_x1000(1000, 100))
+print(llmloss_perplexity_x100(1000, 100))

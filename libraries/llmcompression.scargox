@@ -1,0 +1,13 @@
+// llmcompression - model compression estimates
+// Scargox standard library
+
+fn llmcompression_compressed_mb(a: int, b: int) -> int { return a * b / 8000000 }
+fn llmcompression_savings_pct(a: int, b: int) -> int { return 100 - b * 100 / 32 }
+fn llmcompression_pruned_params(a: int, b: int) -> int { return a * (100 - b) / 100 }
+fn llmcompression_sparse_params(a: int, b: int) -> int { return a * b / 100 }
+fn llmcompression_distilled_mb(a: int, b: int) -> int { return a * b / 1000000 }
+fn llmcompression_ratio_x100(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmcompression_bits_per_weight_x10(a: int, b: int) -> int { return a * 10 / max(b, 1) }
+fn llmcompression_latency_gain_pct(a: int, b: int) -> int { return (a - b) * 100 / max(a, 1) }
+fn llmcompression_accuracy_drop_x100(a: int, b: int) -> int { return a - b }
+fn llmcompression_kept_layers(a: int, b: int) -> int { return a * b / 100 }

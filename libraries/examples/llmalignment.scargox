@@ -1,0 +1,4 @@
+import "llmalignment.scargox"
+
+print(llmalignment_dpo_margin_x1000(1000, 100))
+print(llmalignment_kl_penalty_x1000(1000, 100))

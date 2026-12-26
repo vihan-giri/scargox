@@ -1,0 +1,13 @@
+// llmexport - model export formats
+// Scargox standard library
+
+fn llmexport_gguf_mb(a: int, b: int) -> int { return a * b / 8000000 }
+fn llmexport_onnx_mb(a: int, b: int) -> int { return a * 4 / 1000000 }
+fn llmexport_safetensors_mb(a: int, b: int) -> int { return a * 2 / 1000000 }
+fn llmexport_shards_needed(a: int, b: int) -> int { return (a + b - 1) / max(b, 1) }
+fn llmexport_export_time_sec(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmexport_quantized_mb(a: int, b: int) -> int { return a * b / 8000000 }
+fn llmexport_metadata_kb(a: int, b: int) -> int { return a * b / 1000 }
+fn llmexport_vocab_json_kb(a: int, b: int) -> int { return a * 12 / 1000 }
+fn llmexport_bundle_mb(a: int, b: int) -> int { return a + b }
+fn llmexport_compression_pct(a: int, b: int) -> int { return 100 - a * 100 / max(b, 1) }

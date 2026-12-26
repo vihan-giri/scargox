@@ -1,0 +1,13 @@
+// llmkvcache - kv cache sizing
+// Scargox standard library
+
+fn llmkvcache_cache_mb(a: int, b: int) -> int { return a * b * 2 / 1000000 }
+fn llmkvcache_bytes_per_token(a: int, b: int) -> int { return a * b * 4 }
+fn llmkvcache_max_seqs(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmkvcache_gqa_saving_pct(a: int, b: int) -> int { return 100 - a * 100 / max(b, 1) }
+fn llmkvcache_pages_needed(a: int, b: int) -> int { return (a + b - 1) / max(b, 1) }
+fn llmkvcache_page_waste_pct(a: int, b: int) -> int { return (a % max(b, 1)) * 100 / max(b, 1) }
+fn llmkvcache_hit_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmkvcache_evicted_tokens(a: int, b: int) -> int { return max(a - b, 0) }
+fn llmkvcache_cache_per_layer_mb(a: int, b: int) -> int { return a * b / 1000000 }
+fn llmkvcache_quant_cache_mb(a: int, b: int) -> int { return a * b / 8000000 }

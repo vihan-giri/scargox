@@ -1,0 +1,13 @@
+// llmcheckpoint - checkpoint size and rotation
+// Scargox standard library
+
+fn llmcheckpoint_size_mb(a: int, b: int) -> int { return a * b / 1000000 }
+fn llmcheckpoint_optimizer_state_mb(a: int, b: int) -> int { return a * 8 / 1000000 }
+fn llmcheckpoint_full_state_mb(a: int, b: int) -> int { return a * 16 / 1000000 }
+fn llmcheckpoint_rotated_keep_mb(a: int, b: int) -> int { return a * b }
+fn llmcheckpoint_save_time_sec(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmcheckpoint_checkpoints_fit(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmcheckpoint_resume_step(a: int, b: int) -> int { return a - a % max(b, 1) }
+fn llmcheckpoint_shard_count(a: int, b: int) -> int { return (a + b - 1) / max(b, 1) }
+fn llmcheckpoint_overhead_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmcheckpoint_latest_good_step(a: int, b: int) -> int { return a - b }

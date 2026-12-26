@@ -1,0 +1,13 @@
+// llmpositional - positional encoding
+// Scargox standard library
+
+fn llmpositional_sin_x1000(a: int, b: int) -> int { return a - a * a * a / 6000000 }
+fn llmpositional_cos_x1000(a: int, b: int) -> int { return 1000 - a * a / 2000 }
+fn llmpositional_freq_x1000(a: int, b: int) -> int { return 1000 / max(a, 1) }
+fn llmpositional_pairs(a: int, b: int) -> int { return a / 2 }
+fn llmpositional_max_pos(a: int, b: int) -> int { return a }
+fn llmpositional_offset(a: int, b: int) -> int { return a - b }
+fn llmpositional_learned_params(a: int, b: int) -> int { return a * b }
+fn llmpositional_alibi_slope_x1000(a: int, b: int) -> int { return 1000 / max(a, 1) }
+fn llmpositional_rope_pairs(a: int, b: int) -> int { return a / 2 }
+fn llmpositional_extrapolation_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }

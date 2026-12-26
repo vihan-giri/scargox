@@ -1,0 +1,13 @@
+// llmstreaming - streaming generation
+// Scargox standard library
+
+fn llmstreaming_tokens_per_sec(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llmstreaming_chunk_tokens(a: int, b: int) -> int { return a }
+fn llmstreaming_first_chunk_ms(a: int, b: int) -> int { return a + b }
+fn llmstreaming_buffer_tokens(a: int, b: int) -> int { return a * b }
+fn llmstreaming_stream_latency_ms(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmstreaming_sse_events(a: int, b: int) -> int { return a }
+fn llmstreaming_bytes_per_token(a: int, b: int) -> int { return a }
+fn llmstreaming_total_bytes(a: int, b: int) -> int { return a * b }
+fn llmstreaming_stall_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmstreaming_flush_ms(a: int, b: int) -> int { return a * b / 100 }

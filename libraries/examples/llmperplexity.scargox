@@ -1,0 +1,4 @@
+import "llmperplexity.scargox"
+
+print(llmperplexity_ppl_x100(1000, 100))
+print(llmperplexity_loss_from_ppl_x1000(1000, 100))

@@ -1,0 +1,13 @@
+// llmvocab - vocabulary coverage
+// Scargox standard library
+
+fn llmvocab_coverage_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmvocab_oov_pct(a: int, b: int) -> int { return 100 - a * 100 / max(b, 1) }
+fn llmvocab_embedding_rows(a: int, b: int) -> int { return a }
+fn llmvocab_special_tokens(a: int, b: int) -> int { return a }
+fn llmvocab_added_tokens(a: int, b: int) -> int { return a - b }
+fn llmvocab_freq_rank(a: int, b: int) -> int { return a }
+fn llmvocab_zipf_share_x1000(a: int, b: int) -> int { return 1000 / max(a, 1) }
+fn llmvocab_type_token_x1000(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llmvocab_hapax_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmvocab_vocab_mb(a: int, b: int) -> int { return a * b * 2 / 1000000 }

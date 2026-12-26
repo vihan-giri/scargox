@@ -1,0 +1,13 @@
+// llmattention - attention mechanism math
+// Scargox standard library
+
+fn llmattention_scores_flops(a: int, b: int) -> int { return a * a * b }
+fn llmattention_head_dim(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmattention_scale_x1000(a: int, b: int) -> int { return 1000 / max(a, 1) }
+fn llmattention_qkv_params(a: int, b: int) -> int { return a * a * 3 }
+fn llmattention_out_params(a: int, b: int) -> int { return a * a }
+fn llmattention_attn_matrix_mb(a: int, b: int) -> int { return a * a * b * 2 / 1000000 }
+fn llmattention_flash_saving_pct(a: int, b: int) -> int { return 100 - a * 100 / max(b, 1) }
+fn llmattention_gqa_kv_heads(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmattention_window_tokens(a: int, b: int) -> int { return min(a, b) }
+fn llmattention_softmax_rows(a: int, b: int) -> int { return a * b }

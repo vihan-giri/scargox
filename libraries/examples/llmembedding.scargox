@@ -1,0 +1,4 @@
+import "llmembedding.scargox"
+
+print(llmembedding_table_mb(1000, 100))
+print(llmembedding_dim_per_head(1000, 100))

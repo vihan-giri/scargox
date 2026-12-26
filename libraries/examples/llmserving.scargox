@@ -1,0 +1,4 @@
+import "llmserving.scargox"
+
+print(llmserving_req_per_sec(1000, 100))
+print(llmserving_tokens_per_sec(1000, 100))

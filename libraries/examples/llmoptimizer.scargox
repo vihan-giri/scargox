@@ -1,0 +1,4 @@
+import "llmoptimizer.scargox"
+
+print(llmoptimizer_adam_state_mb(1000, 100))
+print(llmoptimizer_sgd_momentum_mb(1000, 100))

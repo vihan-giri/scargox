@@ -1,0 +1,4 @@
+import "llmgradcheckpoint.scargox"
+
+print(llmgradcheckpoint_saved_mb(1000, 100))
+print(llmgradcheckpoint_recompute_pct(1000, 100))

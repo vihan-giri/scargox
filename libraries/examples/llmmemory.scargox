@@ -1,0 +1,4 @@
+import "llmmemory.scargox"
+
+print(llmmemory_weights_mb(1000, 100))
+print(llmmemory_adam_mb(1000, 100))

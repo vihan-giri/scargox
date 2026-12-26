@@ -1,0 +1,13 @@
+// llmtraining - training run estimates
+// Scargox standard library
+
+fn llmtraining_total_flops_e12(a: int, b: int) -> int { return a * b * 6 / 1000000 }
+fn llmtraining_steps(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmtraining_tokens_seen(a: int, b: int) -> int { return a * b }
+fn llmtraining_epochs_x10(a: int, b: int) -> int { return a * 10 / max(b, 1) }
+fn llmtraining_gpu_hours(a: int, b: int) -> int { return a * b }
+fn llmtraining_wall_days_x10(a: int, b: int) -> int { return a * 10 / max(b, 1) }
+fn llmtraining_chinchilla_tokens(a: int, b: int) -> int { return a * 20 }
+fn llmtraining_loss_target_x1000(a: int, b: int) -> int { return a - b }
+fn llmtraining_throughput_tps(a: int, b: int) -> int { return a * b }
+fn llmtraining_cost_x100(a: int, b: int) -> int { return a * b }

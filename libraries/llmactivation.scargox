@@ -1,0 +1,13 @@
+// llmactivation - activation helpers values x1000
+// Scargox standard library
+
+fn llmactivation_relu_x1000(a: int, b: int) -> int { return max(a, 0) }
+fn llmactivation_leaky_relu_x1000(a: int, b: int) -> int { return (101 * a + 99 * abs(a)) / 200 }
+fn llmactivation_gelu_approx_x1000(a: int, b: int) -> int { return a * (1000 + a / 10) / 2000 }
+fn llmactivation_silu_approx_x1000(a: int, b: int) -> int { return a * 731 / 1000 + a * a / 8000 }
+fn llmactivation_swiglu_gate_x1000(a: int, b: int) -> int { return a * b / 1000 }
+fn llmactivation_softmax_temp_x1000(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llmactivation_tanh_clamp_x1000(a: int, b: int) -> int { return min(max(a, -1000), 1000) }
+fn llmactivation_sigmoid_approx_x1000(a: int, b: int) -> int { return 500 + a / 4 - a * a * a / 48000000 }
+fn llmactivation_elu_approx_x1000(a: int, b: int) -> int { return a - max(-a, 0) * max(-a, 0) / 2000 }
+fn llmactivation_dead_neurons_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }

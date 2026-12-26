@@ -1,0 +1,4 @@
+import "llmevaluation.scargox"
+
+print(llmevaluation_accuracy_pct(1000, 100))
+print(llmevaluation_pass_at_k_pct(1000, 100))

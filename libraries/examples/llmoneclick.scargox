@@ -1,0 +1,4 @@
+import "llmoneclick.scargox"
+
+print(llmoneclick_download_mb(1000, 100))
+print(llmoneclick_setup_min(1000, 100))

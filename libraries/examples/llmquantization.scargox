@@ -1,0 +1,4 @@
+import "llmquantization.scargox"
+
+print(llmquantization_int8_mb(1000, 100))
+print(llmquantization_int4_mb(1000, 100))

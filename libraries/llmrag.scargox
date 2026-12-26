@@ -1,0 +1,13 @@
+// llmrag - retrieval augmented generation
+// Scargox standard library
+
+fn llmrag_chunk_count(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmrag_topk_tokens(a: int, b: int) -> int { return a * b }
+fn llmrag_context_used(a: int, b: int) -> int { return a * b + 200 }
+fn llmrag_recall_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmrag_index_mb(a: int, b: int) -> int { return a * b * 4 / 1000000 }
+fn llmrag_embed_cost_x1000(a: int, b: int) -> int { return a * b / 1000 }
+fn llmrag_rerank_ms(a: int, b: int) -> int { return a * b / 10 }
+fn llmrag_overlap_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmrag_answer_tokens(a: int, b: int) -> int { return a - b }
+fn llmrag_retrieval_ms(a: int, b: int) -> int { return a / max(b, 1) }

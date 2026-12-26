@@ -1,0 +1,4 @@
+import "llmdataloader.scargox"
+
+print(llmdataloader_samples_per_sec(1000, 100))
+print(llmdataloader_workers_needed(1000, 100))

@@ -1,0 +1,13 @@
+// llmdataloader - dataloader throughput
+// Scargox standard library
+
+fn llmdataloader_samples_per_sec(a: int, b: int) -> int { return a * b }
+fn llmdataloader_workers_needed(a: int, b: int) -> int { return (a + b - 1) / max(b, 1) }
+fn llmdataloader_prefetch_tokens(a: int, b: int) -> int { return a * b * 2 }
+fn llmdataloader_epoch_batches(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmdataloader_shuffle_buffer_mb(a: int, b: int) -> int { return a * b / 1000 }
+fn llmdataloader_io_wait_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmdataloader_collate_tokens(a: int, b: int) -> int { return a * b }
+fn llmdataloader_pin_memory_mb(a: int, b: int) -> int { return a * 4 / 1000 }
+fn llmdataloader_drop_last_removed(a: int, b: int) -> int { return a % max(b, 1) }
+fn llmdataloader_throughput_gain_pct(a: int, b: int) -> int { return (a - b) * 100 / max(b, 1) }

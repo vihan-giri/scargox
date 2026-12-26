@@ -1,0 +1,13 @@
+// llmmoe - mixture of experts
+// Scargox standard library
+
+fn llmmoe_active_params(a: int, b: int) -> int { return a * b / 100 }
+fn llmmoe_expert_params(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmmoe_topk_flops(a: int, b: int) -> int { return a * b }
+fn llmmoe_router_logits(a: int, b: int) -> int { return a * b }
+fn llmmoe_load_balance_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmmoe_capacity_tokens(a: int, b: int) -> int { return a * b * 5 / 4 }
+fn llmmoe_dropped_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmmoe_expert_mb(a: int, b: int) -> int { return a * 2 / 1000000 }
+fn llmmoe_alltoall_mb(a: int, b: int) -> int { return a * b / 1000 }
+fn llmmoe_util_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }

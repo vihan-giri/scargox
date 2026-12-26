@@ -1,0 +1,4 @@
+import "llmnormalization.scargox"
+
+print(llmnormalization_rms_x1000(1000, 100))
+print(llmnormalization_layernorm_params(1000, 100))

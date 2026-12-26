@@ -1,0 +1,4 @@
+import "llmcputraining.scargox"
+
+print(llmcputraining_threads_used(1000, 100))
+print(llmcputraining_tokens_per_sec(1000, 100))

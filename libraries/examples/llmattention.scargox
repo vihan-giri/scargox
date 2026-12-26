@@ -1,0 +1,4 @@
+import "llmattention.scargox"
+
+print(llmattention_scores_flops(1000, 100))
+print(llmattention_head_dim(1000, 100))

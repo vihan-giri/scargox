@@ -1,0 +1,13 @@
+// llminitialization - weight initialization
+// Scargox standard library
+
+fn llminitialization_xavier_limit_x1000(a: int, b: int) -> int { return 1000 / max(a + b, 1) }
+fn llminitialization_he_std_x1000(a: int, b: int) -> int { return 1414 / max(a, 1) }
+fn llminitialization_fan_in(a: int, b: int) -> int { return a * b }
+fn llminitialization_fan_out(a: int, b: int) -> int { return a * b }
+fn llminitialization_init_scale_x1000(a: int, b: int) -> int { return a * 1000 / max(b, 1) }
+fn llminitialization_zero_init_pct(a: int, b: int) -> int { return a }
+fn llminitialization_normal_mean_x1000(a: int, b: int) -> int { return a - b }
+fn llminitialization_uniform_range_x1000(a: int, b: int) -> int { return 2 * a / max(b, 1) }
+fn llminitialization_residual_scale_x1000(a: int, b: int) -> int { return 1000 / max(a, 1) }
+fn llminitialization_embedding_init_x1000(a: int, b: int) -> int { return 100 / max(a, 1) }

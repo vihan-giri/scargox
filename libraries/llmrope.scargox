@@ -1,0 +1,13 @@
+// llmrope - rotary position embeddings
+// Scargox standard library
+
+fn llmrope_theta_pairs(a: int, b: int) -> int { return a / 2 }
+fn llmrope_freq_x1000(a: int, b: int) -> int { return 1000 / max(a, 1) }
+fn llmrope_angle_x1000(a: int, b: int) -> int { return a * b / 1000 }
+fn llmrope_cos_approx_x1000(a: int, b: int) -> int { return 1000 - a * a / 2000 }
+fn llmrope_sin_approx_x1000(a: int, b: int) -> int { return a - a * a * a / 6000000 }
+fn llmrope_scaled_context(a: int, b: int) -> int { return a * b }
+fn llmrope_ntk_factor_x100(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmrope_yarn_factor_x100(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmrope_position_offset(a: int, b: int) -> int { return a - b }
+fn llmrope_head_dim_pairs(a: int, b: int) -> int { return a / max(b, 1) }

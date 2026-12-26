@@ -1,0 +1,13 @@
+// llmmemory - gpu memory estimates
+// Scargox standard library
+
+fn llmmemory_weights_mb(a: int, b: int) -> int { return a * b / 8000000 }
+fn llmmemory_adam_mb(a: int, b: int) -> int { return a * 12 / 1000000 }
+fn llmmemory_grad_mb(a: int, b: int) -> int { return a * 4 / 1000000 }
+fn llmmemory_activations_mb(a: int, b: int) -> int { return a * b / 1000000 }
+fn llmmemory_total_train_mb(a: int, b: int) -> int { return a * 18 / 1000000 }
+fn llmmemory_fits_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmmemory_headroom_mb(a: int, b: int) -> int { return a - b }
+fn llmmemory_offload_mb(a: int, b: int) -> int { return max(a - b, 0) }
+fn llmmemory_kv_plus_weights_mb(a: int, b: int) -> int { return a + b }
+fn llmmemory_peak_mb(a: int, b: int) -> int { return a * 11 / 10 }

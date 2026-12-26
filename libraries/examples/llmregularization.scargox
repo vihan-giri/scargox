@@ -1,0 +1,4 @@
+import "llmregularization.scargox"
+
+print(llmregularization_dropout_kept_pct(1000, 100))
+print(llmregularization_weight_decay_x1000(1000, 100))

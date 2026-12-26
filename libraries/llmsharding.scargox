@@ -1,0 +1,13 @@
+// llmsharding - model sharding
+// Scargox standard library
+
+fn llmsharding_shard_mb(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmsharding_shards_needed(a: int, b: int) -> int { return (a + b - 1) / max(b, 1) }
+fn llmsharding_per_gpu_params(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmsharding_comm_overhead_pct(a: int, b: int) -> int { return a * 100 / max(b, 1) }
+fn llmsharding_load_imbalance_pct(a: int, b: int) -> int { return (a - b) * 100 / max(a, 1) }
+fn llmsharding_zero_stage_mb(a: int, b: int) -> int { return a * 16 / max(b, 1) / 1000000 }
+fn llmsharding_gather_ms(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmsharding_scatter_ms(a: int, b: int) -> int { return a / max(b, 1) }
+fn llmsharding_replication_factor(a: int, b: int) -> int { return a }
+fn llmsharding_fault_tolerance(a: int, b: int) -> int { return a - 1 }
