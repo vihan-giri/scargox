@@ -50,7 +50,7 @@ Rust se ~9% aage (1058 vs 1165 ms), tensor Adam me ab Scargox aage hai
 Scargox 7.7 ms vs Cargo 23.7 ms. Binary hello: Scargox 16 KB, Rust
 1.9 MB. Rattle chalaya nahi gaya — usse tez hone ka koi claim nahi.
 
-Language kisi AI tool par depend nahi karti: ADK, Claude ya agents iske
+Language kisi AI tool par depend nahi karti: ADK ya agents iske
 andar nahi hain aur chalane ke liye nahi chahiye. Normal native build
 ke liye Python/cc nahi chahiye; Python compiler aur C backend
 2026-12-21 ko N4 deletion me delete ho gaye (compiler khud Scargox
@@ -290,8 +290,8 @@ custom 404, nav, footer. Proof: `benchmarks/anti-template/` me
 English me bhi 2 lines: `make a website for "Scargox" with tagline
 "..."` + `start website on port 8080`.
 
-Lines ka sach: yahi site Claude ne Scargox me **338 lines** me aur
-ChatGPT ne **453 lines** me haath se likhi thi — generator se ab
+Lines ka sach: yahi site Scargox me haath se **338–453 lines** me
+likhi gayi thi — generator se ab
 **2 lines**, aur design unse saaf (ek hi hero, emoji-spam nahi).
 
 **Customize karna ho to 2 lines se shuru karo, sirf custom hissa
@@ -521,13 +521,7 @@ bundles, dev-mode safety checks, native tiny binary.
 
 ## Credits
 
-Compiler design advice ke liye **Claude (claude.ai website, Sonnet 5.5)**
-ko credit: two-mode build (dev fast / release -O3), `--timings` per
-phase, `-fwrapv` se C undefined-behaviour ko rokna, aur honest
-benchmark methodology (cold/no-op/edit builds alag, medians, identical
-outputs). Claude ne code nahi likha — compiler Muse ne likha aur test
-kiya; ek reviewer agent ne bugs dhoondhe jo fix kiye gaye. ADK language
-ka hissa nahi hai.
+ADK language ka hissa nahi hai.
 
 ## Self-hosting — pakka niyam (Vihan, 2026-12-20)
 

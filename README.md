@@ -960,7 +960,7 @@ Local measurement only — not real internet traffic.
 
 | Task | Scargox | Comparison |
 |---|---:|---|
-| Full premium website | **2 lines** | Hand-written in Scargox by Claude: 338 lines; by ChatGPT: 453 lines |
+| Full premium website | **2 lines** | Hand-written in Scargox: 338–453 lines |
 | Same website, frameworks | **7 lines** (custom) | Python/Flask 26, Rust/axum 51 |
 | Fully custom website | **9 lines** | Equivalent Python 384 lines |
 | 3D game | **5 lines** | C++/raylib 87 lines, C#/Unity script 99 lines |
@@ -1121,9 +1121,8 @@ a home on someone else's server.
 - **Runtime:** lazy heap arena, lazy rope strings, in-place tensor ops,
   bounds/overflow/div-zero checks that stay on in release builds and
   report friendly errors instead of crashing.
-- **No AI inside:** Scargox does not depend on Claude, ADK or any agent to
-  run. AI tools helped during development and are credited below; the
-  language itself stands alone.
+- **No AI inside:** Scargox does not depend on ADK or any agent to run;
+  the language itself stands alone.
 
 ---
 
@@ -1214,8 +1213,8 @@ Nothing. Dual MIT + Apache-2.0, free forever, no paid tiers for the
 language itself.
 
 **Who made Scargox?**
-Vihan, under **Vihan Labs**. Development help from AI tools is credited
-below; design decisions, rules and the final say are Vihan's.
+Vihan, under **Vihan Labs**. Design decisions, rules and the final say
+are Vihan's.
 
 ---
 
@@ -1261,17 +1260,7 @@ Copyright **Vihan Labs**. You may use Scargox under either licence.
 
 - **Vihan (Vihan Labs)** — creator, language design rules, final say on
   everything.
-- **Claude (claude.ai, Sonnet 5.5)** — compiler design advice: two-mode
-  build, per-phase `--timings`, honest benchmark methodology (cold /
-  no-op / edit builds separated, medians, identical outputs). Claude
-  also wrote a test website in Scargox (338 lines) that helped prove the
-  few-lines generator was needed.
-- **ChatGPT** — wrote a test website in Scargox (453 lines) used in the
-  same comparison.
-- **Muse** — implementation, testing, benchmarking and QA throughout.
-
-AI help is credited where it was used. Scargox itself contains no AI, no
-ADK and no agent dependency.
+Scargox itself contains no AI, no ADK and no agent dependency.
 
 ---
 
