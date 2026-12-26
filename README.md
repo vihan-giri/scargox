@@ -834,7 +834,7 @@ Or in plain English: `use the math library`.
 | validation | 8 | is_email, is_indian_phone, is_url, password_label... |
 | web | 5 | site, launch, add_feature... |
 
-**853 libraries, 8230 functions**, each with an example in
+**853 libraries, 8231 functions**, each with an example in
 `libraries/examples/` and tests in `tests/libraries_test.py`
 (114/114 passing). `./scargox libs` lists them; `./scargox add math` copies
 one into your project's `scargox_packages/` and records it in
@@ -1056,7 +1056,7 @@ Where Scargox wins today (measured):
 
 Where Scargox loses today (stated, not hidden):
 
-- **Libraries/ecosystem:** 853 libraries / 8230 functions vs Rust's
+- **Libraries/ecosystem:** 853 libraries / 8231 functions vs Rust's
   ~150,000 crates and Python's ~500,000 packages. **Lose by far.** The
   plan is zero-install built-ins for the common 80%, then tested library
   batches with community growth.

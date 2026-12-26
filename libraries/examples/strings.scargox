@@ -1,3 +1,4 @@
 import "strings"
 print(shout("hello"), reverse_text("scargox"))
 print(title_each_word("hello world from scargox"))
+print(nth_word("one  two three", 1), "[" + nth_word("one two", 5) + "]")

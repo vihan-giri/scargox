@@ -579,6 +579,13 @@ print("[" + title_each_word("") + "]", title_each_word("don't stop"))
 """, "Hello World From Scargox\nVihan-Labs  Plain   English\n"
             "[] Don't Stop\n", tmp)
 
+        check("strings nth_word", """
+import "strings"
+print(nth_word("one two three", 0), nth_word("one  two\tthree", 2))
+print("[" + nth_word("one two", 5) + "]", "[" + nth_word("one two", 0 - 1) + "]", "[" + nth_word("", 0) + "]")
+print("[" + nth_word("  lead trail  ", 1) + "]")
+""", "one three\n[] [] []\n[trail]\n", tmp)
+
         # all libraries import together and work together
         src = "".join(
             f'import "{os.path.splitext(os.path.basename(p))[0]}"\n'

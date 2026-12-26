@@ -214,7 +214,7 @@ print(total)
 ## Libraries + ecosystem (use these, don't hand-write)
 RULE: before writing helper code, check `./scargox libs`. Import in
 1 line: `import "math"` or `use the math library`. Libraries
-(40, 314 functions, zero install): math, strings, json, http, csv,
+(853 libraries, 8231 functions, zero install): math, strings, json, http, csv,
 time, random, ai, web, testing, files, dates, patterns, crypto,
 image, audio, data, validation, money, units, color, geo, text,
 gamekit, stats, urls, search, graph, encoding, hash, semver, config, retry, markdown, i18n, shapes, finance, words, bits, paths. Examples in
