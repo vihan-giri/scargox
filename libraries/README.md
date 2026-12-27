@@ -916,7 +916,7 @@ Or plain English: `use the math library`.
 | zoologytracker | 9 | population estimates, density, capture rates, metabolism, home range, movement and survival |
 
 
-903 libraries, 8731 functions. Examples: `libraries/examples/`
+903 libraries, 8732 functions. Examples: `libraries/examples/`
 (one per library). Tests: `tests/libraries_test.py`.
 `./scargox libs` lists them. `./scargox add math` copies one into
 your project's `scargox_packages/` and records it in `scargox.toml`;

@@ -586,6 +586,13 @@ print("[" + nth_word("one two", 5) + "]", "[" + nth_word("one two", 0 - 1) + "]"
 print("[" + nth_word("  lead trail  ", 1) + "]")
 """, "one three\n[] [] []\n[trail]\n", tmp)
 
+        check("strings last_word", """
+import "strings"
+print(last_word("one two three"), last_word("one\ttwo"))
+print("[" + last_word("  lead trail  ") + "]", "[" + last_word("") + "]", "[" + last_word("   ") + "]")
+print(last_word("single"))
+""", "three two\n[trail] [] []\nsingle\n", tmp)
+
         # all libraries import together and work together
         src = "".join(
             f'import "{os.path.splitext(os.path.basename(p))[0]}"\n'
