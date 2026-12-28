@@ -259,8 +259,14 @@ jobs:
             if ($CmdArgs.Count -gt 0) { $sp.ArgumentList = $CmdArgs }
             $p = Start-Process @sp
             $script:RC = $p.ExitCode
-            $script:OUT = [string](if (Test-Path $o) { Get-Content $o -Raw })
-            $script:ERR = [string](if (Test-Path $e) { Get-Content $e -Raw })
+            # NOTE: [string](if ...) is a PowerShell parse error
+            # ('if' is a statement, not an expression) -- that
+            # syntax failed os-equal run #2 on windows-latest
+            # before any compiler test ran. Use plain statements.
+            $script:OUT = ''
+            if (Test-Path $o) { $script:OUT = [string](Get-Content $o -Raw) }
+            $script:ERR = ''
+            if (Test-Path $e) { $script:ERR = [string](Get-Content $e -Raw) }
             if ($script:OUT) { Write-Host $script:OUT.TrimEnd() }
             if ($script:ERR) { Write-Host "[stderr]`n$($script:ERR.TrimEnd())" }
             Write-Host "-- exit=$script:RC (want $WantRc)"
@@ -335,7 +341,7 @@ jobs:
                 throw "FAIL: website exited early, exit=$($server.ExitCode)"
               }
               $code = [string](& curl.exe -sS --max-time 5 -o website-body.html `
-                -w '%{http_code}' http://127.0.0.1:8080/)
+                -w '%{http_code}' http://127.0.0.1:8080/ 2>curl-stderr.txt)
               if ($LASTEXITCODE -eq 0 -and $code.Trim() -eq '200') { break }
               Start-Sleep -Seconds 1
             }
@@ -390,7 +396,10 @@ jobs:
     name: compiler host test (macos-15 arm64)
     needs: build-compilers
     runs-on: macos-15
-    timeout-minutes: 15
+    # 45, not 15: run #2's macOS job was cancelled at 15m01s
+    # without ever acquiring a runner (hosted capacity), so the
+    # timeout must leave room for queueing, not just execution.
+    timeout-minutes: 45
     env:
       SCARGOX_HOME: ${{ github.workspace }}
     steps:
