@@ -66,6 +66,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The stage3 seed binary is gitignored; the repo ships it as
+      # base64 parts (selfhost/scargox-stage3.b64.part1..8). A fresh
+      # checkout has no seed until these are decoded back.
+      - name: Restore stage3 seed from base64 parts
+        run: |
+          set -euo pipefail
+          ls -l selfhost/scargox-stage3.b64.part*
+          cat selfhost/scargox-stage3.b64.part* | base64 -d \
+            > selfhost/scargox-stage3
+          chmod +x selfhost/scargox-stage3
+          test -s selfhost/scargox-stage3
+
       - name: Runner + seed identity
         run: |
           set -euo pipefail
