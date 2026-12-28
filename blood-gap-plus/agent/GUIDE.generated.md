@@ -1,6 +1,6 @@
 # Scargox guide — one screen (generated, verified)
 
-Generated from the real tree: 903 library files, 8731 library functions, 182 documented builtins. Source hash 1dd86baf93d2… — regenerate with `python3 blood-gap-plus/agent/agent_index.py guide`.
+Generated from the real tree: 903 library files, 8733 library functions, 178 documented builtins. Source hash 1e59a275c6b6… — regenerate with `python3 blood-gap-plus/agent/agent_index.py guide`.
 
 Run `./scargox run f.scargox` · Build `./scargox build f.scargox -o f` · Check `./scargox check f.scargox --json` · Libs `./scargox libs`
 

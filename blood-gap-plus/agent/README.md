@@ -2,8 +2,8 @@
 
 `agent_index.py` scans every `libraries/*.scargox` for fn signatures
 with parameter names/types, return type, file, line and doc comment
-(currently 903 files / 8,731 functions — counts are generated, not
-typed in), extracts builtins from AGENTS.md (182), and stamps the
+(currently 903 files / 8,733 functions — counts are generated, not
+typed in), extracts builtins from AGENTS.md (178), and stamps the
 index with a hash of the library sources so staleness is detectable.
 
 ```sh
