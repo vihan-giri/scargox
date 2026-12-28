@@ -109,6 +109,8 @@ fn val_type_name(t: str) -> str {
     if t == "bool" { return "true/false" }
     if t == "str" { return "text" }
     if t == "void" { return "nothing" }
+    if t == "dict" { return "a dict" }
+    if t == "llm" { return "an LLM model" }
     if val_is_tuple(t) {
         k = val_tkind(t)
         if k == "dict" { return "a dict" }
@@ -397,6 +399,20 @@ fn val_unknown_fn(g: dict, name: str, line: i64) -> str {
     while i <= len(words) {
         if i == len(words) || words[i] == 32 {
             val_add_cand(g, substr(words, start, i - start))
+            start = i + 1
+        }
+        i = i + 1
+    }
+    // The hand-copied list above drifts behind val_builtins()
+    // (byte_at, slice, array_*, cards/store/... got no
+    // suggestion); add every real builtin as a candidate too.
+    words = val_builtins()
+    start = 0
+    i = 0
+    while i <= len(words) {
+        if i == len(words) || words[i] == 32 {
+            w = substr(words, start, i - start)
+            if w != "" { val_add_cand(g, w) }
             start = i + 1
         }
         i = i + 1
@@ -1046,6 +1062,20 @@ fn val_bin_type(g: dict, op: str, lt: str, rt: str,
         return val_err(g, "cannot use '" + op + "' with " + lt +
                       " and " + rt, line, "")
     }
+    // dict/llm/void/record operands are not numbers: without
+    // this they fell through to the numeric result below, so
+    // dict() + 1 printed a raw pointer and sleep_ms(1) + 1
+    // silently used a void value. Identity ==/!= between two
+    // dicts (or two models) is meaningful and stays allowed.
+    if val_known_nonnum(g, lt) || val_known_nonnum(g, rt) {
+        if lt == rt && (lt == "dict" || lt == "llm") &&
+                (op == "==" || op == "!=") { return "bool" }
+        return val_err(g, "cannot use '" + op + "' with " +
+                      val_type_name(lt) + " and " +
+                      val_type_name(rt), line,
+                      "Only numbers can be added, compared " +
+                      "with < > or combined like this.")
+    }
     if val_in_list(" & | ^ << >> ", op) &&
             (val_is_float(lt) || val_is_float(rt)) {
         return val_decimal_bitwise_err(g, op, lt, rt, line)
@@ -1163,6 +1193,17 @@ fn val_infer(g: dict, e: i64) -> str {
     if tag == "index" {
         base = val_infer(g, node_a(g, e))
         if base == "" { return "" }
+        // The index itself was never type-checked: a[1.5]
+        // silently truncated and a["1"] passed check, then
+        // failed in the backend. Indexes are whole numbers.
+        it = val_infer(g, node_b(g, e))
+        if it == "" { return "" }
+        if !val_is_int(it) {
+            return val_err(g, "the index inside [ ] must be a " +
+                          "whole number, but this is " +
+                          val_type_name(it), line,
+                          "Counting starts at 0, like scores[0].")
+        }
         if val_is_tuple(base) { return val_telem(base) }
         if base == "str" { return "i64" }
         return val_err(g, "only a list or text can use [ ]", line,
@@ -1224,7 +1265,31 @@ fn val_infer(g: dict, e: i64) -> str {
         }
         return t
     }
-    if tag == "cast" { return node_s(g, e) }
+    if tag == "cast" {
+        // 'as' converts between number/bool/text scalars only.
+        // The source was never inferred, so "a" as i64 passed
+        // check and dict() as i64 printed a raw pointer.
+        src = val_infer(g, node_a(g, e))
+        if src == "" { return "" }
+        if src == "str" && node_s(g, e) != "str" {
+            return val_err(g, "text cannot be turned into " +
+                          val_type_name(node_s(g, e)) +
+                          " with 'as'", line,
+                          "Use parse_int(text) or " +
+                          "parse_float(text) to read a number " +
+                          "from text.")
+        }
+        if src != "str" && src != "bool" &&
+                val_known_nonnum(g, src) {
+            return val_err(g, val_type_name(src) +
+                          " cannot be turned into " +
+                          val_type_name(node_s(g, e)) +
+                          " with 'as'", line,
+                          "'as' only converts between numbers, " +
+                          "true/false and text.")
+        }
+        return node_s(g, e)
+    }
     if tag == "call" { return val_infer_call(g, e) }
     if tag == "bin" { return val_infer_bin(g, e) }
     return val_err(g, "internal: cannot infer type", line, "")
@@ -1478,6 +1543,7 @@ fn val_expr(g: dict, e: i64) -> str {
     if tag == "index" {
         base_t = val_infer(g, node_a(g, e))
         if base_t == "" { return "" }
+        if val_infer(g, e) == "" { return "" }
         base = val_expr(g, node_a(g, e))
         if base == "" { return "" }
         idx = val_expr(g, node_b(g, e))
@@ -1566,6 +1632,7 @@ fn val_expr(g: dict, e: i64) -> str {
     if tag == "cast" {
         t = val_infer(g, node_a(g, e))
         if t == "" { return "" }
+        if val_infer(g, e) == "" { return "" }
         inner = val_expr(g, node_a(g, e))
         if inner == "" { return "" }
         if val_is_int(node_s(g, e)) && val_is_float(t) {
@@ -2717,6 +2784,16 @@ fn val_call(g: dict, e: i64) -> str {
         while j < nf {
             ft = val_s2(g, child_at(g, rnode, j))
             if ft == "" { ft = "f64" }
+            // Field types were never checked: Point("text")
+            // passed check and failed in the backend.
+            at = val_infer(g, child_at(g, e, j))
+            if at == "" { return "" }
+            if val_check_compat(g, ft, at, line,
+                               "field '" +
+                               node_s(g, child_at(g, rnode, j)) +
+                               "' of " + name) < 0 {
+                return ""
+            }
             c = val_arg_c(g, e, j)
             if c == "" { return "" }
             if j > 0 { vals = vals + ", " }
@@ -3574,6 +3651,56 @@ fn val_helper_text(name: str) -> str {
 
 // ---------- prepare: collect + guess types (Python __init__) ----------
 
+// Declare a function body's let-locals (inferred types) into
+// the current scope. Only used as a fallback for return-type
+// guessing: fn f() { x = 5; return x } used to guess void
+// because only parameters were in scope, then reject the
+// valid program as "marked -> void".
+fn val_declare_locals(g: dict, node: i64) {
+    if node < 0 { return }
+    stack = arr_h(g, "val_walk")
+    base = array_len(stack)
+    array_push_int(stack, node)
+    while array_len(stack) > base {
+        top = array_len(stack) - 1
+        cur = array_get_int(stack, top)
+        array_resize(stack, top)
+        lname = ""
+        lexpr = 0 - 1
+        ltype = ""
+        if node_tag(g, cur) == "let" {
+            lname = node_s(g, cur)
+            lexpr = node_a(g, cur)
+            ltype = val_s2(g, cur)
+        } elif node_tag(g, cur) == "assign" &&
+                (node_s(g, cur) == "=" || node_s(g, cur) == "") &&
+                node_a(g, cur) >= 0 &&
+                node_tag(g, node_a(g, cur)) == "var" {
+            // Easy mode: x = 5 creates the variable (assign node,
+            // retagged to let only later in val_stmt_assign).
+            lname = node_s(g, node_a(g, cur))
+            lexpr = node_b(g, cur)
+        }
+        if lname != "" && val_scope_index(g, lname) < 0 {
+            t = ltype
+            if t == "" {
+                t = val_infer(g, lexpr)
+                if t == "" { gsets(g, "err_msg", "") }
+            }
+            if t != "" && t != "void" {
+                if starts_with(t, "array:") {
+                    val_scope_add(g, lname,
+                                  val_telem(t), val_tlen(t), 1)
+                } else {
+                    val_scope_add(g, lname, t, 0 - 1, 1)
+                }
+            }
+        }
+        val_push_children(g, stack, cur)
+    }
+    array_resize(stack, base)
+}
+
 fn val_prepare(g: dict, root: i64) -> i64 {
     items = child_count(g, root)
     i = 0
@@ -3628,6 +3755,12 @@ fn val_prepare(g: dict, root: i64) -> i64 {
             }
             gs(g, "val_nfunc", fi + 1)
         } elif tag == "const" {
+            if val_const_index(g, node_s(g, it)) >= 0 {
+                return set_err(g, "const '" + node_s(g, it) +
+                               "' is written twice",
+                               node_line(g, it),
+                               "Keep only one const with this name.")
+            }
             ci = gi(g, "val_nconst")
             gsets(g, "val_cname" + str_of_int(ci), node_s(g, it))
             ct = val_s2(g, it)
@@ -3636,6 +3769,28 @@ fn val_prepare(g: dict, root: i64) -> i64 {
             gs(g, "val_cnode" + str_of_int(ci), it)
             gs(g, "val_nconst", ci + 1)
         } elif tag == "record" {
+            if val_rec_index(g, node_s(g, it)) >= 0 {
+                return set_err(g, "record '" + node_s(g, it) +
+                               "' is written twice",
+                               node_line(g, it),
+                               "Keep only one record with this name.")
+            }
+            fj = 0
+            while fj < child_count(g, it) {
+                fk = 0
+                while fk < fj {
+                    if node_s(g, child_at(g, it, fk)) ==
+                            node_s(g, child_at(g, it, fj)) {
+                        return set_err(g, "record '" +
+                            node_s(g, it) + "' has field '" +
+                            node_s(g, child_at(g, it, fj)) +
+                            "' twice", node_line(g, it),
+                            "Give each field a different name.")
+                    }
+                    fk = fk + 1
+                }
+                fj = fj + 1
+            }
             ri = gi(g, "val_nrec")
             gsets(g, "val_rname" + str_of_int(ri), node_s(g, it))
             gs(g, "val_rnode" + str_of_int(ri), it)
@@ -3727,6 +3882,30 @@ fn val_prepare(g: dict, root: i64) -> i64 {
                         }
                         j = j + 1
                     }
+                    if first == "" {
+                        // Fallback: return of a local needs the
+                        // locals in scope (see val_declare_locals).
+                        j = 0
+                        while j < bc {
+                            val_declare_locals(g,
+                                child_at(g, bn, bs + j))
+                            j = j + 1
+                        }
+                        j = 0
+                        while j < gi(g, "val_nretnode") {
+                            rn = gi(g, "val_retnode" +
+                                    str_of_int(j))
+                            t = val_infer(g, node_a(g, rn))
+                            if t == "" {
+                                gsets(g, "err_msg", "")
+                            } elif !val_is_tuple(t) {
+                                if first == "" { first = t }
+                                if t == "f64" { has_f64 = 1 }
+                                if !val_is_num(t) { all_num = 0 }
+                            }
+                            j = j + 1
+                        }
+                    }
                     val_scope_reset(g)
                     if first != "" {
                         best = first
@@ -3778,6 +3957,37 @@ fn val_prepare(g: dict, root: i64) -> i64 {
                                    "nothing or a whole number",
                                    node_line(g, it), "")
                 }
+            }
+        } elif node_tag(g, it) == "const" ||
+                node_tag(g, it) == "record" {
+            // A const/record sharing a builtin, fn or each
+            // other's name was silently unreachable (first
+            // match won): record len { ... } never ran.
+            name = node_s(g, it)
+            if val_is_builtin(g, name) {
+                return set_err(g, "'" + name + "' is already a " +
+                               "built-in name", node_line(g, it),
+                               "Choose a different name.")
+            }
+            if val_fn_index(g, name) >= 0 && name != "main" {
+                return set_err(g, "'" + name + "' is already " +
+                               "the name of a function",
+                               node_line(g, it),
+                               "Choose a different name.")
+            }
+            if node_tag(g, it) == "const" &&
+                    val_rec_index(g, name) >= 0 {
+                return set_err(g, "'" + name + "' is already " +
+                               "the name of a record",
+                               node_line(g, it),
+                               "Choose a different name.")
+            }
+            if node_tag(g, it) == "record" &&
+                    val_const_index(g, name) >= 0 {
+                return set_err(g, "'" + name + "' is already " +
+                               "the name of a const",
+                               node_line(g, it),
+                               "Choose a different name.")
             }
         }
         i = i + 1

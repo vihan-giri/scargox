@@ -13,6 +13,10 @@
 // handling with CONNECT + Basic auth and NO_PROXY bypass.
 // TLS is decided by the https scheme, redirects not followed,
 // status ignored, naive de-chunking, every failure returns "".
+// SSRF guard: loopback/private/link-local/metadata and other
+// non-global destinations are refused by default (by name and
+// by resolved address); SCARGOX_ALLOW_PRIVATE_HOSTS /
+// SCARGOX_ALLOW_PRIVATE_URLS=1 is the explicit opt-in.
 // Unsupported: Ed25519/SHA-1/P-521 certificate signatures,
 // client certificates, ALPN, session resumption, revocation.
 //
@@ -47,6 +51,8 @@ fn nx_netdb_runtime_source() -> str {
 // the system root store with hostname verification (RSA PKCS#1
 // v1.5, RSA-PSS and ECDSA signatures). Verification is never
 // skipped: any failure returns "" exactly like the C backend.
+// SSRF guard: non-global destinations refused by default
+// (see cgxrt_nd_addr_private); explicit env opt-in only.
 // SQLite: own SQL engine plus the real SQLite file format
 // (B-trees, records, overflow pages, WAL frame replay on read),
 // so existing .db files open and written files read back in
@@ -3445,6 +3451,11 @@ fn cgxrt_nd_parse_ip(s: str, out: i64) -> i64 {
         part = ""
         part = array_get_str(parts, i)
         if len(part) == 0 || len(part) > 3 { return 0 }
+        if len(part) > 1 && byte_at(part, 0) == 48 {
+            // leading zero: other parsers read 0177 as octal,
+            // so the text must not mean two addresses
+            return 0
+        }
         v = parse_int(part)
         if v < 0 || v > 255 { return 0 }
         if str_of_int(v) != part && part != "0" {
@@ -4119,13 +4130,205 @@ fn cgxrt_nd_dns_read_name(data: i64, n: i64, pos: i64) -> str {
     }
     return cgxrt_nd_buf_str(buf)
 }
-// Connect to host:port trying each resolved address.
-fn cgxrt_nd_tcp_connect(host: str, port: i64) -> i64 {
+// ---- SSRF guard ----
+// https_get/http_get take a URL the program may have built
+// from untrusted input (a user-supplied link, a webhook
+// target, an imported feed). Without a guard that URL can
+// reach loopback services, LAN hosts and the cloud metadata
+// address (169.254.169.254) from inside the user's network,
+// and the response body is handed back to the program.
+// Default: refuse every non-global destination, checked
+// twice -- by name (localhost and reserved local suffixes,
+// before any DNS or proxy use) and by resolved address
+// (every A/AAAA answer is classified; only a global address
+// is ever connected to). The address that is validated is
+// the sockaddr that is connected: resolution happens once,
+// so a DNS answer cannot be swapped between check and
+// connect (no rebinding TOCTOU inside one call), and
+// redirects are not followed, so a public URL cannot bounce
+// the client to a private one. Honest limits: a name the
+// operator allowlists may rebind (that is what allowlisting
+// means), a configured proxy resolves names itself (the
+// name check still applies, its answers cannot be checked
+// here), and a public address that forwards into a LAN
+// (NAT/port-forward the operator set up) looks public.
+// Explicit opt-in, for local development and LAN APIs:
+//   SCARGOX_ALLOW_PRIVATE_HOSTS=localhost,192.168.1.10
+//     comma-separated host suffixes (exact host or any
+//     subdomain) allowed to be private; preferred.
+//   SCARGOX_ALLOW_PRIVATE_URLS=1
+//     allow every private destination. Any other value
+//     keeps the guard on (fail closed).
+fn cgxrt_nd_ipv4_private(a: i64, b: i64, c: i64,
+                          d: i64) -> bool {
+    if a == 0 || a == 10 || a == 127 { return true }
+    if a == 100 && b >= 64 && b <= 127 { return true }
+    if a == 169 && b == 254 { return true }
+    if a == 172 && b >= 16 && b <= 31 { return true }
+    if a == 192 && b == 168 { return true }
+    if a == 192 && b == 0 && c == 0 { return true }
+    if a == 192 && b == 0 && c == 2 { return true }
+    if a == 192 && b == 88 && c == 99 { return true }
+    if a == 198 && (b == 18 || b == 19) { return true }
+    if a == 198 && b == 51 && c == 100 { return true }
+    if a == 203 && b == 0 && c == 113 { return true }
+    if a >= 224 { return true }
+    return false
+}
+// true when addr is not a global unicast address: loopback,
+// private, link-local (incl. cloud metadata), CGNAT,
+// documentation/benchmarking/reserved, multicast, ULA, and
+// IPv6 forms embedding an IPv4 address (mapped, NAT64),
+// which are judged by the embedded address. 6to4 and Teredo
+// are refused whole: they tunnel to an embedded IPv4 peer.
+fn cgxrt_nd_addr_private(addr: i64) -> bool {
+    family = __mem64(addr, 0)
+    bytes = __mem64(addr, 8)
+    if family == 2 {
+        return cgxrt_nd_ipv4_private(__mem8(bytes, 0),
+            __mem8(bytes, 1), __mem8(bytes, 2),
+            __mem8(bytes, 3))
+    }
+    if family != 10 { return true }
+    b0 = __mem8(bytes, 0)
+    b1 = __mem8(bytes, 1)
+    b2 = __mem8(bytes, 2)
+    b3 = __mem8(bytes, 3)
+    head_zero = true
+    i = 0
+    while i < 10 {
+        if __mem8(bytes, i) != 0 { head_zero = false }
+        i = i + 1
+    }
+    if head_zero && __mem8(bytes, 10) == 255 &&
+            __mem8(bytes, 11) == 255 {
+        return cgxrt_nd_ipv4_private(__mem8(bytes, 12),
+            __mem8(bytes, 13), __mem8(bytes, 14),
+            __mem8(bytes, 15))
+    }
+    if head_zero && __mem8(bytes, 10) == 0 &&
+            __mem8(bytes, 11) == 0 {
+        return true
+    }
+    if b0 == 0 && b1 == 100 && b2 == 255 && b3 == 155 {
+        mid_zero = true
+        i = 4
+        while i < 12 {
+            if __mem8(bytes, i) != 0 { mid_zero = false }
+            i = i + 1
+        }
+        if mid_zero {
+            return cgxrt_nd_ipv4_private(__mem8(bytes, 12),
+                __mem8(bytes, 13), __mem8(bytes, 14),
+                __mem8(bytes, 15))
+        }
+        return true
+    }
+    if (b0 & 224) != 32 { return true }
+    if b0 == 32 && b1 == 1 && b2 == 13 && b3 == 184 {
+        return true
+    }
+    if b0 == 32 && b1 == 1 && b2 == 0 && b3 == 0 {
+        return true
+    }
+    if b0 == 32 && b1 == 1 && b2 == 0 && b3 == 2 {
+        return true
+    }
+    if b0 == 32 && b1 == 2 { return true }
+    return false
+}
+// Host-suffix list match shared by NO_PROXY and the SSRF
+// allowlist: comma-separated, case-insensitive, a leading
+// dot and a :port suffix on an entry are ignored, "*"
+// matches everything, an entry matches the host itself and
+// any subdomain.
+fn cgxrt_nd_host_in_list(host: str, list: str) -> bool {
+    h = ""
+    h = cgxrt_nd_sq_lower(host)
+    if ends_with(h, ".") {
+        h = substr(h, 0, len(h) - 1)
+    }
+    i = 0
+    while i <= len(list) {
+        start = i
+        while i < len(list) && byte_at(list, i) != 44 {
+            i = i + 1
+        }
+        entry = ""
+        entry = cgxrt_nd_sq_lower(cgxrt_nd_sq_trim(
+            substr(list, start, i - start)))
+        if starts_with(entry, ".") {
+            entry = substr(entry, 1, len(entry) - 1)
+        }
+        colon = index_of(entry, ":")
+        if colon >= 0 { entry = substr(entry, 0, colon) }
+        if entry == "*" { return true }
+        if entry != "" && (h == entry ||
+                ends_with(h, "." + entry)) {
+            return true
+        }
+        i = i + 1
+    }
+    return false
+}
+fn cgxrt_nd_private_allowed(host: str) -> bool {
+    if env("SCARGOX_ALLOW_PRIVATE_URLS") == "1" {
+        return true
+    }
+    list = ""
+    list = env("SCARGOX_ALLOW_PRIVATE_HOSTS")
+    if list == "" { return false }
+    return cgxrt_nd_host_in_list(host, list)
+}
+// Names that mean "this machine / this LAN" even before
+// resolution, so they are refused even when a proxy would
+// do the resolving. Reserved local suffixes only; a public
+// name that resolves privately is caught by address.
+fn cgxrt_nd_host_blocked_name(host: str) -> bool {
+    h = ""
+    h = cgxrt_nd_sq_lower(host)
+    if ends_with(h, ".") {
+        h = substr(h, 0, len(h) - 1)
+    }
+    if h == "localhost" || ends_with(h, ".localhost") {
+        return true
+    }
+    if ends_with(h, ".local") || ends_with(h, ".internal") ||
+            ends_with(h, ".home.arpa") {
+        return true
+    }
+    return false
+}
+// Text another parser might read as an IP address (all
+// digits/dots like 2130706433 or 127.1, or 0x hex form).
+// When it is not a valid dotted quad it is refused rather
+// than handed to DNS or a proxy to reinterpret.
+fn cgxrt_nd_host_ip_like(host: str) -> bool {
+    h = ""
+    h = cgxrt_nd_sq_lower(host)
+    if starts_with(h, "0x") { return true }
+    i = 0
+    while i < len(h) {
+        c = byte_at(h, i)
+        if !cgxrt_nd_is_digit(c) && c != 46 { return false }
+        i = i + 1
+    }
+    return len(h) > 0
+}
+// Connect to host:port trying each resolved address,
+// skipping non-global addresses unless allow_private (the
+// operator opt-in, or the operator-configured proxy itself,
+// which is commonly on loopback and is not attacker-chosen).
+fn cgxrt_nd_tcp_connect(host: str, port: i64,
+                        allow_private: bool) -> i64 {
     addrs = cgxrt_nd_resolve(host)
     i = 0
     while i < array_len(addrs) {
-        fd = cgxrt_nd_connect_addr(array_get_int(addrs, i), port)
-        if fd >= 0 { return fd }
+        addr = array_get_int(addrs, i)
+        if allow_private || !cgxrt_nd_addr_private(addr) {
+            fd = cgxrt_nd_connect_addr(addr, port)
+            if fd >= 0 { return fd }
+        }
         i = i + 1
     }
     return 0 - 1
@@ -4286,30 +4489,7 @@ fn cgxrt_nd_no_proxy(host: str) -> bool {
     list = env("no_proxy")
     if list == "" { list = env("NO_PROXY") }
     if list == "" { return false }
-    h = ""
-    h = cgxrt_nd_sq_lower(host)
-    i = 0
-    while i <= len(list) {
-        start = i
-        while i < len(list) && byte_at(list, i) != 44 {
-            i = i + 1
-        }
-        entry = ""
-        entry = cgxrt_nd_sq_lower(cgxrt_nd_sq_trim(
-            substr(list, start, i - start)))
-        if starts_with(entry, ".") {
-            entry = substr(entry, 1, len(entry) - 1)
-        }
-        colon = index_of(entry, ":")
-        if colon >= 0 { entry = substr(entry, 0, colon) }
-        if entry == "*" { return true }
-        if entry != "" && (h == entry ||
-                ends_with(h, "." + entry)) {
-            return true
-        }
-        i = i + 1
-    }
-    return false
+    return cgxrt_nd_host_in_list(host, list)
 }
 // Proxy struct: {host str, port, auth str}, 0 for no proxy,
 // or -1 for a configured-but-invalid proxy. Invalid fails
@@ -4391,6 +4571,10 @@ fn cgxrt_nd_parse_proxy2(hostport: str, auth: str) -> i64 {
 // "chunked" anywhere, "" on any failure (including an
 // invalid URL or invalid configured proxy). TLS is decided
 // by the https scheme; NO_PROXY hosts bypass the proxy.
+// Non-global destinations are refused by the SSRF guard
+// above unless the operator opted in by env; the proxy's
+// own address is exempt (operator-configured, often local)
+// but the target name check applies either way.
 fn cgxrt_https_get(url: str) -> str {
     host = ""
     connect_host = ""
@@ -4401,6 +4585,15 @@ fn cgxrt_https_get(url: str) -> str {
     host = __str(__mem64(parsed, 0))
     port = __mem64(parsed, 16)
     is_https = __mem64(parsed, 24) != 0
+    allow_private = cgxrt_nd_private_allowed(host)
+    if !allow_private && cgxrt_nd_host_blocked_name(host) {
+        return ""
+    }
+    ipbuf = __alloc(16)
+    if cgxrt_nd_parse_ip(host, ipbuf) == 0 &&
+            cgxrt_nd_host_ip_like(host) {
+        return ""
+    }
     proxy = cgxrt_nd_proxy_for(is_https, host)
     if proxy < 0 { return "" }
     connect_host = host
@@ -4409,7 +4602,10 @@ fn cgxrt_https_get(url: str) -> str {
         connect_host = __str(__mem64(proxy, 0))
         connect_port = __mem64(proxy, 8)
     }
-    fd = cgxrt_nd_tcp_connect(connect_host, connect_port)
+    connect_allow = allow_private
+    if proxy != 0 { connect_allow = true }
+    fd = cgxrt_nd_tcp_connect(connect_host, connect_port,
+                              connect_allow)
     if fd < 0 { return "" }
     result = ""
     result = cgxrt_nd_http_fetch(fd, url, parsed, proxy, is_https)

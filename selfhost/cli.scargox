@@ -227,6 +227,129 @@ fn host_ensure_dir(p: str) -> i64 {
     return 0
 }
 
+// ---- CLI/input guards (Vihan Labs) ----
+// Input bounds: a single source/import/voice/pack file may
+// be at most 16 MiB and import-expanded source at most
+// 32 MiB (the whole self-hosted compiler expands to about
+// 3 MiB, so plain-English and large programs keep ample
+// room). Anything bigger gets a friendly rc=1 error
+// instead of an unbounded in-memory read.
+fn host_max_source_bytes() -> i64 { return 16777216 }
+
+fn host_max_expanded_bytes() -> i64 { return 33554432 }
+
+// Case-insensitive suffix test for output routing, so
+// -o prog.EXE / app.APK route like .exe / .apk instead
+// of silently building a Linux ELF with that name.
+fn host_ends_with_ci(p: str, suffix: str) -> bool {
+    if len(p) < len(suffix) { return false }
+    tail = substr(p, len(p) - len(suffix), len(suffix))
+    return lower(tail) == lower(suffix)
+}
+
+// 1 when a and b name the same file: same normalised
+// absolute path (case-insensitive on a Windows host), or
+// an existing alias of it (symlink/hardlink: same size,
+// same mtime, same bytes). Used so build/run/pack/voice
+// output can never overwrite the source it was read from,
+// including an extensionless source whose default output
+// name is the source name itself.
+fn host_same_file(a: str, b: str) -> i64 {
+    if a == "" || b == "" { return 0 }
+    aa = path_abs(a)
+    bb = path_abs(b)
+    if host_is_windows() == 1 {
+        if lower(aa) == lower(bb) { return 1 }
+    } elif aa == bb {
+        return 1
+    }
+    if file_exists(a) && file_exists(b) &&
+            !is_dir(a) && !is_dir(b) &&
+            file_size(a) == file_size(b) &&
+            file_size(a) <= host_max_source_bytes() &&
+            file_mtime(a) == file_mtime(b) &&
+            read(a) == read(b) {
+        return 1
+    }
+    return 0
+}
+
+// Save a cache entry without following a pre-planted
+// symlink at the cache path: unlink whatever is there
+// first (unlink removes the link itself, not its target),
+// then create the entry fresh.
+fn host_cache_save(path: str, content: str) {
+    if file_exists(path) && !is_dir(path) {
+        delete_file(path)
+    }
+    save(path, content)
+}
+
+// Private temp directory with an unpredictable name and
+// exclusive creation. The name mixes process id, time,
+// a per-process counter and random values seeded once
+// from pid/time/temp-dir mtime/environment (the runtime
+// has no urandom read: read("/dev/urandom") and
+// read("/proc/...") return "" because their size is 0).
+// Safety does not rest on the name alone: make_dir is a
+// single mkdir, which fails if anything (file, directory
+// or symlink) already exists at the candidate path, so a
+// pre-planted symlink in a shared /tmp is never followed
+// -- the next candidate is tried instead. The directory
+// is chmod 700 on POSIX so other users cannot write
+// inside it even under a permissive umask. Returns the
+// directory, or "" after 64 failed attempts; callers
+// must error (rc=1) rather than fall back to a guessable
+// path. Callers delete their files, then the directory.
+fn host_safe_temp_dir(g: dict, prefix: str) -> str {
+    base = host_temp_dir()
+    host_ensure_dir(base)
+    if gi(g, "tmp_seeded") == 0 {
+        gs(g, "tmp_seeded", 1)
+        mix = process_id() % 1000003
+        mix = (mix * 31 + time_ms() % 1000000007) % 2147483647
+        mix = (mix * 31 + file_mtime(base) % 1000000007) %
+            2147483647
+        seed_text = env("HOME") + env("USER") +
+            env("USERNAME") + current_dir() + base
+        i = 0
+        while i < len(seed_text) {
+            mix = (mix * 33 + byte_at(seed_text, i)) % 2147483647
+            i = i + 1
+        }
+        if mix == 0 { mix = 1 }
+        seed_random(mix)
+    }
+    attempt = 0
+    while attempt < 64 {
+        gs(g, "tmp_counter", gi(g, "tmp_counter") + 1)
+        cand = base + "/" + prefix +
+            str_of_int(process_id()) + "-" +
+            str_of_int(time_ms()) + "-" +
+            str_of_int(random_range(0, 2147483647)) + "-" +
+            str_of_int(random_range(0, 2147483647)) + "-" +
+            str_of_int(gi(g, "tmp_counter"))
+        if make_dir(cand) {
+            if host_is_windows() == 0 {
+                if run_cmd("chmod 700 " +
+                        host_shell_quote(cand)) != 0 {
+                    delete_file(cand)
+                    return ""
+                }
+            }
+            return cand
+        }
+        attempt = attempt + 1
+    }
+    return ""
+}
+
+// Delete a temp file and its private temp directory.
+fn host_delete_temp(file_path: str, dir_path: str) {
+    if file_path != "" { delete_file(file_path) }
+    if dir_path != "" { delete_file(dir_path) }
+}
+
 // Quote one argv word for the host process API. POSIX:
 // the original shell_quote. Windows: MSVC/CreateProcess
 // quoting (double quotes, backslash-escaped quotes).
@@ -456,6 +579,13 @@ fn expand_imports(g: dict, src: str, base_dir: str,
     // in one process (validate, then build), and a
     // process-lifetime seen set would blank every import on
     // the second expansion.
+    if len(src) > host_max_expanded_bytes() {
+        set_err(g, "this program is too large to check or " +
+                "build (over 32 MiB after imports)", 0,
+                "Split it into smaller files/libraries; " +
+                "nothing was built.")
+        return ""
+    }
     if !str_contains(src, "import") && !str_contains(src, "use") {
         return src
     }
@@ -489,6 +619,15 @@ fn expand_imports(g: dict, src: str, base_dir: str,
                 line = ""
             } else {
                 set_key(g, seen, 1)
+                if file_size(path) > host_max_source_bytes() {
+                    set_err(g, "the imported file '" + name +
+                            "' is too large (over 16 MiB)", 0,
+                            "Split it into smaller libraries; " +
+                            "nothing was built.")
+                    gs(g, "expand_depth",
+                       gi(g, "expand_depth") - 1)
+                    return ""
+                }
                 mod_src = read(path)
                 line = expand_imports(g, mod_src, path_dirname(path),
                                       path)
@@ -506,7 +645,15 @@ fn expand_imports(g: dict, src: str, base_dir: str,
         i = j + 1
     }
     gs(g, "expand_depth", gi(g, "expand_depth") - 1)
-    return array_join(parts)
+    expanded = array_join(parts)
+    if len(expanded) > host_max_expanded_bytes() {
+        set_err(g, "this program is too large to check or " +
+                "build (over 32 MiB after imports)", 0,
+                "Split it into smaller files/libraries; " +
+                "nothing was built.")
+        return ""
+    }
+    return expanded
 }
 
 // ---- error display (same format as Python ScargoxError.show) ----

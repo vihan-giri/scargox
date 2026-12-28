@@ -1006,6 +1006,34 @@ fn nt_emit_runtime(g: dict) {
     nb_jcc(g, 5, "rt_strlen_found")
     nb_jmp(g, "rt_strlen_loop")
 
+    // rt_str_wrap(rdi=flat buf, rsi=true byte len) -> rax
+    // Length-carrying string: a rope node {len,0,0,buf,0}|1
+    // whose flat cache is the buffer itself. len()/byte_at/
+    // slice read the true length in O(1) even when the bytes
+    // contain NULs (read() of a binary file, a slice of one);
+    // every other consumer flattens through the cache and
+    // sees the same flat text as before. This is what lets
+    // byte_at/slice bounds-check against the real length
+    // without breaking binary reads (APK zip scan) and
+    // without rescanning a big string on every byte_at.
+    nb_label(g, "rt_str_wrap")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_mov_ri(g, 7, 48)
+    nb_call(g, "rt_alloc")
+    nb_store(g, 0, 0, 13)
+    nb_xor_rr(g, 1, 1)
+    nb_store(g, 0, 8, 1)
+    nb_store(g, 0, 16, 1)
+    nb_store(g, 0, 24, 12)
+    nb_store(g, 0, 32, 1)
+    nb_inc(g, 0)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
     nt_rt_write_fd(g, "rt_write", 1)
     nt_rt_write_fd(g, "rt_write_err", 2)
 
@@ -1288,16 +1316,18 @@ fn nt_emit_runtime(g: dict) {
     nb_xor_rr(g, 0, 0)
     nb_ret(g)
 
-    // rt_substr(rdi, rsi=start, rdx=count) -> rax (clamped)
+    // rt_substr(rdi, rsi=start, rdx=count) -> rax (clamped
+    // to the true byte length, so substr of a binary read()
+    // can cross NUL bytes like byte_at/slice; result is
+    // length-carrying, see rt_str_wrap)
     nb_label(g, "rt_substr")
     nb_push(g, 12)
     nb_push(g, 13)
     nb_push(g, 14)
+    nb_push(g, 15)
     nb_mov_rr(g, 13, 6)
     nb_mov_rr(g, 14, 2)
-    nb_call(g, "rt_str_flat")
-    nb_mov_rr(g, 12, 0)
-    nb_mov_rr(g, 7, 0)
+    nb_mov_rr(g, 15, 7)
     nb_call(g, "rt_strlen")
     // clamp start to [0, len]
     nb_cmp_ri(g, 13, 0)
@@ -1318,6 +1348,9 @@ fn nt_emit_runtime(g: dict) {
     nb_jcc(g, 13, "rt_sub_c2")
     nb_xor_rr(g, 14, 14)
     nb_label(g, "rt_sub_c2")
+    nb_mov_rr(g, 7, 15)
+    nb_call(g, "rt_str_flat")
+    nb_mov_rr(g, 12, 0)
     nb_mov_rr(g, 7, 14)
     nb_inc(g, 7)
     nb_call(g, "rt_alloc")
@@ -1329,7 +1362,10 @@ fn nt_emit_runtime(g: dict) {
     nb_pop(g, 8)
     nb_xor_rr(g, 0, 0)
     nb_store_byte_idx(g, 8, 14)
-    nb_mov_rr(g, 0, 8)
+    nb_mov_rr(g, 7, 8)
+    nb_mov_rr(g, 6, 14)
+    nb_call(g, "rt_str_wrap")
+    nb_pop(g, 15)
     nb_pop(g, 14)
     nb_pop(g, 13)
     nb_pop(g, 12)
@@ -2035,7 +2071,13 @@ fn nt_emit_runtime2(g: dict) {
     nb_mov_rr(g, 7, 12)
     nb_mov_ri(g, 0, 3)
     nb_syscall(g)
-    nb_mov_rr(g, 0, 14)
+    // Length-carrying result (rt_str_wrap): len() is the
+    // true file size and byte_at/slice may cross NUL bytes
+    // up to it -- and no further. Text files are unchanged
+    // (size == strlen, flattening returns the same buffer).
+    nb_mov_rr(g, 7, 14)
+    nb_mov_rr(g, 6, 8)
+    nb_call(g, "rt_str_wrap")
     nb_jmp(g, "rt_rf_ret")
     nb_label(g, "rt_rf_fail")
     nb_lea_label(g, 0, nb_str_const(g, ""))
@@ -3979,6 +4021,17 @@ fn nt_emit_float_to_i64(g: dict, line: i64) {
 }
 
 // convert rax fromt type `fromt` tot type `tot` (numeric/bool/str)
+// Pointer types (dict/llm/dyn:*/record:*/arr:*) convert ONLY to
+// themselves (record copy), dict<->llm (a model IS a dict
+// underneath, same layout), arr->arr, and the documented text
+// forms dict/llm -> " " and record -> "" (ARM64 parity). Every
+// other pointer conversion is a friendly compile error: before
+// this, any dict/llm/dyn/record fit any dict/llm/dyn/record slot
+// (get_num(record) / set_key(record) segfaulted interpreting
+// record fields as a dict header) and pointer -> f64/i64/bool
+// fell through as pointer-as-number garbage (let x: f64 = dict()
+// printed a denormal). Unknown ("") types still pass: the
+// backend cannot prove those wrong.
 fn nt_convert(g: dict, fromt: str, tot: str, line: i64) -> i64 {
     tot = nx_norm_type(g, tot)
     fromt = nx_norm_type(g, fromt)
@@ -3986,19 +4039,49 @@ fn nt_convert(g: dict, fromt: str, tot: str, line: i64) -> i64 {
         nx_copy_if_record(g, tot)
         return 0
     }
-    if tot == "dict" || tot == "llm" || nx_is_dyn_t(tot) ||
-            nx_is_record_t(tot) {
-        if fromt == "dict" || fromt == "llm" ||
-                nx_is_dyn_t(fromt) || nx_is_record_t(fromt) {
-            if nx_is_record_t(fromt) && nx_is_record_t(tot) &&
-                    fromt != tot {
-                return nt_fatal_err(g, "this value is a " +
-                    nx_rec_name(fromt) + " record, not a " +
-                    nx_rec_name(tot) + " record", line, "")
-            }
+    if tot == "void" || tot == "" || fromt == "" { return 0 }
+    if nx_is_dyn_t(tot) || nx_is_dyn_t(fromt) {
+        // big lists only fit the same kind of big list
+        // (dyn:f32 is not dyn:f64: element size differs)
+        return nt_fatal_err(g, "this value does not fit here (" + fromt + " is not " + tot + ")",
+                            line, "")
+    }
+    if tot == "llm" || fromt == "llm" {
+        if tot == "dict" || fromt == "dict" { return 0 }
+        if tot == "str" {
+            nb_lea_label(g, 0, nb_str_const(g, " "))
             return 0
         }
-        return nt_fatal_err(g, "this value does not fit here",
+        return nt_fatal_err(g, "this value does not fit here (" + fromt + " is not " + tot + ")",
+                            line, "")
+    }
+    if nx_is_record_t(fromt) && nx_is_record_t(tot) {
+        return nt_fatal_err(g, "this value is a " +
+            nx_rec_name(fromt) + " record, not a " +
+            nx_rec_name(tot) + " record", line, "")
+    }
+    if nx_is_record_t(tot) || nx_is_record_t(fromt) {
+        if tot == "str" && nx_is_record_t(fromt) {
+            nb_lea_label(g, 0, nb_str_const(g, ""))
+            return 0
+        }
+        return nt_fatal_err(g, "this value does not fit here (" + fromt + " is not " + tot + ")",
+                            line, "")
+    }
+    if starts_with(tot, "arr:") || starts_with(fromt, "arr:") {
+        if starts_with(tot, "arr:") &&
+                starts_with(fromt, "arr:") {
+            return 0
+        }
+        return nt_fatal_err(g, "this value does not fit here (" + fromt + " is not " + tot + ")",
+                            line, "")
+    }
+    if tot == "dict" || fromt == "dict" {
+        if tot == "str" {
+            nb_lea_label(g, 0, nb_str_const(g, " "))
+            return 0
+        }
+        return nt_fatal_err(g, "this value does not fit here (" + fromt + " is not " + tot + ")",
                             line, "")
     }
     if nt_is_num(fromt) && nt_is_num(tot) {
@@ -4038,7 +4121,11 @@ fn nt_convert(g: dict, fromt: str, tot: str, line: i64) -> i64 {
         // C backend would reject this at compile time; match by error
         return nt_err(g, "text used as a number", line)
     }
-    return 0
+    // No silent fall-through for known types: anything left
+    // (text -> true/false, void -> number, ...) is a friendly
+    // error instead of reinterpreting the slot bits.
+    return nt_fatal_err(g, "this value does not fit here (" + fromt + " is not " + tot + ")",
+                        line, "")
 }
 
 // runtime check failure: print message parts tot stderr, exit 1.
@@ -4168,15 +4255,19 @@ fn nt_expr(g: dict, e: i64) -> i64 {
         nb_mov_rr(g, 1, 0)
         nb_pop(g, 0)
         if bt == "str" {
-            // materialize a rope first, then bounds vs strlen
+            // bounds vs the true byte length first (O(1)
+            // for rope/length-carrying strings, so s[i] of
+            // a binary read() crosses NUL bytes like
+            // byte_at), then materialize the flat text
             nb_push(g, 1)
-            nb_mov_rr(g, 7, 0)
-            nb_call(g, "rt_str_flat")
             nb_push(g, 0)
             nb_mov_rr(g, 7, 0)
             nb_call(g, "rt_strlen")
             nb_mov_rr(g, 8, 0)
-            nb_pop(g, 0)
+            nb_pop(g, 7)
+            nb_push(g, 8)
+            nb_call(g, "rt_str_flat")
+            nb_pop(g, 8)
             nb_pop(g, 1)
             lbl_ok = nt_new_label(g, "nt_idx_ok")
             nb_cmp_ri(g, 1, 0)
@@ -7906,7 +7997,14 @@ fn nt_emit_fn(g: dict, fi: i64) -> i64 {
             // return 0 there, so a trailing f() must not
             // become the exit code; explicit return still does)
             if nt_expr(g, node_a(g, stmt)) < 0 { return 0 - 1 }
-            if nt_convert(g, gstr(g, "nt_t"), ret,
+            if gstr(g, "nt_t") == "void" {
+                // Untyped fn ending in a void call (the LLM
+                // runtime's forward/train helpers, and most
+                // compiler-internal helpers): no value to
+                // convert, keep the old leftover-rax return
+                // exactly. Explicit void-as-number elsewhere
+                // stays a friendly error.
+            } elif nt_convert(g, gstr(g, "nt_t"), ret,
                           node_line(g, stmt)) < 0 {
                 return 0 - 1
             }
@@ -9216,12 +9314,13 @@ fn nt_emit_array_runtime(g: dict) {
     nb_test_rr(g, 9, 9)
     nb_jcc(g, 4, "rt_aj_copy_next")
     nb_mov_rr(g, 7, 9)
-    nb_call(g, "rt_str_flat")
-    nb_mov_rr(g, 9, 0)
-    nb_mov_rr(g, 7, 9)
     nb_push(g, 9)
     nb_call(g, "rt_strlen")
-    nb_pop(g, 6)
+    nb_pop(g, 7)
+    nb_push(g, 0)
+    nb_call(g, "rt_str_flat")
+    nb_mov_rr(g, 6, 0)
+    nb_pop(g, 0)
     nb_lea_idx(g, 7, 15, 13, 0)
     nb_mov_rr(g, 2, 0)
     nb_push(g, 0)
@@ -9234,29 +9333,130 @@ fn nt_emit_array_runtime(g: dict) {
     nb_label(g, "rt_aj_done")
     nb_xor_rr(g, 0, 0)
     nb_store_byte_idx(g, 15, 13)
-    nb_mov_rr(g, 0, 15)
+    nb_mov_rr(g, 7, 15)
+    nb_mov_rr(g, 6, 13)
+    nb_call(g, "rt_str_wrap")
     nb_pop(g, 15)
     nb_pop(g, 14)
     nb_pop(g, 13)
     nb_pop(g, 12)
     nb_ret(g)
 
-    // rt_byte_at(rdi, rsi) -> rax
+    // rt_byte_at(rdi, rsi) -> rax. Bounds-checked against
+    // the true byte length (rt_strlen: O(1) for rope and
+    // length-carrying read()/slice() strings, a scan for
+    // flat text): index < 0 or >= len returns 0, matching
+    // the old negative-index behaviour. Before this only
+    // negative indexes were checked, so byte_at("hi",
+    // 100000000) segfaulted and small overruns leaked the
+    // bytes after the string. Binary read() results keep
+    // working past NUL bytes up to the file size.
     nb_label(g, "rt_byte_at")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_call(g, "rt_strlen")
+    // unsigned compare: negative index is huge, one
+    // branch covers both ends (like arg())
+    nb_cmp_rr(g, 13, 0)
+    nb_jcc(g, 3, "rt_ba_zero")
+    nb_mov_rr(g, 7, 12)
+    nb_call(g, "rt_str_flat")
+    nb_load_byte_idx(g, 0, 13)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+    nb_label(g, "rt_ba_zero")
+    nb_xor_rr(g, 0, 0)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_byte_at_raw(rdi, rsi) -> rax: the old unchecked
+    // form, internal only (__byte_at_raw) for raw buffers
+    // whose true length the caller already bounds itself.
+    // Never reachable from plain user code by that name in
+    // the docs; __-builtins are the runtime-source escape
+    // hatch, like __mem8.
+    nb_label(g, "rt_byte_at_raw")
     nb_push(g, 6)
     nb_call(g, "rt_str_flat")
     nb_pop(g, 6)
     nb_mov_rr(g, 7, 0)
     nb_cmp_ri(g, 6, 0)
-    nb_jcc(g, 12, "rt_ba_zero")
+    nb_jcc(g, 12, "rt_bar_zero")
     nb_load_byte_idx(g, 7, 6)
     nb_ret(g)
-    nb_label(g, "rt_ba_zero")
+    nb_label(g, "rt_bar_zero")
     nb_xor_rr(g, 0, 0)
     nb_ret(g)
 
-    // rt_slice(rdi, rsi=start, rdx=count) -> rax
+    // rt_slice(rdi, rsi=start, rdx=count) -> rax. Start
+    // and count clamp into [0, len] (like substr), so a
+    // huge count copies only to the end of the string
+    // instead of past it (segfault / heap disclosure
+    // before). Result is length-carrying (rt_str_wrap),
+    // so len(slice(binary, ...)) is the clamped count
+    // even across NUL bytes.
     nb_label(g, "rt_slice")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_push(g, 14)
+    nb_push(g, 15)
+    nb_mov_rr(g, 13, 6)
+    nb_mov_rr(g, 14, 2)
+    nb_mov_rr(g, 15, 7)
+    nb_call(g, "rt_strlen")
+    nb_cmp_ri(g, 13, 0)
+    nb_jcc(g, 13, "rt_sl_s1")
+    nb_xor_rr(g, 13, 13)
+    nb_label(g, "rt_sl_s1")
+    nb_cmp_rr(g, 13, 0)
+    nb_jcc(g, 14, "rt_sl_s2")
+    nb_mov_rr(g, 13, 0)
+    nb_label(g, "rt_sl_s2")
+    nb_sub_rr(g, 0, 13)
+    nb_cmp_rr(g, 14, 0)
+    nb_jcc(g, 14, "rt_sl_c1")
+    nb_mov_rr(g, 14, 0)
+    nb_label(g, "rt_sl_c1")
+    nb_cmp_ri(g, 14, 0)
+    nb_jcc(g, 13, "rt_sl_c2")
+    nb_xor_rr(g, 14, 14)
+    nb_label(g, "rt_sl_c2")
+    nb_mov_rr(g, 7, 15)
+    nb_call(g, "rt_str_flat")
+    nb_mov_rr(g, 12, 0)
+    nb_mov_rr(g, 7, 14)
+    nb_inc(g, 7)
+    nb_call(g, "rt_alloc")
+    nb_push(g, 0)
+    nb_mov_rr(g, 7, 0)
+    nb_lea_idx(g, 6, 12, 13, 0)
+    nb_mov_rr(g, 2, 14)
+    nb_call(g, "rt_memcpy")
+    nb_pop(g, 8)
+    nb_xor_rr(g, 0, 0)
+    nb_store_byte_idx(g, 8, 14)
+    nb_mov_rr(g, 7, 8)
+    nb_mov_rr(g, 6, 14)
+    nb_call(g, "rt_str_wrap")
+    nb_pop(g, 15)
+    nb_pop(g, 14)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_slice_raw(rdi, rsi=start, rdx=count) -> rax: the
+    // old unchecked form, internal only (__slice_raw).
+    // The website runtime slices raw request buffers
+    // (__str(buf)) whose logical end is the parsed header/
+    // body length, not a NUL terminator, and bounds every
+    // start/count itself before calling; clamping those
+    // to strlen(buf) would truncate a body containing a
+    // NUL byte and break store()/cookie parsing.
+    nb_label(g, "rt_slice_raw")
     nb_push(g, 12)
     nb_push(g, 13)
     nb_push(g, 14)
@@ -9265,13 +9465,13 @@ fn nt_emit_array_runtime(g: dict) {
     nb_call(g, "rt_str_flat")
     nb_mov_rr(g, 12, 0)
     nb_cmp_ri(g, 13, 0)
-    nb_jcc(g, 13, "rt_sl_s_ok")
+    nb_jcc(g, 13, "rt_slr_s_ok")
     nb_xor_rr(g, 13, 13)
-    nb_label(g, "rt_sl_s_ok")
+    nb_label(g, "rt_slr_s_ok")
     nb_cmp_ri(g, 14, 0)
-    nb_jcc(g, 13, "rt_sl_c_ok")
+    nb_jcc(g, 13, "rt_slr_c_ok")
     nb_xor_rr(g, 14, 14)
-    nb_label(g, "rt_sl_c_ok")
+    nb_label(g, "rt_slr_c_ok")
     nb_mov_rr(g, 7, 14)
     nb_inc(g, 7)
     nb_call(g, "rt_alloc")

@@ -350,7 +350,13 @@ Primitives include `cards menu pricing gallery quotes faq stats table
 chart steps checklist strip searchbox tabs paginate form cta block brand
 store`, plus `hero section grid statband page api theme`. `form` gives
 labels + HTML5 validation + styling; `store` appends the submission to a
-local file and shows a thanks page — self-hosted, no cloud.
+local file and shows a thanks page — self-hosted, no cloud. `store` is
+POST-only, refuses cross-site browser submissions (403), rate-limits
+each visitor IP (20/minute by default) and caps the file at 10 MiB, so a
+public form cannot be used to spam or fill the disk; see `SECURITY.md`
+for the opt-outs. Likewise `https_get`/`http_get` refuse loopback,
+private and cloud-metadata addresses by default (SSRF guard), with an
+explicit env allowlist for local/LAN APIs.
 
 ![Fully custom website written in 9 Scargox lines](docs/assets/website-custom.svg)
 

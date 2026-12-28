@@ -757,11 +757,13 @@ fn nx_emit_dict_runtime(g: dict) {
     nb_mov_rr(g, 7, 12)
     nb_call(g, "rt_dict_get_str")
     nb_mov_rr(g, 7, 0)
-    nb_call(g, "rt_str_flat")
     nb_push(g, 0)
-    nb_mov_rr(g, 7, 0)
     nb_call(g, "rt_strlen")
-    nb_pop(g, 8)
+    nb_pop(g, 7)
+    nb_push(g, 0)
+    nb_call(g, "rt_str_flat")
+    nb_mov_rr(g, 8, 0)
+    nb_pop(g, 0)
     nb_mov_rr(g, 9, 15)
     nb_shift_ri(g, 4, 9, 4)
     nb_add_rr(g, 9, 3)
@@ -797,7 +799,9 @@ fn nx_emit_dict_runtime(g: dict) {
     nb_pop(g, 8)
     nb_xor_rr(g, 0, 0)
     nb_store_byte_idx(g, 8, 14)
-    nb_mov_rr(g, 0, 8)
+    nb_mov_rr(g, 7, 8)
+    nb_mov_rr(g, 6, 14)
+    nb_call(g, "rt_str_wrap")
     nb_label(g, "rt_jp_ret")
     nb_pop(g, 3)
     nb_pop(g, 15)
@@ -3136,26 +3140,13 @@ fn nx_copy_if_record(g: dict, t: str) {
 // convert rax fromt -> tot, including dict/llm/dyn/record identity
 // and record copy. Returns 0 ok, -1 error.
 fn nx_convert(g: dict, fromt: str, tot: str, line: i64) -> i64 {
-    tot = nx_norm_type(g, tot)
-    fromt = nx_norm_type(g, fromt)
-    if fromt == tot {
-        nx_copy_if_record(g, tot)
-        return 0
-    }
-    if nx_is_record_t(fromt) && nx_is_record_t(tot) {
-        return nt_fatal_err(g, "this value is a " +
-            nx_rec_name(fromt) + " record, not a " +
-            nx_rec_name(tot) + " record", line, "")
-    }
-    if tot == "dict" || tot == "llm" || nx_is_dyn_t(tot) ||
-            nx_is_record_t(tot) {
-        if fromt == "dict" || fromt == "llm" ||
-                nx_is_dyn_t(fromt) || nx_is_record_t(fromt) {
-            return 0
-        }
-        return nt_fatal_err(g, "this value does not fit here",
-                            line, "")
-    }
+    // One strict conversion rule for both dispatch paths
+    // (nt_convert): pointer types fit only themselves,
+    // dict<->llm, arr->arr and the documented text forms.
+    // The old branch here let any dict/llm/dyn/record value
+    // into any dict/llm/dyn/record slot, so a record passed
+    // to get_num/set_key was read as a dict header and
+    // segfaulted, and dyn:f32 could pose as dyn:f64.
     return nt_convert(g, fromt, tot, line)
 }
 
@@ -3310,7 +3301,9 @@ fn nx_guess_call(g: dict, e: i64) -> str {
     }
     if starts_with(name, "__") {
         if name == "__state" { return "dict" }
-        if name == "__str" { return "str" }
+        if name == "__str" || name == "__slice_raw" {
+            return "str"
+        }
         if name == "__dict" { return "dict" }
         if name == "__dyn32" { return "dyn:f32" }
         if name == "__dyn64" { return "dyn:f64" }
@@ -4040,6 +4033,18 @@ fn nx_internal(g: dict, e: i64, name: str, line: i64) -> i64 {
     n = child_count(g, e)
     if name == "__alloc" {
         return nx_call_rt(g, e, "rt_alloc", "i64", "i64")
+    }
+    // Raw-buffer forms for runtime source that bounds its
+    // own start/count/index (website request buffers):
+    // public byte_at/slice are bounds-checked, these are
+    // the unchecked escape hatch, like __mem8.
+    if name == "__slice_raw" {
+        return nx_call_rt(g, e, "rt_slice_raw",
+                          "str,i64,i64", "str")
+    }
+    if name == "__byte_at_raw" {
+        return nx_call_rt(g, e, "rt_byte_at_raw",
+                          "str,i64", "i64")
     }
     if name == "__state" {
         nb_call(g, "rt_state")

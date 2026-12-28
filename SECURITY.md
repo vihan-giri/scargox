@@ -14,7 +14,23 @@
 - **Web server guards:** path traversal refused, header injection
   escaped, method whitelist, header/body size caps, slow-client
   timeouts, bounded queue with fast 503 under overload.
-- Verified by `tests/security_test.py` (20 attack cases).
+- **`store()` guards:** POST only, escaped fields, 10 MiB file cap
+  (507), cross-site browser POSTs refused (403; Origin/Referer/
+  Sec-Fetch-Site checked against Host, `SCARGOX_STORE_CSRF=off`
+  opts out), per-IP rate limit (default 20/minute, 429;
+  `SCARGOX_STORE_RATE_PER_MIN` overrides, 0 disables). Still
+  unauthenticated by design — a public contact form; private
+  submissions need your own authenticated reverse proxy.
+- **`https_get`/`http_get` SSRF guard:** loopback, private,
+  link-local (including cloud metadata 169.254.169.254), CGNAT,
+  reserved/documentation and other non-global destinations are
+  refused by default, by name (`localhost`, `.local`, …) and by
+  resolved address; the validated address is the one connected.
+  Local/LAN APIs opt in explicitly with
+  `SCARGOX_ALLOW_PRIVATE_HOSTS=localhost,192.168.1.10` (preferred)
+  or `SCARGOX_ALLOW_PRIVATE_URLS=1`.
+- Verified by `tests/security_test.py` (attack cases include
+  CSRF, rate limiting and SSRF).
 
 ## Honest limits
 Scargox has a compile-time borrow/ownership checker for the

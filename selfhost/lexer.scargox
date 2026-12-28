@@ -20,7 +20,16 @@ fn int_too_big(text: str) -> bool {
 fn based_int_value(text: str, base: i64, g: dict, line: i64) -> str {
     // Convert 0x/0b/0o literal digits to a decimal string.
     // Returns "" and sets err on a bad digit or overflow.
-    value = 0.0
+    // Exact i64 arithmetic: the old f64 route silently rounded
+    // literals above 2^53 (0x20000000000001 became ...992) and
+    // rejected the valid i64 maximum 0x7FFFFFFFFFFFFFFF.
+    if len(text) == 0 {
+        set_err(g, "bad number: no digits after the 0x/0b/0o " +
+                "prefix", line,
+                "Write digits after the prefix, like 0xFF.")
+        return ""
+    }
+    value = 0
     i = 0
     while i < len(text) {
         c = byte_at(text, i)
@@ -32,15 +41,15 @@ fn based_int_value(text: str, base: i64, g: dict, line: i64) -> str {
             set_err(g, "bad number '" + text + "'", line, "")
             return ""
         }
-        value = value * (base as f64) + (d as f64)
-        if value > 9223372036854775807.0 {
+        if value > (9223372036854775807 - d) / base {
             set_err(g, "integer literal " + text +
                     " is too big for i64", line, "")
             return ""
         }
+        value = value * base + d
         i = i + 1
     }
-    return str_of_int(value as i64)
+    return str_of_int(value)
 }
 
 fn col_at(g: dict, src: str, line_start: i64, i: i64) -> i64 {
@@ -199,6 +208,11 @@ fn lex(g: dict) -> i64 {
                     j = j + 1
                 }
                 text = slice(src, i, j - i)
+                if byte_at(text, len(text) - 1) == 95 {
+                    return set_err(g, "bad number '" + text +
+                        "': an underscore must sit between digits",
+                        line, "Write it like 0xFF_FF.")
+                }
                 if index_of(text, "_") >= 0 {
                     text = replace(text, "_", "")
                 }
@@ -221,15 +235,28 @@ fn lex(g: dict) -> i64 {
                     j = j + 1
                 }
             }
-            if j < n && (byte_at(src, j) == 101 || byte_at(src, j) == 69) && j + 1 < n &&
-                    (is_digit(byte_at(src, j + 1)) || byte_at(src, j + 1) == 43 ||
-                     byte_at(src, j + 1) == 45) {
+            // Exponent needs a digit after e/E (and after its
+            // sign): "1e+" is a typo, not the number 1.
+            if j < n && (byte_at(src, j) == 101 || byte_at(src, j) == 69) &&
+                    ((j + 1 < n && is_digit(byte_at(src, j + 1))) ||
+                     (j + 2 < n &&
+                      (byte_at(src, j + 1) == 43 ||
+                       byte_at(src, j + 1) == 45) &&
+                      is_digit(byte_at(src, j + 2)))) {
                 is_float = true
                 j = j + 2
                 while j < n && is_digit(byte_at(src, j)) { j = j + 1 }
             }
             text = slice(src, i, j - i)
             if index_of(text, "_") >= 0 {
+                if byte_at(text, len(text) - 1) == 95 ||
+                        index_of(text, "__") >= 0 ||
+                        index_of(text, "_.") >= 0 ||
+                        index_of(text, "._") >= 0 {
+                    return set_err(g, "bad number '" + text +
+                        "': an underscore must sit between digits",
+                        line, "Write it like 1_000.")
+                }
                 text = replace(text, "_", "")
             }
             if !is_float && int_too_big(text) {

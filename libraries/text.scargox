@@ -30,7 +30,7 @@ fn initials(name: str) -> str {
     at_start = true
     for i in 0..len(name) {
         c = name[i]
-        if c == 32 { at_start = true }
+        if c == 32 || c == 9 || c == 10 || c == 13 { at_start = true }
         elif at_start && ((c >= 97 && c <= 122) || (c >= 65 && c <= 90)) {
             out = out + upper(chr(c))
             at_start = false
@@ -45,7 +45,7 @@ fn title_words(text: str) -> str {
     at_start = true
     for i in 0..len(s) {
         c = s[i]
-        if c == 32 {
+        if c == 32 || c == 9 || c == 10 || c == 13 {
             if !at_start { out = out + " " }
             at_start = true
         } elif at_start {
@@ -97,7 +97,9 @@ fn count_sentences(text: str) -> i64 {
     for i in 0..len(text) {
         c = text[i]
         if c == 46 || c == 33 || c == 63 {
-            if i + 1 >= len(text) || text[i + 1] == 32 {
+            if i + 1 >= len(text) || text[i + 1] == 32 ||
+                    text[i + 1] == 9 || text[i + 1] == 10 ||
+                    text[i + 1] == 13 {
                 total = total + 1
             }
         }
@@ -115,19 +117,27 @@ fn reading_minutes(text: str) -> i64 {
 }
 fn pluralize(word: str, count: i64) -> str {
     // pluralize("apple", 2) -> "2 apples", count 1 -> "1 apple"
+    // Case-insensitive suffix rules: CITY -> CITIES, BOX -> BOXES.
+    if len(word) == 0 { return str_of_int(count) }
     if count == 1 { return "1 " + word }
+    lw = lower(word)
+    shout = word == upper(word) && word != lw
+    es = "es"
+    ies = "ies"
+    sfx = "s"
+    if shout { es = "ES"; ies = "IES"; sfx = "S" }
     plural_word = word
-    if ends_with(plural_word, "s") || ends_with(plural_word, "x") || ends_with(plural_word, "ch") ||
-        ends_with(plural_word, "sh") {
-        plural_word = plural_word + "es"
-    } elif ends_with(plural_word, "y") && len(plural_word) >= 2 {
-        before = plural_word[len(plural_word) - 2]
+    if ends_with(lw, "s") || ends_with(lw, "x") || ends_with(lw, "ch") ||
+        ends_with(lw, "sh") {
+        plural_word = plural_word + es
+    } elif ends_with(lw, "y") && len(lw) >= 2 {
+        before = lw[len(lw) - 2]
         vowel = before == 97 || before == 101 || before == 105 ||
             before == 111 || before == 117
-        if vowel { plural_word = plural_word + "s" }
-        else { plural_word = substr(plural_word, 0, len(plural_word) - 1) + "ies" }
+        if vowel { plural_word = plural_word + sfx }
+        else { plural_word = substr(plural_word, 0, len(plural_word) - 1) + ies }
     } else {
-        plural_word = plural_word + "s"
+        plural_word = plural_word + sfx
     }
     return str_of_int(count) + " " + plural_word
 }

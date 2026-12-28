@@ -5467,11 +5467,12 @@ fn build_android_native_app(g: dict, src_path: str,
         env_prefix = "JAVA_HOME=" + shell_quote(jdk) + " PATH=" +
             shell_quote(jdk + "/bin") + ":$PATH "
     }
-    tmpbase = env("TMPDIR")
-    if tmpbase == "" { tmpbase = "/tmp" }
-    tmp = tmpbase + "/scargox-apk-native-" +
-        str_of_int(time_ms())
-    make_dir(tmp)
+    tmp = host_safe_temp_dir(g, "scargox-apk-native-")
+    if tmp == "" {
+        return set_err(g,
+            "cannot create a private temporary directory",
+            0, "Check that the temporary directory is writable.")
+    }
     log_path = tmp + "/step.log"
     // universal APK: arm64-v8a + armeabi-v7a (32-bit
     // userspace phones like the India Redmi 9 reject an

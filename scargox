@@ -134,7 +134,25 @@ fi
 is_app=0
 grep -q 'make_app' "$src" 2>/dev/null && is_app=1
 apk_out=0
-case "$f_out" in *.apk|*.exe) apk_out=1 ;; esac
+case "$f_out" in
+    *.[Aa][Pp][Kk]|*.[Ee][Xx][Ee]) apk_out=1 ;;
+esac
+# Never let the shell cache overwrite the source: an
+# extensionless source's default output is its own name,
+# and -o may name (or symlink to) the source itself.
+# Those go to stage3, whose guard errors with rc=1.
+out_would_overwrite=0
+_cache_out=$f_out
+if [ -z "$_cache_out" ]; then
+    _cache_out=$(basename "$src")
+    _cache_out=${_cache_out%.*}
+    [ -n "$_cache_out" ] || _cache_out=$(basename "$src")
+fi
+if [ "$_cache_out" = "$src" ]; then
+    out_would_overwrite=1
+elif [ -e "$_cache_out" ] && [ "$_cache_out" -ef "$src" ]; then
+    out_would_overwrite=1
+fi
 
 # Shell-cacheable: plain run/build (native by default in
 # stage3, explicit --native identical), simple flag shape,
@@ -142,7 +160,8 @@ case "$f_out" in *.apk|*.exe) apk_out=1 ;; esac
 # already cleared f_simple above and exec stage3 directly.
 cacheable=0
 if [ "$f_simple" = 1 ] && [ "$is_app" = 0 ] &&
-   [ "$apk_out" = 0 ] && [ -z "$SCARGOX_NO_CACHE" ]; then
+   [ "$apk_out" = 0 ] && [ "$out_would_overwrite" = 0 ] &&
+   [ -z "$SCARGOX_NO_CACHE" ]; then
     cacheable=1
 fi
 
@@ -171,8 +190,11 @@ if [ "$cacheable" = 1 ]; then
                 *) set -- "$@" "$_a" ;;
             esac
         done
+        # A pre-planted symlink at the cache path is
+        # never executed or followed; rebuild instead.
+        if [ -L "$cache" ]; then rm -f "$cache"; fi
         if [ ! -x "$cache" ]; then
-            tmp="$cache.tmp.$$"
+            tmp=$(mktemp "$cache_dir/.shell-tmp.XXXXXX") || tmp="$cache.tmp.$$"
             # Native is the compiler default; no --native
             # injection. --dev/--small keep their meanings
             # there (--small is a native no-op).

@@ -63,11 +63,13 @@ fn pg_handle_run(g: dict, fd: i64, body: str) {
     code = json_str(body, "code")
     if len(code) > 100000 { code = substr(code, 0, 100000) }
     input_text = json_str(body, "input")
-    tmpbase = env("TMPDIR")
-    if tmpbase == "" { tmpbase = "/tmp" }
-    tmp = tmpbase + "/scargox-play-" + str_of_int(time_ms()) + "-" +
-        str_of_int(process_id())
-    make_dir(tmp)
+    tmp = host_safe_temp_dir(g, "scargox-play-")
+    if tmp == "" {
+        pg_send(fd, "{\"ok\": false, \"output\": \"\", " +
+            "\"error\": \"Cannot create a private " +
+            "temporary directory.\"}", "application/json")
+        return
+    }
     src = tmp + "/play.scargox"
     binary = tmp + "/play"
     save(src, code)

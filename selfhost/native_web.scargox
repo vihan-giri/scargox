@@ -800,9 +800,16 @@ fn cgxrt_web_store_escape(s: str) -> str {
 // The file is capped (default 10 MiB, override with
 // SCARGOX_STORE_MAX_BYTES) so unauthenticated submissions
 // cannot fill the disk; over the cap the answer is 507 and
-// nothing is appended. Submissions are unauthenticated by
-// design (public contact form): there is no login, captcha
-// or per-IP rate limit in the runtime.
+// nothing is appended. Cross-site POSTs are refused (403,
+// Origin/Referer/Sec-Fetch-Site checked against Host; see
+// cgxrt_web_store_csrf_ok) and submissions are rate limited
+// per client IP (default 20/minute, 429 beyond it; see
+// cgxrt_web_store_rate_ok). Submissions are still
+// unauthenticated by design (public contact form): there is
+// no login or captcha in the runtime, so a same-site human
+// or bot can submit within the rate limit. Operators who
+// need private submissions must put the site behind their
+// own authenticated reverse proxy.
 fn cgxrt_store(path: str, file: str, thanks: str) {
     cgxrt_web_sets("store_path", path)
     cgxrt_web_sets("store_file", file)
@@ -2197,6 +2204,9 @@ fn cgxrt_web_prepare_cache() {
 //   8928 accept_in_worker 8936 per-worker idle flags
 //        (64 x i64, each written only by its own worker) .. 9448
 //   9448 accept-timeout timeval scratch (16 bytes)
+//   9464 store CSRF check disabled (env, read at start)
+//   9472 store rate limit per IP per minute (env, at start)
+//   16384 store rate table (512 slots x 48 bytes) .. 40960
 fn cgxrt_web_sys(num: i64, a1: i64, a2: i64, a3: i64) -> i64 {
     return __syscall6(num, a1, a2, a3, 0, 0, 0)
 }
@@ -2375,12 +2385,17 @@ fn cgxrt_web_header(out: i64, status: i64, type_ptr: i64,
         pos = cgxrt_web_out_str(out, pos, "200 OK")
     } elif status == 404 {
         pos = cgxrt_web_out_str(out, pos, "404 Not Found")
+    } elif status == 403 {
+        pos = cgxrt_web_out_str(out, pos, "403 Forbidden")
     } elif status == 405 {
         pos = cgxrt_web_out_str(out, pos,
                                 "405 Method Not Allowed")
     } elif status == 413 {
         pos = cgxrt_web_out_str(out, pos,
                                 "413 Payload Too Large")
+    } elif status == 429 {
+        pos = cgxrt_web_out_str(out, pos,
+                                "429 Too Many Requests")
     } elif status == 503 {
         pos = cgxrt_web_out_str(out, pos,
                                 "503 Service Unavailable")
@@ -2398,7 +2413,8 @@ fn cgxrt_web_header(out: i64, status: i64, type_ptr: i64,
         "\\r\\nSet-Cookie: cgx_visits=")
     pos = cgxrt_web_out_int(out, pos, visits)
     pos = cgxrt_web_out_str(out, pos,
-        "; Path=/; Max-Age=31536000\\r\\n")
+        "; Path=/; Max-Age=31536000; HttpOnly; " +
+        "SameSite=Lax\\r\\n")
     pos = cgxrt_web_out_str(out, pos, extra)
     pos = cgxrt_web_out_str(out, pos, "Connection: ")
     if keep_alive != 0 {
@@ -2587,6 +2603,262 @@ fn cgxrt_web_mem_cookie(buf: i64, off: i64, n: i64,
     }
     return 0 - 1
 }
+// ---- store() CSRF + rate limit ----
+// A cross-site form POST is the classic CSRF shape against a
+// public store() endpoint: any website a visitor opens could
+// silently append records to the owner's file. There is no
+// session or login to protect, but the file itself is the
+// asset (spam/forged leads, disk fill within the cap), so
+// the default is to refuse POSTs a browser itself labels as
+// coming from another site:
+//   Sec-Fetch-Site: cross-site            -> 403
+//   Origin present, authority != Host     -> 403
+//   no Origin, Referer authority != Host  -> 403
+//   duplicate Origin/Referer/Sec-Fetch    -> 403
+// Requests with none of those headers (curl, API clients,
+// very old browsers) are allowed: they carry no ambient
+// browser authority, and refusing them would break the
+// plain two-line site for non-browser submitters. That is
+// also the honest limit: this stops browser-driven CSRF,
+// not a direct attacker, who is bounded by the rate limit
+// and the file cap instead. Same-site (a sibling subdomain)
+// without an Origin header is allowed; with Origin present
+// the exact authority check still applies. No token is
+// embedded in forms, so hand-written HTML forms and the
+// generated form() keep working unchanged. Operators who
+// deliberately accept cross-site posts (a form hosted on
+// another domain posting here) set SCARGOX_STORE_CSRF=off;
+// any other value keeps the check on (fail closed).
+// Raw-memory only, no allocation: this runs lock-free in a
+// worker before the mutex is taken.
+// Packed header value: offset * 65536 + length, -1 absent,
+// -2 present more than once.
+fn cgxrt_web_hdr_packed(buf: i64, header_end: i64,
+                        name: str) -> i64 {
+    found = 0 - 1
+    line = 0
+    while line < header_end {
+        nxt = cgxrt_web_mem_find(buf, line, header_end,
+                                 "\\r\\n", 0)
+        line_end = header_end
+        if nxt >= 0 { line_end = nxt }
+        if cgxrt_web_mem_prefix_ci(buf, line, line_end,
+                name) != 0 {
+            if found >= 0 { return 0 - 2 }
+            v = line + len(name)
+            while v < line_end && (__mem8(buf, v) == 32 ||
+                    __mem8(buf, v) == 9) {
+                v = v + 1
+            }
+            e = line_end
+            while e > v && (__mem8(buf, e - 1) == 32 ||
+                    __mem8(buf, e - 1) == 9) {
+                e = e - 1
+            }
+            found = v * 65536 + (e - v)
+        }
+        if nxt < 0 { line = header_end }
+        else { line = nxt + 2 }
+    }
+    return found
+}
+fn cgxrt_web_mem_eq_ci(buf: i64, start: i64, n: i64,
+                       s: str) -> i64 {
+    if len(s) != n { return 0 }
+    i = 0
+    while i < n {
+        a = __mem8(buf, start + i)
+        b = byte_at(s, i)
+        if a >= 65 && a <= 90 { a = a + 32 }
+        if b >= 65 && b <= 90 { b = b + 32 }
+        if a != b { return 0 }
+        i = i + 1
+    }
+    return 1
+}
+// 1 when an Origin/Referer value's authority is exactly the
+// Host header (case-insensitive, port included, so an
+// explicit default port in Host must match too). Userinfo,
+// whitespace/control/backslash anywhere, a non-http(s)
+// scheme, "null" and an empty authority all fail closed
+// instead of being reinterpreted.
+fn cgxrt_web_authority_is_host(buf: i64, off: i64, n: i64,
+                               host_off: i64,
+                               host_len: i64) -> i64 {
+    i = 0
+    while i < n {
+        c = __mem8(buf, off + i)
+        if c <= 32 || c == 127 || c == 92 || c == 64 {
+            return 0
+        }
+        i = i + 1
+    }
+    sep = cgxrt_web_mem_find(buf, off, off + n, "://", 0)
+    if sep < 0 { return 0 }
+    if cgxrt_web_mem_eq_ci(buf, off, sep - off, "http") == 0 &&
+            cgxrt_web_mem_eq_ci(buf, off, sep - off,
+                                "https") == 0 {
+        return 0
+    }
+    astart = sep + 3
+    aend = off + n
+    i = astart
+    while i < off + n {
+        c = __mem8(buf, i)
+        if c == 47 || c == 63 || c == 35 {
+            aend = i
+            i = off + n
+        } else {
+            i = i + 1
+        }
+    }
+    if aend - astart != host_len || host_len == 0 { return 0 }
+    i = 0
+    while i < host_len {
+        a = __mem8(buf, astart + i)
+        b = __mem8(buf, host_off + i)
+        if a >= 65 && a <= 90 { a = a + 32 }
+        if b >= 65 && b <= 90 { b = b + 32 }
+        if a != b { return 0 }
+        i = i + 1
+    }
+    return 1
+}
+fn cgxrt_web_store_csrf_ok(ctrl: i64, buf: i64,
+                           header_end: i64) -> i64 {
+    if __mem64(ctrl, 9464) != 0 { return 1 }
+    host = cgxrt_web_hdr_packed(buf, header_end, "Host:")
+    sec = cgxrt_web_hdr_packed(buf, header_end,
+                               "Sec-Fetch-Site:")
+    if sec == 0 - 2 { return 0 }
+    if sec >= 0 {
+        soff = sec / 65536
+        slen = sec % 65536
+        if cgxrt_web_mem_eq_ci(buf, soff, slen,
+                "cross-site") != 0 {
+            return 0
+        }
+        if cgxrt_web_mem_eq_ci(buf, soff, slen,
+                "same-origin") == 0 &&
+                cgxrt_web_mem_eq_ci(buf, soff, slen,
+                    "same-site") == 0 &&
+                cgxrt_web_mem_eq_ci(buf, soff, slen,
+                    "none") == 0 {
+            return 0
+        }
+    }
+    origin = cgxrt_web_hdr_packed(buf, header_end, "Origin:")
+    if origin == 0 - 2 { return 0 }
+    if origin >= 0 {
+        if host < 0 { return 0 }
+        return cgxrt_web_authority_is_host(buf,
+            origin / 65536, origin % 65536,
+            host / 65536, host % 65536)
+    }
+    referer = cgxrt_web_hdr_packed(buf, header_end,
+                                   "Referer:")
+    if referer == 0 - 2 { return 0 }
+    if referer >= 0 {
+        if host < 0 { return 0 }
+        return cgxrt_web_authority_is_host(buf,
+            referer / 65536, referer % 65536,
+            host / 65536, host % 65536)
+    }
+    return 1
+}
+// Strict non-negative integer for env config: -1 when the
+// text is not plain digits, so a typo keeps the secure
+// default instead of silently disabling a limit.
+fn cgxrt_web_env_nonneg(s: str) -> i64 {
+    if len(s) == 0 || len(s) > 6 { return 0 - 1 }
+    v = 0
+    i = 0
+    while i < len(s) {
+        c = byte_at(s, i)
+        if c < 48 || c > 57 { return 0 - 1 }
+        v = v * 10 + c - 48
+        i = i + 1
+    }
+    return v
+}
+// Per-IP fixed-window rate limit for store() POSTs, called
+// with the mutex held (the table is shared by all workers,
+// so the count is exact, not per-worker). Default
+// 20/minute/IP; SCARGOX_STORE_RATE_PER_MIN overrides at
+// start (0 disables). The peer address comes from
+// getpeername (syscall 52, translated on ARM64/Windows/
+// macOS); a platform without it falls back to one shared
+// bucket rather than no limit. X-Forwarded-For is
+// deliberately NOT trusted (any client can forge it), so
+// behind a reverse proxy every visitor shares the proxy's
+// bucket: raise the limit or limit at the proxy there.
+// Table: 512 slots x 48 bytes at ctrl+16384, each
+// {family, key1, key2, window_minute, count, pad}; expired
+// slots are reused and a table full of current-window IPs
+// fails closed (429) for store() only, never for pages.
+fn cgxrt_web_store_rate_ok(ctrl: i64, fd: i64,
+                           scratch: i64) -> i64 {
+    limit = __mem64(ctrl, 9472)
+    if limit <= 0 { return 1 }
+    fam = 0
+    key1 = 0
+    key2 = 0
+    sa = scratch + 3248
+    i = 0
+    while i < 32 {
+        __mem_set8(sa, i, 0)
+        i = i + 1
+    }
+    __mem_set64(scratch, 3280, 28)
+    if __syscall6(52, fd, sa, scratch + 3280, 0, 0, 0) == 0 {
+        fam = __mem8(sa, 0) + __mem8(sa, 1) * 256
+        if fam == 2 {
+            key1 = __mem8(sa, 4) * 16777216 +
+                __mem8(sa, 5) * 65536 + __mem8(sa, 6) * 256 +
+                __mem8(sa, 7)
+        } elif fam == 10 || fam == 23 {
+            // 23 is AF_INET6 on Windows, whose getpeername
+            // shim does not renumber the family
+            fam = 10
+            key1 = __mem64(sa, 8)
+            key2 = __mem64(sa, 16)
+        } else {
+            fam = 0
+        }
+    }
+    now_min = time_ms() / 60000
+    free_slot = 0 - 1
+    i = 0
+    while i < 512 {
+        slot = ctrl + 16384 + i * 48
+        scount = __mem64(slot, 32)
+        if scount > 0 && __mem64(slot, 0) == fam &&
+                __mem64(slot, 8) == key1 &&
+                __mem64(slot, 16) == key2 {
+            if __mem64(slot, 24) != now_min {
+                __mem_set64(slot, 24, now_min)
+                __mem_set64(slot, 32, 0)
+                scount = 0
+            }
+            if scount >= limit { return 0 }
+            __mem_set64(slot, 32, scount + 1)
+            return 1
+        }
+        if free_slot < 0 && (scount == 0 ||
+                __mem64(slot, 24) != now_min) {
+            free_slot = i
+        }
+        i = i + 1
+    }
+    if free_slot < 0 { return 0 }
+    slot = ctrl + 16384 + free_slot * 48
+    __mem_set64(slot, 0, fam)
+    __mem_set64(slot, 8, key1)
+    __mem_set64(slot, 16, key2)
+    __mem_set64(slot, 24, now_min)
+    __mem_set64(slot, 32, 1)
+    return 1
+}
 fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
                         used_in: i64) -> i64 {
     scratch = buf + 65536
@@ -2753,19 +3025,41 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
         if served == 0 && __mem64(ctrl, 8920) != 0 &&
                 is_post != 0 &&
                 cgxrt_web_mem_eq(scratch + 40, 0, path_len,
+                    __str(__mem64(ctrl, 8896))) != 0 &&
+                cgxrt_web_store_csrf_ok(ctrl, buf,
+                                        header_end) == 0 {
+            cgxrt_web_respond_str(fd, out, 403,
+                "text/plain; charset=utf-8",
+                "Forbidden: cross-site form submission",
+                __mem64(scratch, 0), keep_alive, 0, "")
+            served = 1
+        }
+        if served == 0 && __mem64(ctrl, 8920) != 0 &&
+                is_post != 0 &&
+                cgxrt_web_mem_eq(scratch + 40, 0, path_len,
                     __str(__mem64(ctrl, 8896))) != 0 {
             cgxrt_web_lock(ctrl)
+            if cgxrt_web_store_rate_ok(ctrl, fd,
+                                       scratch) == 0 {
+                cgxrt_web_unlock(ctrl)
+                cgxrt_web_respond_str(fd, out, 429,
+                    "text/plain; charset=utf-8",
+                    "Too many submissions, try again later",
+                    __mem64(scratch, 0), keep_alive, 0,
+                    "Retry-After: 60\\r\\n")
+                served = 1
+            } else {
             sparams = dict()
             skeys = array_new()
             scount = 0
             if qpos >= 0 {
                 scount = cgxrt_web_parse_params(sparams, skeys,
-                    0, slice(__str(buf), qpos + 1,
+                    0, __slice_raw(__str(buf), qpos + 1,
                              tend2 - qpos - 1))
             }
             if is_post != 0 && content_length > 0 {
                 scount = cgxrt_web_parse_params(sparams, skeys,
-                    scount, slice(__str(buf), header_end,
+                    scount, __slice_raw(__str(buf), header_end,
                                   content_length))
             }
             line_parts = array_new()
@@ -2797,7 +3091,7 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
             }
             scookie = ""
             if cookie_off >= 0 {
-                scookie = slice(__str(buf), cookie_off,
+                scookie = __slice_raw(__str(buf), cookie_off,
                                 cookie_len)
             }
             srendered = ""
@@ -2814,6 +3108,7 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
                 __ptr(srendered), len(srendered),
                 visits, keep_alive, head_only, "")
             served = 1
+            }
         }
         // static files
         if served == 0 && __mem64(ctrl, 160) != 0 &&
@@ -2833,7 +3128,7 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
             if guard != 0 {
                 cgxrt_web_lock(ctrl)
                 hit = cgxrt_web_static_hit(scratch,
-                    slice(__str(scratch + 40), 8, name_len))
+                    __slice_raw(__str(scratch + 40), 8, name_len))
                 cgxrt_web_unlock(ctrl)
                 if hit != 0 {
                     cgxrt_web_respond(fd, out, 200,
@@ -2909,18 +3204,18 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
                 if qpos >= 0 {
                     pcount = cgxrt_web_parse_params(params,
                         pkeys, 0,
-                        slice(__str(buf), qpos + 1,
+                        __slice_raw(__str(buf), qpos + 1,
                               tend2 - qpos - 1))
                 }
                 if is_post != 0 && content_length > 0 {
                     pcount = cgxrt_web_parse_params(params,
                         pkeys, pcount,
-                        slice(__str(buf), header_end,
+                        __slice_raw(__str(buf), header_end,
                               content_length))
                 }
                 cookie_raw = ""
                 if cookie_off >= 0 {
-                    cookie_raw = slice(__str(buf), cookie_off,
+                    cookie_raw = __slice_raw(__str(buf), cookie_off,
                                        cookie_len)
                 }
                 rendered = cgxrt_web_render(__str(body_ptr),
@@ -3103,12 +3398,29 @@ fn cgxrt_start(port: i64) {
         if workers > 64 { workers = 64 }
     }
     // control block, pipes, queue, route table
-    ctrl = __alloc(16384)
-    cgxrt_web_zero(ctrl, 16384)
+    ctrl = __alloc(40960)
+    cgxrt_web_zero(ctrl, 40960)
     cgxrt_web_make_pipe(ctrl, 0)
     cgxrt_web_make_pipe(ctrl, 16)
     cgxrt_web_make_pipe(ctrl, 32)
     cgxrt_web_sys(1, __mem64(ctrl, 8), ctrl + 184, 1)
+    // store() hardening config, read once before workers
+    // spawn so request handling never reads env lock-free:
+    // CSRF check on unless SCARGOX_STORE_CSRF=off exactly,
+    // rate limit 20/minute/IP unless
+    // SCARGOX_STORE_RATE_PER_MIN is a plain non-negative
+    // integer (0 disables; a typo keeps the default).
+    __mem_set64(ctrl, 9472, 20)
+    if env("SCARGOX_STORE_CSRF") == "off" {
+        __mem_set64(ctrl, 9464, 1)
+    }
+    rate_env = env("SCARGOX_STORE_RATE_PER_MIN")
+    if rate_env != "" {
+        rate_val = cgxrt_web_env_nonneg(rate_env)
+        if rate_val >= 0 {
+            __mem_set64(ctrl, 9472, rate_val)
+        }
+    }
     // accept-in-worker unless explicitly opted out; the queue
     // semaphore read end is non-blocking in that mode so a
     // worker that loses the race for a queued connection loops
@@ -3177,7 +3489,7 @@ fn cgxrt_start(port: i64) {
     typ503 = "text/plain; charset=utf-8"
     hlen = cgxrt_web_header(hdr_buf, 503, __ptr(typ503),
                             len(typ503), 22, 0, 0, "")
-    resp503 = slice(__str(hdr_buf), 0, hlen) +
+    resp503 = __slice_raw(__str(hdr_buf), 0, hlen) +
         "Server busy, try again"
     __mem_set64(ctrl, 96, __ptr(resp503))
     __mem_set64(ctrl, 104, len(resp503))

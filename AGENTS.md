@@ -226,7 +226,7 @@ Built-ins now include:
   `w=zeros32(10); w[0]=1` (not `zeros32(10)[0]`).
 - Function params cannot be dynamic lists yet; keep tensors in main
   or use builtins. Top-level vars are NOT visible inside functions.
-- String `len` = bytes. Release mode: bounds + div-zero checks ON
+- String `len` = bytes. `byte_at(s,i)` outside 0..len-1 returns 0 and `slice(s,start,count)` clamps to the end (never segfault/leak); `read()` of a binary file keeps its true length, so byte_at/slice cross NUL bytes up to the file size. A record/dict/big-list value only fits its own kind of slot (dict<->llm excepted): record-as-dict or dict-as-number is a friendly compile error, never pointer garbage. Release mode: bounds + div-zero checks ON
   (friendly error with line; loop-proved indexes skip checks at
   zero cost). Overflow/div-zero/bad-shift/float-cast checks are
   ON in release too (friendly error, never garbage/crash).

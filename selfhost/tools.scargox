@@ -228,8 +228,22 @@ fn pack_cli(src_path: str, out_path: str) -> i64 {
         print_err("error: scargox pack program.scargox")
         return 1
     }
+    if !file_exists(src_path) || is_dir(src_path) {
+        print_err("error: file not found: " + src_path)
+        return 1
+    }
+    if file_size(src_path) > host_max_source_bytes() {
+        print_err("error: source file is too large (over " +
+            "16 MiB): " + src_path)
+        return 1
+    }
     out = out_path
     if out == "" { out = path_no_ext(src_path) + ".scargoxz" }
+    if host_same_file(out, src_path) == 1 {
+        print_err("error: output would overwrite the " +
+            "source file; choose a different -o name")
+        return 1
+    }
     if !pack_file(src_path, out) {
         print_err("error: cannot pack " + src_path)
         return 1
@@ -253,6 +267,12 @@ fn fmt_cli(check: i64, files: dict, count: i64) -> i64 {
     i = 0
     while i < count {
         path = get_str(files, str_of_int(i))
+        if file_exists(path) && !is_dir(path) &&
+                file_size(path) > host_max_source_bytes() {
+            print_err("error: file is too large (over " +
+                "16 MiB): " + path)
+            return 1
+        }
         src = read(path)
         formatted = format_source(src)
         if check == 1 {

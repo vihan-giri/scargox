@@ -127,7 +127,8 @@
 // Calling convention: args x0-x7, result x0, x28 = frame base
 // (locals at [x28, slot*8]), x29/x30 saved per function,
 // expression temporaries pushed on the stack. Runtime routines
-// clobber x0-x18 only.
+// clobber x0-x17 only (x18 is reserved on Darwin / the
+// Android platform register: never emitted anywhere).
 
 fn na_err(g: dict, what: str, line: i64) -> i64 {
     return set_err(g, "ARM64 native backend does not support " +
@@ -852,6 +853,7 @@ fn na_guess(g: dict, e: i64) -> str {
                 name == "paginate" || name == "form" ||
                 name == "cta" || name == "block" ||
                 name == "slice" || name == "__str" ||
+                name == "__slice_raw" ||
                 name == "array_get_str" ||
                 name == "array_join" || name == "tcp_read" {
             return "str"
@@ -2409,6 +2411,19 @@ fn na_call_web(g: dict, e: i64, name: str, line: i64) -> i64 {
                    line) < 0 { return 0 - 1 }
         return na_call_rt(g, e, "rt_slice", "str,i64,i64",
                           "str")
+    }
+    // Raw-buffer form for runtime source that bounds its
+    // own start/count (website request buffers), like x86_64
+    if name == "__slice_raw" {
+        if na_need(g, name, 3, n, "__slice_raw(buf, 0, 5)",
+                   line) < 0 { return 0 - 1 }
+        return na_call_rt(g, e, "rt_slice_raw",
+                          "str,i64,i64", "str")
+    }
+    if name == "__byte_at_raw" {
+        if na_arity(g, name, 2, n, line) < 0 { return 0 - 1 }
+        return na_call_rt(g, e, "rt_byte_at_raw",
+                          "str,i64", "i64")
     }
     // growable int/str slot arrays (compiler-internal API
     // the website runtime stores routes/features in)
@@ -4309,7 +4324,7 @@ fn na_emit_fn(g: dict, fi: i64) -> i64 {
     return 0
 }
 
-// ---- runtime (syscall-only, clobbers x0-x18) ----
+// ---- runtime (syscall-only, clobbers x0-x17) ----
 fn na_ldrb0(g: dict, rd: i64, rn: i64) {
     na_w(g, 960495616 | (rn << 5) | rd)
 }
@@ -4631,7 +4646,7 @@ fn na_asr_imm(g: dict, rd: i64, rn: i64, shift: i64) {
 }
 
 // append helpers for rt_float_to_str frame: [sp]=buf,
-// [sp,8]=length, digit chars at [sp,48..62]. Clobber x15-x18.
+// [sp,8]=length, digit chars at [sp,48..62]. Clobber x9/x16/x17.
 fn na_fapp_reg(g: dict, reg: i64) {
     if reg != 9 { na_mov_rr(g, 9, reg) }
     na_ldr_off(g, 16, 31, 0)
@@ -4669,8 +4684,8 @@ fn na_pf_feed(g: dict, is_frac: i64) {
     na_label(g, lbl_main)
     na_cmp_imm(g, 13, 19)
     na_bcond(g, 10, lbl_extra)
-    na_mov_imm(g, 18, 10)
-    na_rr(g, 2600500224, 12, 12, 18)
+    na_mov_imm(g, 9, 10)
+    na_rr(g, 2600500224, 12, 12, 9)
     na_rr(g, 2332033024, 12, 12, 17)
     na_add_imm(g, 13, 13, 1)
     if is_frac == 1 { na_sub_imm(g, 14, 14, 1) }
@@ -5662,7 +5677,7 @@ fn na_emit_runtime2(g: dict) {
 // Same semantics (and edge cases) as the x86_64 runtime in
 // native.scargox / native_sys.scargox. Like the rest of the
 // ARM64 runtime these are always emitted (no dead-code
-// elimination in this backend) and clobber x0-x18 only.
+// elimination in this backend) and clobber x0-x17 only.
 // Frame pattern: 64-byte frame, x30 at [sp,56], args/state
 // in slots below it, so calls cannot clobber live values.
 fn na_emit_runtime3(g: dict) {
@@ -8004,31 +8019,32 @@ fn na_scmp_imm(g: dict, a: i64, imm: i64) {
 fn na_szero(g: dict, a: i64) { na_smov(g, a, 0) }
 fn na_sinc(g: dict, a: i64) { na_sadd(g, a, 1) }
 
-// reg = vec.len / vec.data (vec in frame slot); x18 scratch
-// (callers keep values in x16/x17 across these helpers)
+// reg = vec.len / vec.data (vec in frame slot); x15 scratch
+// (callers keep values in x16/x17 across these helpers;
+// x18 is reserved on Darwin and must never be emitted)
 fn na_slen(g: dict, reg: i64, vec: i64) {
-    na_sld(g, 18, vec)
-    na_ldr_off(g, reg, 18, 8)
+    na_sld(g, 15, vec)
+    na_ldr_off(g, reg, 15, 8)
 }
 fn na_sdata(g: dict, reg: i64, vec: i64) {
-    na_sld(g, 18, vec)
-    na_ldr_off(g, reg, 18, 0)
+    na_sld(g, 15, vec)
+    na_ldr_off(g, reg, 15, 0)
 }
 
 // d<fd> = vec[idx] in element precision
 fn na_sload_elem(g: dict, kind: i64, fd: i64, vec: i64,
                  idx: i64) {
-    na_sdata(g, 18, vec)
+    na_sdata(g, 15, vec)
     na_sld(g, 17, idx)
-    na_elem_load(g, kind, fd, 18, 17)
+    na_elem_load(g, kind, fd, 15, 17)
 }
 
 // vec[idx] = d<fs> in element precision
 fn na_sstore_elem(g: dict, kind: i64, fs: i64, vec: i64,
                   idx: i64) {
-    na_sdata(g, 18, vec)
+    na_sdata(g, 15, vec)
     na_sld(g, 17, idx)
-    na_elem_store(g, kind, fs, 18, 17)
+    na_elem_store(g, kind, fs, 15, 17)
 }
 
 // d<fd> = (f64)vec[idx]
@@ -8047,12 +8063,12 @@ fn na_sstore_f64(g: dict, kind: i64, fs: i64, vec: i64,
 
 // d<fd> = f64 bits in frame slot; frame slot = d<fs> bits
 fn na_sf64(g: dict, fd: i64, slot: i64) {
-    na_sld(g, 18, slot)
-    na_fmov_dx(g, fd, 18)
+    na_sld(g, 15, slot)
+    na_fmov_dx(g, fd, 15)
 }
 fn na_sf64_store(g: dict, slot: i64, fs: i64) {
-    na_fmov_xd(g, 18, fs)
-    na_sst(g, slot, 18)
+    na_fmov_xd(g, 15, fs)
+    na_sst(g, slot, 15)
 }
 
 // fail unless vec.len >= need (need in frame slot)
@@ -8269,12 +8285,33 @@ fn na_emit_tensor_basic(g: dict) {
     na_elem_load(g, 8, 0, 0, 9)
     na_fmov_xd(g, 0, 0)
     na_ret(g)
-    // rt_byte_at(x0=text, x1=i) -> x0 byte: raw memory
-    // byte like x86_64 (past the NUL reads whatever byte
-    // follows, e.g. the next string in rodata), 0 only
-    // for a negative index
+    // rt_byte_at(x0=text, x1=i) -> x0 byte: bounds-checked
+    // like x86_64, index < 0 or >= len returns 0 (unsigned
+    // compare covers both ends). ARM64 strings are flat
+    // only (no rope/length-carrying read yet), so the
+    // bound is strlen: byte_at of a binary read() stops
+    // at the first NUL here, unlike x86_64.
     na_label(g, "rt_byte_at")
+    na_frame(g, 64)
+    na_sst(g, 0, 0)
+    na_sst(g, 8, 1)
+    na_bl(g, "rt_strlen")
+    na_sld(g, 10, 8)
+    na_cmp_rr(g, 10, 0)
     lbl_zero = na_new_label(g, "rt_ba_zero")
+    na_bcond(g, 2, lbl_zero)
+    na_sld(g, 0, 0)
+    na_sld(g, 1, 8)
+    na_ldrb_idx(g, 0, 0, 1)
+    na_unframe(g, 64)
+    na_ret(g)
+    na_label(g, lbl_zero)
+    na_mov_imm(g, 0, 0)
+    na_unframe(g, 64)
+    na_ret(g)
+    // rt_byte_at_raw: old unchecked form, internal only
+    na_label(g, "rt_byte_at_raw")
+    lbl_zero = na_new_label(g, "rt_bar_zero")
     na_cmp_imm(g, 1, 0)
     na_bcond(g, 11, lbl_zero)
     na_ldrb_idx(g, 0, 0, 1)
@@ -9574,8 +9611,8 @@ fn na_emit_vec_attention_grad(g: dict, kind: i64) {
     // dprobs[j] = total; dot += probs[i,j] * total
     na_sld(g, 16, 184)
     na_sld(g, 17, 136)
-    na_sld(g, 18, 168)
-    na_str_idx3(g, 18, 16, 17)
+    na_sld(g, 15, 168)
+    na_str_idx3(g, 15, 16, 17)
     na_sadd2(g, 192, 152, 136)
     na_sload_f64(g, kind, 0, 32, 192)
     na_sf64(g, 1, 168)
@@ -10335,7 +10372,7 @@ fn na_emit_sys_runtime(g: dict) {
 // slice runtime, native_sys.scargox tcp/fork runtime, native2
 // rt_state); rt_syscall6 translates the x86_64 syscall numbers
 // the merged native_web.scargox runtime source issues into
-// AArch64 numbers. All clobber x0-x18 only, like the rest of
+// AArch64 numbers. All clobber x0-x17 only, like the rest of
 // the runtime. rt_syscall6 and rt_fork_process are leaf
 // routines with no stack use: after a clone() the child runs
 // on a fresh stack (thread) or a copied one (fork) with x30
@@ -10473,21 +10510,76 @@ fn na_emit_web_runtime(g: dict) {
     na_pop(g, 30)
     na_label(g, lbl_done)
     na_ret(g)
-    // rt_slice(x0=text, x1=start, x2=count) -> x0 heap text
-    // (start/count clamped at 0, exactly like x86_64; the
-    // website runtime slices raw request buffers this way)
+    // rt_slice(x0=text, x1=start, x2=count) -> x0 heap
+    // text, start/count clamped into [0, len] like x86_64
+    // (a huge count copies only to the end, never past
+    // it). The website runtime slices raw request buffers
+    // through rt_slice_raw instead, bounding them itself.
     na_label(g, "rt_slice")
     na_frame(g, 64)
     na_sst(g, 0, 0)
     na_sst(g, 8, 1)
     na_sst(g, 16, 2)
+    na_bl(g, "rt_strlen")
+    na_sst(g, 32, 0)
     lbl_ok = na_new_label(g, "rt_slice_s_ok")
     na_sld(g, 10, 8)
     na_cmp_imm(g, 10, 0)
     na_bcond(g, 10, lbl_ok)
     na_smov(g, 8, 0)
     na_label(g, lbl_ok)
+    lbl_ok = na_new_label(g, "rt_slice_s_max")
+    na_sld(g, 10, 8)
+    na_sld(g, 11, 32)
+    na_cmp_rr(g, 10, 11)
+    na_bcond(g, 13, lbl_ok)
+    na_sst(g, 8, 11)
+    na_label(g, lbl_ok)
     lbl_ok = na_new_label(g, "rt_slice_c_ok")
+    na_sld(g, 10, 16)
+    na_cmp_imm(g, 10, 0)
+    na_bcond(g, 10, lbl_ok)
+    na_smov(g, 16, 0)
+    na_label(g, lbl_ok)
+    lbl_ok = na_new_label(g, "rt_slice_c_max")
+    na_sld(g, 10, 32)
+    na_sld(g, 11, 8)
+    na_rr(g, 3405774848, 10, 10, 11)
+    na_sld(g, 11, 16)
+    na_cmp_rr(g, 11, 10)
+    na_bcond(g, 13, lbl_ok)
+    na_sst(g, 16, 10)
+    na_label(g, lbl_ok)
+    na_sld(g, 0, 16)
+    na_add_imm(g, 0, 0, 1)
+    na_bl(g, "rt_alloc")
+    na_sst(g, 24, 0)
+    na_sld(g, 1, 0)
+    na_sld(g, 10, 8)
+    na_rr(g, 2332033024, 1, 1, 10)
+    na_sld(g, 2, 16)
+    na_bl(g, "rt_memcpy")
+    na_sld(g, 10, 24)
+    na_sld(g, 11, 16)
+    na_rr(g, 2332033024, 10, 10, 11)
+    na_strb0(g, 31, 10)
+    na_sld(g, 0, 24)
+    na_unframe(g, 64)
+    na_ret(g)
+    // rt_slice_raw(x0=text, x1=start, x2=count): old
+    // unchecked form, internal only (website raw buffers)
+    na_label(g, "rt_slice_raw")
+    na_frame(g, 64)
+    na_sst(g, 0, 0)
+    na_sst(g, 8, 1)
+    na_sst(g, 16, 2)
+    lbl_ok = na_new_label(g, "rt_slice_raw_s_ok")
+    na_sld(g, 10, 8)
+    na_cmp_imm(g, 10, 0)
+    na_bcond(g, 10, lbl_ok)
+    na_smov(g, 8, 0)
+    na_label(g, lbl_ok)
+    lbl_ok = na_new_label(g, "rt_slice_raw_c_ok")
     na_sld(g, 10, 16)
     na_cmp_imm(g, 10, 0)
     na_bcond(g, 10, lbl_ok)

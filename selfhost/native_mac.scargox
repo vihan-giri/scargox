@@ -1595,8 +1595,10 @@ fn compile_native_macos_source(g: dict, src: str,
 // (B3 gates G2/G3). This writer does not make the runtime run
 // on macOS by itself: the Darwin syscall layer (x16/svc #0x80,
 // carry-flag errno, BSD numbers/flags/struct shapes) and the
-// x18 scratch remap are separate, larger work (B3 sections
-// 5-6). Ad-hoc + linker-signed runs locally-built code; it is
+// x18 scratch remap were separate, larger work (B3
+// sections 5-6; x18 remap done: backend clobbers x0-x17
+// only). Ad-hoc + linker-signed runs locally-built code;
+// it is
 // not notarised, so quarantined downloads are Gatekeeper-
 // blocked. Deterministic: fixed UUID/ident, no timestamps,
 // byte-identical rebuilds.

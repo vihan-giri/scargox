@@ -385,10 +385,12 @@ fn build_android_app(g: dict, src_path: str, out_path: str) -> i64 {
             shell_quote(jdk + "/bin") + ":$PATH "
     }
 
-    tmpbase = env("TMPDIR")
-    if tmpbase == "" { tmpbase = "/tmp" }
-    tmp = tmpbase + "/scargox-android-" + str_of_int(time_ms())
-    make_dir(tmp)
+    tmp = host_safe_temp_dir(g, "scargox-android-")
+    if tmp == "" {
+        return set_err(g,
+            "cannot create a private temporary directory",
+            0, "Check that the temporary directory is writable.")
+    }
     log_path = tmp + "/step.log"
     kt = tmp + "/MainActivity.kt"
     mf = tmp + "/AndroidManifest.xml"

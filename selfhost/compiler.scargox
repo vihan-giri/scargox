@@ -472,6 +472,8 @@ fn main() -> i64 {
         run_it = 0
         out_path = ""
         words = ""
+        voice_inputs = dict()
+        voice_input_count = 0
         i = 2
         while i < argc() {
             if arg(i) == "--run" {
@@ -481,6 +483,14 @@ fn main() -> i64 {
                 out_path = arg(i + 1)
                 i = i + 2
             } elif file_exists(arg(i)) && !is_dir(arg(i)) {
+                if file_size(arg(i)) > host_max_source_bytes() {
+                    print_err("error: voice input file is too " +
+                        "large (over 16 MiB): " + arg(i))
+                    return 1
+                }
+                set_key(voice_inputs,
+                    str_of_int(voice_input_count), arg(i))
+                voice_input_count = voice_input_count + 1
                 if words != "" { words = words + " " }
                 words = words + read(arg(i))
                 i = i + 1
@@ -490,25 +500,43 @@ fn main() -> i64 {
                 i = i + 1
             }
         }
+        if len(words) > host_max_source_bytes() {
+            print_err("error: voice input is too large " +
+                "(over 16 MiB)")
+            return 1
+        }
         if words == "" {
             print_err("error: speak/write the code words, e.g. " +
                 "scargox voice \"set score to ninety five print score\"")
             return 1
         }
+        if out_path != "" { out_path = host_path_norm(out_path) }
+        vi = 0
+        while vi < voice_input_count {
+            if host_same_file(get_str(voice_inputs,
+                    str_of_int(vi)), out_path) == 1 {
+                print_err("error: output would overwrite " +
+                    "the voice input file; choose a " +
+                    "different -o name")
+                return 1
+            }
+            vi = vi + 1
+        }
         code = voice_to_code(words)
         write(code)
-        if out_path != "" { out_path = host_path_norm(out_path) }
         if out_path != "" {
             save(out_path, code)
             print_err("saved: " + out_path)
         }
         if run_it == 1 {
-            tmp = host_temp_dir()
-            host_ensure_dir(tmp)
-            stamp = str_of_int(process_id()) + "-" +
-                str_of_int(time_ms())
-            src = tmp + "/scargox-voice-" + stamp + ".scargox"
-            binary = tmp + "/scargox-voice-" + stamp
+            tmp = host_safe_temp_dir(g, "scargox-voice-")
+            if tmp == "" {
+                print_err("error: cannot create a private " +
+                    "temporary directory")
+                return 1
+            }
+            src = tmp + "/voice.scargox"
+            binary = tmp + "/voice"
             if host_is_windows() == 1 { binary = binary + ".exe" }
             save(src, code)
             // Native, like build/run: no cc needed. A valid
@@ -517,12 +545,12 @@ fn main() -> i64 {
             if build_maybe_native(g, src, code, binary, 0, 0, 0, 0,
                                   0, 0) < 0 {
                 print_err(show_error(g, "voice", code))
-                delete_file(src)
+                host_delete_temp(src, tmp)
                 return 1
             }
             rc = run_cmd(shell_quote(binary))
-            delete_file(src)
             delete_file(binary)
+            host_delete_temp(src, tmp)
             return rc
         }
         return 0
@@ -645,17 +673,35 @@ fn main() -> i64 {
         print_err("error: file not found: " + src_path)
         return 1
     }
-    // packed source (.scargoxz): unpack to a temp .scargox
+    if file_size(src_path) > host_max_source_bytes() {
+        print_err("error: source file is too large (over " +
+            "16 MiB): " + src_path)
+        return 1
+    }
+    orig_src_path = src_path
+    // packed source (.scargoxz): unpack into a private
+    // temp directory (exclusive mkdir, unpredictable
+    // name; a pre-planted symlink is never followed)
     packed_tmp = ""
+    packed_dir = ""
     head = substr(read(src_path), 0, 8)
     if head == "SCARGXZ1" {
-        tmp = host_temp_dir()
-        host_ensure_dir(tmp)
-        packed_tmp = tmp + "/scargox-unpacked-" +
-            str_of_int(process_id()) + "-" +
-            str_of_int(time_ms()) + ".scargox"
+        packed_dir = host_safe_temp_dir(g, "scargox-unpacked-")
+        if packed_dir == "" {
+            print_err("error: cannot create a private " +
+                "temporary directory")
+            return 1
+        }
+        packed_tmp = packed_dir + "/unpacked.scargox"
         if !unpack_file(src_path, packed_tmp) {
             print_err("error: cannot unpack " + src_path)
+            host_delete_temp(packed_tmp, packed_dir)
+            return 1
+        }
+        if file_size(packed_tmp) > host_max_source_bytes() {
+            print_err("error: unpacked source is too large " +
+                "(over 16 MiB): " + src_path)
+            host_delete_temp(packed_tmp, packed_dir)
             return 1
         }
         src_path = packed_tmp
@@ -681,31 +727,31 @@ fn main() -> i64 {
                 "Drop --emit-c: build normally for a native " +
                 "binary (no C file is written).")
         rc = report_error(g, src_path, src_text, json_out)
-        if packed_tmp != "" { delete_file(packed_tmp) }
+        if packed_tmp != "" { host_delete_temp(packed_tmp, packed_dir) }
         return rc
     }
     if apk_native == 1 && cmd != "build" {
         print_err("error: --apk-native builds an APK, so use " +
             "build: build app.scargox -o app.apk --apk-native")
-        if packed_tmp != "" { delete_file(packed_tmp) }
+        if packed_tmp != "" { host_delete_temp(packed_tmp, packed_dir) }
         return 1
     }
     if windows == 1 && macos == 1 {
         print_err("error: --windows and --macos cannot be " +
             "used together; pick one target.")
-        if packed_tmp != "" { delete_file(packed_tmp) }
+        if packed_tmp != "" { host_delete_temp(packed_tmp, packed_dir) }
         return 1
     }
     if (windows == 1 || macos == 1) && arm64 != 0 {
         print_err("error: --windows/--macos cannot be combined " +
             "with --arm64/--arm64-so; pick one target.")
-        if packed_tmp != "" { delete_file(packed_tmp) }
+        if packed_tmp != "" { host_delete_temp(packed_tmp, packed_dir) }
         return 1
     }
     if (windows == 1 || macos == 1) && apk_native == 1 {
         print_err("error: --windows/--macos cannot be combined " +
             "with --apk-native; pick one target.")
-        if packed_tmp != "" { delete_file(packed_tmp) }
+        if packed_tmp != "" { host_delete_temp(packed_tmp, packed_dir) }
         return 1
     }
     if (windows == 1 || macos == 1) && cmd == "check" {
@@ -740,9 +786,23 @@ fn main() -> i64 {
             // v6/v7: opt-in strict safety (safety annotations
             // in the hashed source, --strict-safety /
             // --strict-bounds in the key) so a plain-check
-            // success can never answer a strict check.)
+            // success can never answer a strict check.
+            // v9/inc-v2: cache entries are content-bound,
+            // never existence-only -- a check entry must
+            // contain the exact ok-token for this expanded
+            // source+flags and an inc entry must carry a
+            // header matching its body's hash+length, so
+            // an empty/stale/planted file or a copy of the
+            // source cannot make invalid code pass. Saves
+            // unlink first, so a pre-planted symlink at a
+            // cache path is never followed. A writer who
+            // already controls the private cache directory
+            // can still forge a token; that directory must
+            // stay private, like ~/.cache itself.)
             check_cache = ""
+            check_token = ""
             inc_cache = ""
+            inc_header = ""
             inc_done = 0
             if env("SCARGOX_NO_CACHE") == "" {
                 // SCARGOX_CACHE, else XDG_CACHE_HOME, else
@@ -756,12 +816,35 @@ fn main() -> i64 {
                         strict_safety == 0 &&
                         strict_bounds == 0 &&
                         strict_proof == 0 {
-                    inc_cache = cdir + "/inc-v1-" +
+                    inc_cache = cdir + "/inc-v2-" +
                         text_hash(path_abs(src_path))
+                    inc_header = "scargox-inc-v2-" +
+                        text_hash(expanded) + "-" +
+                        str_of_int(len(expanded))
+                    inc_old = ""
                     if file_exists(inc_cache) &&
-                            inc_check(g, read(inc_cache),
+                            !is_dir(inc_cache) &&
+                            file_size(inc_cache) <=
+                                host_max_expanded_bytes() + 128 {
+                        inc_raw = read(inc_cache)
+                        inc_nl = index_of(inc_raw, "\n")
+                        if inc_nl > 0 {
+                            inc_body = substr(inc_raw,
+                                inc_nl + 1,
+                                len(inc_raw) - inc_nl - 1)
+                            if substr(inc_raw, 0, inc_nl) ==
+                                    "scargox-inc-v2-" +
+                                    text_hash(inc_body) + "-" +
+                                    str_of_int(len(inc_body)) {
+                                inc_old = inc_body
+                            }
+                        }
+                    }
+                    if inc_old != "" &&
+                            inc_check(g, inc_old,
                                 expanded, fast) > 0 {
-                        save(inc_cache, expanded)
+                        host_cache_save(inc_cache,
+                            inc_header + "\n" + expanded)
                         inc_done = 1
                         if json_out == 1 {
                             print("{\"ok\": true}")
@@ -771,7 +854,7 @@ fn main() -> i64 {
                     }
                 }
                 if inc_done == 0 {
-                    check_cache = cdir + "/check-v8-" +
+                    check_token = "ok-v9-" +
                         text_hash(expanded) + "-" +
                         str_of_int(len(expanded)) + "-" +
                         str_of_int(fast) + "-" +
@@ -779,14 +862,20 @@ fn main() -> i64 {
                         str_of_int(strict_safety) + "-" +
                         str_of_int(strict_bounds) + "-" +
                         str_of_int(strict_proof)
+                    check_cache = cdir + "/check-" +
+                        substr(check_token, 3,
+                            len(check_token) - 3)
                 }
             }
             if inc_done == 1 {
                 rc = 0
-            } elif check_cache != "" && file_exists(check_cache) {
+            } elif check_cache != "" && file_exists(check_cache) &&
+                    !is_dir(check_cache) &&
+                    read(check_cache) == check_token {
                 if inc_cache != "" {
                     make_dir(path_dirname(inc_cache))
-                    save(inc_cache, expanded)
+                    host_cache_save(inc_cache,
+                        inc_header + "\n" + expanded)
                 }
                 if json_out == 1 {
                     print("{\"ok\": true}")
@@ -839,11 +928,12 @@ fn main() -> i64 {
             } else {
                 if check_cache != "" {
                     make_dir(path_dirname(check_cache))
-                    save(check_cache, "ok")
+                    host_cache_save(check_cache, check_token)
                 }
                 if inc_cache != "" {
                     make_dir(path_dirname(inc_cache))
-                    save(inc_cache, expanded)
+                    host_cache_save(inc_cache,
+                        inc_header + "\n" + expanded)
                 }
                 if json_out == 1 {
                     print("{\"ok\": true}")
@@ -861,14 +951,16 @@ fn main() -> i64 {
             }
         }
     } elif cmd == "deskcheck" {
-        tmp = host_temp_dir()
-        host_ensure_dir(tmp)
-        check_out = tmp + "/scargox-desk-check-" +
-            str_of_int(process_id()) + "-" + str_of_int(time_ms())
+        tmp = host_safe_temp_dir(g, "scargox-desk-check-")
+        check_out = tmp + "/check"
         if windows == 1 { check_out = check_out + ".exe" }
         desk_target = 2
         if windows == 1 { desk_target = 1 }
-        if build_desk_validated(g, src_path, src_text,
+        if tmp == "" {
+            print_err("error: cannot create a private " +
+                "temporary directory")
+            rc = 1
+        } elif build_desk_validated(g, src_path, src_text,
                                 check_out, desk_target,
                                 fast) < 0 {
             rc = report_error(g, src_path, src_text, json_out)
@@ -879,7 +971,7 @@ fn main() -> i64 {
         } else {
             print("ok: no errors (macOS subset)")
         }
-        delete_file(check_out)
+        host_delete_temp(check_out, tmp)
     } elif cmd == "deskrun" {
         if windows == 1 {
             print_err("error: --windows builds a Windows EXE, " +
@@ -897,11 +989,13 @@ fn main() -> i64 {
     } elif cmd == "arm64check" {
         // Validate against the ARM64 subset without keeping the
         // artifact: build to a temp file, then delete it.
-        tmp = host_temp_dir()
-        host_ensure_dir(tmp)
-        check_out = tmp + "/scargox-arm64-check-" +
-            str_of_int(process_id()) + "-" + str_of_int(time_ms())
-        if build_arm64_validated(g, src_path, src_text,
+        tmp = host_safe_temp_dir(g, "scargox-arm64-check-")
+        check_out = tmp + "/check"
+        if tmp == "" {
+            print_err("error: cannot create a private " +
+                "temporary directory")
+            rc = 1
+        } elif build_arm64_validated(g, src_path, src_text,
                                  check_out, arm64, fast) < 0 {
             rc = report_error(g, src_path, src_text, json_out)
         } elif json_out == 1 {
@@ -909,7 +1003,7 @@ fn main() -> i64 {
         } else {
             print("ok: no errors (ARM64 subset)")
         }
-        delete_file(check_out)
+        host_delete_temp(check_out, tmp)
     } elif cmd == "arm64run" {
         print_err("error: --arm64/--arm64-so builds ARM64 code, " +
             "which cannot be run directly here. Build it first " +
@@ -917,9 +1011,30 @@ fn main() -> i64 {
             "on an ARM64 device or with qemu-aarch64.")
         rc = 1
     } elif cmd == "build" {
-        is_app = str_contains(src_text, "make_app") &&
-            arm64 == 0 && windows == 0 && macos == 0 &&
-            !ends_with(out_path, ".exe")
+        // App detection is validate-first on the
+        // import-expanded source (build_is_app), never a
+        // raw substring test: a normal program mentioning
+        // make_app in a string/comment builds as itself,
+        // and a real app arriving via import is seen.
+        // The probe only runs when it can change routing
+        // (make_app/import present, --apk-native, or an
+        // .apk output), so ordinary builds pay nothing.
+        is_app = false
+        if arm64 == 0 && windows == 0 && macos == 0 &&
+                !host_ends_with_ci(out_path, ".exe") &&
+                (apk_native == 1 ||
+                 host_ends_with_ci(out_path, ".apk") ||
+                 str_contains(src_text, "make_app") ||
+                 str_contains(src_text, "import") ||
+                 str_contains(src_text, "use ")) {
+            app_probe = build_is_app(g, src_path, src_text, fast)
+            if app_probe < 0 {
+                rc = report_error(g, src_path, src_text, json_out)
+            } elif app_probe == 1 {
+                is_app = true
+            }
+        }
+      if rc == 0 {
         if (is_app || apk_native == 1) && out_path == "" {
             out_path = path_no_ext(path_basename(src_path)) + ".apk"
         }
@@ -928,23 +1043,34 @@ fn main() -> i64 {
             if arm64 == 2 { out_path = out_path + ".so" }
             if windows == 1 { out_path = out_path + ".exe" }
         }
-        if path_abs(out_path) == path_abs(src_path) { print_err("error: output would overwrite the source file; choose a different -o name"); exit(1) }
-        if ends_with(out_path, ".exe") && windows == 0 &&
-                macos == 0 && arm64 == 0 && apk_native == 0 {
+        out_overwrites = 0
+        if host_same_file(out_path, src_path) == 1 ||
+                host_same_file(out_path, orig_src_path) == 1 {
+            out_overwrites = 1
+        }
+        if out_overwrites == 0 &&
+                host_ends_with_ci(out_path, ".exe") &&
+                windows == 0 && macos == 0 && arm64 == 0 &&
+                apk_native == 0 {
             windows = 1
         }
-        if windows == 1 && !ends_with(out_path, ".exe") {
+        if out_overwrites == 1 {
+            print_err("error: output would overwrite the " +
+                "source file; choose a different -o name")
+            rc = 1
+        } elif windows == 1 &&
+                !host_ends_with_ci(out_path, ".exe") {
             print_err("error: --windows writes a Windows EXE; " +
                 "use -o name.exe.")
             rc = 1
-        } elif ends_with(out_path, ".exe") &&
+        } elif host_ends_with_ci(out_path, ".exe") &&
                 (macos == 1 || arm64 != 0 || apk_native == 1) {
             print_err("error: a .exe output is a Windows " +
                 "program; drop --macos/--arm64/--apk-native " +
                 "or use a different -o name.")
             rc = 1
         } elif (apk_native == 1 ||
-                ends_with(out_path, ".apk")) &&
+                host_ends_with_ci(out_path, ".apk")) &&
                 (strict_safety == 1 || strict_proof == 1 ||
                  strict_bounds == 1 || strict_ann == 1) {
             // APK builds bypass validate.scargox, where
@@ -974,7 +1100,7 @@ fn main() -> i64 {
                 "like examples/android-app.scargox.")
             rc = 1
         } elif apk_native == 1 &&
-                !ends_with(out_path, ".apk") {
+                !host_ends_with_ci(out_path, ".apk") {
             print_err("error: --apk-native writes an .apk; " +
                 "use -o name.apk.")
             rc = 1
@@ -985,13 +1111,13 @@ fn main() -> i64 {
             } else {
                 print("built: " + out_path)
             }
-        } elif ends_with(out_path, ".apk") && arm64 != 0 {
+        } elif host_ends_with_ci(out_path, ".apk") && arm64 != 0 {
             print_err("error: --arm64/--arm64-so cannot write an " +
                 ".apk yet. Use -o lib<name>.so with --arm64-so " +
                 "for the ARM64 Android library, or drop the " +
                 "ARM64 flag for the normal Android app build.")
             rc = 1
-        } elif ends_with(out_path, ".apk") {
+        } elif host_ends_with_ci(out_path, ".apk") {
             if build_android_app(g, src_path, out_path) < 0 {
                 rc = report_error(g, src_path, src_text, json_out)
             } else {
@@ -1011,23 +1137,42 @@ fn main() -> i64 {
         } else {
             print("built: " + out_path)
         }
+      }
     } else {
         // run
         binary = out_path
+        tmp = ""
+        run_blocked = 0
+        if binary != "" &&
+                (host_same_file(binary, src_path) == 1 ||
+                 host_same_file(binary, orig_src_path) == 1) {
+            print_err("error: output would overwrite the " +
+                "source file; choose a different -o name")
+            rc = 1
+            run_blocked = 1
+        }
         if binary == "" {
-            tmp = host_temp_dir()
-            host_ensure_dir(tmp)
-            binary = tmp + "/scargox-run-" +
-                str_of_int(process_id()) + "-" +
-                str_of_int(time_ms())
+            tmp = host_safe_temp_dir(g, "scargox-run-")
+            if tmp == "" {
+                print_err("error: cannot create a private " +
+                    "temporary directory")
+                rc = 1
+                run_blocked = 1
+            }
+            binary = tmp + "/run"
             // CreateProcess will not execute a PE by a
             // bare path without the .exe extension.
             if host_is_windows() == 1 { binary = binary + ".exe" }
         }
-        if build_maybe_native(g, src_path, src_text, binary, fast,
+        if run_blocked == 1 {
+            // friendly error already printed above
+        } elif build_maybe_native(g, src_path, src_text, binary, fast,
                               emit_c, timings, small, native,
                               native_only) < 0 {
             rc = report_error(g, src_path, src_text, json_out)
+            if out_path == "" {
+                host_delete_temp(binary, tmp)
+            }
         } else {
             run_cmdline = shell_quote(path_abs(binary))
             k = 0
@@ -1037,10 +1182,12 @@ fn main() -> i64 {
                 k = k + 1
             }
             rc = run_cmd(run_cmdline)
-            if out_path == "" { delete_file(binary) }
+            if out_path == "" {
+                host_delete_temp(binary, tmp)
+            }
         }
     }
-    if packed_tmp != "" { delete_file(packed_tmp) }
+    if packed_tmp != "" { host_delete_temp(packed_tmp, packed_dir) }
     return rc
 }
 
@@ -1052,6 +1199,22 @@ fn report_error(g: dict, src_path: str, src_text: str,
         print_err(show_error(g, src_path, src_text))
     }
     return 1
+}
+
+// 1 = valid Android app, 0 = valid normal program (or a
+// program whose own make_app function makes it normal),
+// -1 = friendly error in g. Validate-first on expanded
+// source, so make_app in a string/comment never routes
+// a normal program to an APK and an imported app counts.
+fn build_is_app(g: dict, src_path: str, src_text: str,
+                fast: i64) -> i64 {
+    expanded = expand_imports(g, src_text,
+        path_dirname(path_abs(src_path)), path_abs(src_path))
+    if has_err(g) { return 0 - 1 }
+    if check_validate(g, expanded, src_text, fast) < 0 {
+        return 0 - 1
+    }
+    return gi(g, "check_is_app")
 }
 
 // Plain-check validation: validate_source (validate.scargox, no
@@ -1081,7 +1244,8 @@ fn check_validate(g: dict, expanded: str, src_text: str,
         msg == "I don't know the function 'form'" ||
         msg == "I don't know the function 'button'" ||
         msg == "I don't know the function 'make_app'"
-    if !dsl || !str_contains(src_text, "make_app") {
+    if !dsl || (!str_contains(src_text, "make_app") &&
+            !str_contains(expanded, "make_app")) {
         return 0 - 1
     }
     // Strict safety is enforced in validate.scargox, which
@@ -1155,16 +1319,16 @@ fn build_desk_validated(g: dict, src_path: str, src_text: str,
     expanded = expand_imports(g, src_text,
         path_dirname(path_abs(src_path)), path_abs(src_path))
     if has_err(g) { return 0 - 1 }
-    if desk_target == 2 && (str_contains(expanded, "\nmake_app(") || starts_with(expanded, "make_app(")) {
-        // macOS app error first: check_validate would report
-        // Android-app details for a target with no GUI yet.
-        return build_macos(g, expanded, out_path)
-    }
+    // Validate-first app detection (check_is_app), not a
+    // substring test: make_app inside a string/comment or
+    // a user-defined make_app function is a normal
+    // program; a valid app DSL program is an app. For a
+    // valid macOS app build_macos gives the no-GUI error.
     if check_validate(g, expanded, src_text, fast) < 0 {
         return 0 - 1
     }
     if desk_target == 1 {
-        if (str_contains(expanded, "\nmake_app(") || starts_with(expanded, "make_app(")) {
+        if gi(g, "check_is_app") == 1 {
             return build_windows(g, expanded, out_path)
         }
         gs(g, "nt_target", 1)
@@ -1172,7 +1336,7 @@ fn build_desk_validated(g: dict, src_path: str, src_text: str,
         gs(g, "nt_target", 0)
         return rc
     }
-    if (str_contains(expanded, "\nmake_app(") || starts_with(expanded, "make_app(")) {
+    if gi(g, "check_is_app") == 1 {
         return build_macos(g, expanded, out_path)
     }
     return compile_native_macos_source(g, expanded, out_path)
@@ -1185,12 +1349,15 @@ fn build_desk_validated(g: dict, src_path: str, src_text: str,
 // plain check, so a non-fatal subset error gets a hint that
 // fits check.
 fn native_check(g: dict, expanded: str) -> i64 {
-    tmp = host_temp_dir()
-    host_ensure_dir(tmp)
-    check_out = tmp + "/scargox-native-check-" +
-        str_of_int(process_id()) + "-" + str_of_int(time_ms())
+    tmp = host_safe_temp_dir(g, "scargox-native-check-")
+    if tmp == "" {
+        return set_err(g, "cannot create a private " +
+            "temporary directory", 0,
+            "Check that the temporary directory is writable.")
+    }
+    check_out = tmp + "/check"
     rc = compile_native_source(g, expanded, check_out)
-    delete_file(check_out)
+    host_delete_temp(check_out, tmp)
     if rc == 0 { return 0 }
     if gi(g, "nt_fatal") == 0 {
         gsets(g, "err_hint",

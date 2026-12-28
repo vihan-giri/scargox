@@ -271,7 +271,7 @@ def main():
           and open(out, "rb").read()[:2] == b"MZ", r.stderr)
     expect_err("win-unknown-fn", "print(nope)\n",
                ["--windows"], "nope")
-    expect_err("mac-app", 'app("A", "B")\nmake_app()\n',
+    expect_err("mac-app", 'app("A", "B")\ntab("Home", "Welcome")\nmake_app()\n',
                ["--macos"], "does not support app windows",
                outname="x-mac")
     expect_err("win-not-exe", 'print("hi")\n',
