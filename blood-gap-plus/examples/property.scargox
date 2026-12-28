@@ -1,0 +1,9 @@
+// Property test in plain Scargox today (no shrink/replay yet — see ../property/)
+fn page_count(rows) { return (rows + 24) / 25 }
+seed_random(0)
+fails = 0
+for i in 1 to 200 {
+    rows = random_range(0, 1000)
+    if page_count(rows) * 25 < rows { fails = fails + 1 }
+}
+print("property fails:", fails)

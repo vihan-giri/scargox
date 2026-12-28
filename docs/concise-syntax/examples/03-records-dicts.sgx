@@ -1,0 +1,19 @@
+// Records + dicts + swap without the setup boilerplate
+record Player(name: str, score)
+
+fn bonus(score) {
+    guard score > 0 else return 0
+    return score / 10
+}
+
+hero = Player("Vihan", 950)
+profile = {level: 7, coins: 1200}
+p "{hero.name} score {hero.score} bonus {bonus(hero.score)}"
+p "level", get_num(profile, "level"), "coins", get_num(profile, "coins")
+
+a = 1
+b = 2
+a, b = b, a
+p "swapped: a={a} b={b}"
+a++
+p "a is now {a}"

@@ -1,0 +1,8 @@
+// safety: proof
+fn get(w, i) {
+    // safety: requires i < len(w)
+    return w[i]
+}
+data = zeros32(3)
+data[1] = 42
+print(get(data, 1))

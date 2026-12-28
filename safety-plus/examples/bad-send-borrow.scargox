@@ -1,0 +1,5 @@
+w = shared_zeros(4)
+view = w
+// safety: borrow w as view
+// safety: send view
+print(w[0])

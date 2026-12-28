@@ -1,0 +1,5 @@
+// safety: proof
+w = zeros32(3)
+i = argc()
+// safety: assert i < len(w)
+print(w[i])

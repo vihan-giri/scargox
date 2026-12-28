@@ -1,0 +1,4 @@
+// failer <sleep_ms> — sleeps, reports, exits 3.
+sleep_ms(parse_int(arg(1)))
+print_err("failer giving up")
+exit(3)

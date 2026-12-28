@@ -1,0 +1,24 @@
+// Buggy order lifecycle: cancel is allowed after shipping.
+// trans_ok() still forbids it, so the checker must refute this model.
+// model: initial=0
+// states: 0=placed, 1=paid, 2=shipped, 3=delivered, 4=cancelled
+// events: 0=pay, 1=ship, 2=deliver, 3=cancel
+
+fn step(state, event) {
+    if event == 0 && state == 0 { return 1 }
+    if event == 1 && state == 1 { return 2 }
+    if event == 2 && state == 2 { return 3 }
+    if event == 3 && state == 0 { return 4 }
+    if event == 3 && state == 1 { return 4 }
+    if event == 3 && state == 2 { return 4 }
+    return state
+}
+
+fn invariant(state) { return state >= 0 && state <= 4 }
+
+fn trans_ok(state, event, next) {
+    if next == 4 && state == 2 { return false }
+    if state == 3 && next != 3 { return false }
+    if state == 4 && next != 4 { return false }
+    return true
+}

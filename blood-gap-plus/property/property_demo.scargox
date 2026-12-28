@@ -1,0 +1,34 @@
+// Property demo: the properties themselves are Scargox functions.
+// property_real.py compiles this file and generates/shrinks/replays
+// inputs against prop_* below.
+
+fn page_count_buggy(rows) { return rows / 25 }
+fn page_count(rows) { return (rows + 24) / 25 }
+
+fn prop_pages_fit_buggy(rows) { return page_count_buggy(rows) * 25 >= rows }
+fn prop_pages_fit(rows) { return page_count(rows) * 25 >= rows }
+
+fn clamp(x, lo, hi) {
+    if x < lo { return lo }
+    if x > hi { return hi }
+    return x
+}
+
+// Precondition lo <= hi; outside it the property is vacuously true.
+fn prop_clamp_in_range(x, lo, hi) {
+    if lo > hi { return true }
+    y = clamp(x, lo, hi)
+    return y >= lo && y <= hi
+}
+
+fn reverse_text(s) {
+    out = ""
+    i = len(s) - 1
+    while i >= 0 {
+        out = out + substr(s, i, 1)
+        i = i - 1
+    }
+    return out
+}
+
+fn prop_reverse_twice(s) { return reverse_text(reverse_text(s)) == s }

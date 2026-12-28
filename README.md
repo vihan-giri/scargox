@@ -14,7 +14,7 @@
 
 <p align="center">
   <b>Plain English. Very few lines. Fast native binaries. No cloud.</b><br>
-  A beginner-easy, general-purpose programming language by <b>Vihan Labs</b>.<br>
+  Scargox programming language by Vihan Labs — beginner-easy and general-purpose.<br>
   🌐 Website: <a href="https://vihan-giri.github.io/scargox/">vihan-giri.github.io/scargox</a><br>
   <a href="https://vihan-giri.github.io/scargox/get-started.html">Get started</a> ·
   <a href="https://vihan-giri.github.io/scargox/examples.html">Examples</a> ·
@@ -353,8 +353,7 @@ local file and shows a thanks page — self-hosted, no cloud.
 ![Fully custom website written in 9 Scargox lines](docs/assets/website-custom.svg)
 
 *Proof: the fully custom site above is **9 Scargox lines**; the equivalent
-hand-written Python version measured **384 lines** (see
-`benchmarks/dense-custom/`). Scargox lines are longer because the spec
+hand-written Python version measured **384 lines**. Scargox lines are longer because the spec
 lives in them — both numbers are stated so the ratio is honest.*
 
 Hand-written pages are also simple:
@@ -403,8 +402,7 @@ renders frames and a screenshot
 ![Scargox 3D game screenshot](docs/assets/game.svg)
 
 Measured on this machine: **127 FPS** at 960×540 in the simple scene,
-versus **107 FPS** for the same scene ported to Rust (see
-`benchmarks/GAME-LINES.md`). That is a simple low-poly scene, not AAA —
+versus **107 FPS** for the same scene ported to Rust. That is a simple low-poly scene, not AAA —
 art quality comes from models and assets, and no language sculpts better
 than Blender. GLTF/OBJ loading, textures, sound and physics are not in
 yet; they are on the roadmap.
@@ -516,9 +514,7 @@ Measured locally under heavy load (50 clients): about **17,214
 requests/second**, about **2 MB RAM**, p95 latency under 0.26 ms — ahead
 of Go (~9,585 req/s, 13 MB) and Node (~8,841 req/s, 83 MB) in the same
 local test. That is a local-machine measurement, not real internet
-traffic. Details: `benchmarks/MULTILANG.md`.
-
-```rust
+traffic. ```rust
 api("/api/status", '{"ok": true, "language": "Scargox"}')
 page("/", "<h1>API server</h1><p>Try /api/status</p>")
 start(8080)
@@ -790,9 +786,7 @@ or a silent crash.
 > connections — each with underline + plain-English solution. Safety
 > tests: **84/84** (was 58). Honest limit: still **not** Rust-equal — no
 > lifetimes/moves, no thread-safety or formal proof; unknown aliasing is
-> forgotten, never guessed. Detail: `benchmarks/borrow-checker-2026-12-22.md`.
-
----
+> forgotten, never guessed. ---
 
 ## Standard libraries (903)
 
@@ -858,7 +852,7 @@ library count will grow in tested batches, with community help.
 
 All numbers below were measured on the development VM (Linux x86_64)
 during 2026-12-20 to 2026-12-21, with interleaved rounds and medians
-where timing matters. Full reports live in `benchmarks/`
+where timing matters. Measured numbers are stated inline below
 (`FULL-COMPARISON.md`, `MULTILANG.md`, `RUST-COMPARISON.md`,
 `losing-categories-2026-12-21.md`, `TOKENS.md`, `SIZE.md`,
 `WEBSITE-LINES.md`, `GAME-LINES.md`, `LLM-LINES.md`). Nothing is
@@ -915,8 +909,7 @@ still use the older copying concatenation (correct, slower there).
 > C++ 6.23 on the comparable compare scene — native raster kernels vs
 > scalar rasterizers, not language-vs-language. Quality proof: 959 of
 > 7,372,800 pixels differ from before, max channel diff 1 (exact-edge
-> rounding); no resolution/shading/triangle-count change. Detail:
-> `benchmarks/3d-animation-demo/README-v4.md`.
+> rounding); no resolution/shading/triangle-count change.
 
 ### Memory (RAM)
 
@@ -974,7 +967,7 @@ genuinely large custom projects can use as much code as they need.
 
 ### Tokens (for AI agents)
 
-Same 4 tasks, approximate tokens = chars/4 (`benchmarks/TOKENS.md`):
+Same 4 tasks, approximate tokens = chars/4:
 Scargox compact **~107 tokens**, Python ~186, Rust ~326 — about 43% fewer
 than Python and 67% fewer than Rust. Honest notes: Python still wins a
 tiny CLI one-liner, and English mode uses ~30–45% more tokens than
@@ -1074,6 +1067,35 @@ Where Scargox loses today (stated, not hidden):
   the measurement VM at the time); no numbers are invented for them.
   Rattle was not run (research preview, no ready binary found, very
   heavy bootstrap), so no claim against Rattle is made.
+
+### Scargox vs Blood (measured 2026-12-27, same machine)
+
+Blood 0.0.24 and Scargox were measured on the same Linux VM (4 CPU,
+8 GB RAM, shared/noisy; interleaved runs, medians, identical output
+verified). Ahead and behind, both stated:
+
+| Area | Blood | Scargox | Result |
+|---|---:|---:|---|
+| Hello lines (package included) | 9 | **1** | Scargox |
+| Loop lines | 26 | **15** | Scargox |
+| Website lines | 19 (small page) | **2** (full site) | Scargox |
+| Hello binary | 106,192 B | **2,368 B** | Scargox ~45x smaller |
+| Hello startup | 0.93 ms | **0.39 ms** | Scargox ~2.4x |
+| Compile hello (cold) | 6.46 s | **0.049 s** | Scargox ~130x |
+| Large codebase (~60k lines) first build | 41.0 s | **5.93 s** | Scargox ~6.9x |
+| Large codebase one-line-change check | 89 ms | **57 ms** | Scargox |
+| Large binary (`--small`) | 2,386,184 B | **2,321,704 B** | Scargox smaller |
+| Loop runtime fib(38)+300M | **~1,303-1,428 ms** | ~1,372-1,449 ms | Blood ~5% faster |
+| Web throughput, same page, close-mode | **~19,300-19,600 req/s** | ~17,500-18,300 req/s | Blood ahead; Scargox ~91-95% (rough parity concurrent, high keep-alive throughput) |
+| Safety | ownership/lifetimes/effects default-on | opt-in `--strict-safety` / `--strict-proof` (fail-closed contract proof) | Blood ahead overall |
+| Users/community | 8,000+ GitHub stars | ~1 star, no independent users found yet | Blood ahead by far |
+| HTTPS server | TLS present (unaudited) | not implemented yet (HTTP; GitHub Pages site is HTTPS) | Blood ahead |
+
+Scargox programming language by Vihan Labs is ahead on lines, binary
+size, startup, compile speed and large-codebase incremental check;
+behind on loop runtime, web close-mode throughput, default-on safety,
+community size and HTTPS. No number here is a promise for other
+machines or workloads.
 
 Nobody promises companies will switch languages for one benchmark.
 Discord-class moves need ecosystem, safety guarantees, tooling,

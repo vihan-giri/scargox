@@ -88,7 +88,9 @@ fn val_telem(t: str) -> str {
     if i < 0 { return t }
     rest = substr(t, i + 1, len(t) - i - 1)
     j = index_of(rest, ":")
-    if j >= 0 { return substr(rest, 0, j) }
+    if j >= 0 { rest = substr(rest, 0, j) }
+    // int8/bf16 tensor values read/write as plain numbers
+    if rest == "i8" || rest == "bf16" { return "f64" }
     return rest
 }
 
@@ -170,7 +172,7 @@ fn val_builtins() -> str {
         "input ask input_int read_file write_file file_exists " +
         "str_contains str_of_int str_of_float parse_int parse_float " +
         "page api not_found start zeros ones fill zeros32 ones32 shared_zeros " +
-        "fill32 push pop sum dot upper lower trim replace count_words " +
+        "fill32 zeros8 ones8 fill8 zerosbf16 onesbf16 fillbf16 free_tensor push pop sum dot upper lower trim replace count_words " +
         "log exp tanh chr count env exit read save matmul matmul_at " +
         "matmul_bt relu softmax attention attention_grad embed " +
         "embed_grad add_bias bias_grad relu_grad adam rand_fill zero " +
@@ -186,7 +188,9 @@ fn val_builtins() -> str {
         "tcp_accept tcp_read tcp_write tcp_close fork_process wait_children cpu_count raster_spans downsample_pack copy_range zero_range " +
         "process_id join_parts reap_children text_hash file_mtime " +
         "write_bytes write_bytes_arr write_packed_bytes_at make_executable float_bits bits_float " +
-        "array_new array_push_int array_push_str array_get_int array_get_str array_set_int array_set_str array_len array_clear array_join array_resize byte_at slice "
+        "array_new array_push_int array_push_str array_get_int array_get_str array_set_int array_set_str array_len array_clear array_join array_resize byte_at slice " +
+        "anime episode scene shot character act rig keyframe ik expression outfit mocap camera camera_key lens focus particles weather vfx rain steam transition place layer grade dialogue subtitle music sound voice title_card credits fps export_video export_frames turnaround quality_check auto_anime style resolution " +
+        "engine level actor material sunlight pointlight physics blueprint animate viewpoint terrain sky editor engine_android engine_shot engine_play engine_game "
 }
 
 fn val_str_builtins() -> str {
@@ -200,7 +204,8 @@ fn val_str_builtins() -> str {
         "unpack_file copy_file zip_append tcp_listen tcp_accept " +
         "tcp_read tcp_write tcp_close fork_process process_id wait_children cpu_count raster_spans downsample_pack copy_range zero_range " +
         "join_parts reap_children text_hash file_mtime write_bytes write_bytes_arr write_packed_bytes_at " +
-        "make_executable static_files game "
+        "make_executable static_files game " +
+        "episode scene shot character camera camera_key lens focus particles weather vfx steam transition place layer grade subtitle music sound title_card credits export_video export_frames turnaround auto_anime style resolution "
 }
 
 // ---------- errors / suggestions ----------
@@ -386,7 +391,7 @@ fn val_unknown_fn(g: dict, name: str, line: i64) -> str {
         "zeros zeros32 shared_zeros zip_append tcp_listen tcp_accept tcp_read " +
         "tcp_write tcp_close fork_process process_id wait_children cpu_count raster_spans downsample_pack copy_range zero_range join_parts " +
         "reap_children text_hash file_mtime write_bytes write_bytes_arr write_packed_bytes_at " +
-        "make_executable"
+        "make_executable anime episode scene shot character act rig keyframe ik expression outfit mocap camera camera_key lens focus particles weather vfx rain steam transition place layer grade dialogue subtitle music sound voice title_card credits fps export_video export_frames turnaround quality_check auto_anime style resolution"
     start = 0
     i = 0
     while i <= len(words) {
@@ -1291,12 +1296,26 @@ fn val_infer_call(g: dict, e: i64) -> str {
                   "rand_fill attention attention_grad embed " +
                   "embed_grad add_bias bias_grad relu_grad zero " +
                   "add_to scale copy_to theme static_files game trees " +
-                  "coins houses play website feature ", name) {
+                  "coins houses play website feature " +
+                  "anime episode scene shot character act rig " +
+                  "keyframe ik expression outfit mocap camera " +
+                  "camera_key lens focus particles weather vfx " +
+                  "rain steam transition place layer grade " +
+                  "dialogue subtitle music sound voice " +
+                  "title_card credits fps export_video " +
+                  "export_frames turnaround quality_check " +
+                  "auto_anime style resolution " +
+                  "engine level actor material sunlight pointlight physics blueprint animate viewpoint terrain sky editor engine_android engine_shot engine_play engine_game ", name) {
         return "void"
     }
     if val_in_list(" print println write ", name) { return "void" }
     if val_in_list(" zeros ones fill shared_zeros ", name) { return "dyn:f64" }
     if val_in_list(" zeros32 ones32 fill32 ", name) { return "dyn:f32" }
+    if val_in_list(" zeros8 ones8 fill8 ", name) { return "dyn:i8" }
+    if val_in_list(" zerosbf16 onesbf16 fillbf16 ", name) {
+        return "dyn:bf16"
+    }
+    if name == "free_tensor" { return "void" }
     if name == "push" { return "void" }
     if name == "sum" || name == "dot" { return "f64" }
     if name == "pop" {
@@ -2246,11 +2265,28 @@ fn val_call(g: dict, e: i64) -> str {
         }
         return val_err(g, "len() works on arrays and strings", line, "")
     }
-    if val_in_list(" zeros ones fill zeros32 ones32 fill32 shared_zeros push pop " +
+    if name == "free_tensor" {
+        if nargs != 1 ||
+                node_tag(g, child_at(g, e, 0)) != "var" {
+            return val_err(g, "free_tensor() needs a big list " +
+                          "name, like: free_tensor(weights)",
+                          line, "")
+        }
+        t = val_infer(g, child_at(g, e, 0))
+        if t == "" { return "" }
+        if !starts_with(t, "dyn:") {
+            return val_err(g, "free_tensor() works on a big " +
+                          "list", line, "")
+        }
+        return "0"
+    }
+    if val_in_list(" zeros ones fill zeros32 ones32 fill32 shared_zeros zeros8 ones8 fill8 zerosbf16 onesbf16 fillbf16 push pop " +
                   "sum dot ", name) {
         elem = "f64"
         if ends_with(name, "32") { elem = "f32" }
-        if val_in_list(" zeros ones zeros32 ones32 shared_zeros ", name) {
+        if ends_with(name, "bf16") { elem = "bf16" }
+        if ends_with(name, "8") { elem = "i8" }
+        if val_in_list(" zeros ones zeros32 ones32 shared_zeros zeros8 ones8 zerosbf16 onesbf16 ", name) {
             bad = nargs != 1
             if !bad {
                 t = val_infer(g, child_at(g, e, 0))
@@ -2269,7 +2305,8 @@ fn val_call(g: dict, e: i64) -> str {
             if a0 == "" { return "" }
             return "valx_vec_" + elem + "_" + fn_name + "(" + a0 + ")"
         }
-        if name == "fill" || name == "fill32" {
+        if name == "fill" || name == "fill32" ||
+                name == "fill8" || name == "fillbf16" {
             bad = nargs != 2
             if !bad {
                 t = val_infer(g, child_at(g, e, 0))
@@ -2427,6 +2464,88 @@ fn val_call(g: dict, e: i64) -> str {
         a1 = val_arg_c(g, e, 1)
         if a1 == "" { return "" }
         return fn_name + "(" + a0 + ", " + a1 + ")"
+    }
+    if val_in_list(" anime episode scene shot character act rig " +
+                   "keyframe ik expression outfit mocap camera " +
+                   "camera_key lens focus particles weather vfx " +
+                   "rain steam transition place layer grade " +
+                   "dialogue subtitle music sound voice " +
+                   "title_card credits fps export_video " +
+                   "export_frames turnaround quality_check " +
+                   "auto_anime style resolution ", name) {
+        // anime engine builtins (additions only): arity + types
+        want = 1
+        ex = name + "(\"spec\")"
+        if name == "anime" {
+            want = 2
+            ex = "anime(\"My Anime\", 40)"
+        }
+        if name == "act" || name == "rig" || name == "keyframe" ||
+                name == "ik" || name == "expression" ||
+                name == "outfit" || name == "mocap" ||
+                name == "dialogue" || name == "voice" {
+            want = 2
+            ex = name + "(\"Aarav\", \"spec\")"
+        }
+        if name == "quality_check" { want = 0 }
+        if nargs != want {
+            return val_err(g, name + "() needs " +
+                          str_of_int(want) + " value(s), like: " +
+                          ex, line, "")
+        }
+        ai = 0
+        while ai < nargs {
+            t = val_infer(g, child_at(g, e, ai))
+            if t == "" { return "" }
+            if name == "rain" || name == "fps" ||
+                    (name == "anime" && ai == 1) {
+                if !val_is_int(t) {
+                    return val_err(g, name +
+                                  "() needs a whole number, " +
+                                  "like: " + ex, line, "")
+                }
+            } elif t != "str" {
+                return val_err(g, name + "() needs text, like: " +
+                              ex, line, "")
+            }
+            ai = ai + 1
+        }
+        args = ""
+        ai = 0
+        while ai < nargs {
+            a0 = val_arg_c(g, e, ai)
+            if a0 == "" { return "" }
+            if ai > 0 { args = args + ", " }
+            args = args + a0
+            ai = ai + 1
+        }
+        return "valx_anime_" + name + "(" + args + ")"
+    }
+    if val_in_list(" engine level actor material sunlight " +
+                   "pointlight physics blueprint animate viewpoint " +
+                   "terrain sky editor engine_android engine_shot " +
+                   "engine_play engine_game ", name) {
+        // Scargox Engine builtins (additions only)
+        want = 1
+        ex = name + "(\"spec\")"
+        if name == "engine_play" { want = 0; ex = "engine_play()" }
+        if nargs != want {
+            return val_err(g, name + "() needs " +
+                          str_of_int(want) + " value(s), like: " +
+                          ex, line, "")
+        }
+        if want == 1 {
+            t = val_infer(g, child_at(g, e, 0))
+            if t == "" { return "" }
+            if t != "str" {
+                return val_err(g, name + "() needs text, like: " +
+                              ex, line, "")
+            }
+            a0 = val_arg_c(g, e, 0)
+            if a0 == "" { return "" }
+            return "valx_engine_" + name + "(" + a0 + ")"
+        }
+        return "valx_engine_play()"
     }
     if val_in_list(" game trees coins houses play ", name) {
         val_mark_used(g, "game")
@@ -5972,5 +6091,2555 @@ fn validate_ast(g: dict, root: i64, dev_checks: i64) -> i64 {
     // Compile-time safety + borrow/ownership: definite-error
     // proof only, after normal validation so existing
     // errors keep their order and wording.
-    return val_safety(g, root)
+    if val_safety(g, root) < 0 { return 0 - 1 }
+    // Opt-in strict safety (safety-plus port, below): runs
+    // only when the program asks for it with a safety
+    // annotation comment or the --strict-safety /
+    // --strict-bounds compiler flag, so default and
+    // plain-English behaviour is unchanged.
+    return sp_strict(g, root)
+}
+
+// ---------- opt-in strict safety (safety-plus port) ----------
+//
+// Port of safety-plus/safety_plus.py into the compiler's own
+// validate path, so the compiler binary enforces it instead
+// of a separate Python tool. Opt-in only, default behaviour
+// preserved exactly: this pass runs when the source carries
+// a safety annotation comment (the word safety, a colon, then
+// a command such as own / borrow / borrow_mut / release /
+// share / send / thread_safe / locked / disjoint / assert /
+// requires / ensures / strict) or when the compiler flag
+// --strict-safety / --strict-bounds sets sp_flag_strict /
+// sp_flag_bounds in g (compiler.scargox). Annotations are
+// ordinary comments, so annotated programs keep the same
+// syntax and plain-English mode is untouched; unannotated
+// programs without the flag never enter this pass.
+//
+// What it adds over val_safety above (which already rejects
+// definite bounds/alias/close errors for every program):
+//   * ownership/move: an owned value (own annotation) moves
+//     on alias assignment or when passed to a user function;
+//     use after move, move while borrowed, and reassigning
+//     an owner while borrowed are errors (SP001/SP007/SP020);
+//   * borrow conflicts: shared vs exclusive borrows, changing
+//     a borrowed value, using an owner while exclusively
+//     borrowed, returning a borrow, use after release
+//     (SP003-SP006/SP008/SP009);
+//   * thread-share: sharing a mutable non-thread-safe value,
+//     sending/sharing a borrow or a borrowed value, and
+//     shared_zeros written by both fork_process sides with
+//     no disjoint/locked annotation (SP010-SP012);
+//   * proof mode (--strict-proof / proof annotation):
+//     inferred lifetimes, inferred Send/Sync, trusted
+//     annotations rejected, bounds proof on;
+//   * bounds proof (only with --strict-safety,
+//     --strict-bounds, or a strict annotation): an index
+//     into a known list/text must be a constant, a loop
+//     range, or guarded, else SP014. Runtime bounds checks
+//     still apply either way.
+//
+// Proof mode (--strict-proof flag or a proof annotation) is
+// the fail-closed level: borrow lifetimes are inferred from
+// textual last use (a borrow ends at its borrower's last use,
+// no release annotation needed), plain heap aliases become
+// inferred shared borrows for that lifetime, Send/Sync
+// classes are inferred from value kind and alias/borrow
+// state (unknown/handle = neither, heap = Send-only when
+// uniquely held, shared_zeros = Send not Sync, scalar/text/
+// record = both), and trusted annotations
+// (thread_safe/disjoint/locked) plus unproven assert and
+// requires are rejected (SP024) instead of believed. The
+// Python checker additionally discharges bounds/contracts
+// with an interval solver, checks requires at call sites,
+// and proves disjoint shared_zeros writes from constant
+// indices; the compiler rejects requires in proof mode
+// because it does not yet check call sites there.
+//
+// Honest limits, same spirit as safety-plus/README.md: this
+// is not Rust/Blood-equal and not a proof-assistant formal
+// proof. Outside proof mode annotations
+// thread_safe/disjoint/locked/assert/requires are trusted
+// claims. No data-race-freedom proof for the website
+// server's worker threads. Unknown aliasing (call results, record
+// fields, dict values, parameters) is forgotten, never
+// guessed, so conflicts there are missed rather than
+// false-positived on beginner code. Branch/loop merging is
+// conservative: a move on only one branch is maybe-moved and
+// is not rejected after the branch. An annotation after the
+// last statement of a user function is applied to the script
+// (main) instead, so put it before a statement there. The
+// Python checker remains the tool for proof-obligation
+// certificates; the compiler only accepts or rejects.
+//
+// Kinds: 0 unknown/scalar, 1 heap handle (list/dict/llm/
+// array_new), 2 shared_zeros, 3 tcp/db handle, 4 text,
+// 5 record (copies). size = known length or -1.
+
+fn sp_fields() -> str {
+    return "kinds sizes groups own moved bkind released " +
+        "tsafe locked disjoint cvals has"
+}
+
+fn sp_f(g: dict, key: str, idx: i64) -> i64 {
+    return array_get_int(arr_h(g, "sp_" + key), idx)
+}
+
+fn sp_fs(g: dict, key: str, idx: i64, v: i64) {
+    array_set_int(arr_h(g, "sp_" + key), idx, v)
+}
+
+fn sp_idx(g: dict, name: str) -> i64 {
+    return gi(g, "sp_idx_" + name) - 1
+}
+
+fn sp_name(g: dict, idx: i64) -> str {
+    return array_get_str(arr_h(g, "sp_names"), idx)
+}
+
+fn sp_err(g: dict, code: str, msg: str, line: i64,
+          hint: str) -> i64 {
+    return set_err(g, msg + " (" + code + ", strict safety)",
+                   line, hint)
+}
+
+fn sp_is_ident(s: str) -> bool {
+    n = len(s)
+    if n == 0 { return false }
+    i = 0
+    while i < n {
+        c = byte_at(s, i)
+        ok = c == 95 || (c >= 65 && c <= 90) ||
+            (c >= 97 && c <= 122) ||
+            (i > 0 && c >= 48 && c <= 57)
+        if !ok { return false }
+        i = i + 1
+    }
+    return true
+}
+
+// nth space-separated word of s (0-based), or "".
+fn sp_word(s: str, want: i64) -> str {
+    n = len(s)
+    i = 0
+    w = 0
+    while i < n {
+        while i < n && (byte_at(s, i) == 32 ||
+                        byte_at(s, i) == 9) {
+            i = i + 1
+        }
+        if i >= n { return "" }
+        j = i
+        while j < n && byte_at(s, j) != 32 &&
+                byte_at(s, j) != 9 {
+            j = j + 1
+        }
+        if w == want { return substr(s, i, j - i) }
+        w = w + 1
+        i = j
+    }
+    return ""
+}
+
+// Trimmed text after the first `skip` words of s.
+fn sp_after_words(s: str, skip: i64) -> str {
+    n = len(s)
+    i = 0
+    w = 0
+    while i < n && w < skip {
+        while i < n && (byte_at(s, i) == 32 ||
+                        byte_at(s, i) == 9) {
+            i = i + 1
+        }
+        while i < n && byte_at(s, i) != 32 &&
+                byte_at(s, i) != 9 {
+            i = i + 1
+        }
+        w = w + 1
+    }
+    return trim(substr(s, i, n - i))
+}
+
+fn sp_scope_push(g: dict) {
+    array_push_int(arr_h(g, "sp_starts"),
+                   array_len(arr_h(g, "sp_names")))
+}
+
+fn sp_scope_pop(g: dict) {
+    starts = arr_h(g, "sp_starts")
+    depth = array_len(starts) - 1
+    if depth < 0 { return }
+    start = array_get_int(starts, depth)
+    names = arr_h(g, "sp_names")
+    prevs = arr_h(g, "sp_prevs")
+    i = array_len(names) - 1
+    while i >= start {
+        gs(g, "sp_idx_" + array_get_str(names, i),
+           array_get_int(prevs, i) + 1)
+        i = i - 1
+    }
+    array_resize(names, start)
+    array_resize(arr_h(g, "sp_bowner"), start)
+    array_resize(prevs, start)
+    words = sp_fields()
+    w = 0
+    while sp_word(words, w) != "" {
+        array_resize(arr_h(g, "sp_" + sp_word(words, w)), start)
+        w = w + 1
+    }
+    array_resize(starts, depth)
+}
+
+fn sp_add(g: dict, name: str, kind: i64, size: i64,
+          group: i64) -> i64 {
+    idx = array_len(arr_h(g, "sp_names"))
+    grp = group
+    if grp < 0 {
+        grp = gi(g, "sp_next_group")
+        gs(g, "sp_next_group", grp + 1)
+    }
+    prev = sp_idx(g, name)
+    array_push_str(arr_h(g, "sp_names"), name)
+    array_push_str(arr_h(g, "sp_bowner"), "")
+    array_push_int(arr_h(g, "sp_prevs"), prev)
+    words = sp_fields()
+    w = 0
+    while sp_word(words, w) != "" {
+        array_push_int(arr_h(g, "sp_" + sp_word(words, w)), 0)
+        w = w + 1
+    }
+    sp_fs(g, "kinds", idx, kind)
+    sp_fs(g, "sizes", idx, size)
+    sp_fs(g, "groups", idx, grp)
+    gs(g, "sp_idx_" + name, idx + 1)
+    return idx
+}
+
+fn sp_ensure(g: dict, name: str) -> i64 {
+    idx = sp_idx(g, name)
+    if idx >= 0 { return idx }
+    return sp_add(g, name, 0, 0 - 1, 0 - 1)
+}
+
+// Set one int field on every entry of idx's alias group.
+fn sp_group_set(g: dict, idx: i64, key: str, v: i64) {
+    grp = sp_f(g, "groups", idx)
+    n = array_len(arr_h(g, "sp_names"))
+    i = 0
+    while i < n {
+        if sp_f(g, "groups", i) == grp {
+            sp_fs(g, key, i, v)
+        }
+        i = i + 1
+    }
+}
+
+fn sp_forget_size(g: dict, idx: i64) {
+    if sp_f(g, "kinds", idx) == 1 ||
+            sp_f(g, "kinds", idx) == 2 {
+        sp_group_set(g, idx, "sizes", 0 - 1)
+    }
+}
+
+// Active borrows on a group, ignoring borrower `except_name`.
+// Returns 2 if any exclusive, 1 if any shared, else 0.
+fn sp_borrow_state(g: dict, group: i64,
+                   except_name: str) -> i64 {
+    state = 0
+    n = array_len(arr_h(g, "sp_bor_name"))
+    i = 0
+    while i < n {
+        if array_get_int(arr_h(g, "sp_bor_active"), i) == 1 &&
+                array_get_int(arr_h(g, "sp_bor_group"), i) ==
+                    group &&
+                array_get_str(arr_h(g, "sp_bor_name"), i) !=
+                    except_name {
+            k = array_get_int(arr_h(g, "sp_bor_kind"), i)
+            if k == 2 { return 2 }
+            state = 1
+        }
+        i = i + 1
+    }
+    return state
+}
+
+fn sp_borrowers(g: dict, group: i64,
+                except_name: str) -> str {
+    out = ""
+    n = array_len(arr_h(g, "sp_bor_name"))
+    i = 0
+    while i < n {
+        if array_get_int(arr_h(g, "sp_bor_active"), i) == 1 &&
+                array_get_int(arr_h(g, "sp_bor_group"), i) ==
+                    group &&
+                array_get_str(arr_h(g, "sp_bor_name"), i) !=
+                    except_name {
+            if out != "" { out = out + ", " }
+            out = out + "'" +
+                array_get_str(arr_h(g, "sp_bor_name"), i) + "'"
+        }
+        i = i + 1
+    }
+    return out
+}
+
+fn sp_drop_guards(g: dict, idx_name: str, cont_name: str) {
+    gi_arr = arr_h(g, "sp_g_idx")
+    gc_arr = arr_h(g, "sp_g_cont")
+    gb_arr = arr_h(g, "sp_g_bound")
+    w = 0
+    i = 0
+    while i < array_len(gi_arr) {
+        drop = 0
+        if idx_name != "" &&
+                array_get_str(gi_arr, i) == idx_name {
+            drop = 1
+        }
+        if cont_name != "" &&
+                array_get_str(gc_arr, i) == cont_name {
+            drop = 1
+        }
+        if drop == 0 {
+            array_set_str(gi_arr, w, array_get_str(gi_arr, i))
+            array_set_str(gc_arr, w, array_get_str(gc_arr, i))
+            array_set_int(gb_arr, w, array_get_int(gb_arr, i))
+            w = w + 1
+        }
+        i = i + 1
+    }
+    array_resize(gi_arr, w)
+    array_resize(gc_arr, w)
+    array_resize(gb_arr, w)
+}
+
+fn sp_add_guard(g: dict, idx_name: str, cont_name: str,
+                bound: i64) {
+    n = array_len(arr_h(g, "sp_g_idx"))
+    i = 0
+    while i < n {
+        if array_get_str(arr_h(g, "sp_g_idx"), i) == idx_name &&
+                array_get_str(arr_h(g, "sp_g_cont"), i) ==
+                    cont_name &&
+                array_get_int(arr_h(g, "sp_g_bound"), i) ==
+                    bound {
+            return
+        }
+        i = i + 1
+    }
+    array_push_str(arr_h(g, "sp_g_idx"), idx_name)
+    array_push_str(arr_h(g, "sp_g_cont"), cont_name)
+    array_push_int(arr_h(g, "sp_g_bound"), bound)
+}
+
+fn sp_guarded(g: dict, idx_name: str, cont_name: str,
+              cont_size: i64) -> i64 {
+    n = array_len(arr_h(g, "sp_g_idx"))
+    i = 0
+    while i < n {
+        if array_get_str(arr_h(g, "sp_g_idx"), i) == idx_name {
+            cont = array_get_str(arr_h(g, "sp_g_cont"), i)
+            if cont == cont_name { return 1 }
+            if cont == "*" && cont_size >= 0 &&
+                    array_get_int(arr_h(g, "sp_g_bound"), i) <=
+                        cont_size {
+                return 1
+            }
+        }
+        i = i + 1
+    }
+    return 0
+}
+
+// Record a write to shared_zeros from one fork side.
+fn sp_shared_write(g: dict, idx: i64, line: i64) {
+    role = gi(g, "sp_role")
+    if role == 0 { return }
+    if sp_f(g, "kinds", idx) != 2 { return }
+    if sp_f(g, "locked", idx) == 1 ||
+            sp_f(g, "disjoint", idx) == 1 {
+        return
+    }
+    array_push_int(arr_h(g, "sp_sw_group"),
+                   sp_f(g, "groups", idx))
+    array_push_int(arr_h(g, "sp_sw_role"), role)
+    array_push_int(arr_h(g, "sp_sw_line"), line)
+    array_push_str(arr_h(g, "sp_sw_name"), sp_name(g, idx))
+    array_push_int(arr_h(g, "sp_sw_index"),
+                   gi(g, "sp_cur_index"))
+    array_push_int(arr_h(g, "sp_sw_idxok"),
+                   gi(g, "sp_cur_index_ok"))
+}
+
+// Use/mutation check for one named value. mutating=1 when
+// the value itself is changed (push, element write, ...).
+fn sp_check_use(g: dict, name: str, line: i64,
+                mutating: i64) -> i64 {
+    idx = sp_idx(g, name)
+    if idx < 0 { return 0 }
+    if sp_f(g, "moved", idx) == 1 {
+        return sp_err(g, "SP001",
+            "'" + name + "' is used after it was moved", line,
+            "Use the new owner, or copy it before the move.")
+    }
+    if sp_f(g, "released", idx) == 1 &&
+            sp_f(g, "bkind", idx) != 0 {
+        return sp_err(g, "SP009",
+            "borrow '" + name + "' is used after it was " +
+            "released", line,
+            "Borrow it again, or move the use before the " +
+            "release.")
+    }
+    if mutating == 1 && gi(g, "sp_proof") == 1 &&
+            sp_f(g, "bkind", idx) == 1 {
+        return sp_err(g, "SP021",
+            "shared borrow '" + name + "' is changed " +
+            "during its inferred lifetime", line,
+            "Change the owner after the borrow's last " +
+            "use, or take an exclusive borrow.")
+    }
+    grp = sp_f(g, "groups", idx)
+    state = sp_borrow_state(g, grp, name)
+    if state != 0 && sp_f(g, "bkind", idx) == 0 {
+        who = sp_borrowers(g, grp, name)
+        if mutating == 1 {
+            return sp_err(g, "SP006",
+                "'" + name + "' is changed while it is " +
+                "borrowed by " + who, line,
+                "Release the borrow first, then change '" +
+                name + "'.")
+        }
+        if state == 2 {
+            return sp_err(g, "SP003",
+                "'" + name + "' is used while exclusively " +
+                "borrowed by " + who, line,
+                "Use the borrower, or release it first.")
+        }
+    }
+    if mutating == 1 { sp_shared_write(g, idx, line) }
+    return 0
+}
+
+// ---------- branch snapshot / conservative merge ----------
+// A snapshot appends copies of all entry fields, guards and
+// borrows onto prefix arrays ("sp_snap" or "sp_mrg") and
+// records bases/counts in prefix_meta; the returned meta
+// position identifies it. Nested branches stack snapshots.
+
+fn sp_copy_ints(g: dict, dst: str, src: str) {
+    d = arr_h(g, dst)
+    s = arr_h(g, src)
+    i = 0
+    while i < array_len(s) {
+        array_push_int(d, array_get_int(s, i))
+        i = i + 1
+    }
+}
+
+fn sp_copy_strs(g: dict, dst: str, src: str) {
+    d = arr_h(g, dst)
+    s = arr_h(g, src)
+    i = 0
+    while i < array_len(s) {
+        array_push_str(d, array_get_str(s, i))
+        i = i + 1
+    }
+}
+
+fn sp_snap_take(g: dict, prefix: str) -> i64 {
+    meta = arr_h(g, prefix + "_meta")
+    pos = array_len(meta)
+    array_push_int(meta,
+                   array_len(arr_h(g, prefix + "_kinds")))
+    array_push_int(meta,
+                   array_len(arr_h(g, prefix + "_g_idx")))
+    array_push_int(meta,
+                   array_len(arr_h(g, prefix + "_bor_name")))
+    array_push_int(meta, array_len(arr_h(g, "sp_names")))
+    array_push_int(meta, array_len(arr_h(g, "sp_g_idx")))
+    array_push_int(meta, array_len(arr_h(g, "sp_bor_name")))
+    words = sp_fields()
+    w = 0
+    while sp_word(words, w) != "" {
+        key = sp_word(words, w)
+        sp_copy_ints(g, prefix + "_" + key, "sp_" + key)
+        w = w + 1
+    }
+    sp_copy_strs(g, prefix + "_bowner", "sp_bowner")
+    sp_copy_strs(g, prefix + "_g_idx", "sp_g_idx")
+    sp_copy_strs(g, prefix + "_g_cont", "sp_g_cont")
+    sp_copy_ints(g, prefix + "_g_bound", "sp_g_bound")
+    sp_copy_strs(g, prefix + "_bor_name", "sp_bor_name")
+    sp_copy_ints(g, prefix + "_bor_group", "sp_bor_group")
+    sp_copy_ints(g, prefix + "_bor_kind", "sp_bor_kind")
+    sp_copy_ints(g, prefix + "_bor_active", "sp_bor_active")
+    return pos
+}
+
+fn sp_meta(g: dict, prefix: str, pos: i64, k: i64) -> i64 {
+    return array_get_int(arr_h(g, prefix + "_meta"), pos + k)
+}
+
+fn sp_snap_restore(g: dict, prefix: str, pos: i64) {
+    ebase = sp_meta(g, prefix, pos, 0)
+    gbase = sp_meta(g, prefix, pos, 1)
+    bbase = sp_meta(g, prefix, pos, 2)
+    ecount = sp_meta(g, prefix, pos, 3)
+    gcount = sp_meta(g, prefix, pos, 4)
+    bcount = sp_meta(g, prefix, pos, 5)
+    words = sp_fields()
+    w = 0
+    while sp_word(words, w) != "" {
+        key = sp_word(words, w)
+        dst = arr_h(g, "sp_" + key)
+        src = arr_h(g, prefix + "_" + key)
+        array_resize(dst, ecount)
+        i = 0
+        while i < ecount {
+            array_set_int(dst, i,
+                          array_get_int(src, ebase + i))
+            i = i + 1
+        }
+        w = w + 1
+    }
+    dst = arr_h(g, "sp_bowner")
+    src = arr_h(g, prefix + "_bowner")
+    array_resize(dst, ecount)
+    i = 0
+    while i < ecount {
+        array_set_str(dst, i, array_get_str(src, ebase + i))
+        i = i + 1
+    }
+    array_resize(arr_h(g, "sp_g_idx"), gcount)
+    array_resize(arr_h(g, "sp_g_cont"), gcount)
+    array_resize(arr_h(g, "sp_g_bound"), gcount)
+    i = 0
+    while i < gcount {
+        array_set_str(arr_h(g, "sp_g_idx"), i,
+            array_get_str(arr_h(g, prefix + "_g_idx"),
+                          gbase + i))
+        array_set_str(arr_h(g, "sp_g_cont"), i,
+            array_get_str(arr_h(g, prefix + "_g_cont"),
+                          gbase + i))
+        array_set_int(arr_h(g, "sp_g_bound"), i,
+            array_get_int(arr_h(g, prefix + "_g_bound"),
+                          gbase + i))
+        i = i + 1
+    }
+    array_resize(arr_h(g, "sp_bor_name"), bcount)
+    array_resize(arr_h(g, "sp_bor_group"), bcount)
+    array_resize(arr_h(g, "sp_bor_kind"), bcount)
+    array_resize(arr_h(g, "sp_bor_active"), bcount)
+    i = 0
+    while i < bcount {
+        array_set_str(arr_h(g, "sp_bor_name"), i,
+            array_get_str(arr_h(g, prefix + "_bor_name"),
+                          bbase + i))
+        array_set_int(arr_h(g, "sp_bor_group"), i,
+            array_get_int(arr_h(g, prefix + "_bor_group"),
+                          bbase + i))
+        array_set_int(arr_h(g, "sp_bor_kind"), i,
+            array_get_int(arr_h(g, prefix + "_bor_kind"),
+                          bbase + i))
+        array_set_int(arr_h(g, "sp_bor_active"), i,
+            array_get_int(arr_h(g, prefix + "_bor_active"),
+                          bbase + i))
+        i = i + 1
+    }
+}
+
+fn sp_snap_drop(g: dict, prefix: str, pos: i64) {
+    ebase = sp_meta(g, prefix, pos, 0)
+    gbase = sp_meta(g, prefix, pos, 1)
+    bbase = sp_meta(g, prefix, pos, 2)
+    words = sp_fields()
+    w = 0
+    while sp_word(words, w) != "" {
+        array_resize(arr_h(g, prefix + "_" +
+                           sp_word(words, w)), ebase)
+        w = w + 1
+    }
+    array_resize(arr_h(g, prefix + "_bowner"), ebase)
+    array_resize(arr_h(g, prefix + "_g_idx"), gbase)
+    array_resize(arr_h(g, prefix + "_g_cont"), gbase)
+    array_resize(arr_h(g, prefix + "_g_bound"), gbase)
+    array_resize(arr_h(g, prefix + "_bor_name"), bbase)
+    array_resize(arr_h(g, prefix + "_bor_group"), bbase)
+    array_resize(arr_h(g, prefix + "_bor_kind"), bbase)
+    array_resize(arr_h(g, prefix + "_bor_active"), bbase)
+    array_resize(arr_h(g, prefix + "_meta"), pos)
+}
+
+fn sp_a_f(g: dict, prefix: str, ebase: i64, key: str,
+          idx: i64) -> i64 {
+    return array_get_int(arr_h(g, prefix + "_" + key),
+                         ebase + idx)
+}
+
+// Merge snapshot state A (prefix/pos) with current state B
+// for entries below entries_mark: definite only if true in
+// both. Borrows stay live if live in either; guards survive
+// only if present in both.
+fn sp_merge_from(g: dict, prefix: str, pos: i64,
+                 entries_mark: i64) {
+    ebase = sp_meta(g, prefix, pos, 0)
+    gbase = sp_meta(g, prefix, pos, 1)
+    bbase = sp_meta(g, prefix, pos, 2)
+    ecount = sp_meta(g, prefix, pos, 3)
+    gcount = sp_meta(g, prefix, pos, 4)
+    bcount = sp_meta(g, prefix, pos, 5)
+    limit = entries_mark
+    if ecount < limit { limit = ecount }
+    idx = 0
+    while idx < limit {
+        akind = sp_a_f(g, prefix, ebase, "kinds", idx)
+        if akind != sp_f(g, "kinds", idx) {
+            sp_fs(g, "kinds", idx, 0)
+            sp_fs(g, "sizes", idx, 0 - 1)
+        } elif sp_a_f(g, prefix, ebase, "sizes", idx) !=
+                sp_f(g, "sizes", idx) {
+            sp_fs(g, "sizes", idx, 0 - 1)
+        }
+        if sp_a_f(g, prefix, ebase, "groups", idx) !=
+                sp_f(g, "groups", idx) {
+            sp_fs(g, "kinds", idx, 0)
+            sp_fs(g, "sizes", idx, 0 - 1)
+        }
+        if sp_a_f(g, prefix, ebase, "own", idx) == 1 {
+            sp_fs(g, "own", idx, 1)
+        }
+        sp_fs(g, "moved", idx,
+              sp_a_f(g, prefix, ebase, "moved", idx) *
+              sp_f(g, "moved", idx))
+        if sp_a_f(g, prefix, ebase, "bkind", idx) !=
+                sp_f(g, "bkind", idx) {
+            sp_fs(g, "bkind", idx, 0)
+            array_set_str(arr_h(g, "sp_bowner"), idx, "")
+        }
+        sp_fs(g, "released", idx,
+              sp_a_f(g, prefix, ebase, "released", idx) *
+              sp_f(g, "released", idx))
+        sp_fs(g, "tsafe", idx,
+              sp_a_f(g, prefix, ebase, "tsafe", idx) *
+              sp_f(g, "tsafe", idx))
+        sp_fs(g, "locked", idx,
+              sp_a_f(g, prefix, ebase, "locked", idx) *
+              sp_f(g, "locked", idx))
+        sp_fs(g, "disjoint", idx,
+              sp_a_f(g, prefix, ebase, "disjoint", idx) *
+              sp_f(g, "disjoint", idx))
+        if sp_a_f(g, prefix, ebase, "has", idx) == 0 ||
+                sp_a_f(g, prefix, ebase, "cvals", idx) !=
+                    sp_f(g, "cvals", idx) {
+            sp_fs(g, "has", idx, 0)
+        }
+        idx = idx + 1
+    }
+    // Guards: intersection of A and B.
+    array_clear(arr_h(g, "sp_tmp_g_idx"))
+    array_clear(arr_h(g, "sp_tmp_g_cont"))
+    array_clear(arr_h(g, "sp_tmp_g_bound"))
+    i = 0
+    while i < array_len(arr_h(g, "sp_g_idx")) {
+        j = 0
+        found = 0
+        while j < gcount {
+            if array_get_str(arr_h(g, prefix + "_g_idx"),
+                             gbase + j) ==
+                    array_get_str(arr_h(g, "sp_g_idx"), i) &&
+                array_get_str(arr_h(g, prefix + "_g_cont"),
+                              gbase + j) ==
+                    array_get_str(arr_h(g, "sp_g_cont"), i) &&
+                array_get_int(arr_h(g, prefix + "_g_bound"),
+                              gbase + j) ==
+                    array_get_int(arr_h(g, "sp_g_bound"), i) {
+                found = 1
+            }
+            j = j + 1
+        }
+        if found == 1 {
+            array_push_str(arr_h(g, "sp_tmp_g_idx"),
+                array_get_str(arr_h(g, "sp_g_idx"), i))
+            array_push_str(arr_h(g, "sp_tmp_g_cont"),
+                array_get_str(arr_h(g, "sp_g_cont"), i))
+            array_push_int(arr_h(g, "sp_tmp_g_bound"),
+                array_get_int(arr_h(g, "sp_g_bound"), i))
+        }
+        i = i + 1
+    }
+    array_clear(arr_h(g, "sp_g_idx"))
+    array_clear(arr_h(g, "sp_g_cont"))
+    array_clear(arr_h(g, "sp_g_bound"))
+    sp_copy_strs(g, "sp_g_idx", "sp_tmp_g_idx")
+    sp_copy_strs(g, "sp_g_cont", "sp_tmp_g_cont")
+    sp_copy_ints(g, "sp_g_bound", "sp_tmp_g_bound")
+    // Borrows: live in either branch stays live.
+    i = 0
+    while i < bcount {
+        aname = array_get_str(arr_h(g, prefix + "_bor_name"),
+                              bbase + i)
+        agroup = array_get_int(
+            arr_h(g, prefix + "_bor_group"), bbase + i)
+        aactive = array_get_int(
+            arr_h(g, prefix + "_bor_active"), bbase + i)
+        j = 0
+        found = 0 - 1
+        while j < array_len(arr_h(g, "sp_bor_name")) {
+            if array_get_str(arr_h(g, "sp_bor_name"), j) ==
+                    aname &&
+                array_get_int(arr_h(g, "sp_bor_group"), j) ==
+                    agroup {
+                found = j
+            }
+            j = j + 1
+        }
+        if found >= 0 {
+            if aactive == 1 {
+                array_set_int(arr_h(g, "sp_bor_active"),
+                              found, 1)
+            }
+        } else {
+            array_push_str(arr_h(g, "sp_bor_name"), aname)
+            array_push_int(arr_h(g, "sp_bor_group"), agroup)
+            array_push_int(arr_h(g, "sp_bor_kind"),
+                array_get_int(arr_h(g, prefix + "_bor_kind"),
+                              bbase + i))
+            array_push_int(arr_h(g, "sp_bor_active"), aactive)
+        }
+        i = i + 1
+    }
+}
+
+// ---------- constants, guards, bounds ----------
+
+// Known whole-number value, or sp_const_ok=0 in g.
+fn sp_const(g: dict, e: i64, depth: i64) -> i64 {
+    gs(g, "sp_const_ok", 0)
+    if e < 0 || depth > 16 { return 0 }
+    tag = node_tag(g, e)
+    if tag == "int" {
+        gs(g, "sp_const_ok", 1)
+        return parse_int(node_s(g, e))
+    }
+    if tag == "var" {
+        idx = sp_idx(g, node_s(g, e))
+        if idx >= 0 && sp_f(g, "has", idx) == 1 {
+            gs(g, "sp_const_ok", 1)
+            return sp_f(g, "cvals", idx)
+        }
+        return 0
+    }
+    if tag == "un" && node_s(g, e) == "-" {
+        v = sp_const(g, node_a(g, e), depth + 1)
+        if gi(g, "sp_const_ok") == 0 { return 0 }
+        if v == 0 - 9223372036854775807 - 1 {
+            gs(g, "sp_const_ok", 0)
+            return 0
+        }
+        gs(g, "sp_const_ok", 1)
+        return 0 - v
+    }
+    if tag == "call" &&
+            (node_s(g, e) == "len" ||
+             node_s(g, e) == "array_len") &&
+            child_count(g, e) == 1 &&
+            node_tag(g, child_at(g, e, 0)) == "var" {
+        idx = sp_idx(g, node_s(g, child_at(g, e, 0)))
+        if idx >= 0 && sp_f(g, "sizes", idx) >= 0 {
+            gs(g, "sp_const_ok", 1)
+            return sp_f(g, "sizes", idx)
+        }
+        return 0
+    }
+    if tag == "bin" {
+        op = node_s(g, e)
+        if op != "+" && op != "-" && op != "*" &&
+                op != "/" && op != "%" {
+            return 0
+        }
+        a = sp_const(g, node_a(g, e), depth + 1)
+        a_ok = gi(g, "sp_const_ok")
+        b = sp_const(g, node_b(g, e), depth + 1)
+        if a_ok == 0 || gi(g, "sp_const_ok") == 0 {
+            gs(g, "sp_const_ok", 0)
+            return 0
+        }
+        if saf_arith_bad(op, a, b) == 1 {
+            gs(g, "sp_const_ok", 0)
+            return 0
+        }
+        gs(g, "sp_const_ok", 1)
+        if op == "+" { return a + b }
+        if op == "-" { return a - b }
+        if op == "*" { return a * b }
+        if op == "/" { return a / b }
+        return a % b
+    }
+    return 0
+}
+
+// Container name when e is len(name) / array_len(name).
+fn sp_len_container(g: dict, e: i64) -> str {
+    if e >= 0 && node_tag(g, e) == "call" &&
+            (node_s(g, e) == "len" ||
+             node_s(g, e) == "array_len") &&
+            child_count(g, e) == 1 &&
+            node_tag(g, child_at(g, e, 0)) == "var" {
+        return node_s(g, child_at(g, e, 0))
+    }
+    return ""
+}
+
+// 1 when cond proves name >= 0 (name >= 0, 0 <= name,
+// name > -1), searching && chains.
+fn sp_nonneg_in(g: dict, cond: i64, name: str,
+                depth: i64) -> i64 {
+    if cond < 0 || depth > 16 { return 0 }
+    if node_tag(g, cond) != "bin" { return 0 }
+    op = node_s(g, cond)
+    if op == "&&" {
+        if sp_nonneg_in(g, node_a(g, cond), name,
+                        depth + 1) == 1 {
+            return 1
+        }
+        return sp_nonneg_in(g, node_b(g, cond), name,
+                            depth + 1)
+    }
+    left = node_a(g, cond)
+    right = node_b(g, cond)
+    if op == ">=" && node_tag(g, left) == "var" &&
+            node_s(g, left) == name {
+        v = sp_const(g, right, 0)
+        if gi(g, "sp_const_ok") == 1 && v <= 0 { return 1 }
+    }
+    if op == "<=" && node_tag(g, right) == "var" &&
+            node_s(g, right) == name {
+        v = sp_const(g, left, 0)
+        if gi(g, "sp_const_ok") == 1 && v <= 0 { return 1 }
+    }
+    if op == ">" && node_tag(g, left) == "var" &&
+            node_s(g, left) == name {
+        v = sp_const(g, right, 0)
+        if gi(g, "sp_const_ok") == 1 && v < 0 { return 1 }
+    }
+    return 0
+}
+
+fn sp_guards_from_cond(g: dict, cond: i64, root: i64,
+                       depth: i64) {
+    if cond < 0 || depth > 16 { return }
+    if node_tag(g, cond) != "bin" { return }
+    op = node_s(g, cond)
+    if op == "&&" {
+        sp_guards_from_cond(g, node_a(g, cond), root,
+                            depth + 1)
+        sp_guards_from_cond(g, node_b(g, cond), root,
+                            depth + 1)
+        return
+    }
+    left = node_a(g, cond)
+    right = node_b(g, cond)
+    if op == "<" && node_tag(g, left) == "var" {
+        name = node_s(g, left)
+        if sp_nonneg_in(g, root, name, 0) == 1 {
+            cont = sp_len_container(g, right)
+            if cont != "" {
+                sp_add_guard(g, name, cont, 0)
+                return
+            }
+            v = sp_const(g, right, 0)
+            if gi(g, "sp_const_ok") == 1 {
+                sp_add_guard(g, name, "*", v)
+            }
+        }
+    }
+    if op == ">" && node_tag(g, right) == "var" {
+        name = node_s(g, right)
+        cont = sp_len_container(g, left)
+        if cont != "" &&
+                sp_nonneg_in(g, root, name, 0) == 1 {
+            sp_add_guard(g, name, cont, 0)
+        }
+    }
+    if op == "<=" && node_tag(g, left) == "var" &&
+            node_tag(g, right) == "bin" &&
+            node_s(g, right) == "-" {
+        name = node_s(g, left)
+        cont = sp_len_container(g, node_a(g, right))
+        v = sp_const(g, node_b(g, right), 0)
+        if cont != "" && gi(g, "sp_const_ok") == 1 &&
+                v == 1 &&
+                sp_nonneg_in(g, root, name, 0) == 1 {
+            sp_add_guard(g, name, cont, 0)
+        }
+    }
+}
+
+// Early-exit / else facts: cond is name < 0 || name >=
+// len(cont) (either order), so the other path is guarded.
+fn sp_find_len_ge(g: dict, cond: i64, depth: i64) -> i64 {
+    if cond < 0 || depth > 16 { return 0 }
+    if node_tag(g, cond) != "bin" { return 0 }
+    if node_s(g, cond) == "||" {
+        if sp_find_len_ge(g, node_a(g, cond),
+                          depth + 1) == 1 {
+            return 1
+        }
+        return sp_find_len_ge(g, node_b(g, cond), depth + 1)
+    }
+    if node_s(g, cond) == ">=" &&
+            node_tag(g, node_a(g, cond)) == "var" {
+        cont = sp_len_container(g, node_b(g, cond))
+        if cont != "" {
+            gsets(g, "sp_tmp_idx", node_s(g, node_a(g, cond)))
+            gsets(g, "sp_tmp_cont", cont)
+            return 1
+        }
+    }
+    return 0
+}
+
+fn sp_has_neg_side(g: dict, cond: i64, name: str,
+                   depth: i64) -> i64 {
+    if cond < 0 || depth > 16 { return 0 }
+    if node_tag(g, cond) != "bin" { return 0 }
+    if node_s(g, cond) == "||" {
+        if sp_has_neg_side(g, node_a(g, cond), name,
+                           depth + 1) == 1 {
+            return 1
+        }
+        return sp_has_neg_side(g, node_b(g, cond), name,
+                               depth + 1)
+    }
+    if node_s(g, cond) == "<" &&
+            node_tag(g, node_a(g, cond)) == "var" &&
+            node_s(g, node_a(g, cond)) == name {
+        v = sp_const(g, node_b(g, cond), 0)
+        if gi(g, "sp_const_ok") == 1 && v <= 0 { return 1 }
+    }
+    return 0
+}
+
+fn sp_guards_negated(g: dict, cond: i64) {
+    if sp_find_len_ge(g, cond, 0) == 1 &&
+            sp_has_neg_side(g, cond, gstr(g, "sp_tmp_idx"),
+                            0) == 1 {
+        sp_add_guard(g, gstr(g, "sp_tmp_idx"),
+                     gstr(g, "sp_tmp_cont"), 0)
+    }
+}
+
+// Fork role of the then branch: 1 child, 2 parent, 0 none.
+// pid must come from fork_process().
+fn sp_fork_role(g: dict, cond: i64) -> i64 {
+    if cond < 0 || node_tag(g, cond) != "bin" { return 0 }
+    op = node_s(g, cond)
+    left = node_a(g, cond)
+    right = node_b(g, cond)
+    name = ""
+    other = 0 - 1
+    flipped = 0
+    if node_tag(g, left) == "var" {
+        name = node_s(g, left)
+        other = right
+    } elif node_tag(g, right) == "var" {
+        name = node_s(g, right)
+        other = left
+        flipped = 1
+    } else {
+        return 0
+    }
+    is_pid = 0
+    i = 0
+    while i < array_len(arr_h(g, "sp_pids")) {
+        if array_get_str(arr_h(g, "sp_pids"), i) == name {
+            is_pid = 1
+        }
+        i = i + 1
+    }
+    if is_pid == 0 { return 0 }
+    v = sp_const(g, other, 0)
+    if gi(g, "sp_const_ok") == 0 || v != 0 { return 0 }
+    if flipped == 1 {
+        if op == "<" { op = ">" }
+        elif op == ">" { op = "<" }
+        elif op == "<=" { op = ">=" }
+        elif op == ">=" { op = "<=" }
+    }
+    if op == "==" || op == "<=" { return 1 }
+    if op == "!=" || op == ">" || op == ">=" { return 2 }
+    return 0
+}
+
+fn sp_bounds_check(g: dict, cont: str, index_node: i64,
+                   line: i64) -> i64 {
+    if gi(g, "sp_bounds") == 0 { return 0 }
+    idx = sp_idx(g, cont)
+    if idx < 0 { return 0 }
+    kind = sp_f(g, "kinds", idx)
+    if kind != 1 && kind != 2 && kind != 4 { return 0 }
+    size = sp_f(g, "sizes", idx)
+    v = sp_const(g, index_node, 0)
+    if gi(g, "sp_const_ok") == 1 {
+        return 0
+    }
+    shown = cont + "[index]"
+    if node_tag(g, index_node) == "var" {
+        iname = node_s(g, index_node)
+        shown = cont + "[" + iname + "]"
+        if sp_guarded(g, iname, cont, size) == 1 {
+            return 0
+        }
+    }
+    if node_tag(g, index_node) == "bin" &&
+            node_s(g, index_node) == "-" &&
+            sp_len_container(g, node_a(g, index_node)) ==
+                cont {
+        v = sp_const(g, node_b(g, index_node), 0)
+        if gi(g, "sp_const_ok") == 1 && v == 1 && size > 0 {
+            return 0
+        }
+    }
+    hint_idx = "i"
+    if node_tag(g, index_node) == "var" {
+        hint_idx = node_s(g, index_node)
+    }
+    return sp_err(g, "SP014",
+        "cannot prove " + shown + " is in bounds", line,
+        "Guard it first, like: if " + hint_idx + " >= 0 && " +
+        hint_idx + " < len(" + cont + ") { ... } — or loop " +
+        "with: for " + hint_idx + " in 0..len(" + cont +
+        ") { ... }")
+}
+
+// ---------- expression walk ----------
+
+fn sp_mutating_builtin(name: str) -> i64 {
+    if val_in_list(" push pop array_push_int " +
+                   "array_push_str array_clear " +
+                   "array_resize array_set_int " +
+                   "array_set_str set_key relu zero scale " +
+                   "rand_fill softmax add_to copy_to " +
+                   "copy_range zero_range matmul matmul_at " +
+                   "matmul_bt embed embed_grad add_bias " +
+                   "bias_grad relu_grad adam attention " +
+                   "raster_spans downsample_pack train ",
+                   name) {
+        return 1
+    }
+    return 0
+}
+
+// Call side effects that do not invalidate the arguments
+// (own-value moves into user functions are deferred to the
+// end of sp_expr, after the argument use checks).
+fn sp_call_prepare(g: dict, e: i64) -> i64 {
+    name = node_s(g, e)
+    line = node_line(g, e)
+    cc = child_count(g, e)
+    if name == "byte_at" && cc >= 2 &&
+            node_tag(g, child_at(g, e, 0)) == "var" {
+        if sp_bounds_check(g, node_s(g, child_at(g, e, 0)),
+                           child_at(g, e, 1), line) < 0 {
+            return 0 - 1
+        }
+    }
+    if (name == "tcp_close" || name == "db_close") &&
+            cc >= 1 && node_tag(g, child_at(g, e, 0)) == "var" {
+        idx = sp_idx(g, node_s(g, child_at(g, e, 0)))
+        if idx >= 0 &&
+                sp_borrow_state(g, sp_f(g, "groups", idx),
+                                "") != 0 {
+            return sp_err(g, "SP007",
+                "'" + node_s(g, child_at(g, e, 0)) +
+                "' is closed while borrowed by " +
+                sp_borrowers(g, sp_f(g, "groups", idx), ""),
+                line, "Release the borrow before closing it.")
+        }
+        return 0
+    }
+    if sp_mutating_builtin(name) == 1 && cc >= 1 &&
+            node_tag(g, child_at(g, e, 0)) == "var" {
+        idx = sp_idx(g, node_s(g, child_at(g, e, 0)))
+        if idx >= 0 {
+            size = sp_f(g, "sizes", idx)
+            if name == "push" || name == "array_push_int" ||
+                    name == "array_push_str" {
+                if size >= 0 {
+                    sp_group_set(g, idx, "sizes", size + 1)
+                }
+                sp_drop_guards(g, "",
+                               node_s(g, child_at(g, e, 0)))
+            } elif name == "pop" {
+                if size > 0 {
+                    sp_group_set(g, idx, "sizes", size - 1)
+                }
+                sp_drop_guards(g, "",
+                               node_s(g, child_at(g, e, 0)))
+            } elif name == "array_clear" {
+                sp_group_set(g, idx, "sizes", 0)
+                sp_drop_guards(g, "",
+                               node_s(g, child_at(g, e, 0)))
+            } elif name == "array_resize" && cc >= 2 {
+                v = sp_const(g, child_at(g, e, 1), 0)
+                if gi(g, "sp_const_ok") == 1 && v >= 0 {
+                    sp_group_set(g, idx, "sizes", v)
+                } else {
+                    sp_forget_size(g, idx)
+                }
+                sp_drop_guards(g, "",
+                               node_s(g, child_at(g, e, 0)))
+            }
+        }
+        return 0
+    }
+    if val_fn_index(g, name) >= 0 {
+        j = 0
+        while j < cc {
+            arg = child_at(g, e, j)
+            if node_tag(g, arg) == "var" {
+                idx = sp_idx(g, node_s(g, arg))
+                if idx >= 0 {
+                    kind = sp_f(g, "kinds", idx)
+                    if sp_f(g, "own", idx) == 1 &&
+                            (kind == 1 || kind == 2) {
+                        if sp_borrow_state(
+                                g, sp_f(g, "groups", idx),
+                                "") != 0 {
+                            return sp_err(g, "SP007",
+                                "'" + node_s(g, arg) +
+                                "' is moved into " + name +
+                                "() while borrowed by " +
+                                sp_borrowers(
+                                    g,
+                                    sp_f(g, "groups", idx),
+                                    ""),
+                                line,
+                                "Release the borrow before " +
+                                "moving it.")
+                        }
+                        array_push_str(
+                            arr_h(g, "sp_pend_move"),
+                            node_s(g, arg))
+                    } elif kind == 1 || kind == 2 {
+                        sp_forget_size(g, idx)
+                    }
+                }
+            }
+            j = j + 1
+        }
+    }
+    return 0
+}
+
+// Iterative expression walk. Mode 1 = the value is changed
+// by its parent call; mode 0 = plain use.
+fn sp_expr(g: dict, e: i64) -> i64 {
+    if e < 0 { return 0 }
+    stack = arr_h(g, "sp_stack")
+    modes = arr_h(g, "sp_modes")
+    base = array_len(stack)
+    array_push_int(stack, e)
+    array_push_int(modes, 0)
+    while array_len(stack) > base {
+        top = array_len(stack) - 1
+        cur = array_get_int(stack, top)
+        mode = array_get_int(modes, top)
+        array_resize(stack, top)
+        array_resize(modes, top)
+        if cur < 0 { continue }
+        tag = node_tag(g, cur)
+        line = node_line(g, cur)
+        if tag == "var" {
+            if sp_check_use(g, node_s(g, cur), line,
+                            mode) < 0 {
+                array_resize(stack, base)
+                array_resize(modes, base)
+                array_clear(arr_h(g, "sp_pend_move"))
+                return 0 - 1
+            }
+            continue
+        }
+        if tag == "index" {
+            base_node = node_a(g, cur)
+            if node_tag(g, base_node) == "var" &&
+                    sp_bounds_check(g, node_s(g, base_node),
+                                    node_b(g, cur),
+                                    line) < 0 {
+                array_resize(stack, base)
+                array_resize(modes, base)
+                array_clear(arr_h(g, "sp_pend_move"))
+                return 0 - 1
+            }
+            array_push_int(stack, node_b(g, cur))
+            array_push_int(modes, 0)
+            array_push_int(stack, base_node)
+            array_push_int(modes, 0)
+            continue
+        }
+        if tag == "call" {
+            if sp_call_prepare(g, cur) < 0 {
+                array_resize(stack, base)
+                array_resize(modes, base)
+                array_clear(arr_h(g, "sp_pend_move"))
+                return 0 - 1
+            }
+            is_mut = sp_mutating_builtin(node_s(g, cur))
+            j = child_count(g, cur) - 1
+            while j >= 0 {
+                array_push_int(stack, child_at(g, cur, j))
+                if is_mut == 1 && j == 0 {
+                    array_push_int(modes, 1)
+                } else {
+                    array_push_int(modes, 0)
+                }
+                j = j - 1
+            }
+            continue
+        }
+        if tag == "bin" {
+            array_push_int(stack, node_b(g, cur))
+            array_push_int(modes, 0)
+            array_push_int(stack, node_a(g, cur))
+            array_push_int(modes, 0)
+            continue
+        }
+        if tag == "un" || tag == "cast" || tag == "field" {
+            array_push_int(stack, node_a(g, cur))
+            array_push_int(modes, 0)
+            continue
+        }
+        if tag == "array" {
+            j = child_count(g, cur) - 1
+            while j >= 0 {
+                array_push_int(stack, child_at(g, cur, j))
+                array_push_int(modes, 0)
+                j = j - 1
+            }
+            continue
+        }
+    }
+    // Deferred own-value moves into user functions.
+    pend = arr_h(g, "sp_pend_move")
+    i = 0
+    while i < array_len(pend) {
+        idx = sp_idx(g, array_get_str(pend, i))
+        if idx >= 0 { sp_fs(g, "moved", idx, 1) }
+        i = i + 1
+    }
+    array_clear(pend)
+    return 0
+}
+
+// ---------- annotations ----------
+
+// Parse "name < len(cont)" into sp_tmp_idx / sp_tmp_cont.
+fn sp_parse_len_fact(g: dict, expr: str) -> i64 {
+    lt = index_of(expr, "<")
+    if lt < 0 { return 0 }
+    name = trim(substr(expr, 0, lt))
+    rest = trim(substr(expr, lt + 1, len(expr) - lt - 1))
+    if !sp_is_ident(name) { return 0 }
+    if !starts_with(rest, "len(") || !ends_with(rest, ")") {
+        return 0
+    }
+    cont = trim(substr(rest, 4, len(rest) - 5))
+    if !sp_is_ident(cont) { return 0 }
+    gsets(g, "sp_tmp_idx", name)
+    gsets(g, "sp_tmp_cont", cont)
+    return 1
+}
+
+
+// ---------- proof mode: inferred lifetimes ----------
+// Textual last use per identifier (strings/comments skipped),
+// built once in sp_strict. Conservative: the same name in
+// another scope only lengthens a lifetime, never shortens it.
+fn sp_build_last_use(g: dict, src: str) {
+    array_clear(arr_h(g, "sp_lu_names"))
+    array_clear(arr_h(g, "sp_lu_lines"))
+    n = len(src)
+    i = 0
+    line_no = 1
+    in_str = 0
+    in_comment = 0
+    while i < n {
+        c = byte_at(src, i)
+        if c == 10 {
+            line_no = line_no + 1
+            in_comment = 0
+            i = i + 1
+            continue
+        }
+        if in_comment == 1 { i = i + 1; continue }
+        if in_str == 1 {
+            if c == 92 { i = i + 2; continue }
+            if c == 34 { in_str = 0 }
+            i = i + 1
+            continue
+        }
+        if c == 34 { in_str = 1; i = i + 1; continue }
+        if c == 47 && i + 1 < n && byte_at(src, i + 1) == 47 {
+            in_comment = 1
+            i = i + 2
+            continue
+        }
+        is_start = c == 95 || (c >= 65 && c <= 90) ||
+            (c >= 97 && c <= 122)
+        if is_start == true {
+            j = i
+            while j < n {
+                d = byte_at(src, j)
+                ok = d == 95 || (d >= 65 && d <= 90) ||
+                    (d >= 97 && d <= 122) ||
+                    (d >= 48 && d <= 57)
+                if !ok { break }
+                j = j + 1
+            }
+            name = substr(src, i, j - i)
+            gs(g, "sp_lu_" + name, line_no)
+            i = j
+            continue
+        }
+        i = i + 1
+    }
+}
+
+// NLL expiry: in proof mode a borrow ends at its borrower's
+// last use. Called before each statement.
+fn sp_expire_lifetimes(g: dict, line: i64) {
+    if gi(g, "sp_proof") == 0 { return }
+    i = 0
+    while i < array_len(arr_h(g, "sp_bor_name")) {
+        if array_get_int(arr_h(g, "sp_bor_active"), i) == 1 {
+            borrower = array_get_str(
+                arr_h(g, "sp_bor_name"), i)
+            if gi(g, "sp_lu_" + borrower) < line {
+                array_set_int(arr_h(g, "sp_bor_active"),
+                              i, 0)
+                bidx = sp_idx(g, borrower)
+                if bidx >= 0 &&
+                        sp_f(g, "bkind", bidx) != 0 {
+                    sp_fs(g, "released", bidx, 1)
+                }
+            }
+        }
+        i = i + 1
+    }
+}
+
+fn sp_annotation(g: dict, text: str, line: i64) -> i64 {
+    cmd = sp_word(text, 0)
+    rest = sp_after_words(text, 1)
+    if cmd == "strict" || cmd == "strict-bounds" {
+        gs(g, "sp_bounds", 1)
+        return 0
+    }
+    if cmd == "proof" {
+        gs(g, "sp_proof", 1)
+        gs(g, "sp_bounds", 1)
+        return 0
+    }
+    if gi(g, "sp_proof") == 1 &&
+            (cmd == "thread_safe" || cmd == "disjoint" ||
+             cmd == "locked" || cmd == "unlocked") {
+        return sp_err(g, "SP024",
+            "trusted annotation '" + cmd + "' is not " +
+            "accepted in proof mode", line,
+            "Prove it instead: heap values are never Sync, " +
+            "handles never cross threads, and the Python " +
+            "checker proves disjoint constant-index writes.")
+    }
+    if cmd == "own" {
+        if rest == "" {
+            gs(g, "sp_pending_own", 1)
+            return 0
+        }
+        if !sp_is_ident(rest) {
+            return sp_err(g, "SP000",
+                "malformed safety annotation: own " + rest,
+                line, "Write it like: own data")
+        }
+        idx = sp_ensure(g, rest)
+        sp_fs(g, "own", idx, 1)
+        return 0
+    }
+    if cmd == "borrow" || cmd == "borrow_mut" {
+        owner = sp_word(rest, 0)
+        as_word = sp_word(rest, 1)
+        borrower = sp_word(rest, 2)
+        if !sp_is_ident(owner) || as_word != "as" ||
+                !sp_is_ident(borrower) ||
+                sp_word(rest, 3) != "" {
+            return sp_err(g, "SP000",
+                "malformed safety annotation: " + text, line,
+                "Write it like: borrow w as view, after the " +
+                "line view = w")
+        }
+        kind = 1
+        if cmd == "borrow_mut" { kind = 2 }
+        oidx = sp_ensure(g, owner)
+        if sp_f(g, "moved", oidx) == 1 {
+            return sp_err(g, "SP001",
+                "'" + owner + "' is used after it was moved",
+                line,
+                "Use the new owner, or copy it before " +
+                "the move.")
+        }
+        if sp_f(g, "released", oidx) == 1 &&
+                sp_f(g, "bkind", oidx) != 0 {
+            return sp_err(g, "SP009",
+                "borrow '" + owner + "' is used after it " +
+                "was released", line,
+                "Borrow it again first.")
+        }
+        if sp_f(g, "kinds", oidx) == 0 {
+            sp_fs(g, "kinds", oidx, 1)
+        }
+        grp = sp_f(g, "groups", oidx)
+        state = sp_borrow_state(g, grp, borrower)
+        if kind == 2 && state != 0 {
+            code = "SP003"
+            if state == 2 { code = "SP005" }
+            return sp_err(g, code,
+                "'" + owner + "' gets an exclusive borrow '" +
+                borrower + "' while already borrowed by " +
+                sp_borrowers(g, grp, borrower), line,
+                "Release the earlier borrow first.")
+        }
+        if kind == 1 && state == 2 {
+            return sp_err(g, "SP004",
+                "'" + owner + "' gets a shared borrow '" +
+                borrower + "' while exclusively borrowed by " +
+                sp_borrowers(g, grp, borrower), line,
+                "Release the exclusive borrow first.")
+        }
+        bidx = sp_idx(g, borrower)
+        if bidx >= 0 && sp_f(g, "kinds", bidx) != 0 &&
+                sp_f(g, "groups", bidx) != grp &&
+                sp_f(g, "bkind", bidx) == 0 {
+            return sp_err(g, "SP000",
+                "borrow '" + borrower + "' is not the same " +
+                "value as '" + owner + "'", line,
+                "Add the line " + borrower + " = " + owner +
+                " before the borrow annotation.")
+        }
+        if bidx < 0 {
+            bidx = sp_add(g, borrower, sp_f(g, "kinds", oidx),
+                          sp_f(g, "sizes", oidx), grp)
+        }
+        sp_fs(g, "kinds", bidx, sp_f(g, "kinds", oidx))
+        sp_fs(g, "sizes", bidx, sp_f(g, "sizes", oidx))
+        sp_fs(g, "groups", bidx, grp)
+        sp_fs(g, "bkind", bidx, kind)
+        array_set_str(arr_h(g, "sp_bowner"), bidx, owner)
+        sp_fs(g, "released", bidx, 0)
+        sp_fs(g, "moved", bidx, 0)
+        // Borrow record (reactivate an identical one).
+        found = 0 - 1
+        i = 0
+        while i < array_len(arr_h(g, "sp_bor_name")) {
+            if array_get_str(arr_h(g, "sp_bor_name"), i) ==
+                    borrower &&
+                array_get_int(arr_h(g, "sp_bor_group"), i) ==
+                    grp {
+                found = i
+            }
+            i = i + 1
+        }
+        if found >= 0 {
+            array_set_int(arr_h(g, "sp_bor_kind"), found, kind)
+            array_set_int(arr_h(g, "sp_bor_active"), found, 1)
+        } else {
+            array_push_str(arr_h(g, "sp_bor_name"), borrower)
+            array_push_int(arr_h(g, "sp_bor_group"), grp)
+            array_push_int(arr_h(g, "sp_bor_kind"), kind)
+            array_push_int(arr_h(g, "sp_bor_active"), 1)
+        }
+        return 0
+    }
+    if cmd == "release" {
+        if !sp_is_ident(rest) {
+            return sp_err(g, "SP000",
+                "malformed safety annotation: " + text, line,
+                "Write it like: release view")
+        }
+        idx = sp_idx(g, rest)
+        if idx < 0 || sp_f(g, "bkind", idx) == 0 ||
+                sp_f(g, "released", idx) == 1 {
+            return sp_err(g, "SP009",
+                "release of '" + rest + "', which is not a " +
+                "live borrow", line,
+                "Release a borrow that is still live, or " +
+                "remove this annotation.")
+        }
+        grp = sp_f(g, "groups", idx)
+        i = 0
+        while i < array_len(arr_h(g, "sp_bor_name")) {
+            if array_get_str(arr_h(g, "sp_bor_name"), i) ==
+                    rest &&
+                array_get_int(arr_h(g, "sp_bor_group"), i) ==
+                    grp {
+                array_set_int(arr_h(g, "sp_bor_active"), i, 0)
+            }
+            i = i + 1
+        }
+        sp_fs(g, "released", idx, 1)
+        return 0
+    }
+    if cmd == "share" || cmd == "send" {
+        if !sp_is_ident(rest) {
+            return sp_err(g, "SP000",
+                "malformed safety annotation: " + text, line,
+                "Write it like: " + cmd + " w")
+        }
+        idx = sp_ensure(g, rest)
+        if sp_check_use(g, rest, line, 0) < 0 {
+            return 0 - 1
+        }
+        if sp_f(g, "bkind", idx) != 0 {
+            return sp_err(g, "SP012",
+                "borrow '" + rest + "' cannot go to " +
+                "another thread (" + cmd + ")", line,
+                cmd + " the owner instead, after releasing " +
+                "borrows.")
+        }
+        grp = sp_f(g, "groups", idx)
+        if sp_borrow_state(g, grp, "") != 0 {
+            return sp_err(g, "SP012",
+                "'" + rest + "' goes to another thread (" +
+                cmd + ") while borrowed by " +
+                sp_borrowers(g, grp, ""), line,
+                "Release all borrows first.")
+        }
+        kind = sp_f(g, "kinds", idx)
+        if gi(g, "sp_proof") == 1 {
+            // Inferred Send/Sync, fail closed. Kinds: 0
+            // unknown, 1 heap, 2 shared_zeros, 3 handle,
+            // 4 text, 5 record.
+            if cmd == "share" && kind != 4 && kind != 5 {
+                return sp_err(g, "SP022",
+                    "'" + rest + "' is not Sync " +
+                    "(shareable) in proof mode", line,
+                    "Only scalar/text/record values are " +
+                    "Sync; send a uniquely-held value " +
+                    "instead of sharing it.")
+            }
+            if cmd == "send" && (kind == 0 || kind == 3) {
+                return sp_err(g, "SP023",
+                    "'" + rest + "' is not Send " +
+                    "(portable) in proof mode", line,
+                    "Handles are thread-affine and unknown " +
+                    "values fail closed; send a known " +
+                    "uniquely-held value.")
+            }
+            if cmd == "send" && kind == 1 {
+                // heap Send only when uniquely held
+                aliases = 0
+                ai = 0
+                while ai < array_len(arr_h(g, "sp_names")) {
+                    if sp_f(g, "groups", ai) == grp &&
+                            sp_f(g, "bkind", ai) == 0 &&
+                            sp_f(g, "moved", ai) == 0 {
+                        aliases = aliases + 1
+                    }
+                    ai = ai + 1
+                }
+                if aliases > 1 && sp_f(g, "own", idx) == 0 {
+                    return sp_err(g, "SP023",
+                        "'" + rest + "' is not Send: it " +
+                        "has other aliases", line,
+                        "Send the sole owner, or annotate " +
+                        "own so aliasing moves it.")
+                }
+            }
+            if cmd == "send" { sp_fs(g, "moved", idx, 1) }
+            return 0
+        }
+        if cmd == "share" && (kind == 1 || kind == 3) &&
+                sp_f(g, "tsafe", idx) == 0 {
+            return sp_err(g, "SP010",
+                "'" + rest + "' is shared between threads " +
+                "but is not thread-safe (not shared_zeros, " +
+                "no lock/atomic)", line,
+                "Use shared_zeros, or annotate thread_safe " +
+                rest + " only if every access is really " +
+                "synchronised.")
+        }
+        if cmd == "send" { sp_fs(g, "moved", idx, 1) }
+        return 0
+    }
+    if cmd == "thread_safe" || cmd == "locked" ||
+            cmd == "unlocked" || cmd == "disjoint" {
+        if !sp_is_ident(rest) {
+            return sp_err(g, "SP000",
+                "malformed safety annotation: " + text, line,
+                "Write it like: " + cmd + " w")
+        }
+        idx = sp_ensure(g, rest)
+        if sp_f(g, "kinds", idx) == 0 {
+            if cmd == "disjoint" || cmd == "locked" ||
+                    cmd == "unlocked" {
+                sp_fs(g, "kinds", idx, 2)
+            } else {
+                sp_fs(g, "kinds", idx, 1)
+            }
+        }
+        if cmd == "thread_safe" {
+            sp_group_set(g, idx, "tsafe", 1)
+        } elif cmd == "disjoint" {
+            sp_group_set(g, idx, "disjoint", 1)
+        } elif cmd == "locked" {
+            sp_group_set(g, idx, "locked", 1)
+        } else {
+            sp_group_set(g, idx, "locked", 0)
+        }
+        return 0
+    }
+    if cmd == "assert" || cmd == "requires" {
+        if gi(g, "sp_proof") == 1 {
+            // No trusted facts in proof mode. An assert is
+            // accepted only when already guarded (proved);
+            // requires is rejected here because the compiler
+            // does not check call sites yet (the Python
+            // checker does, SP025 there).
+            if cmd == "assert" &&
+                    sp_parse_len_fact(g, rest) == 1 {
+                cidx = sp_idx(g, gstr(g, "sp_tmp_cont"))
+                size = 0 - 1
+                if cidx >= 0 {
+                    size = sp_f(g, "sizes", cidx)
+                }
+                if sp_guarded(g, gstr(g, "sp_tmp_idx"),
+                              gstr(g, "sp_tmp_cont"),
+                              size) == 1 {
+                    return 0
+                }
+            }
+            return sp_err(g, "SP024",
+                "'" + cmd + ": " + rest + "' is not proven " +
+                "in proof mode", line,
+                "Add a guard the checker can see; trusted " +
+                "asserts/requires are not accepted here.")
+        }
+        // Trusted fact / precondition: a bounds fact becomes
+        // a guard the checker can use.
+        if sp_parse_len_fact(g, rest) == 1 {
+            sp_add_guard(g, gstr(g, "sp_tmp_idx"),
+                         gstr(g, "sp_tmp_cont"), 0)
+        }
+        return 0
+    }
+    if cmd == "ensures" {
+        if sp_parse_len_fact(g, rest) == 1 {
+            cidx = sp_idx(g, gstr(g, "sp_tmp_cont"))
+            size = 0 - 1
+            if cidx >= 0 { size = sp_f(g, "sizes", cidx) }
+            if sp_guarded(g, gstr(g, "sp_tmp_idx"),
+                          gstr(g, "sp_tmp_cont"),
+                          size) == 1 {
+                return 0
+            }
+        }
+        return sp_err(g, "SP018",
+            "cannot prove 'ensures: " + rest + "' here", line,
+            "Add a guard the checker can see, or an assert " +
+            "annotation if you have proved it yourself.")
+    }
+    return sp_err(g, "SP000",
+        "unknown safety annotation: " + text, line,
+        "Known commands: own, borrow, borrow_mut, release, " +
+        "share, send, thread_safe, locked, unlocked, " +
+        "disjoint, assert, requires, ensures, strict, " +
+        "proof.")
+}
+
+fn sp_apply_ann_upto(g: dict, line: i64) -> i64 {
+    ptr = gi(g, "sp_ann_ptr")
+    n = array_len(arr_h(g, "sp_fann_lines"))
+    while ptr < n &&
+            array_get_int(arr_h(g, "sp_fann_lines"), ptr) <=
+                line {
+        text = array_get_str(arr_h(g, "sp_fann_texts"), ptr)
+        aline = array_get_int(arr_h(g, "sp_fann_lines"), ptr)
+        ptr = ptr + 1
+        gs(g, "sp_ann_ptr", ptr)
+        if sp_annotation(g, text, aline) < 0 {
+            return 0 - 1
+        }
+    }
+    gs(g, "sp_ann_ptr", ptr)
+    return 0
+}
+
+// ---------- assignment ----------
+
+// Facts from a right-hand side into sp_d_* in g:
+// kind, size, group (-1 = fresh), has/cval.
+fn sp_derive(g: dict, e: i64) {
+    gs(g, "sp_d_kind", 0)
+    gs(g, "sp_d_size", 0 - 1)
+    gs(g, "sp_d_group", 0 - 1)
+    gs(g, "sp_d_has", 0)
+    gs(g, "sp_d_cval", 0)
+    if e < 0 { return }
+    tag = node_tag(g, e)
+    if tag == "array" {
+        gs(g, "sp_d_kind", 1)
+        gs(g, "sp_d_size", child_count(g, e))
+        return
+    }
+    if tag == "str" {
+        gs(g, "sp_d_kind", 4)
+        gs(g, "sp_d_size", len(node_s(g, e)))
+        return
+    }
+    if tag == "call" {
+        name = node_s(g, e)
+        if val_in_list(" zeros ones fill zeros32 ones32 " +
+                       "fill32 zeros8 ones8 fill8 " +
+                       "zerosbf16 onesbf16 fillbf16 ",
+                       name) {
+            gs(g, "sp_d_kind", 1)
+            if child_count(g, e) >= 1 {
+                v = sp_const(g, child_at(g, e, 0), 0)
+                if gi(g, "sp_const_ok") == 1 && v >= 0 {
+                    gs(g, "sp_d_size", v)
+                }
+            }
+            return
+        }
+        if name == "shared_zeros" {
+            gs(g, "sp_d_kind", 2)
+            if child_count(g, e) >= 1 {
+                v = sp_const(g, child_at(g, e, 0), 0)
+                if gi(g, "sp_const_ok") == 1 && v >= 0 {
+                    gs(g, "sp_d_size", v)
+                }
+            }
+            return
+        }
+        if name == "array_new" {
+            gs(g, "sp_d_kind", 1)
+            gs(g, "sp_d_size", 0)
+            return
+        }
+        if name == "dict" || name == "llm" ||
+                name == "json_parse" {
+            gs(g, "sp_d_kind", 1)
+            return
+        }
+        if val_in_list(" tcp_listen tcp_accept db_open ",
+                       name) {
+            gs(g, "sp_d_kind", 3)
+            return
+        }
+        if val_rec_index(g, name) >= 0 {
+            gs(g, "sp_d_kind", 5)
+            return
+        }
+        if val_in_list(" ask input input_line read " +
+                       "read_file env arg str_of_int " +
+                       "str_of_float upper lower trim " +
+                       "replace substr slice chr join_parts " +
+                       "array_join array_get_str generate " +
+                       "https_get http_get get_str json_str " +
+                       "current_dir tcp_read list_dir ",
+                       name) {
+            gs(g, "sp_d_kind", 4)
+            return
+        }
+    }
+    v = sp_const(g, e, 0)
+    if gi(g, "sp_const_ok") == 1 {
+        gs(g, "sp_d_has", 1)
+        gs(g, "sp_d_cval", v)
+    }
+}
+
+// Write derived facts into an existing entry, preserving
+// annotation intent (own / thread flags) already on it.
+fn sp_set_entry(g: dict, idx: i64) {
+    grp = gi(g, "sp_d_group")
+    if grp < 0 {
+        grp = gi(g, "sp_next_group")
+        gs(g, "sp_next_group", grp + 1)
+    }
+    sp_fs(g, "kinds", idx, gi(g, "sp_d_kind"))
+    sp_fs(g, "sizes", idx, gi(g, "sp_d_size"))
+    sp_fs(g, "groups", idx, grp)
+    sp_fs(g, "moved", idx, 0)
+    sp_fs(g, "released", idx, 0)
+    sp_fs(g, "has", idx, gi(g, "sp_d_has"))
+    sp_fs(g, "cvals", idx, gi(g, "sp_d_cval"))
+    if gi(g, "sp_pending_own") == 1 {
+        sp_fs(g, "own", idx, 1)
+        gs(g, "sp_pending_own", 0)
+    }
+}
+
+// name = rhs (or let name = rhs when is_let=1).
+fn sp_assign(g: dict, name: str, rhs: i64, line: i64,
+             is_let: i64) -> i64 {
+    idx = sp_idx(g, name)
+    // Bare alias / move: dest = source
+    if node_tag(g, rhs) == "var" &&
+            node_s(g, rhs) != name {
+        src_name = node_s(g, rhs)
+        if sp_check_use(g, src_name, line, 0) < 0 {
+            return 0 - 1
+        }
+        sidx = sp_idx(g, src_name)
+        if sidx >= 0 {
+            skind = sp_f(g, "kinds", sidx)
+            if skind == 1 || skind == 2 || skind == 3 {
+                if idx >= 0 && is_let == 0 &&
+                        sp_f(g, "bkind", idx) == 0 &&
+                        sp_borrow_state(
+                            g, sp_f(g, "groups", idx),
+                            name) != 0 {
+                    return sp_err(g, "SP020",
+                        "'" + name + "' is reassigned " +
+                        "while borrowed by " +
+                        sp_borrowers(
+                            g, sp_f(g, "groups", idx), name),
+                        line,
+                        "Release the borrow before " +
+                        "rebinding the owner.")
+                }
+                own_move = sp_f(g, "own", sidx)
+                if own_move == 1 &&
+                        sp_borrow_state(
+                            g, sp_f(g, "groups", sidx),
+                            "") != 0 {
+                    return sp_err(g, "SP007",
+                        "'" + src_name + "' is moved " +
+                        "while borrowed by " +
+                        sp_borrowers(
+                            g, sp_f(g, "groups", sidx), ""),
+                        line,
+                        "Release borrows before moving it.")
+                }
+                if idx < 0 || (is_let == 1 &&
+                        sp_f(g, "own", idx) == 0 &&
+                        sp_f(g, "bkind", idx) == 0) {
+                    idx = sp_add(g, name, skind,
+                                 sp_f(g, "sizes", sidx),
+                                 sp_f(g, "groups", sidx))
+                }
+                keep_bkind = sp_f(g, "bkind", idx)
+                keep_bowner = array_get_str(
+                    arr_h(g, "sp_bowner"), idx)
+                gs(g, "sp_d_kind", skind)
+                gs(g, "sp_d_size", sp_f(g, "sizes", sidx))
+                gs(g, "sp_d_group", sp_f(g, "groups", sidx))
+                gs(g, "sp_d_has", 0)
+                gs(g, "sp_d_cval", 0)
+                sp_set_entry(g, idx)
+                if keep_bkind != 0 &&
+                        keep_bowner == src_name {
+                    sp_fs(g, "bkind", idx, keep_bkind)
+                    array_set_str(arr_h(g, "sp_bowner"),
+                                  idx, keep_bowner)
+                } else {
+                    sp_fs(g, "bkind", idx, 0)
+                    array_set_str(arr_h(g, "sp_bowner"),
+                                  idx, "")
+                }
+                if gi(g, "sp_proof") == 1 &&
+                        own_move == 0 &&
+                        (skind == 1 || skind == 2) &&
+                        sp_f(g, "bkind", idx) == 0 {
+                    // Inferred shared borrow until last use.
+                    if sp_borrow_state(
+                            g, sp_f(g, "groups", sidx),
+                            name) == 2 {
+                        return sp_err(g, "SP004",
+                            "'" + src_name + "' gets an " +
+                            "inferred shared borrow '" +
+                            name + "' while exclusively " +
+                            "borrowed", line,
+                            "Wait for the exclusive " +
+                            "borrow's last use.")
+                    }
+                    sp_fs(g, "bkind", idx, 1)
+                    array_set_str(arr_h(g, "sp_bowner"),
+                                  idx, src_name)
+                    sp_fs(g, "released", idx, 0)
+                    array_push_str(
+                        arr_h(g, "sp_bor_name"), name)
+                    array_push_int(
+                        arr_h(g, "sp_bor_group"),
+                        sp_f(g, "groups", sidx))
+                    array_push_int(
+                        arr_h(g, "sp_bor_kind"), 1)
+                    array_push_int(
+                        arr_h(g, "sp_bor_active"), 1)
+                }
+                if sp_f(g, "tsafe", sidx) == 1 {
+                    sp_fs(g, "tsafe", idx, 1)
+                }
+                if sp_f(g, "disjoint", sidx) == 1 {
+                    sp_fs(g, "disjoint", idx, 1)
+                }
+                if own_move == 1 {
+                    sp_fs(g, "own", idx, 1)
+                    sp_fs(g, "moved", sidx, 1)
+                }
+                sp_drop_guards(g, name, name)
+                return 0
+            }
+        }
+    }
+    if sp_expr(g, rhs) < 0 { return 0 - 1 }
+    if idx >= 0 && is_let == 0 &&
+            sp_f(g, "bkind", idx) == 0 &&
+            sp_borrow_state(g, sp_f(g, "groups", idx),
+                            name) != 0 {
+        return sp_err(g, "SP020",
+            "'" + name + "' is reassigned while borrowed " +
+            "by " + sp_borrowers(g, sp_f(g, "groups", idx),
+                                 name),
+            line,
+            "Release the borrow before rebinding the owner.")
+    }
+    sp_derive(g, rhs)
+    if idx < 0 || (is_let == 1 &&
+            sp_f(g, "own", idx) == 0 &&
+            sp_f(g, "bkind", idx) == 0 &&
+            sp_f(g, "tsafe", idx) == 0) {
+        idx = sp_add(g, name, 0, 0 - 1, 0 - 1)
+    }
+    // Rebinding a borrower ends its borrow.
+    if sp_f(g, "bkind", idx) != 0 {
+        grp = sp_f(g, "groups", idx)
+        i = 0
+        while i < array_len(arr_h(g, "sp_bor_name")) {
+            if array_get_str(arr_h(g, "sp_bor_name"), i) ==
+                    name &&
+                array_get_int(arr_h(g, "sp_bor_group"), i) ==
+                    grp {
+                array_set_int(arr_h(g, "sp_bor_active"),
+                              i, 0)
+            }
+            i = i + 1
+        }
+        sp_fs(g, "bkind", idx, 0)
+        array_set_str(arr_h(g, "sp_bowner"), idx, "")
+    }
+    sp_set_entry(g, idx)
+    if node_tag(g, rhs) == "call" &&
+            node_s(g, rhs) == "fork_process" {
+        found = 0
+        i = 0
+        while i < array_len(arr_h(g, "sp_pids")) {
+            if array_get_str(arr_h(g, "sp_pids"), i) ==
+                    name {
+                found = 1
+            }
+            i = i + 1
+        }
+        if found == 0 {
+            array_push_str(arr_h(g, "sp_pids"), name)
+        }
+    }
+    sp_drop_guards(g, name, name)
+    return 0
+}
+
+// ---------- statement walk ----------
+
+fn sp_stmts(g: dict, parent: i64, start: i64,
+            count: i64) -> i64 {
+    j = 0
+    while j < count {
+        stmt = child_at(g, parent, start + j)
+        if sp_apply_ann_upto(g, node_line(g, stmt)) < 0 {
+            return 0 - 1
+        }
+        sp_expire_lifetimes(g, node_line(g, stmt))
+        if sp_stmt(g, stmt) < 0 { return 0 - 1 }
+        j = j + 1
+    }
+    return 0
+}
+
+// Branch body with snapshot/merge. cond >= 0 adds its
+// guards (negated=1 for the else path); role >= 0 sets the
+// fork role inside. Returns -1 on error; the caller then
+// merges with sp_finish_branch.
+fn sp_branch_body(g: dict, parent: i64, start: i64,
+                  count: i64, cond: i64, negated: i64,
+                  role: i64) -> i64 {
+    saved_role = gi(g, "sp_role")
+    if role >= 0 { gs(g, "sp_role", role) }
+    sp_scope_push(g)
+    if cond >= 0 {
+        if negated == 1 {
+            sp_guards_negated(g, cond)
+        } else {
+            sp_guards_from_cond(g, cond, cond, 0)
+        }
+    }
+    r = sp_stmts(g, parent, start, count)
+    sp_scope_pop(g)
+    gs(g, "sp_role", saved_role)
+    return r
+}
+
+fn sp_block_exits(g: dict, parent: i64, count: i64) -> i64 {
+    j = 0
+    while j < count {
+        stmt = child_at(g, parent, j)
+        tag = node_tag(g, stmt)
+        if tag == "return" || tag == "break" ||
+                tag == "continue" {
+            return 1
+        }
+        if tag == "exprstmt" && node_a(g, stmt) >= 0 &&
+                node_tag(g, node_a(g, stmt)) == "call" &&
+                node_s(g, node_a(g, stmt)) == "exit" {
+            return 1
+        }
+        j = j + 1
+    }
+    return 0
+}
+
+fn sp_stmt(g: dict, s: i64) -> i64 {
+    tag = node_tag(g, s)
+    line = node_line(g, s)
+    if tag == "let" {
+        return sp_assign(g, node_s(g, s), node_a(g, s),
+                         line, 1)
+    }
+    if tag == "assign" {
+        target = node_a(g, s)
+        op = node_s(g, s)
+        if op == "" { op = "=" }
+        rhs = node_b(g, s)
+        if node_tag(g, target) == "var" {
+            name = node_s(g, target)
+            if op == "=" {
+                return sp_assign(g, name, rhs, line, 0)
+            }
+            idx = sp_idx(g, name)
+            if idx >= 0 && (sp_f(g, "kinds", idx) == 1 ||
+                    sp_f(g, "kinds", idx) == 2 ||
+                    sp_f(g, "kinds", idx) == 3) {
+                if sp_check_use(g, name, line, 1) < 0 {
+                    return 0 - 1
+                }
+            } elif sp_check_use(g, name, line, 0) < 0 {
+                return 0 - 1
+            }
+            if sp_expr(g, rhs) < 0 { return 0 - 1 }
+            if idx >= 0 {
+                if op == "+=" &&
+                        sp_f(g, "kinds", idx) == 2 {
+                    size = sp_f(g, "sizes", idx)
+                    if size >= 0 {
+                        sp_group_set(g, idx, "sizes",
+                                     size + 1)
+                    }
+                    sp_drop_guards(g, "", name)
+                }
+                sp_fs(g, "has", idx, 0)
+            }
+            sp_drop_guards(g, name, "")
+            return 0
+        }
+        // Index / field assignment: root value is changed.
+        root = target
+        hops = 0
+        while (node_tag(g, root) == "index" ||
+                node_tag(g, root) == "field") && hops < 32 {
+            if node_tag(g, root) == "index" {
+                if node_tag(g, node_a(g, root)) == "var" &&
+                        sp_bounds_check(
+                            g, node_s(g, node_a(g, root)),
+                            node_b(g, root), line) < 0 {
+                    return 0 - 1
+                }
+                if sp_expr(g, node_b(g, root)) < 0 {
+                    return 0 - 1
+                }
+            }
+            root = node_a(g, root)
+            hops = hops + 1
+        }
+        gs(g, "sp_cur_index_ok", 0)
+        if node_tag(g, target) == "index" {
+            cidx_v = sp_const(g, node_b(g, target), 0)
+            if gi(g, "sp_const_ok") == 1 {
+                gs(g, "sp_cur_index", cidx_v)
+                gs(g, "sp_cur_index_ok", 1)
+            }
+        }
+        if node_tag(g, root) == "var" {
+            if sp_check_use(g, node_s(g, root), line,
+                            1) < 0 {
+                gs(g, "sp_cur_index_ok", 0)
+                return 0 - 1
+            }
+        } elif sp_expr(g, target) < 0 {
+            return 0 - 1
+        }
+        gs(g, "sp_cur_index_ok", 0)
+        return sp_expr(g, rhs)
+    }
+    if tag == "exprstmt" {
+        return sp_expr(g, node_a(g, s))
+    }
+    if tag == "return" {
+        e = node_a(g, s)
+        if e >= 0 && node_tag(g, e) == "var" {
+            idx = sp_idx(g, node_s(g, e))
+            if idx >= 0 && sp_f(g, "bkind", idx) != 0 &&
+                    sp_f(g, "released", idx) == 0 {
+                return sp_err(g, "SP008",
+                    "borrow '" + node_s(g, e) +
+                    "' escapes by being returned", line,
+                    "Return the owner or a copy, not a " +
+                    "borrow.")
+            }
+        }
+        return sp_expr(g, e)
+    }
+    if tag == "if" {
+        cond = node_a(g, s)
+        if sp_expr(g, cond) < 0 { return 0 - 1 }
+        then_node = s
+        els = 0 - 1
+        if node_b(g, s) >= 0 &&
+                node_tag(g, node_b(g, s)) == "block" {
+            then_node = node_b(g, s)
+            els = node_c(g, s)
+        } else {
+            els = node_b(g, s)
+        }
+        role_then = sp_fork_role(g, cond)
+        role_else = 0 - 1
+        if role_then == 1 { role_else = 2 }
+        if role_then == 2 { role_else = 1 }
+        entries_mark = array_len(arr_h(g, "sp_names"))
+        snap = sp_snap_take(g, "sp_snap")
+        if sp_branch_body(g, then_node, 0,
+                          child_count(g, then_node),
+                          cond, 0, role_then) < 0 {
+            return 0 - 1
+        }
+        then_exits = sp_block_exits(
+            g, then_node, child_count(g, then_node))
+        a_meta = sp_snap_take(g, "sp_mrg")
+        sp_snap_restore(g, "sp_snap", snap)
+        if els >= 0 && (node_tag(g, els) == "else" ||
+                node_tag(g, els) == "block") {
+            if sp_branch_body(g, els, 0, child_count(g, els),
+                              cond, 1, role_else) < 0 {
+                return 0 - 1
+            }
+        } elif els >= 0 {
+            // elif chain: one nested statement as else body.
+            saved_role = gi(g, "sp_role")
+            if role_else >= 0 { gs(g, "sp_role", role_else) }
+            sp_scope_push(g)
+            sp_guards_negated(g, cond)
+            if sp_apply_ann_upto(g, node_line(g, els)) < 0 {
+                return 0 - 1
+            }
+            r = sp_stmt(g, els)
+            sp_scope_pop(g)
+            gs(g, "sp_role", saved_role)
+            if r < 0 { return 0 - 1 }
+        }
+        sp_merge_from(g, "sp_mrg", a_meta, entries_mark)
+        sp_snap_drop(g, "sp_mrg", a_meta)
+        sp_snap_drop(g, "sp_snap", snap)
+        if els < 0 && then_exits == 1 {
+            sp_guards_negated(g, cond)
+        }
+        return 0
+    }
+    if tag == "while" || tag == "repeat" {
+        if sp_expr(g, node_a(g, s)) < 0 { return 0 - 1 }
+        bn = val_body_node(g, s)
+        entries_mark = array_len(arr_h(g, "sp_names"))
+        snap = sp_snap_take(g, "sp_snap")
+        cond = 0 - 1
+        if tag == "while" { cond = node_a(g, s) }
+        if sp_branch_body(g, bn, 0, child_count(g, bn),
+                          cond, 0, 0 - 1) < 0 {
+            return 0 - 1
+        }
+        sp_merge_from(g, "sp_snap", snap, entries_mark)
+        sp_snap_drop(g, "sp_snap", snap)
+        return 0
+    }
+    if tag == "for" {
+        if sp_expr(g, node_a(g, s)) < 0 { return 0 - 1 }
+        if sp_expr(g, node_b(g, s)) < 0 { return 0 - 1 }
+        bn = val_body_node(g, s)
+        entries_mark = array_len(arr_h(g, "sp_names"))
+        snap = sp_snap_take(g, "sp_snap")
+        sp_scope_push(g)
+        sp_add(g, node_s(g, s), 0, 0 - 1, 0 - 1)
+        start_v = sp_const(g, node_a(g, s), 0)
+        start_ok = gi(g, "sp_const_ok")
+        if start_ok == 1 && start_v >= 0 {
+            cont = sp_len_container(g, node_b(g, s))
+            if cont != "" && node_c(g, s) == 0 {
+                sp_add_guard(g, node_s(g, s), cont, 0)
+            }
+            if node_tag(g, node_b(g, s)) == "bin" &&
+                    node_s(g, node_b(g, s)) == "-" &&
+                    node_c(g, s) == 1 {
+                cont = sp_len_container(
+                    g, node_a(g, node_b(g, s)))
+                v = sp_const(g, node_b(g, node_b(g, s)), 0)
+                if cont != "" &&
+                        gi(g, "sp_const_ok") == 1 && v == 1 {
+                    sp_add_guard(g, node_s(g, s), cont, 0)
+                }
+            }
+            end_v = sp_const(g, node_b(g, s), 0)
+            if gi(g, "sp_const_ok") == 1 {
+                bound = end_v
+                if node_c(g, s) == 1 { bound = bound + 1 }
+                sp_add_guard(g, node_s(g, s), "*", bound)
+            }
+        }
+        r = sp_stmts(g, bn, 0, child_count(g, bn))
+        sp_scope_pop(g)
+        if r < 0 { return 0 - 1 }
+        sp_merge_from(g, "sp_snap", snap, entries_mark)
+        sp_snap_drop(g, "sp_snap", snap)
+        return 0
+    }
+    if tag == "foreach" {
+        if sp_expr(g, node_a(g, s)) < 0 { return 0 - 1 }
+        bn = val_body_node(g, s)
+        entries_mark = array_len(arr_h(g, "sp_names"))
+        snap = sp_snap_take(g, "sp_snap")
+        sp_scope_push(g)
+        sp_add(g, node_s(g, s), 0, 0 - 1, 0 - 1)
+        r = sp_stmts(g, bn, 0, child_count(g, bn))
+        sp_scope_pop(g)
+        if r < 0 { return 0 - 1 }
+        sp_merge_from(g, "sp_snap", snap, entries_mark)
+        sp_snap_drop(g, "sp_snap", snap)
+        return 0
+    }
+    return 0
+}
+
+// ---------- driver ----------
+
+// Extract safety annotation comments from source into
+// sp_ann_lines / sp_ann_texts. Quote-aware: the same text
+// inside a string literal is not an annotation.
+fn sp_extract_ann(g: dict, src: str) {
+    array_clear(arr_h(g, "sp_ann_lines"))
+    array_clear(arr_h(g, "sp_ann_texts"))
+    n = len(src)
+    i = 0
+    line_no = 1
+    while i < n {
+        j = i
+        while j < n && byte_at(src, j) != 10 { j = j + 1 }
+        text = slice(src, i, j - i)
+        m = len(text)
+        k = 0
+        in_str = 0
+        comment = ""
+        while k < m {
+            c = byte_at(text, k)
+            if in_str == 1 {
+                if c == 92 { k = k + 1 }
+                elif c == 34 { in_str = 0 }
+            } elif c == 34 {
+                in_str = 1
+            } elif c == 47 && k + 1 < m &&
+                    byte_at(text, k + 1) == 47 {
+                comment = substr(text, k + 2, m - k - 2)
+                k = m
+            } elif c == 35 && (k == 0 ||
+                    byte_at(text, k - 1) == 32 ||
+                    byte_at(text, k - 1) == 9) {
+                comment = substr(text, k + 1, m - k - 1)
+                k = m
+            }
+            k = k + 1
+        }
+        comment = trim(comment)
+        if starts_with(comment, "safety:") {
+            ann = trim(substr(comment, 7, len(comment) - 7))
+            if ann != "" {
+                array_push_int(arr_h(g, "sp_ann_lines"),
+                               line_no)
+                array_push_str(arr_h(g, "sp_ann_texts"), ann)
+            }
+        }
+        i = j + 1
+        line_no = line_no + 1
+    }
+}
+
+fn sp_reset_state(g: dict) {
+    names = arr_h(g, "sp_names")
+    i = array_len(names) - 1
+    while i >= 0 {
+        gs(g, "sp_idx_" + array_get_str(names, i), 0)
+        i = i - 1
+    }
+    array_clear(names)
+    array_clear(arr_h(g, "sp_bowner"))
+    array_clear(arr_h(g, "sp_prevs"))
+    array_clear(arr_h(g, "sp_starts"))
+    words = sp_fields()
+    w = 0
+    while sp_word(words, w) != "" {
+        array_clear(arr_h(g, "sp_" + sp_word(words, w)))
+        w = w + 1
+    }
+    array_clear(arr_h(g, "sp_bor_name"))
+    array_clear(arr_h(g, "sp_bor_group"))
+    array_clear(arr_h(g, "sp_bor_kind"))
+    array_clear(arr_h(g, "sp_bor_active"))
+    array_clear(arr_h(g, "sp_g_idx"))
+    array_clear(arr_h(g, "sp_g_cont"))
+    array_clear(arr_h(g, "sp_g_bound"))
+    array_clear(arr_h(g, "sp_pids"))
+    array_clear(arr_h(g, "sp_pend_move"))
+    gs(g, "sp_role", 0)
+    gs(g, "sp_pending_own", 0)
+    gs(g, "sp_ann_ptr", 0)
+}
+
+fn sp_fn_hi(g: dict, body: i64) -> i64 {
+    hi = 0
+    stack = arr_h(g, "sp_stack")
+    base = array_len(stack)
+    array_push_int(stack, body)
+    while array_len(stack) > base {
+        top = array_len(stack) - 1
+        cur = array_get_int(stack, top)
+        array_resize(stack, top)
+        if cur < 0 { continue }
+        if node_line(g, cur) > hi { hi = node_line(g, cur) }
+        val_push_children(g, stack, cur)
+    }
+    array_resize(stack, base)
+    return hi
+}
+
+fn sp_strict(g: dict, root: i64) -> i64 {
+    src = gstr(g, "src")
+    flag_strict = gi(g, "sp_flag_strict")
+    flag_bounds = gi(g, "sp_flag_bounds")
+    flag_proof = gi(g, "sp_flag_proof")
+    array_clear(arr_h(g, "sp_ann_lines"))
+    array_clear(arr_h(g, "sp_ann_texts"))
+    if index_of(src, "safety:") >= 0 {
+        sp_extract_ann(g, src)
+    }
+    ann_count = array_len(arr_h(g, "sp_ann_lines"))
+    if flag_strict == 0 && flag_bounds == 0 &&
+            flag_proof == 0 && ann_count == 0 {
+        return 0
+    }
+    bounds_mode = 0
+    proof_mode = flag_proof
+    if flag_strict == 1 || flag_bounds == 1 ||
+            flag_proof == 1 {
+        bounds_mode = 1
+    }
+    i = 0
+    while i < ann_count {
+        cmd = sp_word(
+            array_get_str(arr_h(g, "sp_ann_texts"), i), 0)
+        if cmd == "strict" || cmd == "strict-bounds" {
+            bounds_mode = 1
+        }
+        if cmd == "proof" {
+            proof_mode = 1
+            bounds_mode = 1
+        }
+        i = i + 1
+    }
+    gs(g, "sp_bounds", bounds_mode)
+    gs(g, "sp_proof", proof_mode)
+    if proof_mode == 1 { sp_build_last_use(g, src) }
+    gs(g, "sp_next_group", 0)
+    array_clear(arr_h(g, "sp_sw_group"))
+    array_clear(arr_h(g, "sp_sw_role"))
+    array_clear(arr_h(g, "sp_sw_line"))
+    array_clear(arr_h(g, "sp_sw_name"))
+    array_clear(arr_h(g, "sp_sw_index"))
+    array_clear(arr_h(g, "sp_sw_idxok"))
+    gs(g, "sp_cur_index_ok", 0)
+    array_clear(arr_h(g, "sp_snap_meta"))
+    array_clear(arr_h(g, "sp_mrg_meta"))
+    // Function spans, for assigning annotations to the
+    // function they sit in (script annotations go to main).
+    array_clear(arr_h(g, "sp_fn_nodes"))
+    array_clear(arr_h(g, "sp_fn_lo"))
+    array_clear(arr_h(g, "sp_fn_hi"))
+    has_main = 0
+    items = child_count(g, root)
+    i = 0
+    while i < items {
+        it = child_at(g, root, i)
+        if node_tag(g, it) == "fn" {
+            fi = val_fn_index(g, node_s(g, it))
+            hi = node_line(g, it)
+            if fi >= 0 {
+                body_hi = sp_fn_hi(
+                    g, gi(g, "val_fnbody" + str_of_int(fi)))
+                if body_hi > hi { hi = body_hi }
+            }
+            array_push_int(arr_h(g, "sp_fn_nodes"), it)
+            array_push_int(arr_h(g, "sp_fn_lo"),
+                           node_line(g, it))
+            array_push_int(arr_h(g, "sp_fn_hi"), hi)
+            if node_s(g, it) == "main" { has_main = 1 }
+        }
+        i = i + 1
+    }
+    nfns = array_len(arr_h(g, "sp_fn_nodes"))
+    f = 0
+    while f < nfns {
+        it = array_get_int(arr_h(g, "sp_fn_nodes"), f)
+        is_main = node_s(g, it) == "main"
+        // This function's annotations, in source order.
+        array_clear(arr_h(g, "sp_fann_lines"))
+        array_clear(arr_h(g, "sp_fann_texts"))
+        a = 0
+        while a < ann_count {
+            aline = array_get_int(arr_h(g, "sp_ann_lines"), a)
+            in_other = 0
+            in_self = 0
+            h = 0
+            while h < nfns {
+                lo = array_get_int(arr_h(g, "sp_fn_lo"), h)
+                hi = array_get_int(arr_h(g, "sp_fn_hi"), h)
+                if aline >= lo && aline <= hi {
+                    if h == f { in_self = 1 }
+                    else { in_other = 1 }
+                }
+                h = h + 1
+            }
+            take = in_self
+            if is_main == true && in_other == 0 {
+                take = 1
+            }
+            if has_main == 0 && in_self == 0 &&
+                    in_other == 0 {
+                // No script: trailing annotations belong to
+                // the nearest function above them.
+                lo = array_get_int(arr_h(g, "sp_fn_lo"), f)
+                next_lo = 0
+                if f + 1 < nfns {
+                    next_lo = array_get_int(
+                        arr_h(g, "sp_fn_lo"), f + 1)
+                }
+                if aline > lo &&
+                        (next_lo == 0 || aline < next_lo) {
+                    take = 1
+                }
+            }
+            if take == 1 {
+                array_push_int(arr_h(g, "sp_fann_lines"),
+                               aline)
+                array_push_str(arr_h(g, "sp_fann_texts"),
+                    array_get_str(arr_h(g, "sp_ann_texts"),
+                                  a))
+            }
+            a = a + 1
+        }
+        sp_reset_state(g)
+        fi = val_fn_index(g, node_s(g, it))
+        if fi >= 0 {
+            sp_scope_push(g)
+            pc = gi(g, "val_fnpcount" + str_of_int(fi))
+            j = 0
+            while j < pc {
+                p = str_of_int(fi) + "_" + str_of_int(j)
+                ptype = gstr(g, "val_fp" + p)
+                kind = 0
+                if ptype == "str" { kind = 4 }
+                if ptype == "dict" || ptype == "llm" {
+                    kind = 1
+                }
+                if starts_with(ptype, "record:") ||
+                        val_rec_index(g, ptype) >= 0 {
+                    kind = 5
+                }
+                if starts_with(ptype, "dyn:") { kind = 1 }
+                if starts_with(ptype, "array:") { kind = 1 }
+                size = 0 - 1
+                if kind == 1 &&
+                        starts_with(ptype, "array:") {
+                    size = val_tlen(ptype)
+                }
+                sp_add(g, gstr(g, "val_fpn" + p), kind, size,
+                       0 - 1)
+                j = j + 1
+            }
+            if sp_stmts(g,
+                    gi(g, "val_fnbody" + str_of_int(fi)),
+                    gi(g, "val_fnbodystart" +
+                       str_of_int(fi)),
+                    gi(g, "val_fnbodycount" +
+                       str_of_int(fi))) < 0 {
+                return 0 - 1
+            }
+            if sp_apply_ann_upto(g, 2147483647) < 0 {
+                return 0 - 1
+            }
+            sp_scope_pop(g)
+        }
+        f = f + 1
+    }
+    // shared_zeros written by both fork sides.
+    n = array_len(arr_h(g, "sp_sw_group"))
+    i = 0
+    while i < n {
+        j = 0
+        while j < n {
+            if array_get_int(arr_h(g, "sp_sw_group"), i) ==
+                    array_get_int(arr_h(g, "sp_sw_group"),
+                                  j) &&
+                array_get_int(arr_h(g, "sp_sw_role"), i) !=
+                    array_get_int(arr_h(g, "sp_sw_role"),
+                                  j) &&
+                !(proof_mode == 1 &&
+                  array_get_int(arr_h(g, "sp_sw_idxok"),
+                                i) == 1 &&
+                  array_get_int(arr_h(g, "sp_sw_idxok"),
+                                j) == 1 &&
+                  array_get_int(arr_h(g, "sp_sw_index"),
+                                i) !=
+                  array_get_int(arr_h(g, "sp_sw_index"),
+                                j)) {
+                line = array_get_int(
+                    arr_h(g, "sp_sw_line"), i)
+                other_line = array_get_int(
+                    arr_h(g, "sp_sw_line"), j)
+                if other_line > line { line = other_line }
+                name = array_get_str(
+                    arr_h(g, "sp_sw_name"), i)
+                return sp_err(g, "SP011",
+                    "shared '" + name + "' is written by " +
+                    "both parent and child with no lock or " +
+                    "disjoint-range proof", line,
+                    "Write disjoint ranges and annotate " +
+                    "disjoint " + name + " before the fork, " +
+                    "or guard writes with locked/unlocked " +
+                    "annotations.")
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+    return 0
 }

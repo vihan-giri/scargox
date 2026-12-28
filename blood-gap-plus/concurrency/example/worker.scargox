@@ -1,0 +1,8 @@
+// worker <sleep_ms> <label> [marker_file]
+// Sleeps, optionally writes the marker file, prints its label.
+// The marker proves whether a cancelled task really died before finishing.
+sleep_ms(parse_int(arg(1)))
+if argc() > 3 {
+    save(arg(3), "finished")
+}
+print(arg(2))

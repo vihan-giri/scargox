@@ -1,0 +1,5 @@
+// safety: own data
+data = zeros32(3)
+data[0] = 7
+owner = data
+print(owner[0])

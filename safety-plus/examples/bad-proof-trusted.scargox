@@ -1,0 +1,5 @@
+// safety: proof
+w = zeros32(3)
+// safety: thread_safe w
+// safety: share w
+print(w[0])

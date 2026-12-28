@@ -1,0 +1,5 @@
+w = [1, 2, 3]
+view = w
+// safety: borrow w as view
+// safety: borrow_mut w as editor
+print(view[0])

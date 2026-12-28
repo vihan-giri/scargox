@@ -605,23 +605,67 @@ fn nt_rt_write_fd(g: dict, name: str, fd: i64) {
 
 fn nt_emit_runtime(g: dict) {
     // rt_alloc(rdi=size) -> rax (bump arena, 16-byte aligned,
-    // bounds-checked: past the arena end is a clean exit(1)
-    // with a message, never a segfault writing past the mmap)
+    // bounds-checked: a genuine allocation failure is a clean
+    // exit(1) with a message, never a segfault past the mmap)
     nb_label(g, "rt_alloc")
-    // lazy arena: mmap on first allocation, not at startup,
-    // so hello-class programs never pay the mmap syscall
-    // (startup/opening speed vs Rust/Zig). 8GB virtual, lazy
-    // pages; RSS is only what the program touches. The old
-    // 1GB arena segfaulted the native-built compiler
-    // mid-self-build: bump allocation has no free, so a big
+    // Chunked-growth arena (2026-12-23 OOM fix). The old arena
+    // was ONE lazy 8GB mmap: in any environment with a virtual
+    // memory limit below 8GB (sandboxes, ulimit -v, some CI)
+    // that single mmap failed and every allocating program --
+    // even one using a few KB -- died instantly with "out of
+    // memory (native arena exhausted)". That is the error
+    // A 40-second anime program hit this limit. Now the
+    // arena grows in chunks: first chunk 16MB, doubling to a
+    // 256MB cap; a single allocation bigger than the chunk
+    // gets a dedicated chunk of exactly its page-rounded size;
+    // if a chunk mmap fails, the chunk halves (never below
+    // what this allocation needs) and retries, so tight limits
+    // still work. Bump allocation still has no free, so a big
     // compile legitimately allocates >1GB of transient
-    // strings/keys over its life.
+    // strings/keys over its life -- chunks simply keep coming
+    // until the machine really is out of memory, which is the
+    // only path to the friendly OOM message. Lazy: hello-class
+    // programs never pay an mmap syscall. Language behaviour
+    // is unchanged; only where the memory comes from changed.
+    // r12 = aligned size, r13 = chunk size (both preserved).
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_mov_rr(g, 12, 7)
+    nb_cmp_ri(g, 12, 0)
+    nb_jcc(g, 12, "rt_alloc_oom_pop")
+    nb_cmp_ri(g, 12, 4611686018427387904)
+    nb_jcc(g, 15, "rt_alloc_oom_pop")
+    nb_add_ri(g, 12, 15)
+    nb_and_ri(g, 12, 0 - 16)
+    nb_cmp_ri(g, 12, 0)
+    nb_jcc(g, 5, "rt_alloc_have_size")
+    nb_mov_ri(g, 12, 16)
+    nb_label(g, "rt_alloc_have_size")
     nb_load_label(g, 0, "g_heap")
-    nb_test_rr(g, 0, 0)
-    nb_jcc(g, 5, "rt_alloc_ready")
-    nb_push(g, 7)
+    nb_mov_rr(g, 1, 0)
+    nb_add_rr(g, 1, 12)
+    nb_load_label(g, 2, "g_heap_end")
+    nb_cmp_rr(g, 1, 2)
+    nb_jcc(g, 15, "rt_alloc_grow")
+    nb_store_label(g, "g_heap", 1)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+    nb_label(g, "rt_alloc_grow")
+    nb_load_label(g, 13, "g_heap_next")
+    nb_cmp_ri(g, 13, 0)
+    nb_jcc(g, 5, "rt_alloc_chunk")
+    nb_mov_ri(g, 13, 16777216)
+    nb_label(g, "rt_alloc_chunk")
+    nb_cmp_rr(g, 13, 12)
+    nb_jcc(g, 13, "rt_alloc_mmap")
+    // dedicated chunk: page-round the request itself
+    nb_mov_rr(g, 13, 12)
+    nb_add_ri(g, 13, 4095)
+    nb_and_ri(g, 13, 0 - 4096)
+    nb_label(g, "rt_alloc_mmap")
     nb_xor_rr(g, 7, 7)
-    nb_mov_ri(g, 6, 8589934592)
+    nb_mov_rr(g, 6, 13)
     nb_mov_ri(g, 2, 3)
     nb_mov_ri(g, 10, 34)
     nb_mov_ri(g, 8, 0 - 1)
@@ -629,25 +673,42 @@ fn nt_emit_runtime(g: dict) {
     nb_mov_ri(g, 0, 9)
     nb_syscall(g)
     nb_cmp_ri(g, 0, 0)
-    nb_jcc(g, 12, "rt_alloc_oom")
-    nb_store_label(g, "g_heap", 0)
+    nb_jcc(g, 13, "rt_alloc_got")
+    // mmap failed: halve the chunk and retry, but never go
+    // below this allocation's page-rounded size; at that floor
+    // a failure is a genuine out of memory.
+    nb_mov_rr(g, 1, 12)
+    nb_add_ri(g, 1, 4095)
+    nb_and_ri(g, 1, 0 - 4096)
+    nb_cmp_rr(g, 13, 1)
+    nb_jcc(g, 14, "rt_alloc_oom_pop")
+    nb_shift_ri(g, 5, 13, 1)
+    nb_cmp_rr(g, 13, 1)
+    nb_jcc(g, 13, "rt_alloc_mmap")
+    nb_mov_rr(g, 13, 1)
+    nb_jmp(g, "rt_alloc_mmap")
+    nb_label(g, "rt_alloc_got")
     nb_mov_rr(g, 1, 0)
-    nb_mov_ri(g, 2, 8589934592)
-    nb_add_rr(g, 1, 2)
+    nb_add_rr(g, 1, 12)
+    nb_store_label(g, "g_heap", 1)
+    nb_mov_rr(g, 1, 0)
+    nb_add_rr(g, 1, 13)
     nb_store_label(g, "g_heap_end", 1)
-    nb_pop(g, 7)
-    nb_label(g, "rt_alloc_ready")
-    nb_cmp_ri(g, 7, 0)
-    nb_jcc(g, 12, "rt_alloc_oom")
-    nb_add_ri(g, 7, 15)
-    nb_and_ri(g, 7, 0 - 16)
-    nb_load_label(g, 0, "g_heap")
-    nb_add_rr(g, 7, 0)
-    nb_load_label(g, 1, "g_heap_end")
-    nb_cmp_rr(g, 7, 1)
-    nb_jcc(g, 7, "rt_alloc_oom")
-    nb_store_label(g, "g_heap", 7)
+    // next chunk: double, capped at 256MB
+    nb_mov_rr(g, 1, 13)
+    nb_shift_ri(g, 4, 1, 1)
+    nb_cmp_ri(g, 1, 268435456)
+    nb_jcc(g, 14, "rt_alloc_next_ok")
+    nb_mov_ri(g, 1, 268435456)
+    nb_label(g, "rt_alloc_next_ok")
+    nb_store_label(g, "g_heap_next", 1)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
     nb_ret(g)
+    nb_label(g, "rt_alloc_oom_pop")
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_jmp(g, "rt_alloc_oom")
     nb_label(g, "rt_alloc_oom")
     oom_msg = "error: out of memory (native arena " +
         "exhausted)\n"
@@ -988,6 +1049,34 @@ fn nt_emit_runtime(g: dict) {
     nb_mov_rr(g, 7, 0)
     nb_call(g, "rt_eprint_str")
     nb_ret(g)
+
+    // rt_ovf_trap(rdi = line*2 + is_sub): shared overflow
+    // error for --small, where outlining this block saves
+    // ~24 bytes at every checked +,-,* site. Dead-runtime
+    // elimination drops it when no site references it.
+    // Message is byte-identical to the inline form.
+    nb_label(g, "rt_ovf_trap")
+    nb_push(g, 12)
+    nb_mov_rr(g, 12, 7)
+    nb_test_ri(g, 12, 1)
+    nb_jcc(g, 5, "rt_ovf_small")
+    nb_lea_label(g, 7, nb_str_const(g,
+        "Oops! Number became too big (overflow) at line "))
+    nb_call(g, "rt_eprint_str")
+    nb_jmp(g, "rt_ovf_line")
+    nb_label(g, "rt_ovf_small")
+    nb_lea_label(g, 7, nb_str_const(g,
+        "Oops! Number became too small (overflow) at line "))
+    nb_call(g, "rt_eprint_str")
+    nb_label(g, "rt_ovf_line")
+    nb_mov_rr(g, 7, 12)
+    nb_shift_ri(g, 5, 7, 1)
+    nb_call(g, "rt_eprint_int")
+    nb_lea_label(g, 7, nb_str_const(g, ".\n"))
+    nb_call(g, "rt_eprint_str")
+    nb_mov_ri(g, 7, 1)
+    nb_mov_ri(g, 0, 60)
+    nb_syscall(g)
 
     // rt_strcat(rdi, rsi) -> rax
     nb_label(g, "rt_strcat")
@@ -3911,6 +4000,12 @@ fn nt_emit_ovf_check(g: dict, is_sub: i64, line: i64) {
     if gi(g, "nt_no_ovf") == 1 { return }
     lbl_ok = nt_new_label(g, "nt_ovf_ok")
     nb_jcc(g, 1, lbl_ok)
+    if gi(g, "nt_small") == 1 {
+        nb_mov_ri(g, 7, line * 2 + is_sub)
+        nb_jmp(g, "rt_ovf_trap")
+        nb_label(g, lbl_ok)
+        return
+    }
     if is_sub == 1 {
         nt_check_fail(g, "Oops! Number became too small " +
                       "(overflow) at line " +
@@ -4073,7 +4168,7 @@ fn nt_expr(g: dict, e: i64) -> i64 {
             nb_load(g, 8, 0, 0)
             kind = nx_dyn_kind(bt)
             nx_load_elem_rax(g, 8, 1, kind)
-            nt_set_type(g, nx_dyn_elem(bt))
+            nt_set_type(g, nx_dyn_value_elem(bt))
             return 0
         }
         if starts_with(bt, "arr:") {
@@ -4250,6 +4345,24 @@ fn nt_bin_spine(g: dict, e: i64) -> i64 {
     }
     array_resize(spine, base)
     array_resize(lts, base)
+    return 0
+}
+
+// Pure integer expression (no calls/assignments): safe to
+// evaluate before loading a variable operand, because it
+// cannot change that variable.
+fn nt_expr_pure(g: dict, e: i64) -> i64 {
+    tag = node_tag(g, e)
+    if tag == "int" || tag == "bool" || tag == "var" {
+        return 1
+    }
+    if tag == "un" || tag == "cast" {
+        return nt_expr_pure(g, node_a(g, e))
+    }
+    if tag == "bin" {
+        if nt_expr_pure(g, node_a(g, e)) == 0 { return 0 }
+        return nt_expr_pure(g, node_b(g, e))
+    }
     return 0
 }
 
@@ -4492,6 +4605,121 @@ fn nt_bin(g: dict, e: i64) -> i64 {
             }
             nb_movq_rax_xmm(g, 0)
             nt_set_type(g, "f64")
+            return 0
+        }
+    }
+    // Accumulator form (spine already emitted the left
+    // operand into rax): commutative op whose pure RHS is a
+    // leaf binop (x ^ (x << 13)) -- compute RHS into rcx
+    // directly, no push/pop of the accumulator.
+    if gi(g, "nt_bin_acc") == 1 &&
+            (lt == "" || lt == "i64" || lt == "i32" ||
+             lt == "bool") &&
+            (rt == "" || rt == "i64" || rt == "i32" ||
+             rt == "bool") &&
+            (op == "+" || op == "*" || op == "&" ||
+             op == "|" || op == "^") &&
+            node_tag(g, rhs) == "bin" {
+        op2 = node_s(g, rhs)
+        rhs_l = node_a(g, rhs)
+        rhs_r = node_b(g, rhs)
+        if (op2 == "<<" || op2 == ">>" || op2 == "&" ||
+                op2 == "|" || op2 == "^" || op2 == "+" ||
+                op2 == "*") &&
+                node_tag(g, rhs_l) == "var" &&
+                (node_tag(g, rhs_r) == "int" ||
+                 node_tag(g, rhs_r) == "var") &&
+                (op2 != "<<" && op2 != ">>" ||
+                 node_tag(g, rhs_r) == "int") {
+            lhs_slot = nt_scope_find(g, node_s(g, rhs_l))
+            if lhs_slot >= 0 {
+                nt_load_var(g, 1, lhs_slot)
+                if node_tag(g, rhs_r) == "int" {
+                    imm2 = parse_int(node_s(g, rhs_r))
+                    if op2 == "<<" || op2 == ">>" {
+                        if imm2 < 0 || imm2 > 63 {
+                            nt_check_fail(g,
+                                "Oops! Shift by " +
+                                str_of_int(imm2) +
+                                " is not allowed (use 0 to 63)" +
+                                " at line " +
+                                str_of_int(line) + ".\n")
+                            nt_set_type(g, "i64")
+                            return 0
+                        }
+                        if op2 == "<<" {
+                            nx_shift_ri(g, 4, 1, imm2)
+                        } else {
+                            nx_shift_ri(g, 7, 1, imm2)
+                        }
+                    } elif op2 == "&" { nb_and_ri(g, 1, imm2) }
+                    elif op2 == "|" { nb_ri(g, 1, 1, imm2) }
+                    elif op2 == "^" { nb_ri(g, 6, 1, imm2) }
+                    elif op2 == "+" { nb_add_ri(g, 1, imm2) }
+                    else { nx_imul_ri32(g, 1, imm2) }
+                } else {
+                    rhs_slot = nt_scope_find(g,
+                        node_s(g, rhs_r))
+                    if rhs_slot < 0 { rhs_slot = lhs_slot }
+                    nt_load_var(g, 8, rhs_slot)
+                    if op2 == "&" { nb_and_rr(g, 1, 8) }
+                    elif op2 == "|" { nb_or_rr(g, 1, 8) }
+                    elif op2 == "^" { nb_xor_rr(g, 1, 8) }
+                    elif op2 == "+" { nb_add_rr(g, 1, 8) }
+                    else { nb_imul_rr(g, 1, 8) }
+                }
+                if op2 == "+" || op2 == "*" {
+                    nt_emit_ovf_check(g, 0, line)
+                }
+                if op == "+" { nb_add_rr(g, 0, 1) }
+                elif op == "*" { nb_imul_rr(g, 0, 1) }
+                elif op == "&" { nb_and_rr(g, 0, 1) }
+                elif op == "|" { nb_or_rr(g, 0, 1) }
+                else { nb_xor_rr(g, 0, 1) }
+                if op == "+" || op == "*" {
+                    nt_emit_ovf_check(g, 0, line)
+                }
+                nt_set_type(g, "i64")
+                return 0
+            }
+        }
+    }
+    // Commutative op with a variable on the left and a pure
+    // RHS (x ^ (x << 13)): evaluate RHS first, then load the
+    // variable into rcx -- no push/pop per operation. Pure
+    // RHS cannot change the variable, and +,* overflow checks
+    // are identical (addition/multiplication commute).
+    if gi(g, "nt_bin_acc") == 0 &&
+            node_tag(g, node_a(g, e)) == "var" &&
+            (lt == "" || lt == "i64" || lt == "i32" ||
+             lt == "bool") &&
+            (rt == "" || rt == "i64" || rt == "i32" ||
+             rt == "bool") &&
+            (op == "+" || op == "*" || op == "&" ||
+             op == "|" || op == "^" || op == "==" ||
+             op == "!=") &&
+            nt_expr_pure(g, node_b(g, e)) == 1 {
+        lhs_slot = nt_scope_find(g, node_s(g, node_a(g, e)))
+        if lhs_slot >= 0 {
+            if nt_expr(g, node_b(g, e)) < 0 { return 0 - 1 }
+            nt_load_var(g, 1, lhs_slot)
+            if op == "+" { nb_add_rr(g, 0, 1) }
+            elif op == "*" { nb_imul_rr(g, 0, 1) }
+            elif op == "&" { nb_and_rr(g, 0, 1) }
+            elif op == "|" { nb_or_rr(g, 0, 1) }
+            elif op == "^" { nb_xor_rr(g, 0, 1) }
+            else {
+                nb_cmp_rr(g, 0, 1)
+                cc = 4
+                if op == "!=" { cc = 5 }
+                nb_setcc(g, cc)
+                nt_set_type(g, "bool")
+                return 0
+            }
+            if op == "+" || op == "*" {
+                nt_emit_ovf_check(g, 0, line)
+            }
+            nt_set_type(g, "i64")
             return 0
         }
     }
@@ -6202,6 +6430,9 @@ fn nt_stmt(g: dict, e: i64) -> i64 {
                     "Like: weights = zeros(100) then weights[0]")
             }
             elem = substr(bt, 4, len(bt) - 4)
+            if starts_with(bt, "dyn:") {
+                elem = nx_dyn_value_elem(bt)
+            }
             nb_push(g, 0)
             if nt_expr(g, node_b(g, target)) < 0 { return 0 - 1 }
             if nt_convert(g, gstr(g, "nt_t"), "i64", line) < 0 {
@@ -6598,7 +6829,7 @@ fn nt_stmt(g: dict, e: i64) -> i64 {
                 return nt_fatal_err(g, "give the big list a name " +
                     "first", line, "Like: scores = zeros(100)")
             }
-            elem = nx_dyn_elem(bt)
+            elem = nx_dyn_value_elem(bt)
             baseslot = nt_alloc_slot(g)
             nb_store(g, 5, baseslot, 0)
             idxslot = nt_alloc_slot(g)
@@ -6987,6 +7218,33 @@ fn nt_compound(g: dict, e: i64, op: str, t: str, vi: i64,
                 return 0
             }
         }
+    }
+    // Pure RHS compound (acc += x & 1023): evaluate RHS
+    // first, then apply directly to the target register --
+    // no push/pop. Pure RHS cannot change the target.
+    if (t == "i64" || t == "i32") &&
+            (op == "+=" || op == "-=" || op == "*=") &&
+            nt_expr_pure(g, rhs) == 1 &&
+            nt_guess(g, rhs) == "i64" {
+        if nt_expr(g, rhs) < 0 { return 0 - 1 }
+        dst = nt_sc_reg(g, vi)
+        if dst >= 0 {
+            if op == "+=" { nb_add_rr(g, dst, 0) }
+            elif op == "-=" { nb_sub_rr(g, dst, 0) }
+            else { nb_imul_rr(g, dst, 0) }
+            nt_emit_ovf_check(g, ox_b2i(op == "-="), line)
+            return 0
+        }
+        nt_load_var(g, 1, vi)
+        if op == "+=" { nb_add_rr(g, 0, 1) }
+        elif op == "*=" { nb_imul_rr(g, 0, 1) }
+        else {
+            nb_sub_rr(g, 1, 0)
+            nb_mov_rr(g, 0, 1)
+        }
+        nt_emit_ovf_check(g, ox_b2i(op == "-="), line)
+        nt_store_var(g, vi, 0)
+        return 0
     }
     nt_load_var(g, 0, vi)
     nb_push(g, 0)
@@ -7743,19 +8001,90 @@ fn nt_write_elf(g: dict, out_path: str) -> bool {
         i = i + 1
     }
     // rodata layout: strings, align8, floats, bss
+    // --small (nt_small=1): constants only referenced by
+    // dead-code-eliminated chunks are dropped (their fixups
+    // have pos -1 after nx_dead_runtime_eliminate), exact
+    // duplicate strings/floats share one copy, a string that
+    // is an even-offset suffix of an already-emitted short
+    // string points into it (even offset keeps the flat
+    // string address even for the rope tag rule), and
+    // strings align to 2 instead of 16. Default mode below
+    // is byte-for-byte the old layout.
+    sm_small = gi(g, "nt_small")
+    sm_used_str = dict()
+    sm_used_flt = dict()
+    if sm_small == 1 {
+        sm_fposs = arr_h(g, "nbf_poss")
+        sm_fnames = arr_h(g, "nbf_names")
+        sm_fi = 0
+        while sm_fi < array_len(sm_fposs) {
+            if array_get_int(sm_fposs, sm_fi) >= 0 {
+                sm_name = array_get_str(sm_fnames, sm_fi)
+                if starts_with(sm_name, "str") &&
+                        len(sm_name) > 3 {
+                    set_key(sm_used_str,
+                        substr(sm_name, 3, len(sm_name) - 3), 1)
+                } elif starts_with(sm_name, "flt") &&
+                        len(sm_name) > 3 {
+                    set_key(sm_used_flt,
+                        substr(sm_name, 3, len(sm_name) - 3), 1)
+                }
+            }
+            sm_fi = sm_fi + 1
+        }
+    }
+    sm_seen_str = dict()
+    sm_seen_sfx = dict()
     nro = 0
     texts = arr_h(g, "nbs_texts")
     nstr = array_len(texts)
     i = 0
     while i < nstr {
+        text = array_get_str(texts, i)
+        tlen = len(text)
+        if sm_small == 1 &&
+                get_num(sm_used_str, str_of_int(i)) == 0 {
+            i = i + 1
+            continue
+        }
+        if sm_small == 1 &&
+                get_num(sm_seen_str, text) > 0 {
+            gs(g, "nbl_str" + str_of_int(i),
+               get_num(sm_seen_str, text) as i64 - 1)
+            i = i + 1
+            continue
+        }
+        if sm_small == 1 && tlen >= 4 &&
+                get_num(sm_seen_sfx, text) > 0 {
+            gs(g, "nbl_str" + str_of_int(i),
+               get_num(sm_seen_sfx, text) as i64 - 1)
+            i = i + 1
+            continue
+        }
         // 16-align every string constant: flat strings are
-        // even by the rope tag rule (node|1 is odd)
-        while (header + code_len + nro) % 16 != 0 {
+        // even by the rope tag rule (node|1 is odd).
+        // --small aligns to 2, which keeps the address even.
+        sm_align = 16
+        if sm_small == 1 { sm_align = 2 }
+        while (header + code_len + nro) % sm_align != 0 {
             nro = nro + 1
         }
         gs(g, "nbl_str" + str_of_int(i), code_len + nro)
-        text = array_get_str(texts, i)
-        tlen = len(text)
+        if sm_small == 1 {
+            set_key(sm_seen_str, text, code_len + nro + 1)
+            if tlen <= 256 {
+                sm_off = 2
+                while sm_off + 4 <= tlen {
+                    sm_sfx = substr(text, sm_off,
+                                    tlen - sm_off)
+                    if get_num(sm_seen_sfx, sm_sfx) == 0 {
+                        set_key(sm_seen_sfx, sm_sfx,
+                                code_len + nro + sm_off + 1)
+                    }
+                    sm_off = sm_off + 2
+                }
+            }
+        }
         j = 0
         while j < tlen {
             b = text[j]
@@ -7774,9 +8103,28 @@ fn nt_write_elf(g: dict, out_path: str) -> bool {
     flos = arr_h(g, "nbfv_los")
     fhis = arr_h(g, "nbfv_his")
     nflt = array_len(flos)
+    sm_seen_flt = dict()
     i = 0
     while i < nflt {
+        if sm_small == 1 &&
+                get_num(sm_used_flt, str_of_int(i)) == 0 {
+            i = i + 1
+            continue
+        }
+        vlo = array_get_int(flos, i)
+        vhi = array_get_int(fhis, i)
+        sm_fkey = str_of_int(vlo) + ":" + str_of_int(vhi)
+        if sm_small == 1 &&
+                get_num(sm_seen_flt, sm_fkey) > 0 {
+            gs(g, "nbl_flt" + str_of_int(i),
+               get_num(sm_seen_flt, sm_fkey) as i64 - 1)
+            i = i + 1
+            continue
+        }
         gs(g, "nbl_flt" + str_of_int(i), code_len + nro)
+        if sm_small == 1 {
+            set_key(sm_seen_flt, sm_fkey, code_len + nro + 1)
+        }
         vlo = array_get_int(flos, i)
         vhi = array_get_int(fhis, i)
         j = 0
@@ -7883,6 +8231,10 @@ fn compile_native_source(g: dict, src: str,
     if env("SCARGOX_NO_INLINE") == "1" {
         gs(g, "nt_opt_inline", 0)
     }
+    // --small: inlining duplicates a function body at every
+    // call site, so size mode turns it off (measured
+    // 2026-12-26: website -14%, LLM -17%, all-libs -6%).
+    if gi(g, "nt_small") == 1 { gs(g, "nt_opt_inline", 0) }
     gs(g, "nt_opt_tail", gi(g, "nt_opt"))
     if env("SCARGOX_NO_TAIL") == "1" { gs(g, "nt_opt_tail", 0) }
     gs(g, "nt_opt_reg", gi(g, "nt_opt"))
@@ -7926,6 +8278,7 @@ fn compile_native_source(g: dict, src: str,
     need_llm = 0
     need_web = 0
     need_game = 0
+    need_anime = 0
     need_netdb = 0
     node_i = 0
     while node_i < gi(g, "nnode") {
@@ -7935,10 +8288,13 @@ fn compile_native_source(g: dict, src: str,
             if nx_llm_runtime_needs(cname) { need_llm = 1 }
             if nx_web_runtime_needs(cname) { need_web = 1 }
             if nx_game_runtime_needs(cname) { need_game = 1 }
+            if nx_anime_runtime_needs(cname) { need_anime = 1 }
             if nx_netdb_runtime_needs(cname) { need_netdb = 1 }
         }
         node_i = node_i + 1
     }
+    // anime runtime uses text_hash (native_rt module) internally
+    if need_anime == 1 { need_rt = 1 }
     rt_src = ""
     if need_rt == 1 { rt_src = rt_src + nx_runtime_source() }
     if need_llm == 1 {
@@ -7949,6 +8305,9 @@ fn compile_native_source(g: dict, src: str,
     }
     if need_game == 1 {
         rt_src = rt_src + "\n" + nx_game_runtime_source()
+    }
+    if need_anime == 1 {
+        rt_src = rt_src + "\n" + nx_anime_runtime_source()
     }
     if need_netdb == 1 {
         rt_src = rt_src + "\n" + nx_netdb_runtime_source()
@@ -7981,6 +8340,7 @@ fn compile_native_source(g: dict, src: str,
     if nt_register(g, root) < 0 { return 0 - 1 }
     nb_bss(g, "g_heap")
     nb_bss(g, "g_heap_end")
+    nb_bss(g, "g_heap_next")
     nb_bss(g, "g_argc")
     nb_bss(g, "g_argv")
     nb_bss(g, "g_envp")
@@ -8427,7 +8787,9 @@ fn nt_emit_array_runtime(g: dict) {
     nb_add_rr(g, 0, 1)
     nb_load_label(g, 1, "g_heap_end")
     nb_cmp_rr(g, 0, 1)
-    nb_jcc(g, 15, "rt_alloc_oom")
+    // chunked arena: past this chunk's end is not OOM, the
+    // copy path allocates a fresh chunk (2026-12-23)
+    nb_jcc(g, 15, "rt_ag_iv_copy")
     nb_store_label(g, "g_heap", 0)
     nb_jmp(g, "rt_ag_sv")
     nb_label(g, "rt_ag_iv_copy")
@@ -8459,7 +8821,7 @@ fn nt_emit_array_runtime(g: dict) {
     nb_add_rr(g, 0, 1)
     nb_load_label(g, 1, "g_heap_end")
     nb_cmp_rr(g, 0, 1)
-    nb_jcc(g, 15, "rt_alloc_oom")
+    nb_jcc(g, 15, "rt_ag_sv_copy")
     nb_store_label(g, "g_heap", 0)
     nb_jmp(g, "rt_ag_cap")
     nb_label(g, "rt_ag_sv_copy")

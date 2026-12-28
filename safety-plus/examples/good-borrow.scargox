@@ -1,0 +1,8 @@
+w = zeros32(3)
+w[1] = 20
+view = w
+// safety: borrow w as view
+print(view[1])
+// safety: release view
+push(w, 40)
+print(w[3])

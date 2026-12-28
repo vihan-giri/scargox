@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scargox WebGPU panel — standalone proof</title>
+<style>
+  html,body{margin:0;background:#050807;color:#d7ffe2;font-family:system-ui,sans-serif}
+  #wrap{width:640px;margin:18px auto}
+  canvas{display:block;border-radius:14px;background:#0a1410}
+  #status{font-size:14px;margin-top:12px;color:#9fd8ae;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gpu" width="640" height="320"></canvas>
+  <div style="font-size:12px;color:#9fd8ae;margin:10px 0 4px">
+    Same GPU frame read back to CPU and painted below (this VM's headless
+    Chrome does not composite the WebGPU canvas above; the readback is the
+    actual rendered pixels, verified in run_gpu_ui.mjs):</div>
+  <canvas id="readback" width="640" height="320"></canvas>
+  <div id="status">probing WebGPU…</div>
+</div>
+<script>
+"use strict";
+// Standalone WebGPU render proof: WGSL fragment shader (animated orb),
+// rendered to the canvas every frame, plus one offscreen render whose
+// pixels are copied back to the CPU and verified. Kept on its own page
+// because on this VM's Chrome/SwiftShader build, initializing WebGPU in
+// the same page as WebGL2 kills the WebGL context (GPU-process crash);
+// on a real GPU both coexist (see index.html).
+const W = 640, H = 320;
+const proof = { ready: false, status: "probing", adapter: null,
+                readback: null, error: null, frames: 0 };
+window.__webgpuProof = proof;
+
+async function init() {
+  if (!navigator.gpu) throw new Error("navigator.gpu missing");
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error("no WebGPU adapter");
+  proof.adapter = adapter.info
+    ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture,
+        device: adapter.info.device, description: adapter.info.description }
+    : {};
+  const device = await adapter.requestDevice();
+  device.pushErrorScope("validation");
+  const canvas = document.getElementById("gpu");
+  const ctx = canvas.getContext("webgpu");
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format, alphaMode: "opaque" });
+  const shader = device.createShaderModule({ code: `
+    struct U { t: f32, aspect: f32 };
+    @group(0) @binding(0) var<uniform> u: U;
+    @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+      var p = array<vec2f,3>(vec2f(-1.,-1.), vec2f(3.,-1.), vec2f(-1.,3.));
+      return vec4f(p[i], 0., 1.);
+    }
+    @fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+      let uv = fc.xy / vec2f(${W}., ${H}.);
+      let c = vec2f(0.5 + 0.28 * sin(u.t * 1.7), 0.5 + 0.22 * cos(u.t * 2.3));
+      let d = length((uv - c) * vec2f(u.aspect, 1.));
+      let orb = smoothstep(0.34, 0.30, d);
+      let bg = mix(vec3f(0.02,0.07,0.05), vec3f(0.03,0.16,0.10), uv.y);
+      return vec4f(mix(bg, vec3f(0.16,0.95,0.50), orb), 1.);
+    }` });
+  const pipeline = device.createRenderPipeline({
+    layout: "auto",
+    vertex: { module: shader, entryPoint: "vs" },
+    fragment: { module: shader, entryPoint: "fs", targets: [{ format }] },
+    primitive: { topology: "triangle-list" },
+  });
+  const uni = device.createBuffer({ size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const bind = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: uni } }] });
+  const draw = (target, t) => {
+    device.queue.writeBuffer(uni, 0, new Float32Array([t, W / H, 0, 0]));
+    const enc = device.createCommandEncoder();
+    const pass = enc.beginRenderPass({ colorAttachments: [{
+      view: target.createView(), loadOp: "clear",
+      clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] });
+    pass.setPipeline(pipeline); pass.setBindGroup(0, bind);
+    pass.draw(3); pass.end();
+    device.queue.submit([enc.finish()]);
+  };
+  // Offscreen readback at t=0 (orb covers the center pixel).
+  const tex = device.createTexture({ size: [W, H], format,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  draw(tex, 0);
+  const bytesPerRow = Math.ceil(W * 4 / 256) * 256;
+  const buf = device.createBuffer({ size: bytesPerRow * H,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  const enc = device.createCommandEncoder();
+  enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow }, [W, H]);
+  device.queue.submit([enc.finish()]);
+  await buf.mapAsync(GPUMapMode.READ);
+  const px = new Uint8Array(buf.getMappedRange());
+  const at = (x, y) => [...px.slice(y * bytesPerRow + x * 4,
+                                     y * bytesPerRow + x * 4 + 4)];
+  proof.readback = { format, centerPixel: at(W / 2, H / 2),
+                     cornerPixel: at(4, 4) };
+  const img = new ImageData(W, H);
+  for (let y = 0; y < H; y++)
+    img.data.set(px.subarray(y * bytesPerRow, y * bytesPerRow + W * 4),
+                 y * W * 4);
+  if (format.startsWith("bgra"))
+    for (let i = 0; i < img.data.length; i += 4)
+      [img.data[i], img.data[i + 2]] = [img.data[i + 2], img.data[i]];
+  const paintReadback = () =>
+    document.getElementById("readback").getContext("2d").putImageData(img, 0, 0);
+  paintReadback();
+  // This VM's GPU process can reset canvases shortly after WebGPU starts;
+  // repainting keeps the readback image visible (late paints stick).
+  setInterval(paintReadback, 700);
+  buf.unmap();
+  const validationError = await device.popErrorScope();
+  if (validationError) throw new Error("validation: " + validationError.message);
+  proof.status = "rendering";
+  document.getElementById("status").textContent =
+    `WebGPU rendering · adapter ${JSON.stringify(proof.adapter)}\n` +
+    `readback center=${proof.readback.centerPixel} corner=${proof.readback.cornerPixel}`;
+  const t0 = performance.now();
+  (function loop() {
+    draw(ctx.getCurrentTexture(), (performance.now() - t0) / 1000);
+    proof.frames++;
+    requestAnimationFrame(loop);
+  })();
+}
+init().catch((err) => {
+  proof.status = "unavailable";
+  proof.error = String(err && err.message || err);
+  document.getElementById("status").textContent = "WebGPU unavailable: " + proof.error;
+}).finally(() => { proof.ready = true; });
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+// Native-binary harness shape for check_executable(): build this with
+// the Scargox compiler, then property-test the binary with generated
+// row counts as argv[1]; stdout is the page count.
+// NOT built/run in this change (native build needs explicit go-ahead).
+fn page_count(rows) { return (rows + 24) / 25 }
+print(page_count(parse_int(arg(1))))

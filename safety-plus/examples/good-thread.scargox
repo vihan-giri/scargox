@@ -1,0 +1,11 @@
+shared = shared_zeros(4)
+// safety: disjoint shared
+pid = fork_process()
+if pid == 0 {
+    shared[0] = 1
+    exit(0)
+} else {
+    shared[2] = 3
+}
+waited = wait_children()
+print(shared[2])

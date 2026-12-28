@@ -1,0 +1,4 @@
+w = zeros32(2)
+b = w
+x = pop(b)
+print(w[1])

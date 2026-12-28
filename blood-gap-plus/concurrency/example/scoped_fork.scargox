@@ -1,0 +1,19 @@
+// In-language structured scope with today's builtins: fork workers,
+// each writes its own shared slot, parent joins with wait_children()
+// before reading — no worker can outlive the scope. Sum of squares
+// 1..4 = 30, deterministic regardless of scheduling.
+shared = shared_zeros(4)
+for i in 0..4 {
+    pid = fork_process()
+    if pid == 0 {
+        n = i + 1
+        shared[i] = n * n
+        exit(0)
+    }
+}
+wait_children()
+total = 0
+for i in 0..4 {
+    total += shared[i]
+}
+print(total)

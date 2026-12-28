@@ -1,0 +1,2 @@
+// Standalone: shares no dependency with main.scargox.
+print("other", 6 * 7)

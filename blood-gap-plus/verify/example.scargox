@@ -1,0 +1,16 @@
+// Refinement type + contracts, checked by contracts.py (see README.md).
+// @type Month = i64 where self >= 1 && self <= 12
+// @param set_month.m: Month
+// @requires withdraw(balance, amount): amount > 0 && amount <= balance
+// @ensures withdraw(balance, amount): result >= 0
+
+fn set_month(m) {
+    print("month", m)
+}
+
+fn withdraw(balance, amount) {
+    return balance - amount
+}
+
+set_month(check_Month(parse_int(arg(1))))
+print("balance", withdraw(100, parse_int(arg(2))))

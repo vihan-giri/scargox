@@ -1,0 +1,12 @@
+// INTENTIONALLY VIOLATING example: contracts.py must flag both lines
+// statically (literal 13 is not a Month; withdraw amount -5 breaks
+// @requires) without running the program.
+// @type Month = i64 where self >= 1 && self <= 12
+// @param set_month.m: Month
+// @requires withdraw(balance, amount): amount > 0 && amount <= balance
+
+fn set_month(m) { print("month", m) }
+fn withdraw(balance, amount) { return balance - amount }
+
+set_month(13)
+print(withdraw(100, 0 - 5))

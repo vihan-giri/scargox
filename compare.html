@@ -118,6 +118,19 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute)}footer 
 </ul>
 <p>Nobody promises companies will switch languages for one benchmark. Scargox's path is: keep the measured wins, close the stated gaps one by one, grow libraries with the community, and ship small frequent updates.</p>
 <p>See the <a href="examples.html">examples</a>, <a href="get-started.html">install Scargox</a>, or <a href="learn.html">learn it in 1 day</a>.</p>
+<section><h2>Scargox vs Blood (measured 2026-12-27, same machine)</h2>
+<p>Blood 0.0.24 and Scargox measured on the same Linux VM (4 CPU, 8 GB RAM, shared/noisy; interleaved runs, medians, identical output verified). Ahead and behind, both stated. Scargox programming language by Vihan Labs: 903 libraries / 8733 functions.</p>
+<ul>
+<li><b>Lines:</b> hello 1 vs Blood 9; loop 15 vs 26; website 2 (full site) vs 19 (small page). Scargox ahead.</li>
+<li><b>Binary:</b> hello 2,368 B vs 106,192 B; large codebase --small 2,321,704 B vs 2,386,184 B. Scargox smaller.</li>
+<li><b>Startup:</b> 0.39 ms vs 0.93 ms. Scargox ahead.</li>
+<li><b>Compile:</b> hello cold 0.049 s vs 6.46 s; ~60k-line first build 5.93 s vs 41.0 s; one-line-change check 57 ms vs 89 ms. Scargox ahead.</li>
+<li><b>Loop runtime:</b> fib(38)+300M ~1,372-1,449 ms vs Blood ~1,303-1,428 ms. Blood ~5% faster.</li>
+<li><b>Web throughput:</b> same page close-mode ~17,500-18,300 req/s vs Blood ~19,300-19,600 req/s (Scargox ~91-95%, rough parity concurrent). Blood ahead.</li>
+<li><b>Safety:</b> Blood ownership/lifetimes/effects default-on; Scargox opt-in --strict-safety / --strict-proof fail-closed contract proof. Blood ahead overall.</li>
+<li><b>Users:</b> Blood 8,000+ GitHub stars; Scargox ~1 star, no independent users found yet. Blood ahead by far.</li>
+<li><b>HTTPS server:</b> Blood has TLS (unaudited); Scargox server HTTPS not implemented yet (HTTP; this GitHub Pages site is HTTPS). Blood ahead.</li>
+</ul></section>
 </main>
 <footer><div class="wrap">Scargox programming language by Vihan Labs. <a href="index.html">Home</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="use-cases.html">Use cases</a><a href="compare.html">Honest comparison</a><a href="faq.html">FAQ</a><a href="hi.html">हिंदी में Scargox</a> · <a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
 </body>

@@ -1,0 +1,18 @@
+// Concise sugar basics -> existing Scargox (see ../README.md)
+use math, strings
+
+sq(n) = n * n
+name = "  Vihan  "
+clean = name |> trim |> upper
+p "Hello {clean}, square of 9 is {sq(9)}"
+
+scores = [85, 92, 78, 95]
+total = 0
+each s in scores {
+    total += s
+}
+p "total {total} average {total as f64 / len(scores) as f64}"
+
+for i < 3 {
+    p "round {i}"
+}

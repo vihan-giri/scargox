@@ -1,0 +1,77 @@
+# INACTIVE EXAMPLE — not a live workflow.
+#
+# To enable (maintainer decision, see ../RELEASE-CHECKLIST.md §5):
+# copy this file to .github/workflows/release.yml in a reviewed
+# change. Until then it runs nowhere and publishes nothing.
+#
+# Honesty rules baked in:
+#   * Only Linux x86_64 builds a compiler-host tarball, because that
+#     is the only compiler host that exists.
+#   * Windows/macOS jobs, if added later, must be labelled as
+#     generated-program target checks until real host builds exist.
+#     Do not add a Windows/macOS "installer" job that packages the
+#     Linux binary.
+#   * The workflow uploads a build artifact only. Creating a public
+#     release from it stays a manual, approved step.
+
+name: release-tarball (example)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. 0.1.0 (must match scargox --version)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x86_64-tarball:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Packaging tests (mock tree, real compiler not executed)
+        run: sh packaging/tests/test-packaging.sh
+
+      # Compiler gates belong here, on the exact tree being
+      # released, with counts recorded in the release notes
+      # (RELEASE-CHECKLIST.md §1). Uncomment only with the real,
+      # current commands — do not invent gate commands in CI.
+      # - name: Compiler gates
+      #   run: |
+      #     python3 tests/run_tests.py
+      #     python3 tests/security_test.py
+      #     python3 tests/safety_test.py
+
+      - name: Build release tarball
+        run: >-
+          sh packaging/make-release.sh
+          --version "${{ inputs.version }}"
+          --out dist-release
+
+      - name: Verify checksum
+        run: |
+          cd dist-release
+          sha256sum -c "scargox-${{ inputs.version }}-linux-x86_64.tar.gz.sha256"
+
+      - name: Clean-prefix install smoke test
+        run: |
+          mkdir -p /tmp/scargox-extract
+          tar -xzf "dist-release/scargox-${{ inputs.version }}-linux-x86_64.tar.gz" \
+            -C /tmp/scargox-extract
+          root="/tmp/scargox-extract/scargox-${{ inputs.version }}-linux-x86_64"
+          sh "$root/packaging/install.sh" --source "$root" --prefix /tmp/scargox-prefix
+          sh "$root/packaging/verify-install.sh" --prefix /tmp/scargox-prefix
+          /tmp/scargox-prefix/bin/scargox --version
+
+      - name: Upload artifact (not a public release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: scargox-${{ inputs.version }}-linux-x86_64
+          path: |
+            dist-release/scargox-${{ inputs.version }}-linux-x86_64.tar.gz
+            dist-release/scargox-${{ inputs.version }}-linux-x86_64.tar.gz.sha256
+          if-no-files-found: error

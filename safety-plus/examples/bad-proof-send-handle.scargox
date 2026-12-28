@@ -1,0 +1,4 @@
+// safety: proof
+h = tcp_listen(18099)
+// safety: send h
+print(1)

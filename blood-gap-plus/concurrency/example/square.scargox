@@ -1,0 +1,4 @@
+// square <n> — par_map unit of work.
+n = parse_int(arg(1))
+sleep_ms(100)
+print(n * n)

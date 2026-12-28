@@ -1,0 +1,2 @@
+// Imported by main.scargox — editing this file must recheck main only.
+fn double_it(n) { return n * 2 }

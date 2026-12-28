@@ -1,0 +1,13 @@
+// safety: proof
+shared = shared_zeros(4)
+pid = fork_process()
+if pid == 0 {
+    shared[0] = 1
+    shared[1] = 2
+    exit(0)
+} else {
+    shared[2] = 3
+    shared[3] = 4
+}
+waited = wait_children()
+print(shared[2])

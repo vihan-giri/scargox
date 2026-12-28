@@ -1,0 +1,5 @@
+import "helper"
+import "math"
+print(double_it(21))
+print(clamp(15, 0, 10))
+print(gcd(48, 36))

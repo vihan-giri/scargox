@@ -20,7 +20,12 @@
 // bound to all interfaces with keep-alive, pipelining, 5 s
 // socket timeouts, body limits, 405/413/503 handling and a
 // clone-thread worker pool (CPUs clamped 2..8, SCARGOX_WORKERS
-// override) fed by a bounded 1024-connection queue.
+// override). Workers accept directly on the shared listening
+// socket (no per-connection handoff); the main thread is an
+// overflow-only acceptor feeding the bounded 1024-connection
+// queue (503 beyond it) when every worker is busy.
+// SCARGOX_ACCEPT_WORKERS=0 restores the legacy accept-in-main
+// queue handoff for every connection.
 //
 // Backslashes in the embedded source are doubled below because
 // the lexer processes escapes inside triple-quoted text too.
@@ -49,7 +54,13 @@ fn nx_web_runtime_source() -> str {
 // Mirrors helper_web in templates.scargox: generated site, themes,
 // placeholders, params, visits cookie, static files, HTTP/1.1
 // keep-alive server on all interfaces with a clone-thread worker
-// pool and a bounded 1024-fd queue (503 on overload).
+// pool. Workers accept connections themselves on the shared
+// listening socket (overflow queue drained first), so
+// the common path has no main-to-worker handoff (no queue mutex,
+// no semaphore wakeup chain). The main thread accepts only when
+// no worker is idle, feeding the bounded 1024-fd queue (503 on
+// overload) exactly as the legacy design did for every
+// connection; SCARGOX_ACCEPT_WORKERS=0 selects that legacy path.
 //
 // Threading: the native bump allocator and dict/array runtime are
 // not thread-safe, so every allocation or state-dict access after
@@ -2165,6 +2176,9 @@ fn cgxrt_web_prepare_cache() {
 //   8384 per-worker buffer pointers (64 x i64) .. 8896
 //   8896 store_path_ptr 8904 store_file_ptr
 //   8912 store_thanks_ptr 8920 has_store
+//   8928 accept_in_worker 8936 per-worker idle flags
+//        (64 x i64, each written only by its own worker) .. 9448
+//   9448 accept-timeout timeval scratch (16 bytes)
 fn cgxrt_web_sys(num: i64, a1: i64, a2: i64, a3: i64) -> i64 {
     return __syscall6(num, a1, a2, a3, 0, 0, 0)
 }
@@ -2190,25 +2204,43 @@ fn cgxrt_web_unlock(ctrl: i64) {
         if r != 0 - 4 { return }
     }
 }
-// find needle (string) in buf[start..end), case-insensitive if ci
+// find needle (string) in buf[start..end), case-insensitive if ci.
+// First-byte precheck + early mismatch exit; result identical to
+// a full scan at every position.
 fn cgxrt_web_mem_find(buf: i64, start: i64, end: i64,
                       needle: str, ci: i64) -> i64 {
     nl = len(needle)
+    if nl == 0 {
+        if start <= end { return start }
+        return 0 - 1
+    }
+    first = byte_at(needle, 0)
+    if ci != 0 && first >= 65 && first <= 90 {
+        first = first + 32
+    }
     i = start
     while i + nl <= end {
-        j = 0
-        ok = 1
-        while j < nl {
-            a = __mem8(buf, i + j)
-            b = byte_at(needle, j)
-            if ci != 0 {
-                if a >= 65 && a <= 90 { a = a + 32 }
-                if b >= 65 && b <= 90 { b = b + 32 }
+        a = __mem8(buf, i)
+        if ci != 0 && a >= 65 && a <= 90 { a = a + 32 }
+        if a == first {
+            j = 1
+            ok = 1
+            while j < nl {
+                x = __mem8(buf, i + j)
+                b = byte_at(needle, j)
+                if ci != 0 {
+                    if x >= 65 && x <= 90 { x = x + 32 }
+                    if b >= 65 && b <= 90 { b = b + 32 }
+                }
+                if x != b {
+                    ok = 0
+                    j = nl
+                } else {
+                    j = j + 1
+                }
             }
-            if a != b { ok = 0 }
-            j = j + 1
+            if ok != 0 { return i }
         }
-        if ok != 0 { return i }
         i = i + 1
     }
     return 0 - 1
@@ -2219,6 +2251,24 @@ fn cgxrt_web_mem_eq(buf: i64, start: i64, n: i64,
     i = 0
     while i < n {
         if __mem8(buf, start + i) != byte_at(s, i) { return 0 }
+        i = i + 1
+    }
+    return 1
+}
+// 1 if buf[start..end) starts with needle, case-insensitive.
+// Same result as cgxrt_web_mem_find(buf, start, end, needle, 1)
+// == start, without scanning the whole line.
+fn cgxrt_web_mem_prefix_ci(buf: i64, start: i64, end: i64,
+                           needle: str) -> i64 {
+    nl = len(needle)
+    if start + nl > end { return 0 }
+    i = 0
+    while i < nl {
+        a = __mem8(buf, start + i)
+        b = byte_at(needle, i)
+        if a >= 65 && a <= 90 { a = a + 32 }
+        if b >= 65 && b <= 90 { b = b + 32 }
+        if a != b { return 0 }
         i = i + 1
     }
     return 1
@@ -2249,10 +2299,16 @@ fn cgxrt_web_mem_atol(buf: i64, pos: i64, end: i64) -> i64 {
     }
     return sign * v
 }
-// append bytes to out buffer at pos, return new pos
+// append bytes to out buffer at pos, return new pos.
+// 8-byte chunks while a full chunk remains inside the source
+// (never reads past ptr+n), byte tail after; bytes identical.
 fn cgxrt_web_out_mem(out: i64, pos: i64, ptr: i64,
                      n: i64) -> i64 {
     i = 0
+    while i + 8 <= n {
+        __mem_set64(out, pos + i, __mem64(ptr, i))
+        i = i + 8
+    }
     while i < n {
         __mem_set8(out, pos + i, __mem8(ptr, i))
         i = i + 1
@@ -2339,6 +2395,34 @@ fn cgxrt_web_respond(fd: i64, out: i64, status: i64,
                      head_only: i64, extra: str) {
     hlen = cgxrt_web_header(out, status, type_ptr, type_len,
                             body_len, visits, keep_alive, extra)
+    // Header+body in one writev (was two write syscalls and
+    // two packets per response; bytes on the wire identical).
+    // Iovec lives in the free gap after the header buffer
+    // (out = scratch+2088, next slots at scratch+3200).
+    if head_only == 0 && body_len > 0 && hlen <= 1024 {
+        iov = out + 1024
+        __mem_set64(iov, 0, out)
+        __mem_set64(iov, 8, hlen)
+        __mem_set64(iov, 16, body_ptr)
+        __mem_set64(iov, 24, body_len)
+        sent = 0
+        total = hlen + body_len
+        while sent < total {
+            w = __syscall6(20, fd, iov, 2, 0, 0, 0)
+            if w <= 0 { return }
+            sent = sent + w
+            if sent < hlen {
+                __mem_set64(iov, 0, out + sent)
+                __mem_set64(iov, 8, hlen - sent)
+            } elif sent < total {
+                __mem_set64(iov, 0, body_ptr + sent - hlen)
+                __mem_set64(iov, 8, total - sent)
+                __mem_set64(iov, 16, body_ptr)
+                __mem_set64(iov, 24, 0)
+            }
+        }
+        return
+    }
     cgxrt_web_write_all(fd, out, hlen)
     if head_only == 0 && body_len > 0 {
         cgxrt_web_write_all(fd, body_ptr, body_len)
@@ -2496,30 +2580,44 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
         }
         if header_end == 0 {
             if used + 1 >= 65536 { return 0 }
-            nread = cgxrt_web_sys(0, fd, buf + used,
-                                  65536 - used - 1)
+            nread = __syscall6(0, fd, buf + used,
+                               65536 - used - 1, 0, 0, 0)
             if nread <= 0 { return 0 }
             used = used + nread
         }
     }
     content_length = 0
     keep_alive = 1
+    // Cookie header captured in this same pass, last one wins
+    // (was a second full header scan; same lines, same result)
+    cookie_off = 0 - 1
+    cookie_len = 0
     line = 0
     while line < header_end {
         nxt = cgxrt_web_mem_find(buf, line, header_end,
                                  "\\r\\n", 0)
         line_end = header_end
         if nxt >= 0 { line_end = nxt }
-        if cgxrt_web_mem_find(buf, line, line_end,
-                "Content-Length:", 1) == line {
+        if cgxrt_web_mem_prefix_ci(buf, line, line_end,
+                "Content-Length:") != 0 {
             content_length = cgxrt_web_mem_atol(buf, line + 15,
                                                 line_end)
         }
-        if cgxrt_web_mem_find(buf, line, line_end,
-                "Connection:", 1) == line &&
+        if cgxrt_web_mem_prefix_ci(buf, line, line_end,
+                "Connection:") != 0 &&
                 cgxrt_web_mem_find(buf, line, line_end,
                                    "close", 1) >= 0 {
             keep_alive = 0
+        }
+        if cgxrt_web_mem_prefix_ci(buf, line, line_end,
+                "Cookie:") != 0 {
+            v = line + 7
+            while v < line_end && __mem8(buf, v) == 32 {
+                v = v + 1
+            }
+            cookie_off = v
+            cookie_len = line_end - v
+            if cookie_len > 1023 { cookie_len = 1023 }
         }
         if nxt < 0 { line = header_end }
         else { line = nxt + 2 }
@@ -2543,22 +2641,27 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
         used = used + nread2
     }
     consume = header_end + content_length
-    // sscanf("%15s %2047s") equivalent
+    // sscanf("%15s %2047s") equivalent; whitespace test inlined
+    // (bytes 9..13 and 32, same set as cgxrt_web_is_ws)
     p = 0
-    while p < used && cgxrt_web_is_ws(__mem8(buf, p)) != 0 {
+    while p < used && (__mem8(buf, p) == 32 ||
+            (__mem8(buf, p) >= 9 && __mem8(buf, p) <= 13)) {
         p = p + 1
     }
     mstart = p
-    while p < used && cgxrt_web_is_ws(__mem8(buf, p)) == 0 &&
+    while p < used && __mem8(buf, p) != 32 &&
+            (__mem8(buf, p) < 9 || __mem8(buf, p) > 13) &&
             p - mstart < 15 {
         p = p + 1
     }
     mend = p
-    while p < used && cgxrt_web_is_ws(__mem8(buf, p)) != 0 {
+    while p < used && (__mem8(buf, p) == 32 ||
+            (__mem8(buf, p) >= 9 && __mem8(buf, p) <= 13)) {
         p = p + 1
     }
     tstart = p
-    while p < used && cgxrt_web_is_ws(__mem8(buf, p)) == 0 &&
+    while p < used && __mem8(buf, p) != 32 &&
+            (__mem8(buf, p) < 9 || __mem8(buf, p) > 13) &&
             p - tstart < 2047 {
         p = p + 1
     }
@@ -2593,28 +2696,6 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
         if raw_path_len > 2047 { raw_path_len = 2047 }
         path_len = cgxrt_web_decode_mem(buf, tstart,
             raw_path_len, scratch + 40, 2047)
-        // Cookie header, last one wins
-        cookie_off = 0 - 1
-        cookie_len = 0
-        line = 0
-        while line < header_end {
-            nxt = cgxrt_web_mem_find(buf, line, header_end,
-                                     "\\r\\n", 0)
-            line_end = header_end
-            if nxt >= 0 { line_end = nxt }
-            if cgxrt_web_mem_find(buf, line, line_end,
-                    "Cookie:", 1) == line {
-                v = line + 7
-                while v < line_end && __mem8(buf, v) == 32 {
-                    v = v + 1
-                }
-                cookie_off = v
-                cookie_len = line_end - v
-                if cookie_len > 1023 { cookie_len = 1023 }
-            }
-            if nxt < 0 { line = header_end }
-            else { line = nxt + 2 }
-        }
         visits = 1
         if cookie_off >= 0 {
             voff = cgxrt_web_mem_cookie(buf, cookie_off,
@@ -2728,8 +2809,10 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
                         if __mem8(__mem64(entry, 0), j) !=
                                 __mem8(scratch + 40, j) {
                             same = 0
+                            j = path_len
+                        } else {
+                            j = j + 1
                         }
-                        j = j + 1
                     }
                     if same != 0 { route_idx = i }
                 }
@@ -2814,10 +2897,14 @@ fn cgxrt_web_handle_client(ctrl: i64, fd: i64, buf: i64) {
     __mem_set64(scratch, 0, 0)
     __mem_set64(scratch, 16, 5)
     __mem_set64(scratch, 24, 0)
-    __mem_set32(scratch, 32, 1)
+    // Only SO_RCVTIMEO is set per connection: SO_SNDTIMEO (5 s)
+    // and TCP_NODELAY are set once on the listening socket and
+    // inherited by accepted sockets on Linux (verified), while
+    // the listening socket's own receive timeout is the 10 ms
+    // accept timeout in accept-in-worker mode, so the 5 s
+    // request timeout must be (re)set here. Same effective
+    // socket options as setting all three per connection.
     __syscall6(54, fd, 1, 20, scratch + 16, 16, 0)
-    __syscall6(54, fd, 1, 21, scratch + 16, 16, 0)
-    __syscall6(54, fd, 6, 1, scratch + 32, 4, 0)
     used = 0
     while true {
         r = cgxrt_web_handle_one(ctrl, fd, buf, used)
@@ -2844,6 +2931,51 @@ fn cgxrt_web_worker(ctrl: i64, idx: i64) {
         cgxrt_web_unlock(ctrl)
         cgxrt_web_handle_client(ctrl, fd, buf)
         cgxrt_web_sys(3, fd, 0, 0)
+    }
+}
+// Accept-in-worker loop: serve any overflow-queued connection
+// first, otherwise block in accept() on the shared listening
+// socket (the kernel wakes one worker per connection, so there
+// is no poll thundering herd and no handoff). The idle flag
+// lets the main thread stay out of accept() while any worker
+// can take the connection itself; it only feeds the bounded
+// queue (503 beyond 1024) when every worker is busy, so
+// overload behaviour matches the legacy design. The listening
+// socket carries a 10 ms accept timeout in this mode so a
+// connection queued in the narrow race between a worker's
+// queue check and its idle flag is picked up within 10 ms
+// instead of waiting for the next connection.
+fn cgxrt_web_worker_accept(ctrl: i64, idx: i64) {
+    buf = __mem64(ctrl, 8384 + idx * 8)
+    while true {
+        if __mem64(ctrl, 64) > 0 {
+            sr = cgxrt_web_sys(0, __mem64(ctrl, 16),
+                               ctrl + 184, 1)
+            if sr == 1 {
+                cgxrt_web_lock(ctrl)
+                head = __mem64(ctrl, 48)
+                qfd = __mem64(ctrl, 192 + head * 8)
+                __mem_set64(ctrl, 48, (head + 1) % 1024)
+                __mem_set64(ctrl, 64, __mem64(ctrl, 64) - 1)
+                cgxrt_web_unlock(ctrl)
+                cgxrt_web_handle_client(ctrl, qfd, buf)
+                __syscall6(3, qfd, 0, 0, 0, 0, 0)
+            } else {
+                // another worker took the semaphore byte and
+                // is dequeuing; yield instead of spinning
+                __syscall6(24, 0, 0, 0, 0, 0, 0)
+            }
+        } else {
+            __mem_set64(ctrl, 8936 + idx * 8, 1)
+            client = __syscall6(43, __mem64(ctrl, 80), 0, 0, 0, 0, 0)
+            __mem_set64(ctrl, 8936 + idx * 8, 0)
+            if client >= 0 {
+                cgxrt_web_handle_client(ctrl, client, buf)
+                __syscall6(3, client, 0, 0, 0, 0, 0)
+            } elif client != 0 - 11 && client != 0 - 4 {
+                sleep_ms(1)
+            }
+        }
     }
 }
 
@@ -2923,6 +3055,21 @@ fn cgxrt_start(port: i64) {
     cgxrt_web_make_pipe(ctrl, 16)
     cgxrt_web_make_pipe(ctrl, 32)
     cgxrt_web_sys(1, __mem64(ctrl, 8), ctrl + 184, 1)
+    // accept-in-worker unless explicitly opted out; the queue
+    // semaphore read end is non-blocking in that mode so a
+    // worker that loses the race for a queued connection loops
+    // back to poll instead of blocking on the pipe
+    __mem_set64(ctrl, 8928, 1)
+    if env("SCARGOX_ACCEPT_WORKERS") == "0" {
+        __mem_set64(ctrl, 8928, 0)
+    }
+    if __mem64(ctrl, 8928) != 0 {
+        sflags = __syscall6(72, __mem64(ctrl, 16), 3, 0, 0, 0, 0)
+        if sflags >= 0 {
+            __syscall6(72, __mem64(ctrl, 16), 4,
+                       sflags | 2048, 0, 0, 0)
+        }
+    }
     paths = cgxrt_web_arr("r_path")
     rcount = array_len(paths)
     routes = __alloc(64)
@@ -2980,45 +3127,29 @@ fn cgxrt_start(port: i64) {
         "Server busy, try again"
     __mem_set64(ctrl, 96, __ptr(resp503))
     __mem_set64(ctrl, 104, len(resp503))
-    // per-worker buffers, then clone the pool
+    // per-worker buffers
     i = 0
     while i < workers {
         __mem_set64(ctrl, 8384 + i * 8, __alloc(69632))
         i = i + 1
     }
-    i = 0
-    while i < workers {
-        stack = __alloc(1048576)
-        top = stack + 1048576
-        top = top - (top % 16)
-        __mem_set64(ctrl, 72, i)
-        __mem_set64(ctrl, 88, 0)
-        // CLONE_VM|FS|FILES|SIGHAND|THREAD|SYSVSEM|
-        // PARENT_SETTID = 1380096
-        if __syscall6(56, 1380096, top, ctrl + 88,
-                      0, 0, 0) == 0 {
-            idx = __mem64(ctrl, 72)
-            cgxrt_web_sys(1, __mem64(ctrl, 40), ctrl + 184, 1)
-            cgxrt_web_worker(ctrl, idx)
-            __syscall6(60, 0, 0, 0, 0, 0, 0)
-        }
-        if __mem64(ctrl, 88) != 0 {
-            acked = 0
-            while acked == 0 {
-                r = cgxrt_web_sys(0, __mem64(ctrl, 32),
-                                  ctrl + 184, 1)
-                if r == 1 || r != 0 - 4 { acked = 1 }
-            }
-        }
-        i = i + 1
-    }
-    // listening socket on all interfaces (INADDR_ANY)
+    // listening socket on all interfaces (INADDR_ANY), created
+    // before the pool so accept-in-worker threads can poll it
+    // from their first iteration (bind failure message and exit
+    // are unchanged; it just happens before any worker exists)
     server = cgxrt_web_sys(41, 2, 1, 0)
     if server < 0 { cgxrt_web_perror_exit(0 - server) }
     __mem_set64(ctrl, 80, server)
     opt = __alloc(8)
     __mem_set32(opt, 0, 1)
     __syscall6(54, server, 1, 2, opt, 4, 0)
+    // inherited by every accepted socket (see handle_client):
+    // 5 s send timeout + TCP_NODELAY, set once here instead of
+    // two setsockopt calls per connection
+    __mem_set64(ctrl, 9448, 5)
+    __mem_set64(ctrl, 9456, 0)
+    __syscall6(54, server, 1, 21, ctrl + 9448, 16, 0)
+    __syscall6(54, server, 6, 1, opt, 4, 0)
     addr = __alloc(16)
     cgxrt_web_zero(addr, 16)
     p16 = port % 65536
@@ -3034,9 +3165,110 @@ fn cgxrt_start(port: i64) {
     }
     lr = cgxrt_web_sys(50, server, 1024, 0)
     if lr < 0 { cgxrt_web_perror_exit(0 - lr) }
+    if __mem64(ctrl, 8928) != 0 {
+        // 10 ms accept timeout (see cgxrt_web_worker_accept);
+        // accepted sockets get their own 5 s timeouts in
+        // cgxrt_web_handle_client, so this never leaks into
+        // request handling
+        __mem_set64(ctrl, 9448, 0)
+        __mem_set64(ctrl, 9456, 10000)
+        __syscall6(54, server, 1, 20, ctrl + 9448, 16, 0)
+    }
+    // clone the pool
+    i = 0
+    while i < workers {
+        stack = __alloc(1048576)
+        top = stack + 1048576
+        top = top - (top % 16)
+        __mem_set64(ctrl, 72, i)
+        __mem_set64(ctrl, 88, 0)
+        // CLONE_VM|FS|FILES|SIGHAND|THREAD|SYSVSEM|
+        // PARENT_SETTID = 1380096
+        if __syscall6(56, 1380096, top, ctrl + 88,
+                      0, 0, 0) == 0 {
+            idx = __mem64(ctrl, 72)
+            cgxrt_web_sys(1, __mem64(ctrl, 40), ctrl + 184, 1)
+            if __mem64(ctrl, 8928) != 0 {
+                cgxrt_web_worker_accept(ctrl, idx)
+            } else {
+                cgxrt_web_worker(ctrl, idx)
+            }
+            __syscall6(60, 0, 0, 0, 0, 0, 0)
+        }
+        if __mem64(ctrl, 88) != 0 {
+            acked = 0
+            while acked == 0 {
+                r = cgxrt_web_sys(0, __mem64(ctrl, 32),
+                                  ctrl + 184, 1)
+                if r == 1 || r != 0 - 4 { acked = 1 }
+            }
+        }
+        i = i + 1
+    }
     print("Website running at http://localhost:" +
           str_of_int(port) + "/")
     print("Press Ctrl+C to stop.")
+    if __mem64(ctrl, 8928) != 0 {
+        // Overflow-only acceptor: while any worker is idle it
+        // accepts connections itself and this thread just waits
+        // on the listening socket. When every worker is busy,
+        // accept into the bounded queue (503 beyond 1024), the
+        // legacy overload behaviour. Queued fds wake a worker
+        // through the semaphore pipe as before.
+        while true {
+            // sleep, do not poll the listening socket: it stays
+            // readable until a worker accepts, so polling it
+            // would spin this thread and steal a core from the
+            // workers. Overflow is noticed within ~1 ms.
+            sleep_ms(1)
+            idle = 0
+            wi = 0
+            while wi < workers {
+                idle = idle + __mem64(ctrl, 8936 + wi * 8)
+                wi = wi + 1
+            }
+            draining = 1
+            while idle == 0 && draining != 0 {
+                client = cgxrt_web_sys(43, server, 0, 0)
+                if client < 0 {
+                    draining = 0
+                } else {
+                    cgxrt_web_lock(ctrl)
+                    if __mem64(ctrl, 64) >= 1024 {
+                        cgxrt_web_unlock(ctrl)
+                        cgxrt_web_write_all(client,
+                            __mem64(ctrl, 96),
+                            __mem64(ctrl, 104))
+                        cgxrt_web_sys(3, client, 0, 0)
+                    } else {
+                        tail = __mem64(ctrl, 56)
+                        __mem_set64(ctrl, 192 + tail * 8,
+                                    client)
+                        __mem_set64(ctrl, 56,
+                                    (tail + 1) % 1024)
+                        __mem_set64(ctrl, 64,
+                                    __mem64(ctrl, 64) + 1)
+                        cgxrt_web_unlock(ctrl)
+                        sent = 0
+                        while sent == 0 {
+                            r = cgxrt_web_sys(1,
+                                __mem64(ctrl, 24), ctrl + 184, 1)
+                            if r == 1 || r != 0 - 4 {
+                                sent = 1
+                            }
+                        }
+                    }
+                    idle = 0
+                    wi = 0
+                    while wi < workers {
+                        idle = idle +
+                            __mem64(ctrl, 8936 + wi * 8)
+                        wi = wi + 1
+                    }
+                }
+            }
+        }
+    }
     while true {
         client = cgxrt_web_sys(43, server, 0, 0)
         if client >= 0 {

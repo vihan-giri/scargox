@@ -24,6 +24,7 @@ import "native_rt"
 import "native_llm"
 import "native_web"
 import "native_game"
+import "native_anime"
 import "native_netdb"
 import "native_arm64"
 import "native_android"
@@ -44,6 +45,15 @@ fn print_help() {
     print("    scargox build program.scargox -o program   compile only")
     print("    scargox program.scargox                    same as run")
     print("    scargox check program.scargox [--json]     friendly errors only")
+    print("    scargox check program.scargox --strict-safety")
+    print("        opt-in strict safety in the compiler: ownership/move,")
+    print("        borrow conflicts, thread-share, proven index bounds")
+    print("        (--strict-bounds = bounds proof only; safety annotation")
+    print("        comments in the source also opt a program in)")
+    print("    scargox build/run program.scargox --strict-safety   same, enforced")
+    print("    scargox check program.scargox --strict-proof")
+    print("        fail-closed proof mode: inferred borrow lifetimes,")
+    print("        inferred Send/Sync, trusted annotations rejected")
     print("    scargox build program.scargox --fast       quicker edit-to-binary")
     print("    scargox build program.scargox --small      tiny native binary")
     print("    scargox build program.scargox --timings    show build timings")
@@ -65,6 +75,300 @@ fn print_help() {
     print("    scargox build program.scargox -o program --macos")
     print("        macOS Mach-O console program, no C/clang")
     print("        (both unverified on real Windows/Mac yet)")
+}
+
+// ---- Incremental check (large typed codebases) ----
+// The cache stores the last expanded source that passed a
+// full plain check for this file. When a later check differs
+// inside exactly one top-level fn whose signature (and every
+// other signature) is unchanged, only that fn is revalidated,
+// together with the non-fn text and typed stubs for the
+// functions it calls. Every other fn is byte-identical to a
+// version that already passed, and callers still see the same
+// signature. Anything outside this narrow shape, and any
+// reduced-check error, falls back to the full check, so
+// friendly errors and plain-English programs are unchanged.
+fn inc_extract(inc_src: str, inc_a: i64, inc_b: i64) -> str {
+    inc_s = ""
+    inc_i = inc_a
+    while inc_i < inc_b {
+        inc_s = inc_s + chr(byte_at(inc_src, inc_i))
+        inc_i = inc_i + 1
+    }
+    return inc_s
+}
+
+fn inc_scan(inc_src: str, inc_starts: i64, inc_ends: i64,
+            inc_names: i64, inc_sigs: i64) -> i64 {
+    array_clear(inc_starts)
+    array_clear(inc_ends)
+    array_clear(inc_names)
+    array_clear(inc_sigs)
+    inc_n = len(inc_src)
+    inc_i = 0
+    while inc_i < inc_n {
+        inc_line_start = 0
+        if inc_i == 0 { inc_line_start = 1 }
+        if inc_i > 0 && byte_at(inc_src, inc_i - 1) == 10 {
+            inc_line_start = 1
+        }
+        if inc_line_start == 1 && inc_i + 3 < inc_n &&
+                byte_at(inc_src, inc_i) == 102 &&
+                byte_at(inc_src, inc_i + 1) == 110 &&
+                byte_at(inc_src, inc_i + 2) == 32 {
+            inc_brace = inc_i + 3
+            while inc_brace < inc_n &&
+                    inc_brace < inc_i + 600 &&
+                    byte_at(inc_src, inc_brace) != 123 {
+                inc_brace = inc_brace + 1
+            }
+            if inc_brace >= inc_n ||
+                    byte_at(inc_src, inc_brace) != 123 {
+                return 0 - 1
+            }
+            inc_name_at = inc_i + 3
+            while inc_name_at < inc_brace &&
+                    byte_at(inc_src, inc_name_at) == 32 {
+                inc_name_at = inc_name_at + 1
+            }
+            inc_name_end = inc_name_at
+            while inc_name_end < inc_brace &&
+                    (is_alnum(byte_at(inc_src, inc_name_end)) ||
+                     byte_at(inc_src, inc_name_end) == 95) {
+                inc_name_end = inc_name_end + 1
+            }
+            if inc_name_end == inc_name_at { return 0 - 1 }
+            inc_depth = 0
+            inc_j = inc_brace
+            inc_in_str = 0
+            inc_in_comment = 0
+            inc_end = 0 - 1
+            while inc_j < inc_n {
+                inc_c = byte_at(inc_src, inc_j)
+                if inc_in_comment == 1 {
+                    if inc_c == 10 { inc_in_comment = 0 }
+                } elif inc_in_str == 1 {
+                    if inc_c == 92 {
+                        inc_j = inc_j + 1
+                    } elif inc_c == 34 {
+                        inc_in_str = 0
+                    }
+                } elif inc_c == 34 {
+                    inc_in_str = 1
+                } elif inc_c == 47 && inc_j + 1 < inc_n &&
+                        byte_at(inc_src, inc_j + 1) == 47 {
+                    inc_in_comment = 1
+                } elif inc_c == 123 {
+                    inc_depth = inc_depth + 1
+                } elif inc_c == 125 {
+                    inc_depth = inc_depth - 1
+                    if inc_depth == 0 {
+                        inc_end = inc_j + 1
+                        inc_j = inc_n
+                    }
+                }
+                inc_j = inc_j + 1
+            }
+            if inc_end < 0 { return 0 - 1 }
+            array_push_int(inc_starts, inc_i)
+            array_push_int(inc_ends, inc_end)
+            // inc_extract, not substr: rt_substr strlens the
+            // whole source per call (quadratic on large files)
+            array_push_str(inc_names, inc_extract(inc_src,
+                inc_name_at, inc_name_end))
+            array_push_str(inc_sigs, inc_extract(inc_src,
+                inc_i, inc_brace))
+            inc_i = inc_end
+        } else {
+            inc_i = inc_i + 1
+        }
+    }
+    return array_len(inc_starts)
+}
+
+fn inc_stub(sig_text: str) -> str {
+    inc_arrow = index_of(sig_text, "->")
+    if inc_arrow < 0 { return "" }
+    inc_ret = trim(substr(sig_text, inc_arrow + 2,
+        len(sig_text) - inc_arrow - 2))
+    if inc_ret == "void" { return sig_text + " { }\n" }
+    if inc_ret == "str" {
+        return sig_text + " { return \"\" }\n"
+    }
+    if inc_ret == "f64" || inc_ret == "f32" {
+        return sig_text + " { return 0.0 }\n"
+    }
+    if inc_ret == "dict" {
+        return sig_text + " { return dict() }\n"
+    }
+    if inc_ret == "i64" || inc_ret == "i32" ||
+            inc_ret == "bool" {
+        return sig_text + " { return 0 }\n"
+    }
+    return ""
+}
+
+// 1 = reduced check passed, 2 = identical, 0 = use full check
+fn inc_check(g: dict, inc_old: str, inc_new: str,
+             inc_fast: i64) -> i64 {
+    if inc_old == inc_new { return 2 }
+    if len(inc_new) < 50000 { return 0 }
+    if str_contains(inc_new, "make_app") ||
+            str_contains(inc_new, "safety:") {
+        return 0
+    }
+    inc_ns = array_new()
+    inc_ne = array_new()
+    inc_nn = array_new()
+    inc_ng = array_new()
+    inc_ncount = inc_scan(inc_new, inc_ns, inc_ne, inc_nn, inc_ng)
+    if inc_ncount < 50 { return 0 }
+    inc_sig_by_name = dict()
+    inc_k = 0
+    while inc_k < inc_ncount {
+        inc_sig = array_get_str(inc_ng, inc_k)
+        inc_open = index_of(inc_sig, "(")
+        inc_close = index_of(inc_sig, ")")
+        if inc_open < 0 || inc_close < inc_open { return 0 }
+        inc_params = trim(substr(inc_sig, inc_open + 1,
+            inc_close - inc_open - 1))
+        if inc_params != "" &&
+                index_of(inc_params, ":") < 0 { return 0 }
+        if inc_stub(inc_sig) == "" { return 0 }
+        if has_key(inc_sig_by_name,
+                array_get_str(inc_nn, inc_k)) { return 0 }
+        set_key(inc_sig_by_name, array_get_str(inc_nn, inc_k),
+            inc_sig)
+        inc_k = inc_k + 1
+    }
+    inc_first = 0
+    inc_min_len = len(inc_old)
+    if len(inc_new) < inc_min_len { inc_min_len = len(inc_new) }
+    while inc_first < inc_min_len &&
+            byte_at(inc_old, inc_first) ==
+            byte_at(inc_new, inc_first) {
+        inc_first = inc_first + 1
+    }
+    inc_last_old = len(inc_old) - 1
+    inc_last_new = len(inc_new) - 1
+    while inc_last_old >= inc_first &&
+            inc_last_new >= inc_first &&
+            byte_at(inc_old, inc_last_old) ==
+            byte_at(inc_new, inc_last_new) {
+        inc_last_old = inc_last_old - 1
+        inc_last_new = inc_last_new - 1
+    }
+    inc_changed = 0 - 1
+    inc_k = 0
+    while inc_k < inc_ncount {
+        if inc_first >= array_get_int(inc_ns, inc_k) &&
+                inc_last_new < array_get_int(inc_ne, inc_k) {
+            inc_changed = inc_k
+        }
+        inc_k = inc_k + 1
+    }
+    if inc_changed < 0 { return 0 }
+    // Byte-identical prefix and suffix around the changed fn
+    // prove every other fn/signature is unchanged.
+    inc_new_start = array_get_int(inc_ns, inc_changed)
+    inc_new_tail = array_get_int(inc_ne, inc_changed)
+    inc_old_tail = len(inc_old) - (len(inc_new) - inc_new_tail)
+    if inc_old_tail < inc_new_start { return 0 }
+    if substr(inc_old, 0, inc_new_start) !=
+            substr(inc_new, 0, inc_new_start) {
+        return 0
+    }
+    if substr(inc_old, inc_old_tail,
+            len(inc_old) - inc_old_tail) !=
+            substr(inc_new, inc_new_tail,
+                len(inc_new) - inc_new_tail) {
+        return 0
+    }
+    // Changed fn signature must match the old one at the
+    // same offset (prefix equality puts it there).
+    inc_old_brace = inc_new_start + 3
+    while inc_old_brace < len(inc_old) &&
+            inc_old_brace < inc_new_start + 600 &&
+            byte_at(inc_old, inc_old_brace) != 123 {
+        inc_old_brace = inc_old_brace + 1
+    }
+    if inc_old_brace >= len(inc_old) ||
+            byte_at(inc_old, inc_old_brace) != 123 ||
+            inc_extract(inc_old, inc_new_start, inc_old_brace) !=
+                array_get_str(inc_ng, inc_changed) {
+        return 0
+    }
+    if inc_new_tail - inc_new_start > 20000 { return 0 }
+    inc_chunk = inc_extract(inc_new, inc_new_start, inc_new_tail)
+    if str_contains(inc_chunk, "\nfn ") { return 0 }
+    if str_contains(inc_chunk, "website(") ||
+            str_contains(inc_chunk, "game(") ||
+            str_contains(inc_chunk, "llm(") {
+        return 0
+    }
+    buf_reset(g, "inc")
+    inc_prev_end = 0
+    inc_nonfn = 0
+    inc_k = 0
+    while inc_k < inc_ncount {
+        inc_seg_len = array_get_int(inc_ns, inc_k) - inc_prev_end
+        inc_nonfn = inc_nonfn + inc_seg_len
+        if inc_seg_len > 1 {
+            inc_seg = inc_extract(inc_new, inc_prev_end,
+                array_get_int(inc_ns, inc_k))
+            if len(trim(inc_seg)) > 0 {
+                buf_add(g, "inc", inc_seg)
+            }
+        }
+        inc_prev_end = array_get_int(inc_ne, inc_k)
+        inc_k = inc_k + 1
+    }
+    inc_nonfn = inc_nonfn + len(inc_new) - inc_prev_end
+    if inc_nonfn > 20000 { return 0 }
+    inc_seg = inc_extract(inc_new, inc_prev_end, len(inc_new))
+    if len(trim(inc_seg)) > 0 { buf_add(g, "inc", inc_seg) }
+    buf_add(g, "inc", inc_chunk)
+    buf_add(g, "inc", "\n")
+    // Stubs for callees of the changed fn and of the included
+    // non-fn text (e.g. a top-level print(f0_0(1))).
+    inc_chunk = buf_text(g, "inc")
+    inc_seen = dict()
+    inc_i = 0
+    while inc_i < len(inc_chunk) {
+        inc_c = byte_at(inc_chunk, inc_i)
+        if is_alpha(inc_c) || inc_c == 95 {
+            inc_j = inc_i
+            while inc_j < len(inc_chunk) &&
+                    (is_alnum(byte_at(inc_chunk, inc_j)) ||
+                     byte_at(inc_chunk, inc_j) == 95) {
+                inc_j = inc_j + 1
+            }
+            inc_word = substr(inc_chunk, inc_i, inc_j - inc_i)
+            inc_m = inc_j
+            while inc_m < len(inc_chunk) &&
+                    byte_at(inc_chunk, inc_m) == 32 {
+                inc_m = inc_m + 1
+            }
+            if inc_m < len(inc_chunk) &&
+                    byte_at(inc_chunk, inc_m) == 40 &&
+                    has_key(inc_sig_by_name, inc_word) &&
+                    !has_key(inc_seen, inc_word) &&
+                    inc_word !=
+                        array_get_str(inc_nn, inc_changed) {
+                set_key(inc_seen, inc_word, 1)
+                buf_add(g, "inc", inc_stub(
+                    get_str(inc_sig_by_name, inc_word)))
+            }
+            inc_i = inc_j
+        } else {
+            inc_i = inc_i + 1
+        }
+    }
+    if validate_source(g, buf_text(g, "inc"), inc_fast) == 0 {
+        return 1
+    }
+    gsets(g, "err_msg", "")
+    return 0
 }
 
 fn arg_or(i: i64, fallback: str) -> str {
@@ -229,6 +533,9 @@ fn main() -> i64 {
     apk_native = 0
     windows = 0
     macos = 0
+    strict_safety = 0
+    strict_bounds = 0
+    strict_proof = 0
     // arm64: 0 = host target, 1 = --arm64 Linux ELF,
     // 2 = --arm64-so Android .so (last flag wins)
     prog_args = dict()
@@ -276,6 +583,15 @@ fn main() -> i64 {
         } elif a == "--small" {
             small = 1
             i = i + 1
+        } elif a == "--strict-safety" {
+            strict_safety = 1
+            i = i + 1
+        } elif a == "--strict-bounds" {
+            strict_bounds = 1
+            i = i + 1
+        } elif a == "--strict-proof" {
+            strict_proof = 1
+            i = i + 1
         } elif a == "--" {
             i = i + 1
             while i < argc() {
@@ -289,6 +605,15 @@ fn main() -> i64 {
             i = i + 1
         }
     }
+    // Opt-in strict safety: validate.scargox reads these in
+    // sp_strict. Default 0 = today's behaviour exactly;
+    // safety annotation comments in the source also opt in
+    // there. Every check/build/run path below validates via
+    // check_validate (native, ARM64, Windows/macOS), so the
+    // flag is enforced by this binary, not a separate tool.
+    gs(g, "sp_flag_strict", strict_safety)
+    gs(g, "sp_flag_bounds", strict_bounds)
+    gs(g, "sp_flag_proof", strict_proof)
     if !file_exists(src_path) || is_dir(src_path) {
         print_err("error: file not found: " + src_path)
         return 1
@@ -308,6 +633,13 @@ fn main() -> i64 {
         src_path = packed_tmp
     }
     src_text = read(src_path)
+    strict_ann = 0
+    if str_contains(src_text, "safety:") {
+        sp_extract_ann(g, src_text)
+        if array_len(arr_h(g, "sp_ann_lines")) > 0 {
+            strict_ann = 1
+        }
+    }
     rc = 0
     // --emit-c was removed: Scargox builds native machine code
     // and no longer writes C code in any path (default,
@@ -376,22 +708,63 @@ fn main() -> i64 {
             // instead of failing as unknown function 'app'.
             // v5: compile-time safety pass (borrow-lite) in
             // validate.scargox rejects definite index/arithmetic/
-            // size/borrow errors that used to pass check.)
+            // size/borrow errors that used to pass check.
+            // v6/v7: opt-in strict safety (safety annotations
+            // in the hashed source, --strict-safety /
+            // --strict-bounds in the key) so a plain-check
+            // success can never answer a strict check.)
             check_cache = ""
+            inc_cache = ""
+            inc_done = 0
             if env("SCARGOX_NO_CACHE") == "" {
                 cdir = env("SCARGOX_CACHE")
                 if cdir == "" {
                     cdir = env("HOME") + "/.cache/scargox"
                 }
-                check_cache = cdir + "/check-v5-" +
-                    text_hash(expanded) + "-" +
-                    str_of_int(len(expanded)) + "-" +
-                    str_of_int(fast) + "-" +
-                    str_of_int(native_only)
+                if fast == 0 && native_only == 0 &&
+                        strict_safety == 0 &&
+                        strict_bounds == 0 &&
+                        strict_proof == 0 {
+                    inc_cache = cdir + "/inc-v1-" +
+                        text_hash(path_abs(src_path))
+                    if file_exists(inc_cache) &&
+                            inc_check(g, read(inc_cache),
+                                expanded, fast) > 0 {
+                        save(inc_cache, expanded)
+                        inc_done = 1
+                        if json_out == 1 {
+                            print("{\"ok\": true}")
+                        } else {
+                            print("ok: no errors")
+                        }
+                    }
+                }
+                if inc_done == 0 {
+                    check_cache = cdir + "/check-v8-" +
+                        text_hash(expanded) + "-" +
+                        str_of_int(len(expanded)) + "-" +
+                        str_of_int(fast) + "-" +
+                        str_of_int(native_only) + "-" +
+                        str_of_int(strict_safety) + "-" +
+                        str_of_int(strict_bounds) + "-" +
+                        str_of_int(strict_proof)
+                }
             }
-            if check_cache != "" && file_exists(check_cache) {
+            if inc_done == 1 {
+                rc = 0
+            } elif check_cache != "" && file_exists(check_cache) {
+                if inc_cache != "" {
+                    make_dir(path_dirname(inc_cache))
+                    save(inc_cache, expanded)
+                }
                 if json_out == 1 {
                     print("{\"ok\": true}")
+                } elif strict_proof == 1 {
+                    print("ok: no errors (strict proof)")
+                } elif strict_safety == 1 {
+                    print("ok: no errors (strict safety)")
+                } elif strict_bounds == 1 {
+                    print("ok: no errors (strict bounds)")
                 } elif native_only == 1 {
                     print("ok: no errors (native subset)")
                 } else {
@@ -437,8 +810,18 @@ fn main() -> i64 {
                     make_dir(path_dirname(check_cache))
                     save(check_cache, "ok")
                 }
+                if inc_cache != "" {
+                    make_dir(path_dirname(inc_cache))
+                    save(inc_cache, expanded)
+                }
                 if json_out == 1 {
                     print("{\"ok\": true}")
+                } elif strict_proof == 1 {
+                    print("ok: no errors (strict proof)")
+                } elif strict_safety == 1 {
+                    print("ok: no errors (strict safety)")
+                } elif strict_bounds == 1 {
+                    print("ok: no errors (strict bounds)")
                 } elif native_only == 1 {
                     print("ok: no errors (native subset)")
                 } else {
@@ -527,6 +910,17 @@ fn main() -> i64 {
             print_err("error: a .exe output is a Windows " +
                 "program; drop --macos/--arm64/--apk-native " +
                 "or use a different -o name.")
+            rc = 1
+        } elif (apk_native == 1 ||
+                ends_with(out_path, ".apk")) &&
+                (strict_safety == 1 || strict_proof == 1 ||
+                 strict_bounds == 1 || strict_ann == 1) {
+            // APK builds bypass validate.scargox, where
+            // strict safety lives; never silently ignore it.
+            print_err("error: strict safety is not enforced " +
+                "for Android app programs yet; drop " +
+                "--strict-safety/--strict-bounds/--strict-proof for this " +
+                "APK build. Nothing was built.")
             rc = 1
         } elif windows == 1 || macos == 1 {
             desk_target = 2
@@ -652,6 +1046,26 @@ fn check_validate(g: dict, expanded: str, src_text: str,
         msg == "I don't know the function 'make_app'"
     if !dsl || !str_contains(src_text, "make_app") {
         return 0 - 1
+    }
+    // Strict safety is enforced in validate.scargox, which
+    // Android app programs bypass via parse_android_app.
+    // Say so plainly instead of silently not enforcing it.
+    strict_wanted = gi(g, "sp_flag_strict") == 1 ||
+        gi(g, "sp_flag_bounds") == 1 ||
+        gi(g, "sp_flag_proof") == 1
+    if !strict_wanted && str_contains(expanded, "safety:") {
+        sp_extract_ann(g, expanded)
+        strict_wanted =
+            array_len(arr_h(g, "sp_ann_lines")) > 0
+    }
+    if strict_wanted {
+        return set_err(g,
+            "strict safety is not enforced for Android " +
+            "app programs yet", 0,
+            "Drop --strict-safety/--strict-bounds/--strict-proof and the " +
+            "safety annotations for this app, or check the " +
+            "non-app parts as a normal program. Nothing " +
+            "was built.")
     }
     if parse_android_app(g, expanded) < 0 { return 0 - 1 }
     gs(g, "check_is_app", 1)
@@ -822,10 +1236,12 @@ fn native_elapsed_ms(g: dict) -> i64 {
 //
 // Flag meanings: --emit-c is removed (rejected in main, and
 // defensively here for voice/playground callers); --small is
-// a documented no-op (the native ELF has no section header
-// to strip and a hello is already tiny); --timings prints the
-// real native validate+frontend+codegen time (there is no cc
-// phase).
+// real size mode (2026-12-26): no small-function inlining,
+// dead string/float constants dropped, duplicate constants
+// merged, 2-byte string alignment — smaller binary, may run
+// a little slower; default output is unchanged. --timings
+// prints the real native validate+frontend+codegen time
+// (there is no cc phase).
 fn build_maybe_native(g: dict, src_path: str, src_text: str,
                       out_path: str, fast: i64, emit_c: i64,
                       timings: i64, small: i64, native: i64,
@@ -839,6 +1255,7 @@ fn build_maybe_native(g: dict, src_path: str, src_text: str,
     // Start time in g, not a local: it must survive the whole
     // validate + native compile calls below.
     gs(g, "bmn_t_start", time_ms())
+    gs(g, "nt_small", small)
     expanded = expand_imports(g, src_text,
         path_dirname(path_abs(src_path)), path_abs(src_path))
     if has_err(g) { return 0 - 1 }

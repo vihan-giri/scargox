@@ -1,0 +1,12 @@
+w = zeros32(4)
+for i in 0..len(w) {
+    w[i] = i
+}
+i = argc()
+if i >= 0 && i < len(w) {
+    print(w[i])
+}
+if i < 0 || i >= len(w) {
+    exit(0)
+}
+print(w[i])

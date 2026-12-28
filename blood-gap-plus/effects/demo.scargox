@@ -1,0 +1,12 @@
+// Effects demo: services are declared, then swapped by the runner.
+// Same source runs on MemFs+FixedClock (tests) and DiskFs+RealClock.
+// needs: Fs, Clock, Console
+// fails: IoError
+fn greet(path) {
+    text = read_file(path)
+    stamp = time_ms()
+    print("hello", text, "at", stamp)
+    return text
+}
+
+greet("note.txt")

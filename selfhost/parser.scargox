@@ -178,6 +178,7 @@ fn p_parse_type(g: dict) -> str {
     v = tok_val(g, t)
     upper_first = false
     if len(v) > 0 && v[0] >= 65 && v[0] <= 90 { upper_first = true }
+    if tok_kind(g, t) == 1 && v == "int" { return "i64" }
     if tok_kind(g, t) == 1 && (is_type_name(v) || upper_first) {
         return v
     }

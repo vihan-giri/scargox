@@ -217,7 +217,34 @@ fn nx_storesd_idx(g: dict, base: i64, index: i64) {
 
 // load elem (kind 4 or 8) at [base+index*kind] into xmm0 as f64
 fn nx_load_elem_xmm0(g: dict, base: i64, index: i64, kind: i64) {
-    if kind == 4 {
+    if kind == 1 {
+        // movsx rax, byte [base+index]; cvtsi2sd xmm0, rax
+        nb_rex(g, 0, index, base)
+        nb_b(g, 15); nb_b(g, 190)
+        if (base & 7) == 5 {
+            nb_modrm(g, 1, 0, 4)
+            nb_b(g, ((index & 7) << 3) | (base & 7)); nb_b(g, 0)
+        } else {
+            nb_modrm(g, 0, 0, 4)
+            nb_b(g, ((index & 7) << 3) | (base & 7))
+        }
+        nb_cvtsi2sd(g)
+    } elif kind == 2 {
+        // bf16: movzx eax, word [base+index*2]; shl eax,16;
+        // movd xmm0,eax; cvtss2sd
+        nb_rex(g, 0, index, base)
+        nb_b(g, 15); nb_b(g, 183)
+        if (base & 7) == 5 {
+            nb_modrm(g, 1, 0, 4)
+            nb_b(g, 64 | ((index & 7) << 3) | (base & 7)); nb_b(g, 0)
+        } else {
+            nb_modrm(g, 0, 0, 4)
+            nb_b(g, 64 | ((index & 7) << 3) | (base & 7))
+        }
+        nx_shift_ri(g, 4, 0, 16)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 110); nb_b(g, 192)
+        nx_cvtss2sd(g)
+    } elif kind == 4 {
         nx_loadss_idx(g, base, index)
         nx_cvtss2sd(g)
     } else {
@@ -227,7 +254,36 @@ fn nx_load_elem_xmm0(g: dict, base: i64, index: i64, kind: i64) {
 
 // store xmm0 (f64) as elem at [base+index*kind]
 fn nx_store_elem_xmm0(g: dict, base: i64, index: i64, kind: i64) {
-    if kind == 4 {
+    if kind == 1 {
+        nb_cvttsd2si(g)
+        // clamp to -128..127 (saturating int8 store)
+        nb_cmp_ri(g, 0, 127)
+        lbl1 = nx_label(g, "i8hi")
+        nb_jcc(g, 14, lbl1)
+        nb_mov_ri(g, 0, 127)
+        nb_label(g, lbl1)
+        nb_cmp_ri(g, 0, 0 - 128)
+        lbl2 = nx_label(g, "i8lo")
+        nb_jcc(g, 13, lbl2)
+        nb_mov_ri(g, 0, 0 - 128)
+        nb_label(g, lbl2)
+        nb_store_byte_idx(g, base, index)
+    } elif kind == 2 {
+        nx_cvtsd2ss(g)
+        // movd eax,xmm0; shr eax,16; mov word [base+index*2],ax
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 126); nb_b(g, 192)
+        nx_shift_ri(g, 5, 0, 16)
+        nb_b(g, 102)
+        nb_rex(g, 0, index, base)
+        nb_b(g, 137)
+        if (base & 7) == 5 {
+            nb_modrm(g, 1, 0, 4)
+            nb_b(g, 64 | ((index & 7) << 3) | (base & 7)); nb_b(g, 0)
+        } else {
+            nb_modrm(g, 0, 0, 4)
+            nb_b(g, 64 | ((index & 7) << 3) | (base & 7))
+        }
+    } elif kind == 4 {
         nx_cvtsd2ss(g)
         nx_storess_idx(g, base, index)
     } else {
@@ -907,31 +963,161 @@ fn nx_emit_vec_basic_runtime(g: dict) {
     nb_pop(g, 12)
     nb_ret(g)
 
-    // rt_vec_fill(rdi=vec, rsi=f64 bits)
+    // rt_vec_fill(rdi=vec, rsi=f64 bits) packed SSE stores.
+    // kind 1=i8 (memset), 2=bf16, 4=f32, 8=f64.
     nb_label(g, "rt_vec_fill")
     nb_push(g, 12)
     nb_push(g, 13)
     nb_mov_rr(g, 12, 7)
     nb_mov_rr(g, 13, 6)
-    nb_xor_rr(g, 1, 1)
-    nb_label(g, "rt_vf_loop")
+    nb_load(g, 0, 12, 24)
+    nb_cmp_ri(g, 0, 1)
+    nb_jcc(g, 5, "rt_vf_not8")
+    // i8: convert+clamp once, memset data
+    nx_movq_xmm_reg(g, 0, 13)
+    nb_cvttsd2si(g)
+    nb_cmp_ri(g, 0, 127)
+    nb_jcc(g, 14, "rt_vf_i8hi")
+    nb_mov_ri(g, 0, 127)
+    nb_label(g, "rt_vf_i8hi")
+    nb_cmp_ri(g, 0, 0 - 128)
+    nb_jcc(g, 13, "rt_vf_i8lo")
+    nb_mov_ri(g, 0, 0 - 128)
+    nb_label(g, "rt_vf_i8lo")
+    nb_mov_rr(g, 6, 0)
+    nb_load(g, 7, 12, 0)
+    nb_load(g, 2, 12, 8)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_jmp(g, "rt_memset")
+    nb_label(g, "rt_vf_not8")
+    // broadcast pattern into xmm0
+    nx_movq_xmm_reg(g, 0, 13)
+    nb_cmp_ri(g, 0, 8)
+    nb_jcc(g, 4, "rt_vf_b64")
+    nx_cvtsd2ss(g)
+    nb_cmp_ri(g, 0, 2)
+    nb_jcc(g, 5, "rt_vf_b32")
+    // bf16: eax = bits>>16 | bits (word repeated in dword)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 126); nb_b(g, 192)
+    nx_shift_ri(g, 5, 0, 16)
+    nb_mov_rr(g, 1, 0)
+    nx_shift_ri(g, 4, 1, 16)
+    nb_or_rr(g, 0, 1)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 110); nb_b(g, 192)
+    nb_jmp(g, "rt_vf_bcast")
+    nb_label(g, "rt_vf_b64")
+    // shufpd xmm0,xmm0,0
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 198); nb_b(g, 192); nb_b(g, 0)
+    nb_jmp(g, "rt_vf_go")
+    nb_label(g, "rt_vf_b32")
+    nb_label(g, "rt_vf_bcast")
+    // shufps xmm0,xmm0,0
+    nb_b(g, 15); nb_b(g, 198); nb_b(g, 192); nb_b(g, 0)
+    nb_label(g, "rt_vf_go")
+    nb_load(g, 1, 12, 0)
     nb_load(g, 0, 12, 8)
-    nb_cmp_rr(g, 1, 0)
-    nb_jcc(g, 13, "rt_vf_done")
-    nb_load(g, 8, 12, 0)
-    nb_load(g, 9, 12, 24)
-    nb_cmp_ri(g, 9, 4)
-    nb_jcc(g, 5, "rt_vf_64")
-    nb_mov_rr(g, 0, 13)
-    nx_store_elem_rax(g, 8, 1, 4)
-    nb_jmp(g, "rt_vf_next")
-    nb_label(g, "rt_vf_64")
-    nb_mov_rr(g, 0, 13)
-    nx_store_elem_rax(g, 8, 1, 8)
-    nb_label(g, "rt_vf_next")
-    nb_inc(g, 1)
-    nb_jmp(g, "rt_vf_loop")
+    nb_load(g, 2, 12, 24)
+    nb_imul_rr(g, 0, 2)
+    nb_label(g, "rt_vf_64b")
+    nb_cmp_ri(g, 0, 64)
+    nb_jcc(g, 12, "rt_vf_16b")
+    t = 0
+    while t < 4 {
+        nx_mm_xmm_mem(g, 0, 17, 0, 1, t * 16)
+        t = t + 1
+    }
+    nb_add_ri(g, 1, 64)
+    nb_sub_ri(g, 0, 64)
+    nb_jmp(g, "rt_vf_64b")
+    nb_label(g, "rt_vf_16b")
+    nb_cmp_ri(g, 0, 16)
+    nb_jcc(g, 12, "rt_vf_tail")
+    nx_mm_xmm_mem(g, 0, 17, 0, 1, 0)
+    nb_add_ri(g, 1, 16)
+    nb_sub_ri(g, 0, 16)
+    nb_jmp(g, "rt_vf_16b")
+    nb_label(g, "rt_vf_tail")
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, "rt_vf_done")
+    // scalar byte tail from pattern in xmm0 low bytes: spill
+    // (remaining count to r13: byte loads clobber rax)
+    nb_mov_rr(g, 13, 0)
+    nb_sub_ri(g, 4, 16)
+    nx_mm_xmm_mem(g, 0, 17, 0, 4, 0)
+    nb_xor_rr(g, 2, 2)
+    nb_label(g, "rt_vf_tloop")
+    nb_cmp_rr(g, 2, 13)
+    nb_jcc(g, 13, "rt_vf_tdone")
+    nb_mov_rr(g, 8, 4)
+    nb_add_rr(g, 8, 2)
+    nb_load_byte(g, 8)
+    nb_store_byte_idx(g, 1, 2)
+    nb_inc(g, 2)
+    nb_jmp(g, "rt_vf_tloop")
+    nb_label(g, "rt_vf_tdone")
+    nb_add_ri(g, 4, 16)
     nb_label(g, "rt_vf_done")
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    // rt_vec_free(rdi=vec): return tensor memory to the OS
+    // (madvise DONTNEED) and, when the block is the arena top,
+    // rewind g_heap so the next allocation reuses it. This is
+    // the explicit arena free: naive streaming with
+    // free_tensor(w) between chunks keeps RSS flat instead of
+    // leaking every chunk. The vec is emptied; aliases of the
+    // same data are invalid after free (like C free).
+    nb_label(g, "rt_vec_free")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_push(g, 14)
+    nb_mov_rr(g, 12, 7)
+    nb_load(g, 13, 12, 0)
+    nb_test_rr(g, 13, 13)
+    nb_jcc(g, 4, "rt_vfree_done")
+    nb_load(g, 0, 12, 16)
+    nb_load(g, 1, 12, 24)
+    nb_imul_rr(g, 0, 1)
+    nb_mov_rr(g, 14, 0)
+    // Arena top? Rewind only: pages stay resident for the next
+    // allocation (madvise here would force a page-fault +
+    // zeroing pass over every chunk on reuse, measured ~7x
+    // slower streaming). RSS stays at one chunk either way.
+    nb_mov_rr(g, 0, 13)
+    nb_add_rr(g, 0, 14)
+    nb_load_label(g, 1, "g_heap")
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 4, "rt_vfree_rewind")
+    // Not top: madvise(page_down(data), bytes+offset,
+    // MADV_DONTNEED=4) returns pages to the OS; arena space
+    // itself is not reused in this case.
+    nb_mov_rr(g, 7, 13)
+    nb_and_ri(g, 7, 0 - 4096)
+    nb_mov_rr(g, 6, 13)
+    nb_sub_rr(g, 6, 7)
+    nb_add_rr(g, 6, 14)
+    nb_mov_ri(g, 2, 4)
+    nb_mov_ri(g, 0, 28)
+    nb_syscall(g)
+    nb_jmp(g, "rt_vfree_clear")
+    nb_label(g, "rt_vfree_rewind")
+    nb_mov_rr(g, 0, 12)
+    nb_add_ri(g, 0, 32)
+    nb_cmp_rr(g, 0, 13)
+    nb_jcc(g, 5, "rt_vfree_heap_data")
+    nb_store_label(g, "g_heap", 12)
+    nb_jmp(g, "rt_vfree_clear")
+    nb_label(g, "rt_vfree_heap_data")
+    nb_store_label(g, "g_heap", 13)
+    nb_label(g, "rt_vfree_clear")
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 12, 0, 0)
+    nb_store(g, 12, 8, 0)
+    nb_store(g, 12, 16, 0)
+    nb_label(g, "rt_vfree_done")
+    nb_pop(g, 14)
     nb_pop(g, 13)
     nb_pop(g, 12)
     nb_ret(g)
@@ -1021,6 +1207,8 @@ fn nx_emit_vec_basic_runtime(g: dict) {
 // f64 bits in integer regs (converted to elem precision inside).
 
 fn nx_vec_name(kind: i64, op: str) -> str {
+    if kind == 1 { return "rt_vec8_" + op }
+    if kind == 2 { return "rt_vec16_" + op }
     if kind == 4 { return "rt_vec32_" + op }
     return "rt_vec64_" + op
 }
@@ -1053,31 +1241,106 @@ fn nx_unframe(g: dict) {
 }
 fn nx_slot(i: i64) -> i64 { return 0 - i * 8 }
 
+// Packed sum/dot (2026-12-26 speed fix): SSE packed loads with
+// multiple accumulators; f32 lanes are widened to f64 before
+// accumulating (cvtps2pd) so accuracy stays f64-like, unlike a
+// pure f32 lane sum. The old scalar loop reloaded len/data and
+// round-tripped the accumulator through memory every element
+// (~4.7x slower than NumPy on the 2B streaming pass).
 fn nx_emit_vec_sum_dot(g: dict, kind: i64) {
+    pp = 0
+    if kind == 8 { pp = 102 }
     name = nx_vec_name(kind, "sum")
     nb_label(g, name)
     nb_push(g, 12)
-    nb_mov_rr(g, 12, 7)
-    nb_xor_rr(g, 0, 0)
-    nb_movq_xmm_rax(g, 0)
-    nb_push(g, 0)
-    nb_xor_rr(g, 1, 1)
-    nb_label(g, name + "_loop")
-    nb_load(g, 0, 12, 8)
-    nb_cmp_rr(g, 1, 0)
-    nb_jcc(g, 13, name + "_done")
-    nb_load(g, 8, 12, 0)
-    nx_load_elem_xmm(g, 1, 8, 1, kind)
-    if kind == 4 { nx_cvtss2sd_xmm1(g) }
-    nb_load(g, 0, 4, 0)
-    nb_movq_xmm_rax(g, 0)
-    nb_xmm_op(g, 88)
+    nb_load(g, 12, 7, 0)
+    nb_load(g, 0, 7, 8)
+    nx_mm_zero_xmm(g, 0)
+    nx_mm_zero_xmm(g, 1)
+    if kind == 8 {
+        nx_mm_zero_xmm(g, 2)
+        nx_mm_zero_xmm(g, 3)
+        nb_label(g, name + "_l8")
+        nb_cmp_ri(g, 0, 8)
+        nb_jcc(g, 12, name + "_l2")
+        t = 0
+        while t < 4 {
+            nx_mm_xmm_mem(g, 102, 16, 4, 12, t * 16)
+            nx_mm_xmm_rr(g, 102, 88, t, 4)
+            t = t + 1
+        }
+        nb_add_ri(g, 12, 64)
+        nb_sub_ri(g, 0, 8)
+        nb_jmp(g, name + "_l8")
+        nb_label(g, name + "_l2")
+        nb_cmp_ri(g, 0, 2)
+        nb_jcc(g, 12, name + "_tail")
+        nx_mm_xmm_mem(g, 102, 16, 4, 12, 0)
+        nx_mm_xmm_rr(g, 102, 88, 0, 4)
+        nb_add_ri(g, 12, 16)
+        nb_sub_ri(g, 0, 2)
+        nb_jmp(g, name + "_l2")
+        nb_label(g, name + "_tail")
+        nb_cmp_ri(g, 0, 0)
+        nb_jcc(g, 14, name + "_horiz")
+        nx_mm_xmm_mem(g, 242, 16, 4, 12, 0)
+        nx_mm_xmm_rr(g, 242, 88, 0, 4)
+        nb_add_ri(g, 12, 8)
+        nb_dec(g, 0)
+        nb_jmp(g, name + "_tail")
+        nb_label(g, name + "_horiz")
+        nx_mm_xmm_rr(g, 102, 88, 0, 1)
+        nx_mm_xmm_rr(g, 102, 88, 2, 3)
+        nx_mm_xmm_rr(g, 102, 88, 0, 2)
+    } else {
+        nb_label(g, name + "_l16")
+        nb_cmp_ri(g, 0, 16)
+        nb_jcc(g, 12, name + "_l4")
+        t = 0
+        while t < 4 {
+            nx_mm_xmm_mem(g, 0, 16, 2, 12, t * 16)
+            // cvtps2pd xmm6,xmm2 ; addpd xmm0,xmm6
+            nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 6, 2)
+            nx_mm_xmm_rr(g, 102, 88, 0, 6)
+            // pshufd xmm6,xmm2,0x4e ; cvtps2pd ; addpd xmm1
+            nb_b(g, 102); nb_b(g, 15); nb_b(g, 112)
+            nb_modrm(g, 3, 6, 2); nb_b(g, 78)
+            nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 6, 6)
+            nx_mm_xmm_rr(g, 102, 88, 1, 6)
+            t = t + 1
+        }
+        nb_add_ri(g, 12, 64)
+        nb_sub_ri(g, 0, 16)
+        nb_jmp(g, name + "_l16")
+        nb_label(g, name + "_l4")
+        nb_cmp_ri(g, 0, 4)
+        nb_jcc(g, 12, name + "_tail")
+        nx_mm_xmm_mem(g, 0, 16, 2, 12, 0)
+        nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 6, 2)
+        nx_mm_xmm_rr(g, 102, 88, 0, 6)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 112)
+        nb_modrm(g, 3, 6, 2); nb_b(g, 78)
+        nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 6, 6)
+        nx_mm_xmm_rr(g, 102, 88, 1, 6)
+        nb_add_ri(g, 12, 16)
+        nb_sub_ri(g, 0, 4)
+        nb_jmp(g, name + "_l4")
+        nb_label(g, name + "_tail")
+        nb_cmp_ri(g, 0, 0)
+        nb_jcc(g, 14, name + "_horiz")
+        nx_mm_xmm_mem(g, 243, 16, 2, 12, 0)
+        nb_b(g, 243); nb_b(g, 15); nb_b(g, 90); nb_b(g, 210)
+        nx_mm_xmm_rr(g, 242, 88, 0, 2)
+        nb_add_ri(g, 12, 4)
+        nb_dec(g, 0)
+        nb_jmp(g, name + "_tail")
+        nb_label(g, name + "_horiz")
+        nx_mm_xmm_rr(g, 102, 88, 0, 1)
+    }
+    // shufpd xmm1,xmm0,1 ; addsd xmm0,xmm1
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 112); nb_b(g, 200); nb_b(g, 78)
+    nx_mm_xmm_rr(g, 242, 88, 0, 1)
     nb_movq_rax_xmm(g, 0)
-    nb_store(g, 4, 0, 0)
-    nb_inc(g, 1)
-    nb_jmp(g, name + "_loop")
-    nb_label(g, name + "_done")
-    nb_pop(g, 0)
     nb_pop(g, 12)
     nb_ret(g)
 
@@ -1085,41 +1348,331 @@ fn nx_emit_vec_sum_dot(g: dict, kind: i64) {
     nb_label(g, name)
     nb_push(g, 12)
     nb_push(g, 13)
-    nb_mov_rr(g, 12, 7)
-    nb_mov_rr(g, 13, 6)
-    nb_load(g, 0, 12, 8)
-    nb_load(g, 1, 13, 8)
+    nb_load(g, 12, 7, 0)
+    nb_load(g, 13, 6, 0)
+    nb_load(g, 0, 7, 8)
+    nb_load(g, 1, 6, 8)
     nb_cmp_rr(g, 0, 1)
     nb_jcc(g, 14, name + "_n")
     nb_mov_rr(g, 0, 1)
     nb_label(g, name + "_n")
-    nb_push(g, 0)
-    nb_xor_rr(g, 0, 0)
-    nb_push(g, 0)
-    nb_xor_rr(g, 1, 1)
-    nb_label(g, name + "_loop")
-    nb_load(g, 0, 4, 8)
-    nb_cmp_rr(g, 1, 0)
-    nb_jcc(g, 13, name + "_done")
-    nb_load(g, 8, 12, 0)
-    nx_load_elem_xmm(g, 0, 8, 1, kind)
-    nb_load(g, 8, 13, 0)
-    nx_load_elem_xmm(g, 1, 8, 1, kind)
-    nx_xmm_op2(g, nx_prefix(kind), 89, 0, 1)
-    if kind == 4 { nx_cvtss2sd(g) }
+    nx_mm_zero_xmm(g, 0)
+    nx_mm_zero_xmm(g, 1)
+    if kind == 8 {
+        nx_mm_zero_xmm(g, 2)
+        nx_mm_zero_xmm(g, 3)
+        nb_label(g, name + "_l8")
+        nb_cmp_ri(g, 0, 8)
+        nb_jcc(g, 12, name + "_l2")
+        t = 0
+        while t < 4 {
+            nx_mm_xmm_mem(g, 102, 16, 4, 12, t * 16)
+            nx_mm_xmm_mem(g, 102, 16, 5, 13, t * 16)
+            nx_mm_xmm_rr(g, 102, 89, 4, 5)
+            nx_mm_xmm_rr(g, 102, 88, t, 4)
+            t = t + 1
+        }
+        nb_add_ri(g, 12, 64)
+        nb_add_ri(g, 13, 64)
+        nb_sub_ri(g, 0, 8)
+        nb_jmp(g, name + "_l8")
+        nb_label(g, name + "_l2")
+        nb_cmp_ri(g, 0, 2)
+        nb_jcc(g, 12, name + "_tail")
+        nx_mm_xmm_mem(g, 102, 16, 4, 12, 0)
+        nx_mm_xmm_mem(g, 102, 16, 5, 13, 0)
+        nx_mm_xmm_rr(g, 102, 89, 4, 5)
+        nx_mm_xmm_rr(g, 102, 88, 0, 4)
+        nb_add_ri(g, 12, 16)
+        nb_add_ri(g, 13, 16)
+        nb_sub_ri(g, 0, 2)
+        nb_jmp(g, name + "_l2")
+        nb_label(g, name + "_tail")
+        nb_cmp_ri(g, 0, 0)
+        nb_jcc(g, 14, name + "_horiz")
+        nx_mm_xmm_mem(g, 242, 16, 4, 12, 0)
+        nx_mm_xmm_mem(g, 242, 16, 5, 13, 0)
+        nx_mm_xmm_rr(g, 242, 89, 4, 5)
+        nx_mm_xmm_rr(g, 242, 88, 0, 4)
+        nb_add_ri(g, 12, 8)
+        nb_add_ri(g, 13, 8)
+        nb_dec(g, 0)
+        nb_jmp(g, name + "_tail")
+        nb_label(g, name + "_horiz")
+        nx_mm_xmm_rr(g, 102, 88, 0, 1)
+        nx_mm_xmm_rr(g, 102, 88, 2, 3)
+        nx_mm_xmm_rr(g, 102, 88, 0, 2)
+    } else {
+        nb_label(g, name + "_l16")
+        nb_cmp_ri(g, 0, 16)
+        nb_jcc(g, 12, name + "_l4")
+        t = 0
+        while t < 4 {
+            nx_mm_xmm_mem(g, 0, 16, 2, 12, t * 16)
+            nx_mm_xmm_mem(g, 0, 16, 3, 13, t * 16)
+            nx_mm_xmm_rr(g, 0, 89, 2, 3)
+            nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 6, 2)
+            nx_mm_xmm_rr(g, 102, 88, 0, 6)
+            nb_b(g, 102); nb_b(g, 15); nb_b(g, 112)
+            nb_modrm(g, 3, 6, 2); nb_b(g, 78)
+            nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 6, 6)
+            nx_mm_xmm_rr(g, 102, 88, 1, 6)
+            t = t + 1
+        }
+        nb_add_ri(g, 12, 64)
+        nb_add_ri(g, 13, 64)
+        nb_sub_ri(g, 0, 16)
+        nb_jmp(g, name + "_l16")
+        nb_label(g, name + "_l4")
+        nb_cmp_ri(g, 0, 4)
+        nb_jcc(g, 12, name + "_tail")
+        nx_mm_xmm_mem(g, 0, 16, 2, 12, 0)
+        nx_mm_xmm_mem(g, 0, 16, 3, 13, 0)
+        nx_mm_xmm_rr(g, 0, 89, 2, 3)
+        nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 6, 2)
+        nx_mm_xmm_rr(g, 102, 88, 0, 6)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 112)
+        nb_modrm(g, 3, 6, 2); nb_b(g, 78)
+        nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 6, 6)
+        nx_mm_xmm_rr(g, 102, 88, 1, 6)
+        nb_add_ri(g, 12, 16)
+        nb_add_ri(g, 13, 16)
+        nb_sub_ri(g, 0, 4)
+        nb_jmp(g, name + "_l4")
+        nb_label(g, name + "_tail")
+        nb_cmp_ri(g, 0, 0)
+        nb_jcc(g, 14, name + "_horiz")
+        nx_mm_xmm_mem(g, 243, 16, 2, 12, 0)
+        nb_b(g, 243); nb_b(g, 15); nb_b(g, 90); nb_b(g, 210)
+        nx_mm_xmm_mem(g, 243, 16, 3, 13, 0)
+        nb_b(g, 243); nb_b(g, 15); nb_b(g, 90); nb_b(g, 219)
+        nx_mm_xmm_rr(g, 242, 89, 2, 3)
+        nx_mm_xmm_rr(g, 242, 88, 0, 2)
+        nb_add_ri(g, 12, 4)
+        nb_add_ri(g, 13, 4)
+        nb_dec(g, 0)
+        nb_jmp(g, name + "_tail")
+        nb_label(g, name + "_horiz")
+        nx_mm_xmm_rr(g, 102, 88, 0, 1)
+    }
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 112); nb_b(g, 200); nb_b(g, 78)
+    nx_mm_xmm_rr(g, 242, 88, 0, 1)
     nb_movq_rax_xmm(g, 0)
-    nb_movq_xmm_rax(g, 1)
-    nb_load(g, 0, 4, 0)
-    nb_movq_xmm_rax(g, 0)
-    nb_xmm_op(g, 88)
-    nb_movq_rax_xmm(g, 0)
-    nb_store(g, 4, 0, 0)
-    nb_inc(g, 1)
-    nb_jmp(g, name + "_loop")
-    nb_label(g, name + "_done")
-    nb_pop(g, 0)
-    nb_pop(g, 1)
     nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+}
+
+// int8 / bf16 tensor kernels: rt_vec8_sum/dot, rt_vec16_sum/dot.
+// sum8 uses psadbw on bytes biased by xor 0x80 (signed+128),
+// then subtracts 128 per packed element: exact integer result.
+// sum16 widens bf16 lanes (punpckwd + pslld 16) to f32 then
+// accumulates in f64 like the f32 path. dot8/dot16 are scalar
+// (correct, not the benchmark path).
+fn nx_emit_vec_small_runtime(g: dict) {
+    nb_label(g, "rt_vec8_sum")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_push(g, 14)
+    nb_load(g, 12, 7, 0)
+    nb_load(g, 13, 7, 8)
+    nb_xor_rr(g, 14, 14)
+    nx_mm_zero_xmm(g, 0)
+    nx_mm_zero_xmm(g, 6)
+    nb_mov_ri(g, 0, 0 - 2139062144)
+    // movd xmm7,eax ; pshufd xmm7,xmm7,0
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 110); nb_b(g, 248)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 112); nb_b(g, 255); nb_b(g, 0)
+    nb_label(g, "rt_v8s_64")
+    nb_cmp_ri(g, 13, 64)
+    nb_jcc(g, 12, "rt_v8s_16")
+    t = 0
+    while t < 4 {
+        nx_mm_xmm_mem(g, 102, 16, 1, 12, t * 16)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 239); nb_b(g, 207)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 246); nb_b(g, 206)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 212); nb_b(g, 193)
+        t = t + 1
+    }
+    nb_add_ri(g, 12, 64)
+    nb_sub_ri(g, 13, 64)
+    nb_add_ri(g, 14, 64)
+    nb_jmp(g, "rt_v8s_64")
+    nb_label(g, "rt_v8s_16")
+    nb_cmp_ri(g, 13, 16)
+    nb_jcc(g, 12, "rt_v8s_tail")
+    nx_mm_xmm_mem(g, 102, 16, 1, 12, 0)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 239); nb_b(g, 207)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 246); nb_b(g, 206)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 212); nb_b(g, 193)
+    nb_add_ri(g, 12, 16)
+    nb_sub_ri(g, 13, 16)
+    nb_add_ri(g, 14, 16)
+    nb_jmp(g, "rt_v8s_16")
+    nb_label(g, "rt_v8s_tail")
+    nb_xor_rr(g, 8, 8)
+    nb_label(g, "rt_v8s_tloop")
+    nb_cmp_ri(g, 13, 0)
+    nb_jcc(g, 14, "rt_v8s_done")
+    // movsx rax, byte [r12]
+    nb_b(g, 73); nb_b(g, 15); nb_b(g, 190); nb_b(g, 4); nb_b(g, 36)
+    nb_add_rr(g, 8, 0)
+    nb_inc(g, 12)
+    nb_dec(g, 13)
+    nb_jmp(g, "rt_v8s_tloop")
+    nb_label(g, "rt_v8s_done")
+    nx_movq_reg_xmm(g, 0, 0)
+    // psrldq xmm0,8 ; movq rcx,xmm0
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 115); nb_b(g, 216); nb_b(g, 8)
+    nx_movq_reg_xmm(g, 1, 0)
+    nb_add_rr(g, 0, 1)
+    nx_shift_ri(g, 4, 14, 7)
+    nb_sub_rr(g, 0, 14)
+    nb_add_rr(g, 0, 8)
+    nb_cvtsi2sd(g)
+    nb_movq_rax_xmm(g, 0)
+    nb_pop(g, 14)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    nb_label(g, "rt_vec8_dot")
+    nb_push(g, 12)
+    nb_push(g, 14)
+    nb_load(g, 12, 7, 0)
+    nb_load(g, 14, 6, 0)
+    nb_load(g, 0, 7, 8)
+    nb_load(g, 1, 6, 8)
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 14, "rt_v8d_n")
+    nb_mov_rr(g, 0, 1)
+    nb_label(g, "rt_v8d_n")
+    nb_mov_rr(g, 2, 0)
+    nb_xor_rr(g, 8, 8)
+    nb_label(g, "rt_v8d_loop")
+    nb_cmp_ri(g, 2, 0)
+    nb_jcc(g, 14, "rt_v8d_done")
+    nb_b(g, 73); nb_b(g, 15); nb_b(g, 190); nb_b(g, 4); nb_b(g, 36)
+    nb_b(g, 73); nb_b(g, 15); nb_b(g, 190); nb_b(g, 12); nb_b(g, 38)
+    nb_imul_rr(g, 0, 1)
+    nb_add_rr(g, 8, 0)
+    nb_inc(g, 12)
+    nb_inc(g, 14)
+    nb_dec(g, 2)
+    nb_jmp(g, "rt_v8d_loop")
+    nb_label(g, "rt_v8d_done")
+    nb_mov_rr(g, 0, 8)
+    nb_cvtsi2sd(g)
+    nb_movq_rax_xmm(g, 0)
+    nb_pop(g, 14)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    nb_label(g, "rt_vec16_sum")
+    nb_push(g, 12)
+    nb_load(g, 12, 7, 0)
+    nb_load(g, 0, 7, 8)
+    nx_mm_zero_xmm(g, 0)
+    nx_mm_zero_xmm(g, 1)
+    nx_mm_zero_xmm(g, 6)
+    nb_label(g, "rt_v16s_16")
+    nb_cmp_ri(g, 0, 16)
+    nb_jcc(g, 12, "rt_v16s_4")
+    t = 0
+    while t < 2 {
+        nx_mm_xmm_mem(g, 102, 16, 2, 12, t * 16)
+        // movdqa xmm4,xmm2; punpcklwd xmm4,xmm6; pslld xmm4,16
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 111); nb_b(g, 226)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 97); nb_b(g, 230)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 114); nb_b(g, 244); nb_b(g, 16)
+        nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 5, 4)
+        nx_mm_xmm_rr(g, 102, 88, 0, 5)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 112)
+        nb_modrm(g, 3, 5, 4); nb_b(g, 78)
+        nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 5, 5)
+        nx_mm_xmm_rr(g, 102, 88, 1, 5)
+        // punpckhwd xmm2,xmm6; pslld xmm2,16
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 105); nb_b(g, 214)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 114); nb_b(g, 242); nb_b(g, 16)
+        nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 5, 2)
+        nx_mm_xmm_rr(g, 102, 88, 0, 5)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 112)
+        nb_modrm(g, 3, 5, 2); nb_b(g, 78)
+        nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 5, 5)
+        nx_mm_xmm_rr(g, 102, 88, 1, 5)
+        t = t + 1
+    }
+    nb_add_ri(g, 12, 32)
+    nb_sub_ri(g, 0, 16)
+    nb_jmp(g, "rt_v16s_16")
+    nb_label(g, "rt_v16s_4")
+    nb_cmp_ri(g, 0, 4)
+    nb_jcc(g, 12, "rt_v16s_tail")
+    nx_mm_xmm_mem(g, 243, 126, 2, 12, 0)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 97); nb_b(g, 214)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 114); nb_b(g, 242); nb_b(g, 16)
+    nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 5, 2)
+    nx_mm_xmm_rr(g, 102, 88, 0, 5)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 112)
+    nb_modrm(g, 3, 5, 2); nb_b(g, 78)
+    nb_b(g, 15); nb_b(g, 90); nb_modrm(g, 3, 5, 5)
+    nx_mm_xmm_rr(g, 102, 88, 1, 5)
+    nb_add_ri(g, 12, 8)
+    nb_sub_ri(g, 0, 4)
+    nb_jmp(g, "rt_v16s_4")
+    nb_label(g, "rt_v16s_tail")
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, "rt_v16s_horiz")
+    // movzx eax, word [r12]; shl eax,16; movd xmm2,eax; cvtss2sd
+    nb_b(g, 65); nb_b(g, 15); nb_b(g, 183); nb_b(g, 4); nb_b(g, 36)
+    nx_shift_ri(g, 4, 0, 16)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 110); nb_b(g, 208)
+    nb_b(g, 243); nb_b(g, 15); nb_b(g, 90); nb_b(g, 210)
+    nx_mm_xmm_rr(g, 242, 88, 0, 2)
+    nb_add_ri(g, 12, 2)
+    nb_dec(g, 0)
+    nb_jmp(g, "rt_v16s_tail")
+    nb_label(g, "rt_v16s_horiz")
+    nx_mm_xmm_rr(g, 102, 88, 0, 1)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 112); nb_b(g, 200); nb_b(g, 78)
+    nx_mm_xmm_rr(g, 242, 88, 0, 1)
+    nb_movq_rax_xmm(g, 0)
+    nb_pop(g, 12)
+    nb_ret(g)
+
+    nb_label(g, "rt_vec16_dot")
+    nb_push(g, 12)
+    nb_push(g, 14)
+    nb_load(g, 12, 7, 0)
+    nb_load(g, 14, 6, 0)
+    nb_load(g, 0, 7, 8)
+    nb_load(g, 1, 6, 8)
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 14, "rt_v16d_n")
+    nb_mov_rr(g, 0, 1)
+    nb_label(g, "rt_v16d_n")
+    nb_mov_rr(g, 2, 0)
+    nx_mm_zero_xmm(g, 0)
+    nb_label(g, "rt_v16d_loop")
+    nb_cmp_ri(g, 2, 0)
+    nb_jcc(g, 14, "rt_v16d_done")
+    nb_b(g, 65); nb_b(g, 15); nb_b(g, 183); nb_b(g, 4); nb_b(g, 36)
+    nx_shift_ri(g, 4, 0, 16)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 110); nb_b(g, 208)
+    nb_b(g, 243); nb_b(g, 15); nb_b(g, 90); nb_b(g, 210)
+    nb_b(g, 65); nb_b(g, 15); nb_b(g, 183); nb_b(g, 4); nb_b(g, 38)
+    nx_shift_ri(g, 4, 0, 16)
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 110); nb_b(g, 216)
+    nb_b(g, 243); nb_b(g, 15); nb_b(g, 90); nb_b(g, 219)
+    nx_mm_xmm_rr(g, 242, 89, 2, 3)
+    nx_mm_xmm_rr(g, 242, 88, 0, 2)
+    nb_add_ri(g, 12, 2)
+    nb_add_ri(g, 14, 2)
+    nb_dec(g, 2)
+    nb_jmp(g, "rt_v16d_loop")
+    nb_label(g, "rt_v16d_done")
+    nb_movq_rax_xmm(g, 0)
+    nb_pop(g, 14)
     nb_pop(g, 12)
     nb_ret(g)
 }
@@ -1181,29 +1734,54 @@ fn nx_emit_vec_simple(g: dict, kind: i64) {
     nb_xor_rr(g, 6, 6)
     nb_jmp(g, "rt_memset")
 
-    // scale(x, s f64 bits)
+    // scale(x, s f64 bits) packed SSE mul
     name = nx_vec_name(kind, "scale")
     nb_label(g, name)
     nb_push(g, 12)
-    nb_push(g, 13)
-    nb_mov_rr(g, 12, 7)
-    nb_mov_rr(g, 13, 6)
-    nb_xor_rr(g, 1, 1)
-    nb_label(g, name + "_loop")
-    nb_load(g, 0, 12, 8)
-    nb_cmp_rr(g, 1, 0)
-    nb_jcc(g, 13, name + "_done")
-    nb_load(g, 8, 12, 0)
-    nx_load_elem_xmm(g, 0, 8, 1, kind)
-    if kind == 4 { nx_cvtss2sd(g) }
-    nx_movq_xmm_reg(g, 1, 13)
-    nb_xmm_op(g, 89)
-    nb_load(g, 8, 12, 0)
-    nx_store_elem_xmm0(g, 8, 1, kind)
-    nb_inc(g, 1)
-    nb_jmp(g, name + "_loop")
+    nb_load(g, 12, 7, 0)
+    nb_load(g, 0, 7, 8)
+    nx_movq_xmm_reg(g, 0, 6)
+    if kind == 4 {
+        nx_cvtsd2ss(g)
+        nb_b(g, 15); nb_b(g, 198); nb_b(g, 192); nb_b(g, 0)
+    } else {
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 198); nb_b(g, 192); nb_b(g, 0)
+    }
+    w = 4
+    pp = 0
+    if kind == 8 { w = 2; pp = 102 }
+    nb_label(g, name + "_l4w")
+    nb_cmp_ri(g, 0, 4 * w)
+    nb_jcc(g, 12, name + "_l1w")
+    t = 0
+    while t < 4 {
+        nx_mm_xmm_mem(g, pp, 16, 1, 12, t * 16)
+        nx_mm_xmm_rr(g, pp, 89, 1, 0)
+        nx_mm_xmm_mem(g, pp, 17, 1, 12, t * 16)
+        t = t + 1
+    }
+    nb_add_ri(g, 12, 64)
+    nb_sub_ri(g, 0, 4 * w)
+    nb_jmp(g, name + "_l4w")
+    nb_label(g, name + "_l1w")
+    nb_cmp_ri(g, 0, w)
+    nb_jcc(g, 12, name + "_tail")
+    nx_mm_xmm_mem(g, pp, 16, 1, 12, 0)
+    nx_mm_xmm_rr(g, pp, 89, 1, 0)
+    nx_mm_xmm_mem(g, pp, 17, 1, 12, 0)
+    nb_add_ri(g, 12, 16)
+    nb_sub_ri(g, 0, w)
+    nb_jmp(g, name + "_l1w")
+    nb_label(g, name + "_tail")
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 14, name + "_done")
+    nx_mm_xmm_mem(g, nx_prefix(kind), 16, 1, 12, 0)
+    nx_mm_xmm_rr(g, nx_prefix(kind), 89, 1, 0)
+    nx_mm_xmm_mem(g, nx_prefix(kind), 17, 1, 12, 0)
+    nb_add_ri(g, 12, kind)
+    nb_dec(g, 0)
+    nb_jmp(g, name + "_tail")
     nb_label(g, name + "_done")
-    nb_pop(g, 13)
     nb_pop(g, 12)
     nb_ret(g)
 
@@ -2451,6 +3029,7 @@ fn nx_emit_rec_runtime(g: dict) {
 
 fn nx_emit_all_vec_runtime(g: dict) {
     nx_emit_vec_basic_runtime(g)
+    nx_emit_vec_small_runtime(g)
     kind = 4
     while kind <= 8 {
         nx_emit_vec_sum_dot(g, kind)
@@ -2491,7 +3070,15 @@ fn nx_is_dyn_t(t: str) -> bool { return starts_with(t, "dyn:") }
 fn nx_dyn_elem(t: str) -> str {
     return substr(t, 4, len(t) - 4)
 }
+// value type seen by user code for an element read
+fn nx_dyn_value_elem(t: str) -> str {
+    e = nx_dyn_elem(t)
+    if e == "i8" || e == "bf16" { return "f64" }
+    return e
+}
 fn nx_dyn_kind(t: str) -> i64 {
+    if nx_dyn_elem(t) == "i8" { return 1 }
+    if nx_dyn_elem(t) == "bf16" { return 2 }
     if nx_dyn_elem(t) == "f32" { return 4 }
     return 8
 }
@@ -2590,6 +3177,14 @@ fn nx_guess_call(g: dict, e: i64) -> str {
             name == "fill32" {
         return "dyn:f32"
     }
+    if name == "zeros8" || name == "ones8" ||
+            name == "fill8" {
+        return "dyn:i8"
+    }
+    if name == "zerosbf16" || name == "onesbf16" ||
+            name == "fillbf16" {
+        return "dyn:bf16"
+    }
     if name == "get_num" || name == "json_num" ||
             name == "train" || name == "llm_loss" ||
             name == "sum" || name == "dot" ||
@@ -2609,7 +3204,7 @@ fn nx_guess_call(g: dict, e: i64) -> str {
     if name == "pop" {
         if child_count(g, e) > 0 {
             t = nt_guess(g, child_at(g, e, 0))
-            if nx_is_dyn_t(t) { return nx_dyn_elem(t) }
+            if nx_is_dyn_t(t) { return nx_dyn_value_elem(t) }
         }
         return "f64"
     }
@@ -2671,6 +3266,7 @@ fn nx_guess_call(g: dict, e: i64) -> str {
         return "i64"
     }
     if name == "set_key" || name == "push" ||
+            name == "free_tensor" ||
             name == "print" || name == "println" ||
             name == "write" ||
             name == "print_err" || name == "reap_children" ||
@@ -2687,7 +3283,29 @@ fn nx_guess_call(g: dict, e: i64) -> str {
             name == "brand" || name == "store" ||
             name == "game" || name == "trees" ||
             name == "coins" || name == "houses" ||
-            name == "play" {
+            name == "play" || name == "anime" ||
+            name == "episode" || name == "scene" ||
+            name == "shot" || name == "character" ||
+            name == "act" || name == "rig" ||
+            name == "keyframe" || name == "ik" ||
+            name == "expression" || name == "outfit" ||
+            name == "mocap" || name == "camera" ||
+            name == "camera_key" || name == "lens" ||
+            name == "focus" || name == "particles" ||
+            name == "weather" || name == "vfx" ||
+            name == "rain" || name == "steam" ||
+            name == "transition" || name == "place" ||
+            name == "layer" || name == "grade" ||
+            name == "dialogue" || name == "subtitle" ||
+            name == "music" || name == "sound" ||
+            name == "voice" || name == "title_card" ||
+            name == "credits" || name == "fps" ||
+            name == "export_video" ||
+            name == "export_frames" ||
+            name == "turnaround" ||
+            name == "quality_check" ||
+            name == "auto_anime" || name == "style" ||
+            name == "resolution" {
         return "void"
     }
     if starts_with(name, "__") {
@@ -2926,10 +3544,15 @@ fn nx_builtin(g: dict, e: i64, name: str, line: i64) -> i64 {
     // tensors constructors
     if name == "zeros" || name == "ones" || name == "fill" ||
             name == "zeros32" || name == "ones32" ||
-            name == "fill32" || name == "shared_zeros" {
+            name == "fill32" || name == "shared_zeros" ||
+            name == "zeros8" || name == "ones8" ||
+            name == "fill8" || name == "zerosbf16" ||
+            name == "onesbf16" || name == "fillbf16" {
         kind = 8
         elem = "f64"
         if ends_with(name, "32") { kind = 4; elem = "f32" }
+        if ends_with(name, "bf16") { kind = 2; elem = "bf16" }
+        if ends_with(name, "8") { kind = 1; elem = "i8" }
         is_fill = starts_with(name, "fill")
         want = 1
         if is_fill { want = 2 }
@@ -2976,6 +3599,15 @@ fn nx_builtin(g: dict, e: i64, name: str, line: i64) -> i64 {
         nt_set_type(g, "dyn:" + elem)
         return 0
     }
+    if name == "free_tensor" {
+        if n != 1 {
+            return nx_fatal(g, "free_tensor() needs one big " +
+                "list name: free_tensor(weights)", line, "")
+        }
+        t = nx_var_dyn_type(g, child_at(g, e, 0), name, line)
+        if t == "" { return 0 - 1 }
+        return nx_call_rt(g, e, "rt_vec_free", t, "void")
+    }
     if name == "push" || name == "pop" || name == "sum" ||
             name == "dot" {
         if n < 1 {
@@ -2995,7 +3627,7 @@ fn nx_builtin(g: dict, e: i64, name: str, line: i64) -> i64 {
         }
         if name == "pop" {
             return nx_call_rt(g, e, "rt_vec_pop", t,
-                              nx_dyn_elem(t))
+                              nx_dyn_value_elem(t))
         }
         if name == "sum" {
             return nx_call_rt(g, e, nx_vec_name(kind, "sum"), t,
@@ -3065,6 +3697,11 @@ fn nx_builtin(g: dict, e: i64, name: str, line: i64) -> i64 {
             j = j + 1
         }
         if ml_scalars != "" { types = types + "," + ml_scalars }
+        if elem == "i8" || elem == "bf16" {
+            return nx_fatal(g, name + "() does not run on " +
+                elem + " lists yet; use fill/sum/dot/index/" +
+                "free_tensor, or zeros32 for training", line, "")
+        }
         kind = 8
         if elem == "f32" { kind = 4 }
         return nx_call_rt(g, e, nx_vec_name(kind, name), types,
@@ -3281,6 +3918,39 @@ fn nx_builtin(g: dict, e: i64, name: str, line: i64) -> i64 {
     if name == "play" {
         return nx_call_rt(g, e, "fn_cgxrt_play", "", "void")
     }
+    // anime engine (Scargox-written runtime, additions only)
+    if name == "anime" {
+        return nx_call_rt(g, e, "fn_cgxrt_anime", "str,i64", "void")
+    }
+    if name == "act" || name == "rig" || name == "keyframe" ||
+            name == "ik" || name == "expression" ||
+            name == "outfit" || name == "mocap" ||
+            name == "dialogue" || name == "voice" {
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "str,str",
+                          "void")
+    }
+    if name == "episode" || name == "scene" || name == "shot" ||
+            name == "character" || name == "camera" ||
+            name == "camera_key" || name == "lens" ||
+            name == "focus" || name == "particles" ||
+            name == "weather" || name == "vfx" ||
+            name == "steam" || name == "transition" ||
+            name == "place" || name == "layer" ||
+            name == "grade" || name == "subtitle" ||
+            name == "music" || name == "sound" ||
+            name == "title_card" || name == "credits" ||
+            name == "export_video" || name == "export_frames" ||
+            name == "turnaround" || name == "auto_anime" ||
+            name == "style" || name == "resolution" {
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "str", "void")
+    }
+    if name == "rain" || name == "fps" {
+        return nx_call_rt(g, e, "fn_cgxrt_" + name, "i64", "void")
+    }
+    if name == "quality_check" {
+        return nx_call_rt(g, e, "fn_cgxrt_quality_check", "",
+                          "void")
+    }
     if name == "hero" {
         return nx_call_rt(g, e, "fn_cgxrt_hero",
                           "str,str,str,str", "str")
@@ -3490,6 +4160,7 @@ fn nx_all_runtime_needs(name: str) -> bool {
         nx_llm_runtime_needs(name) ||
         nx_web_runtime_needs(name) ||
         nx_game_runtime_needs(name) ||
+        nx_anime_runtime_needs(name) ||
         nx_netdb_runtime_needs(name)
 }
 fn nx_all_runtime_source() -> str {
@@ -3497,6 +4168,7 @@ fn nx_all_runtime_source() -> str {
         nx_llm_runtime_source() + "\n" +
         nx_web_runtime_source() + "\n" +
         nx_game_runtime_source() + "\n" +
+        nx_anime_runtime_source() + "\n" +
         nx_netdb_runtime_source() + "\n"
 }
 

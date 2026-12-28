@@ -1,0 +1,10 @@
+shared = shared_zeros(4)
+pid = fork_process()
+if pid == 0 {
+    shared[0] = 1
+    exit(0)
+} else {
+    shared[0] = 2
+}
+waited = wait_children()
+print(shared[0])

@@ -1,0 +1,23 @@
+// when / guard / ternary / assert: the verbose-at-scale patterns
+fn label_for(score) {
+    guard score >= 0 else return "invalid"
+    return "top" if score >= 90
+    result = ""
+    result = score >= 50 ? "pass" : "fail"
+    return result
+}
+
+fn report(score) {
+    assert score <= 100, "score above 100"
+    when score {
+        90..=100 => p "A: {label_for(score)}"
+        75..90 => p "B: {label_for(score)}"
+        50..75 => p "C: {label_for(score)}"
+        _ => p "retry: {label_for(score)}"
+    }
+}
+
+scores = [95, 82, 61, 40]
+each score in scores {
+    report(score)
+}

@@ -1,0 +1,18 @@
+// Buggy airlock: each door opens without checking the other door.
+// model: initial=0
+// states: 0=both_closed, 1=inner_open, 2=outer_open, 3=both_open
+// events: 0=open_inner, 1=close_inner, 2=open_outer, 3=close_outer
+
+fn step(state, event) {
+    if event == 0 && state == 0 { return 1 }
+    if event == 0 && state == 2 { return 3 }
+    if event == 1 && state == 1 { return 0 }
+    if event == 1 && state == 3 { return 2 }
+    if event == 2 && state == 0 { return 2 }
+    if event == 2 && state == 1 { return 3 }
+    if event == 3 && state == 2 { return 0 }
+    if event == 3 && state == 3 { return 1 }
+    return state
+}
+
+fn invariant(state) { return state != 3 }

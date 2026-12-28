@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scargox GPU UI — WebGL2 + WebGPU prototype</title>
+<style>
+  html,body{margin:0;background:#050807;color:#d7ffe2;font-family:system-ui,sans-serif}
+  #wrap{width:960px;margin:18px auto}
+  canvas{display:block;border-radius:14px}
+  #gl{width:960px;height:560px;background:#071009}
+  #row{display:flex;gap:16px;margin-top:14px;align-items:flex-start}
+  #gpu{width:300px;height:150px;background:#0a1410}
+  #note{font-size:13px;line-height:1.55;color:#9fd8ae;max-width:620px}
+  code{color:#5eead4}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gl" width="960" height="560"></canvas>
+  <div id="row">
+    <canvas id="gpu" width="300" height="150"></canvas>
+    <div id="note">
+      Main UI above is drawn entirely with <b>WebGL2</b> (SDF rounded-rect
+      shader + glyph-atlas text, 2 draw calls/frame) and is fully
+      interactive: buttons, slider drag, toggle. The small panel is a
+      separate <b>WebGPU</b> render pipeline (WGSL). On this VM there is no
+      physical GPU: Chrome runs both through SwiftShader (software Vulkan),
+      which the footer reports honestly from the driver strings.
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+const W = 960, H = 560;
+const canvas = document.getElementById("gl");
+const gl = canvas.getContext("webgl2", { antialias: true });
+if (!gl) throw new Error("WebGL2 unavailable");
+const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+const RENDERER = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+
+// ------------------------------------------------------------- shaders
+function program(vsSrc, fsSrc) {
+  const sh = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+      throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+    throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+// Shape pass: each quad carries its local coords + size so the fragment
+// shader can evaluate a rounded-rect SDF (crisp corners, soft shadow edge).
+const shapeProg = program(`#version 300 es
+layout(location=0) in vec2 aPos;    // px, top-left origin
+layout(location=1) in vec2 aLocal;  // px inside the rect
+layout(location=2) in vec2 aSize;   // rect size px
+layout(location=3) in vec4 aColor;
+layout(location=4) in float aRadius;
+uniform vec2 uRes;
+out vec2 vLocal; out vec2 vSize; out vec4 vColor; out float vRadius;
+void main(){
+  vLocal=aLocal; vSize=aSize; vColor=aColor; vRadius=aRadius;
+  vec2 clip = (aPos/uRes)*2.0-1.0;
+  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+}`, `#version 300 es
+precision highp float;
+in vec2 vLocal; in vec2 vSize; in vec4 vColor; in float vRadius;
+out vec4 frag;
+float sdRoundBox(vec2 p, vec2 b, float r){
+  vec2 q = abs(p)-b+r;
+  return length(max(q,0.0)) + min(max(q.x,q.y),0.0) - r;
+}
+void main(){
+  float d = sdRoundBox(vLocal - vSize*0.5, vSize*0.5, vRadius);
+  float a = 1.0 - smoothstep(-1.0, 1.0, d);
+  if (a <= 0.0) discard;
+  frag = vec4(vColor.rgb, vColor.a * a);
+}`);
+// Text pass: quads sampling a glyph atlas texture.
+const textProg = program(`#version 300 es
+layout(location=0) in vec2 aPos;
+layout(location=1) in vec2 aUv;
+layout(location=2) in vec4 aColor;
+uniform vec2 uRes;
+out vec2 vUv; out vec4 vColor;
+void main(){
+  vUv=aUv; vColor=aColor;
+  vec2 clip = (aPos/uRes)*2.0-1.0;
+  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+}`, `#version 300 es
+precision highp float;
+uniform sampler2D uAtlas;
+in vec2 vUv; in vec4 vColor;
+out vec4 frag;
+void main(){
+  float a = texture(uAtlas, vUv).a;
+  if (a <= 0.0) discard;
+  frag = vec4(vColor.rgb, vColor.a * a);
+}`);
+
+// ------------------------------------------------------------- glyph atlas
+const ATLAS_BASE = 40; // px font size baked into the atlas
+const glyphs = {};
+let atlasW = 1024, atlasH = 512;
+{
+  const c = document.createElement("canvas");
+  c.width = atlasW; c.height = atlasH;
+  const ctx = c.getContext("2d");
+  ctx.font = `600 ${ATLAS_BASE}px system-ui, sans-serif`;
+  ctx.fillStyle = "#fff"; ctx.textBaseline = "top";
+  let x = 2, y = 2, rowH = ATLAS_BASE + 14;
+  for (let code = 32; code < 127; code++) {
+    const ch = String.fromCharCode(code);
+    const w = Math.ceil(ctx.measureText(ch).width) + 2;
+    if (x + w > atlasW - 2) { x = 2; y += rowH; }
+    ctx.fillText(ch, x, y);
+    glyphs[ch] = { x, y, w, h: rowH };
+    x += w + 2;
+  }
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+}
+function textWidth(s, size) {
+  const k = size / ATLAS_BASE;
+  let w = 0;
+  for (const ch of s) w += (glyphs[ch] ? glyphs[ch].w - 2 : ATLAS_BASE * 0.5) * k;
+  return w;
+}
+
+// ------------------------------------------------------------- batching
+const shapeData = [], textData = [];
+function rect(x, y, w, h, color, radius = 10) {
+  const corners = [[0,0],[w,0],[0,h],[w,0],[w,h],[0,h]];
+  for (const [lx, ly] of corners)
+    shapeData.push(x + lx, y + ly, lx, ly, w, h,
+                   color[0], color[1], color[2], color[3] ?? 1, radius);
+}
+function circle(cx, cy, r, color) { rect(cx - r, cy - r, r * 2, r * 2, color, r); }
+function text(s, x, y, size, color) {
+  const k = size / ATLAS_BASE;
+  let cx = x;
+  for (const ch of s) {
+    const g = glyphs[ch];
+    if (!g) { cx += size * 0.5; continue; }
+    const w = g.w * k, h = g.h * k;
+    const u0 = g.x / atlasW, v0 = g.y / atlasH;
+    const u1 = (g.x + g.w) / atlasW, v1 = (g.y + g.h) / atlasH;
+    const quad = [[0,0,u0,v0],[w,0,u1,v0],[0,h,u0,v1],
+                  [w,0,u1,v0],[w,h,u1,v1],[0,h,u0,v1]];
+    for (const [lx, ly, u, v] of quad)
+      textData.push(cx + lx, y + ly, u, v,
+                    color[0], color[1], color[2], color[3] ?? 1);
+    cx += (g.w - 2) * k;
+  }
+  return cx - x;
+}
+const shapeBuf = gl.createBuffer(), textBuf = gl.createBuffer();
+function upload(buf, data) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+}
+
+// ------------------------------------------------------------- UI state
+const state = { count: 0, slider: 0.35, toggle: false,
+                hover: null, pressed: null, dragging: false };
+const L = {  // layout (canvas px) — also used by the CDP test driver
+  minus:  { x: 70,  y: 210, w: 64, h: 64 },
+  plus:   { x: 310, y: 210, w: 64, h: 64 },
+  slider: { x: 70,  y: 420, w: 770, h: 14 },
+  toggle: { x: 640, y: 215, w: 84, h: 44 },
+  reset:  { x: 640, y: 276, w: 150, h: 44 },
+};
+const C = {
+  bg: [0.027, 0.063, 0.043], panel: [0.055, 0.11, 0.078],
+  panelEdge: [0.10, 0.23, 0.15], accent: [0.13, 0.83, 0.45],
+  accentHot: [0.25, 0.95, 0.55], accentDim: [0.05, 0.35, 0.20],
+  text: [0.86, 1.0, 0.90], muted: [0.55, 0.78, 0.62],
+  dark: [0.02, 0.05, 0.03], track: [0.10, 0.20, 0.14],
+};
+const inRect = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+
+function button(r, label, id) {
+  const hot = state.hover === id, down = state.pressed === id;
+  rect(r.x, r.y, r.w, r.h, down ? C.accentHot : hot ? C.accent : C.accentDim, 14);
+  const size = label.length > 2 ? 22 : 36;
+  const w = textWidth(label, size);
+  text(label, r.x + (r.w - w) / 2, r.y + (r.h - size) / 2 - 2, size,
+       hot || down ? C.dark : C.text);
+}
+
+let frames = 0, firstFrameAt = 0, lastFps = 0, fpsCount = 0, fpsAt = 0;
+function buildFrame(now) {
+  shapeData.length = 0; textData.length = 0;
+  rect(0, 0, W, H, C.bg, 0);
+  // animated accent orbs (proves continuous GPU redraw)
+  for (let i = 0; i < 5; i++) {
+    const t = now / 1400 + i * 1.7;
+    circle(760 + Math.cos(t) * 90, 110 + Math.sin(t * 1.3) * 46,
+           26 - i * 4, [C.accent[0], C.accent[1], C.accent[2], 0.16 - i * 0.025]);
+  }
+  text("Scargox GPU UI", 48, 34, 40, C.text);
+  text("WebGL2 SDF shapes + glyph atlas - interactive", 50, 86, 19, C.muted);
+
+  // counter card
+  rect(48, 140, 470, 190, C.panel, 18);
+  rect(48, 140, 470, 3, C.panelEdge, 2);
+  text("Counter", 70, 158, 22, C.muted);
+  const num = String(state.count);
+  text(num, 222 - textWidth(num, 64) / 2, 196, 64, C.accentHot);
+  button(L.minus, "-", "minus");
+  button(L.plus, "+", "plus");
+
+  // toggle card
+  rect(560, 140, 352, 190, C.panel, 18);
+  rect(560, 140, 352, 3, C.panelEdge, 2);
+  text("Turbo mode", 640, 158, 22, C.muted);
+  const tg = L.toggle;
+  rect(tg.x, tg.y, tg.w, tg.h, state.toggle ? C.accent : C.track, tg.h / 2);
+  circle(tg.x + (state.toggle ? tg.w - 22 : 22), tg.y + tg.h / 2, 17,
+         state.toggle ? C.dark : C.muted);
+  text(state.toggle ? "ON" : "OFF", tg.x + tg.w + 18, tg.y + 8, 26,
+       state.toggle ? C.accentHot : C.muted);
+  button(L.reset, "Reset", "reset");
+
+  // slider card
+  rect(48, 352, 864, 118, C.panel, 18);
+  rect(48, 352, 864, 3, C.panelEdge, 2);
+  const s = L.slider;
+  text("Power", 70, 368, 22, C.muted);
+  const pct = Math.round(state.slider * 100) + "%";
+  text(pct, 830 - textWidth(pct, 30), 362, 30, C.accentHot);
+  rect(s.x, s.y, s.w, s.h, C.track, 7);
+  rect(s.x, s.y, s.w * state.slider, s.h, C.accent, 7);
+  circle(s.x + s.w * state.slider, s.y + s.h / 2, 16,
+         state.hover === "slider" || state.dragging ? C.accentHot : C.accent);
+
+  // footer: honest platform + live stats
+  text(`renderer: ${RENDERER}`.slice(0, 92), 48, 492, 15, C.muted);
+  text(`frames: ${frames}   fps: ${lastFps}   draw calls/frame: 2   ` +
+       `webgpu: ${webgpu.status}`, 48, 516, 15, C.muted);
+}
+
+function render(now) {
+  buildFrame(now);
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(C.bg[0], C.bg[1], C.bg[2], 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+  gl.useProgram(shapeProg);
+  gl.uniform2f(gl.getUniformLocation(shapeProg, "uRes"), W, H);
+  upload(shapeBuf, shapeData);
+  const S = 11 * 4;
+  [[0,2,0],[1,2,8],[2,2,16],[3,4,24],[4,1,40]].forEach(([loc,n,off]) => {
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, n, gl.FLOAT, false, S, off);
+  });
+  gl.drawArrays(gl.TRIANGLES, 0, shapeData.length / 11);
+
+  gl.useProgram(textProg);
+  gl.uniform2f(gl.getUniformLocation(textProg, "uRes"), W, H);
+  upload(textBuf, textData);
+  const T = 8 * 4;
+  [[0,2,0],[1,2,8],[2,4,16]].forEach(([loc,n,off]) => {
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, n, gl.FLOAT, false, T, off);
+  });
+  gl.drawArrays(gl.TRIANGLES, 0, textData.length / 8);
+  frames++;
+}
+function loop(now) {
+  if (!firstFrameAt) { firstFrameAt = now; fpsAt = now; }
+  fpsCount++;
+  if (now - fpsAt >= 1000) { lastFps = fpsCount; fpsCount = 0; fpsAt = now; }
+  render(now);
+  requestAnimationFrame(loop);
+}
+
+// ------------------------------------------------------------- input
+function pos(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (W / r.width),
+           y: (e.clientY - r.top) * (H / r.height) };
+}
+function hit(x, y) {
+  if (inRect(L.plus, x, y)) return "plus";
+  if (inRect(L.minus, x, y)) return "minus";
+  if (inRect(L.toggle, x, y)) return "toggle";
+  if (inRect(L.reset, x, y)) return "reset";
+  if (x >= L.slider.x - 10 && x <= L.slider.x + L.slider.w + 10 &&
+      y >= L.slider.y - 16 && y <= L.slider.y + L.slider.h + 16)
+    return "slider";
+  return null;
+}
+function setSlider(x) {
+  state.slider = Math.min(1, Math.max(0, (x - L.slider.x) / L.slider.w));
+}
+canvas.addEventListener("mousemove", (e) => {
+  const p = pos(e);
+  state.hover = hit(p.x, p.y);
+  canvas.style.cursor = state.hover ? "pointer" : "default";
+  if (state.dragging) setSlider(p.x);
+});
+canvas.addEventListener("mousedown", (e) => {
+  const p = pos(e), id = hit(p.x, p.y);
+  state.pressed = id;
+  if (id === "slider") { state.dragging = true; setSlider(p.x); }
+});
+window.addEventListener("mouseup", (e) => {
+  const p = pos(e), id = hit(p.x, p.y);
+  if (id && id === state.pressed) {
+    if (id === "plus") state.count++;
+    else if (id === "minus") state.count--;
+    else if (id === "toggle") state.toggle = !state.toggle;
+    else if (id === "reset") { state.count = 0; state.slider = 0.35; state.toggle = false; }
+  }
+  state.pressed = null; state.dragging = false;
+});
+
+// ------------------------------------------------------------- WebGPU panel
+const webgpu = { status: "probing", adapter: null, readback: null, error: null };
+async function initWebGPU() {
+  try {
+    if (!navigator.gpu) throw new Error("navigator.gpu missing");
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) throw new Error("no adapter");
+    webgpu.adapter = adapter.info
+      ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture,
+          device: adapter.info.device, description: adapter.info.description }
+      : {};
+    const device = await adapter.requestDevice();
+    const gpuCanvas = document.getElementById("gpu");
+    const ctx = gpuCanvas.getContext("webgpu");
+    const format = navigator.gpu.getPreferredCanvasFormat();
+    ctx.configure({ device, format, alphaMode: "opaque" });
+    const shader = device.createShaderModule({ code: `
+      struct U { t: f32, aspect: f32 };
+      @group(0) @binding(0) var<uniform> u: U;
+      @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+        var p = array<vec2f,3>(vec2f(-1.,-1.), vec2f(3.,-1.), vec2f(-1.,3.));
+        return vec4f(p[i], 0., 1.);
+      }
+      @fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+        let uv = fc.xy / vec2f(300., 150.);
+        let c = vec2f(0.5 + 0.28 * sin(u.t * 1.7), 0.5 + 0.22 * cos(u.t * 2.3));
+        let d = length((uv - c) * vec2f(u.aspect, 1.));
+        let orb = smoothstep(0.34, 0.30, d);
+        let bg = mix(vec3f(0.02,0.07,0.05), vec3f(0.03,0.16,0.10), uv.y);
+        return vec4f(mix(bg, vec3f(0.16,0.95,0.50), orb), 1.);
+      }` });
+    const pipeline = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: shader, entryPoint: "vs" },
+      fragment: { module: shader, entryPoint: "fs", targets: [{ format }] },
+      primitive: { topology: "triangle-list" },
+    });
+    const uni = device.createBuffer({ size: 16,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const bind = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uni } }] });
+    const draw = (target, t) => {
+      device.queue.writeBuffer(uni, 0, new Float32Array([t, 2, 0, 0]));
+      const enc = device.createCommandEncoder();
+      const pass = enc.beginRenderPass({ colorAttachments: [{
+        view: target.createView(), loadOp: "clear",
+        clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: "store" }] });
+      pass.setPipeline(pipeline); pass.setBindGroup(0, bind);
+      pass.draw(3); pass.end();
+      device.queue.submit([enc.finish()]);
+    };
+    // Offscreen readback proof: render once to a texture, copy pixels back.
+    const tex = device.createTexture({ size: [300, 150], format,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    draw(tex, 0); // t=0 puts the orb over the center pixel
+    const bytesPerRow = 256 * 2; // >= 300*4, multiple of 256
+    const buf = device.createBuffer({ size: bytesPerRow * 150,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const enc = device.createCommandEncoder();
+    enc.copyTextureToBuffer({ texture: tex },
+      { buffer: buf, bytesPerRow }, [300, 150]);
+    device.queue.submit([enc.finish()]);
+    await buf.mapAsync(GPUMapMode.READ);
+    const px = new Uint8Array(buf.getMappedRange());
+    const center = 75 * bytesPerRow + 150 * 4;
+    webgpu.readback = { format, centerPixel: [...px.slice(center, center + 4)] };
+    buf.unmap();
+    webgpu.status = "rendering";
+    const t0 = performance.now();
+    (function gpuLoop() {
+      draw(ctx.getCurrentTexture(), (performance.now() - t0) / 1000);
+      requestAnimationFrame(gpuLoop);
+    })();
+  } catch (err) {
+    webgpu.status = "unavailable";
+    webgpu.error = String(err && err.message || err);
+  }
+}
+
+// ------------------------------------------------------------- test hooks
+window.__gpuUi = {
+  ready: false,
+  state, layout: L,
+  stats: () => ({ frames, fps: lastFps, renderer: RENDERER,
+                  webglVersion: gl.getParameter(gl.VERSION),
+                  contextLost: gl.isContextLost(), webgpu }),
+  sampleAt(x, y) {  // render synchronously, then read the pixel back
+    render(performance.now());
+    const px = new Uint8Array(4);
+    gl.readPixels(x, H - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return [...px];
+  },
+};
+requestAnimationFrame(loop);
+if (new URLSearchParams(location.search).has("nogpu")) {
+  webgpu.status = "disabled-by-query";
+  window.__gpuUi.ready = true;
+} else {
+  initWebGPU().finally(() => { window.__gpuUi.ready = true; });
+}
+</script>
+</body>
+</html>

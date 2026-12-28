@@ -1,0 +1,24 @@
+// Records + dicts + swap without the setup boilerplate
+record Player { name: str, score }
+
+fn bonus(score) {
+    if !(score > 0) { return 0 }
+    return score / 10
+}
+
+hero = Player("Vihan", 950)
+profile = dict()
+set_key(profile, "level", 7)
+set_key(profile, "coins", 1200)
+print((hero.name) + " score " + (hero.score) + " bonus " + (bonus(hero.score)))
+print("level", get_num(profile, "level"), "coins", get_num(profile, "coins"))
+
+a = 1
+b = 2
+__sgx1_0 = b
+__sgx1_1 = a
+a = __sgx1_0
+b = __sgx1_1
+print("swapped: a=" + (a) + " b=" + (b))
+a += 1
+print("a is now " + (a))

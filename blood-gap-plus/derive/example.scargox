@@ -1,0 +1,19 @@
+// @derive(User, json, eq, show, cli, sql, http)
+// One record definition; scargox_derive.py generates user_to_json,
+// user_from_json, user_eq, user_show, user_from_args,
+// user_create_table_sql, user_insert_sql, user_register_routes.
+// Build+run: python3 scargox_derive.py run example.scargox -- --name Ada --score 42
+record User { name: str, score, ratio: f64, active: bool }
+
+u = User("Ada \"A\" \\ test", 42, 1.5, true)
+text = user_to_json(u)
+print(text)
+back = user_from_json(text)
+print(user_show(back))
+print("roundtrip eq:", user_eq(u, back))
+print("from cli:", user_show(user_from_args()))
+db_open("derive_example.db")
+db_exec("DROP TABLE IF EXISTS users")
+db_exec(user_create_table_sql())
+db_exec(user_insert_sql(u))
+print("db row:", db_query("SELECT name, score, ratio, active FROM users"))

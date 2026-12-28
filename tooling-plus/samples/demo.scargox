@@ -1,0 +1,7 @@
+// tooling-plus demo: breakpoints on lines 5 and 7, watch total
+total = 0
+for i in 1 to 4 {
+    total = total + i
+    print("i is", i)
+}
+print("total is", total)

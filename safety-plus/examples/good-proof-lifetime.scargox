@@ -1,0 +1,7 @@
+// safety: proof
+w = zeros32(3)
+w[0] = 7
+view = w
+print(view[0])
+push(w, 9)
+print(w[3])
