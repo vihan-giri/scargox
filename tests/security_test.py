@@ -65,6 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
         'website("SecTest", "security")\n'
         'static_files("public")\n'
         'page("/hello", "<h1>Hello {name|friend}</h1>")\n'
+        'store("/thanks", "leads.txt", "<h1>Thanks {name}</h1>")\n'
         'start(18099)\n')
     binp = os.path.join(tmp, "site")
     env = dict(os.environ, SCARGOX_NO_CACHE="1")
@@ -72,8 +73,10 @@ with tempfile.TemporaryDirectory() as tmp:
                         "-o", binp], capture_output=True, text=True,
                        env=env, cwd=tmp)
     assert r.returncode == 0, r.stderr
-    srv = subprocess.Popen([binp], cwd=tmp, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
+    srv = subprocess.Popen(
+        [binp], cwd=tmp, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=dict(os.environ, SCARGOX_STORE_MAX_BYTES="160"))
     time.sleep(0.8)
     try:
         check("normal page", "200 OK" in raw(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n"))
@@ -117,6 +120,31 @@ with tempfile.TemporaryDirectory() as tmp:
         check("slow client timed out by server",
               closed and time.time() - t < 9, f"{time.time()-t:.1f}s")
         slow.close()
+        # store(): GET/HEAD must not write (crawler/CSRF img),
+        # POST fields are escaped (no forged TSV records), and
+        # the file cap stops disk-fill with 507.
+        leads = os.path.join(tmp, "leads.txt")
+        resp = raw(b"GET /thanks?name=Query HTTP/1.1\r\n"
+                   b"Host: x\r\n\r\n")
+        check("store GET 405, no write",
+              "405" in resp and not os.path.exists(leads),
+              resp[:120])
+        body = b"name=Eve&message=a%09b%0aforged%3D1"
+        resp = raw(b"POST /thanks HTTP/1.1\r\nHost: x\r\n"
+                   b"Content-Length: " +
+                   str(len(body)).encode() + b"\r\n\r\n" + body)
+        stored = open(leads).read() if os.path.exists(leads) else ""
+        check("store POST escapes tab/newline injection",
+              "200" in resp and
+              stored == "name=Eve\tmessage=a\\tb\\nforged=1\t\n",
+              f"resp={resp[:80]!r} stored={stored!r}")
+        body = b"name=" + b"x" * 200
+        resp = raw(b"POST /thanks HTTP/1.1\r\nHost: x\r\n"
+                   b"Content-Length: " +
+                   str(len(body)).encode() + b"\r\n\r\n" + body)
+        check("store disk-fill cap 507, no append",
+              "507" in resp and open(leads).read() == stored,
+              resp[:120])
         check("server alive after attacks",
               "200 OK" in raw(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n"))
     finally:

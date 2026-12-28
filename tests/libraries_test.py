@@ -117,12 +117,13 @@ print(is_email("bad@@x.in"), is_email("no-at.example.in"))
 print(is_indian_phone("+91 98765 43210"), is_indian_phone("09876543210"))
 print(is_indian_phone("1234567890"), is_indian_phone("98765"))
 print(is_url("https://example.in/page"), is_url("example.in"), is_url("https://localhost/x"))
+print(is_url("https://a..b"), is_url("https://a.b:99999"), is_url("https://a.b:abc"), is_url("https://localhost:8080/x"), is_url("HTTPS://example.com"))
 print(is_pin_code("110001"), is_pin_code("012345"), is_pin_code("11001"))
 print(password_strength("Abcdef1!xyz9"), password_label("abc"), password_strength(""))
 print(is_number_text("-12.5"), is_number_text("."), is_number_text("12a"))
 print(is_name_text("Vihan Giri"), is_name_text("Vihan123"))
 """, "true true false\nfalse false\ntrue true\nfalse false\n"
-            "true false true\ntrue false false\n5 Weak 0\n"
+            "true false true\nfalse false false true true\ntrue false false\n5 Weak 0\n"
             "true false false\ntrue false\n", tmp)
 
         check("money", """
@@ -167,10 +168,12 @@ print(url_encode("a b&c"), url_decode("a%20b+c"), url_decode("%zz"))
 print(query_value("https://x.in/?name=Vihan+G&x=1", "name"))
 print("[" + query_value("https://x.in/", "name") + "]")
 print(url_host("https://example.in:8080/p"), url_host("example.in/page"))
+print(url_host("https://trusted.com@evil.com/p"), url_host("https://[::1]:8080/p"), url_path("https://x.in?q=/nope"))
 print(url_path("https://example.in/about?x=1"), url_path("https://example.in"))
 print(escape_html("<b>\\"hi\\"</b>"), strip_tags("<p>Hello <b>world</b></p>"))
 print(strip_tags("<p>hi"))
 """, "a%20b%26c a b c %zz\nVihan G\n[]\nexample.in example.in\n"
+            "evil.com ::1 /\n"
             "/about /\n&lt;b&gt;&quot;hi&quot;&lt;/b&gt; Hello world\nhi\n", tmp)
 
         check("color", """

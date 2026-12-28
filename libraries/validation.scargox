@@ -40,19 +40,88 @@ fn is_indian_phone(text: str) -> bool {
     return first_digit >= 54 && first_digit <= 57
 }
 fn is_url(text: str) -> bool {
+    // http(s) only, case-insensitive scheme. Rejects spaces and
+    // control characters anywhere (CR/LF header injection),
+    // quotes/angle brackets, empty or dotted-edge host labels,
+    // and non-numeric or out-of-range ports. Userinfo is
+    // allowed (it is valid URL syntax) but the real host is
+    // what gets validated, so "https://trusted@evil.com"
+    // validates evil.com, never trusted.
     s = trim(text)
-    if str_contains(s, " ") { return false }
+    if len(s) < 10 || len(s) > 2048 { return false }
+    for i in 0..len(s) {
+        c = s[i]
+        if c <= 32 || c == 127 || c == 34 || c == 60 ||
+                c == 62 || c == 92 { return false }
+    }
+    low = lower(s)
     rest = ""
-    if starts_with(s, "https://") { rest = substr(s, 8, len(s)) }
-    elif starts_with(s, "http://") { rest = substr(s, 7, len(s)) }
+    if starts_with(low, "https://") { rest = substr(s, 8, len(s)) }
+    elif starts_with(low, "http://") { rest = substr(s, 7, len(s)) }
     else { return false }
-    if len(rest) < 4 { return false }
-    host = rest
-    slash = index_of(rest, "/")
-    if slash >= 0 { host = substr(rest, 0, slash) }
-    if host == "localhost" { return true }
-    dot = index_of(host, ".")
-    return dot >= 1 && dot < len(host) - 1
+    // authority ends at the first /, ? or #
+    auth_end = len(rest)
+    for i in 0..len(rest) {
+        c = rest[i]
+        if (c == 47 || c == 63 || c == 35) && i < auth_end {
+            auth_end = i
+        }
+    }
+    auth = substr(rest, 0, auth_end)
+    if len(auth) == 0 { return false }
+    // strip userinfo: host is after the last @
+    at = 0 - 1
+    for i in 0..len(auth) {
+        if auth[i] == 64 { at = i }
+    }
+    hostport = auth
+    if at >= 0 {
+        if at == 0 { return false }
+        hostport = substr(auth, at + 1, len(auth))
+    }
+    host = hostport
+    colon = index_of(hostport, ":")
+    if colon >= 0 {
+        host = substr(hostport, 0, colon)
+        port_text = substr(hostport, colon + 1, len(hostport))
+        if len(port_text) == 0 || len(port_text) > 5 {
+            return false
+        }
+        port = 0
+        for i in 0..len(port_text) {
+            c = port_text[i]
+            if c < 48 || c > 57 { return false }
+            port = port * 10 + c - 48
+        }
+        if port < 1 || port > 65535 { return false }
+    }
+    if len(host) == 0 || len(host) > 253 { return false }
+    if lower(host) == "localhost" { return true }
+    // host labels: letters/digits/hyphen/underscore, no empty
+    // label, no label starting or ending with a hyphen; a
+    // dotted host or a plain IPv4 address both pass this.
+    if str_contains(host, "..") { return false }
+    label_len = 0
+    dots = 0
+    for i in 0..len(host) {
+        c = host[i]
+        if c == 46 {
+            if label_len == 0 { return false }
+            if host[i - 1] == 45 { return false }
+            dots = dots + 1
+            label_len = 0
+        } else {
+            ok = (c >= 97 && c <= 122) || (c >= 65 && c <= 90) ||
+                (c >= 48 && c <= 57) || c == 45 || c == 95
+            if !ok { return false }
+            if label_len == 0 && c == 45 { return false }
+            label_len = label_len + 1
+            if label_len > 63 { return false }
+        }
+    }
+    if label_len == 0 { return false }
+    if host[len(host) - 1] == 45 { return false }
+    return dots >= 1
 }
 fn is_pin_code(text: str) -> bool {
     // Indian PIN code: 6 digits, first not zero

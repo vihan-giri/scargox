@@ -44,6 +44,14 @@ fn main() -> i64 {
     print("name=" + gstr(g, "app_name"))
     print("tagline=" + gstr(g, "app_tagline"))
     print(android_tabs_kt(g))
-    write(android_manifest(gstr(g, "app_name")))
+    write(android_manifest(g, gstr(g, "app_name")))
+    // Also dump the filled Kotlin header lines so template
+    // injection via app name/tagline is visible in test output.
+    filled = android_fill(tpl_android_kotlin(),
+                          gstr(g, "app_name"),
+                          gstr(g, "app_tagline"),
+                          android_tabs_kt(g))
+    at = index_of(filled, "private val appName")
+    print(substr(filled, at, 220))
     return 0
 }

@@ -241,7 +241,9 @@ Built-ins now include:
   server TLS + websockets not yet). SQLite DB built in.
 - Android app: app()/tab()/card()/item()/toggle()/form()/button()/
   make_app() lines, build with `-o name.apk` (glassmorphism,
-  local data only, no INTERNET permission). Example:
+  local data only, no INTERNET permission unless web/fetch/video/
+  map rows are used; permissions are least-privilege per row kind).
+  Example:
   examples/android-app.scargox (15 lines).
 - Windows/macOS (updated 2026-12-28): `build f.scargox -o f.exe
   --windows` = own PE32+ writer (selfhost/native_pe.scargox +

@@ -10,8 +10,8 @@
 // and ChaCha20-Poly1305, RSA/ECDSA/RSA-PSS certificate chain
 // and hostname verification against system roots
 // (SSL_CERT_FILE or the usual CA bundle paths), proxy env
-// handling with CONNECT + Basic auth. C-backend quirks are
-// preserved: TLS iff port == 443, redirects not followed,
+// handling with CONNECT + Basic auth and NO_PROXY bypass.
+// TLS is decided by the https scheme, redirects not followed,
 // status ignored, naive de-chunking, every failure returns "".
 // Unsupported: Ed25519/SHA-1/P-521 certificate signatures,
 // client certificates, ALPN, session resumption, revocation.
@@ -4131,44 +4131,128 @@ fn cgxrt_nd_tcp_connect(host: str, port: i64) -> i64 {
     return 0 - 1
 }
 
-// URL struct: {host str, path str, port}
+// Hostname label rules shared by URL and proxy parsing:
+// letters/digits/hyphen/underscore labels separated by single
+// dots, no empty label, no label starting/ending with a
+// hyphen, total length 1..253, label length 1..63.
+fn cgxrt_nd_valid_host(host: str) -> bool {
+    if len(host) == 0 || len(host) > 253 { return false }
+    label_len = 0
+    i = 0
+    while i < len(host) {
+        c = byte_at(host, i)
+        if c == 46 {
+            if label_len == 0 { return false }
+            if byte_at(host, i - 1) == 45 { return false }
+            label_len = 0
+        } else {
+            ok = (c >= 97 && c <= 122) ||
+                (c >= 65 && c <= 90) ||
+                (c >= 48 && c <= 57) || c == 45 || c == 95
+            if !ok { return false }
+            if label_len == 0 && c == 45 { return false }
+            label_len = label_len + 1
+            if label_len > 63 { return false }
+        }
+        i = i + 1
+    }
+    if label_len == 0 { return false }
+    if byte_at(host, len(host) - 1) == 45 { return false }
+    return true
+}
+// Strict port text: digits only, value 1..65535, else -1.
+// (atoi accepted "-1", "99999" and "80junk" silently.)
+fn cgxrt_nd_parse_port(text: str) -> i64 {
+    if len(text) == 0 || len(text) > 5 { return 0 - 1 }
+    v = 0
+    i = 0
+    while i < len(text) {
+        c = byte_at(text, i)
+        if c < 48 || c > 57 { return 0 - 1 }
+        v = v * 10 + c - 48
+        i = i + 1
+    }
+    if v < 1 || v > 65535 { return 0 - 1 }
+    return v
+}
+// URL struct: {host str, path str, port, is_https} or 0 when
+// the URL is invalid. Validation is fail-closed because host
+// and path are interpolated into the request line, the Host
+// header and the proxy CONNECT line: spaces/control bytes
+// (CR/LF header injection), a missing or non-http(s) scheme,
+// userinfo (unsupported; "https://trusted@evil" confusion),
+// bad host labels and bad ports are all rejected instead of
+// being silently truncated or reinterpreted. TLS is decided
+// by the scheme, not by port == 443, so https://host:8443
+// can no longer downgrade to plaintext and http://host:443
+// no longer speaks TLS. The fragment is never sent.
 fn cgxrt_nd_parse_url(url: str) -> i64 {
     rest = ""
     host = ""
     path = ""
-    out = __alloc(24)
-    port = 443
-    rest = url
-    if starts_with(rest, "https://") {
-        rest = substr(rest, 8, len(rest) - 8)
-    } elif starts_with(rest, "http://") {
-        rest = substr(rest, 7, len(rest) - 7)
-        port = 80
-    }
+    if len(url) == 0 || len(url) > 4096 { return 0 }
     i = 0
-    while i < len(rest) && byte_at(rest, i) != 47 &&
-            byte_at(rest, i) != 58 {
+    while i < len(url) {
+        c = byte_at(url, i)
+        if c <= 32 || c == 127 || c == 92 { return 0 }
         i = i + 1
     }
-    host = ""
-    host = substr(rest, 0, i)
-    if len(host) > 511 { host = substr(host, 0, 511) }
-    path = "/"
-    if i < len(rest) && byte_at(rest, i) == 58 {
-        j = i + 1
-        while j < len(rest) && byte_at(rest, j) != 47 {
-            j = j + 1
+    port = 443
+    is_https = 1
+    if cgxrt_nd_eq_ci(substr(url, 0, 8), "https://") {
+        rest = substr(url, 8, len(url) - 8)
+    } elif cgxrt_nd_eq_ci(substr(url, 0, 7), "http://") {
+        rest = substr(url, 7, len(url) - 7)
+        port = 80
+        is_https = 0
+    } else {
+        return 0
+    }
+    auth_end = len(rest)
+    i = 0
+    while i < len(rest) {
+        c = byte_at(rest, i)
+        if (c == 47 || c == 63 || c == 35) && i < auth_end {
+            auth_end = i
         }
-        port = cgxrt_nd_atoi(substr(rest, i + 1, j - i - 1))
-        i = j
+        i = i + 1
     }
-    if i < len(rest) && byte_at(rest, i) == 47 {
-        path = substr(rest, i, len(rest) - i)
-        if len(path) > 2047 { path = substr(path, 0, 2047) }
+    auth = ""
+    auth = substr(rest, 0, auth_end)
+    if len(auth) == 0 || index_of(auth, "@") >= 0 {
+        return 0
     }
+    host = ""
+    host = auth
+    colon = index_of(auth, ":")
+    if colon >= 0 {
+        if index_of(substr(auth, colon + 1,
+                           len(auth) - colon - 1), ":") >= 0 {
+            return 0
+        }
+        host = substr(auth, 0, colon)
+        port = cgxrt_nd_parse_port(
+            substr(auth, colon + 1, len(auth) - colon - 1))
+        if port < 0 { return 0 }
+    }
+    if !cgxrt_nd_valid_host(host) { return 0 }
+    path = "/"
+    if auth_end < len(rest) && byte_at(rest, auth_end) == 47 {
+        path = substr(rest, auth_end, len(rest) - auth_end)
+    } elif auth_end < len(rest) &&
+            byte_at(rest, auth_end) == 63 {
+        path = "/" + substr(rest, auth_end,
+                            len(rest) - auth_end)
+    }
+    hash = index_of(path, "#")
+    if hash >= 0 { path = substr(path, 0, hash) }
+    if path == "" { path = "/" }
+    if len(path) > 2047 { return 0 }
+    out = __alloc(32)
     __mem_set64(out, 0, __ptr(host))
     __mem_set64(out, 8, __ptr(path))
     __mem_set64(out, 16, port)
+    __mem_set64(out, 24, is_https)
     return out
 }
 // atoi semantics: leading spaces/sign/digits, 0 if none.
@@ -4192,10 +4276,49 @@ fn cgxrt_nd_atoi(s: str) -> i64 {
     }
     return sign * v
 }
-// Proxy struct: {host str, port, auth str} or 0.
-fn cgxrt_nd_proxy_for(is_https: bool) -> i64 {
+// NO_PROXY/no_proxy: comma-separated host suffixes that must
+// be reached directly ("*", "localhost", ".example.com" and
+// "example.com" all match subdomains too). Without this,
+// localhost/internal URLs were sent to the proxy, disclosing
+// them (and failing) despite the user's bypass list.
+fn cgxrt_nd_no_proxy(host: str) -> bool {
+    list = ""
+    list = env("no_proxy")
+    if list == "" { list = env("NO_PROXY") }
+    if list == "" { return false }
+    h = ""
+    h = cgxrt_nd_sq_lower(host)
+    i = 0
+    while i <= len(list) {
+        start = i
+        while i < len(list) && byte_at(list, i) != 44 {
+            i = i + 1
+        }
+        entry = ""
+        entry = cgxrt_nd_sq_lower(cgxrt_nd_sq_trim(
+            substr(list, start, i - start)))
+        if starts_with(entry, ".") {
+            entry = substr(entry, 1, len(entry) - 1)
+        }
+        colon = index_of(entry, ":")
+        if colon >= 0 { entry = substr(entry, 0, colon) }
+        if entry == "*" { return true }
+        if entry != "" && (h == entry ||
+                ends_with(h, "." + entry)) {
+            return true
+        }
+        i = i + 1
+    }
+    return false
+}
+// Proxy struct: {host str, port, auth str}, 0 for no proxy,
+// or -1 for a configured-but-invalid proxy. Invalid fails
+// closed (https_get returns "") instead of silently going
+// direct or interpolating an unvalidated host into CONNECT.
+fn cgxrt_nd_proxy_for(is_https: bool, host: str) -> i64 {
     proxy = ""
     proxy = ""
+    if cgxrt_nd_no_proxy(host) { return 0 }
     if is_https {
         proxy = env("https_proxy")
         if proxy == "" { proxy = env("HTTPS_PROXY") }
@@ -4211,15 +4334,32 @@ fn cgxrt_nd_parse_proxy(proxy: str) -> i64 {
     userinfo = ""
     auth = ""
     hostport = ""
+    i = 0
+    while i < len(proxy) {
+        c = byte_at(proxy, i)
+        if c <= 32 || c == 127 { return 0 - 1 }
+        i = i + 1
+    }
     rest = proxy
     scheme = index_of(rest, "://")
     if scheme >= 0 {
+        if !cgxrt_nd_eq_ci(substr(rest, 0, scheme), "http") {
+            return 0 - 1
+        }
         rest = substr(rest, scheme + 3, len(rest) - scheme - 3)
     }
+    slash = index_of(rest, "/")
+    if slash >= 0 { rest = substr(rest, 0, slash) }
     auth = ""
-    at = index_of(rest, "@")
+    at = 0 - 1
+    i = 0
+    while i < len(rest) {
+        if byte_at(rest, i) == 64 { at = i }
+        i = i + 1
+    }
     hostport = rest
-    if at > 0 {
+    if at >= 0 {
+        if at == 0 { return 0 - 1 }
         userinfo = ""
         userinfo = substr(rest, 0, at)
         auth = cgxrt_nd_b64_encode(__ptr(userinfo), len(userinfo))
@@ -4232,36 +4372,37 @@ fn cgxrt_nd_parse_proxy2(hostport: str, auth: str) -> i64 {
     port = 3128
     host = hostport
     colon = index_of(hostport, ":")
-    slash = index_of(hostport, "/")
     if colon >= 0 {
         host = substr(hostport, 0, colon)
-        port = cgxrt_nd_atoi(substr(hostport, colon + 1,
-                                    len(hostport) - colon - 1))
-    } elif slash >= 0 {
-        host = substr(hostport, 0, slash)
+        port = cgxrt_nd_parse_port(
+            substr(hostport, colon + 1,
+                   len(hostport) - colon - 1))
+        if port < 0 { return 0 - 1 }
     }
-    if len(host) > 255 { host = substr(host, 0, 255) }
-    if host == "" { return 0 }
+    if !cgxrt_nd_valid_host(host) { return 0 - 1 }
     out = __alloc(24)
     __mem_set64(out, 0, __ptr(host))
     __mem_set64(out, 8, port)
     __mem_set64(out, 16, __ptr(auth))
     return out
 }
-// The https_get/http_get builtin: identical semantics to the C
-// template, including its quirks (TLS decided by port == 443,
-// redirects not followed, status ignored, de-chunk triggered
-// by the substring "chunked" anywhere, "" on any failure).
+// The https_get/http_get builtin: redirects not followed,
+// status ignored, de-chunk triggered by the substring
+// "chunked" anywhere, "" on any failure (including an
+// invalid URL or invalid configured proxy). TLS is decided
+// by the https scheme; NO_PROXY hosts bypass the proxy.
 fn cgxrt_https_get(url: str) -> str {
     host = ""
     connect_host = ""
     result = ""
     parsed = cgxrt_nd_parse_url(url)
+    if parsed == 0 { return "" }
     host = ""
     host = __str(__mem64(parsed, 0))
     port = __mem64(parsed, 16)
-    is_https = port == 443
-    proxy = cgxrt_nd_proxy_for(is_https)
+    is_https = __mem64(parsed, 24) != 0
+    proxy = cgxrt_nd_proxy_for(is_https, host)
+    if proxy < 0 { return "" }
     connect_host = host
     connect_port = port
     if proxy != 0 {
@@ -12076,6 +12217,35 @@ fn cgxrt_nd_sq_next_rowid(t: i64) -> i64 {
     }
     return max + 1
 }
+// REPLACE conflict resolution: a NULL in a NOT NULL column
+// is replaced by the column default when one exists (SQLite
+// semantics); without a default the NOT NULL check below
+// still aborts. CHECK/FK violations always abort.
+fn cgxrt_nd_sq_replace_notnull_defaults(db: i64, t: i64,
+                                        row: i64) -> bool {
+    cols = __mem64(t, 16)
+    i = 0
+    while i < array_len(cols) {
+        col = array_get_int(cols, i)
+        v = array_get_int(row, i)
+        notnull = __mem64(col, 32) == 1
+        if (__mem64(t, 64) & 1) != 0 && __mem64(col, 24) > 0 {
+            notnull = true
+        }
+        if notnull && __mem64(v, 0) == 0 &&
+                __mem64(col, 40) != 0 &&
+                __mem64(col, 64) == 0 {
+            scope = cgxrt_nd_sq_scope_new(db, 0)
+            dv = cgxrt_nd_sq_eval(__mem64(col, 40), scope)
+            if __mem64(dv, 0) == 5 { return false }
+            dv = cgxrt_nd_sq_apply_affinity(
+                dv, __mem64(col, 16))
+            array_set_int(row, i, dv)
+        }
+        i = i + 1
+    }
+    return true
+}
 // Check NOT NULL / CHECK / FK for a candidate row.
 // Returns 0 ok, 1 constraint violation, 2 error.
 fn cgxrt_nd_sq_check_row(db: i64, t: i64, row: i64) -> i64 {
@@ -12363,6 +12533,10 @@ fn cgxrt_nd_sq_insert_one(db: i64, t: i64, row: i64,
         } else {
             rowid = cgxrt_nd_sq_next_rowid(t)
         }
+    }
+    if mode == 2 &&
+            !cgxrt_nd_sq_replace_notnull_defaults(db, t, row) {
+        return 0 - 2
     }
     check = cgxrt_nd_sq_check_row(db, t, row)
     if check == 2 { return 0 - 2 }
@@ -14286,16 +14460,38 @@ fn cgxrt_nd_sq_update_one(ctx: i64, target: i64,
                           affected: i64) -> i64 {
     db = __mem64(ctx, 0)
     t = __mem64(ctx, 8)
-    idx = __mem64(target, 0)
     scope = __mem64(target, 8)
-    old_row = array_get_int(__mem64(t, 24), idx)
+    // Identify the target row by identity, never by the index
+    // captured before the statement ran: an earlier
+    // UPDATE OR REPLACE in this same statement may have
+    // deleted conflicting rows and shifted every later index,
+    // so the captured index can point at a different row
+    // (which then got overwritten, corrupting the table).
+    // The target scope's first entry is the target row.
+    old_row = array_get_int(__mem64(scope, 24), 0)
+    idx = cgxrt_nd_sq_find_row_ptr(t, old_row)
+    if idx < 0 {
+        // Row already deleted as a REPLACE conflict (or
+        // already updated via a duplicate FROM match).
+        return 0
+    }
     new_row = cgxrt_nd_sq_copy_row(old_row)
     if !cgxrt_nd_sq_apply_set_pairs(db, t, new_row,
                                     __mem64(ctx, 24), scope) {
         return 0 - 1
     }
-    return cgxrt_nd_sq_update_replace(ctx, idx, new_row,
-                                      affected)
+    return cgxrt_nd_sq_update_replace(ctx, idx, old_row,
+                                      new_row, affected)
+}
+// Current index of a row object in table t, or -1.
+fn cgxrt_nd_sq_find_row_ptr(t: i64, row: i64) -> i64 {
+    rows = __mem64(t, 24)
+    i = 0
+    while i < array_len(rows) {
+        if array_get_int(rows, i) == row { return i }
+        i = i + 1
+    }
+    return 0 - 1
 }
 fn cgxrt_nd_sq_copy_row(row: i64) -> i64 {
     out = array_new()
@@ -14307,7 +14503,8 @@ fn cgxrt_nd_sq_copy_row(row: i64) -> i64 {
     }
     return out
 }
-fn cgxrt_nd_sq_update_replace(ctx: i64, idx: i64, new_row: i64,
+fn cgxrt_nd_sq_update_replace(ctx: i64, idx: i64, old_row: i64,
+                              new_row: i64,
                               affected: i64) -> i64 {
     db = __mem64(ctx, 0)
     t = __mem64(ctx, 8)
@@ -14323,6 +14520,10 @@ fn cgxrt_nd_sq_update_replace(ctx: i64, idx: i64, new_row: i64,
                           cgxrt_nd_sq_int(rowid))
         }
     }
+    if mode == 2 && !cgxrt_nd_sq_replace_notnull_defaults(
+            db, t, new_row) {
+        return 0 - 1
+    }
     check = cgxrt_nd_sq_check_row(db, t, new_row)
     if check != 0 {
         if mode == 1 { return 0 }
@@ -14334,7 +14535,11 @@ fn cgxrt_nd_sq_update_replace(ctx: i64, idx: i64, new_row: i64,
         if mode == 1 { return 0 }
         if mode == 2 {
             cgxrt_nd_sq_delete_conflicts(t, conflicts)
-            idx = cgxrt_nd_sq_find_row_index(t, rowid, idx)
+            // Deleting conflicts before the target shifts its
+            // index; re-find the target row itself. The old
+            // hint-based lookup returned the stale index and
+            // overwrote whichever row had shifted into it.
+            idx = cgxrt_nd_sq_find_row_ptr(t, old_row)
             if idx < 0 { return 0 - 1 }
         } else {
             return 0 - 1
@@ -14344,14 +14549,6 @@ fn cgxrt_nd_sq_update_replace(ctx: i64, idx: i64, new_row: i64,
     array_set_int(__mem64(t, 32), idx, rowid)
     array_push_int(affected, new_row)
     return 1
-}
-fn cgxrt_nd_sq_find_row_index(t: i64, rowid: i64,
-                              hint: i64) -> i64 {
-    // after deletions indices shift; the updated row is the
-    // one not yet replaced: find by scanning for hint bounds
-    rows = __mem64(t, 24)
-    if hint < array_len(rows) { return hint }
-    return array_len(rows) - 1
 }
 fn cgxrt_nd_sq_exec_delete(db: i64, p: i64) -> i64 {
     name = ""

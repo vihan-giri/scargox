@@ -467,7 +467,10 @@ Tasks and Settings tabs verified with screenshots on 2026-12-22.
 | ![Scargox Life app preview](docs/assets/android-app.svg) |
 
 The app has no INTERNET permission requirement for its data: everything
-is stored on the phone. That is the no-cloud promise in practice.
+is stored on the phone. Generated APKs request only the permissions
+their row kinds need (a plain card/item/toggle/form/button app requests
+none; web/fetch/video/map rows add INTERNET). That is the no-cloud
+promise in practice.
 
 ### LLM / AI
 

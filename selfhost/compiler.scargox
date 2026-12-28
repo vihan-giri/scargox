@@ -561,7 +561,8 @@ fn main() -> i64 {
     i = start + 1
     while i < argc() {
         a = arg(i)
-        if a == "-o" && i + 1 < argc() {
+        if a == "-o" {
+            if i + 1 >= argc() || arg(i + 1) == "" { print_err("error: -o needs an output file name"); exit(1) }
             out_path = arg(i + 1)
             i = i + 2
         } elif a == "--fast" || a == "--dev" {
@@ -617,6 +618,9 @@ fn main() -> i64 {
                 prog_count = prog_count + 1
                 i = i + 1
             }
+        } elif starts_with(a, "--") {
+            print_err("error: unknown option " + a + " (program arguments go after --)")
+            exit(1)
         } else {
             set_key(prog_args, str_of_int(prog_count), a)
             prog_count = prog_count + 1
@@ -924,6 +928,7 @@ fn main() -> i64 {
             if arm64 == 2 { out_path = out_path + ".so" }
             if windows == 1 { out_path = out_path + ".exe" }
         }
+        if path_abs(out_path) == path_abs(src_path) { print_err("error: output would overwrite the source file; choose a different -o name"); exit(1) }
         if ends_with(out_path, ".exe") && windows == 0 &&
                 macos == 0 && arm64 == 0 && apk_native == 0 {
             windows = 1

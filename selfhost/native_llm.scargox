@@ -98,6 +98,7 @@ fn cgxrt_llm_new(text: str, D: i64, T: i64, H: i64,
     if T <= 0 { T = 24 }
     if H <= 0 { H = 4 }
     if L <= 0 { L = 2 }
+    if D > 4096 || T > 2048 || H > 128 || L > 64 || len(text) > 16777216 { print_err("Oops! llm() size is too big."); exit(1) }
     F = 2 * D
     B = 16
     if D >= 256 { B = 4 }
@@ -580,6 +581,7 @@ fn cgxrt_llm_train(m: dict, steps: i64, lr: f64) -> f64 {
 fn cgxrt_llm_generate(m: dict, prompt: str,
                       count: i64) -> str {
     if count <= 0 { count = 90 }
+    if count > 100000 { count = 100000 }
     T = get_num(m, "T") as i64
     V = get_num(m, "V") as i64
     vocab = get_str(m, "vocab")

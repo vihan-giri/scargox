@@ -948,14 +948,25 @@ def main():
                                "goal=Fitness\t"
                                "message=hi there\t\n",
                   f"code={code} leads={leads!r}")
-            code, thanks2 = fetch(dense_port,
-                                  "/thanks?name=Query")
+            # GET must never write: crawlers/prefetch/cross-site
+            # images hitting the store path get 405, no record.
+            code, _thanks2 = fetch(dense_port,
+                                   "/thanks?name=Query")
             with open(leads_path) as fh:
                 leads2 = fh.read()
-            check("dense store GET query also stores",
-                  code == 200 and "Welcome, Query!" in thanks2
-                  and leads2.endswith("name=Query\t\n"),
+            check("dense store GET refused, nothing stored",
+                  code == 405 and leads2 == leads,
                   f"code={code} leads={leads2!r}")
+            # Tab/newline in a value cannot forge fields/records.
+            code, _thanks3 = fetch(
+                dense_port, "/thanks",
+                data=b"name=Eve&message=a%09b%0aforged%3D1")
+            with open(leads_path) as fh:
+                leads3 = fh.read()
+            check("dense store escapes tab/newline injection",
+                  code == 200 and leads3 == leads +
+                  "name=Eve\tmessage=a\\tb\\nforged=1\t\n",
+                  f"code={code} leads={leads3!r}")
             code, _body = fetch(dense_port, "/nope")
             check("dense 404", code == 404, f"code={code}")
         except Exception as exc:

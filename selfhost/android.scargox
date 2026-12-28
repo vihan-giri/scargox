@@ -1,8 +1,10 @@
 // Android app generator, written in Scargox: port of
 // parse_android_app + build_android_app from scargox.py.
 // app()/tab()/card()/item()/toggle()/form()/button()/make_app()
-// lines -> glassmorphism APK. No cloud, no INTERNET permission:
-// the app and its data live on the phone.
+// lines -> glassmorphism APK. No cloud: the app and its data
+// live on the phone. Permissions are least-privilege: only the
+// row kinds actually used add theirs (web/fetch/video/map add
+// INTERNET); a plain card/item/toggle/form/button app gets none.
 //
 // State in g: app_name, app_tagline, ntab; per tab i:
 // tab_title{i}, tab_heading{i}, tab_rows{i}; per row k of tab i:
@@ -13,6 +15,8 @@ fn kt_str(s: str) -> str {
     out = replace(out, "\"", "\\\"")
     out = replace(out, "$", "\\$")
     out = replace(out, "\n", "\\n")
+    out = replace(out, "\r", "\\r")
+    out = replace(out, "\t", "\\t")
     return "\"" + out + "\""
 }
 
@@ -21,7 +25,50 @@ fn xml_escape(s: str) -> str {
     out = replace(out, "<", "&lt;")
     out = replace(out, ">", "&gt;")
     out = replace(out, "\"", "&quot;")
+    out = replace(out, "'", "&apos;")
+    out = replace(out, "\n", "&#10;")
+    out = replace(out, "\r", "&#13;")
+    out = replace(out, "\t", "&#9;")
     return out
+}
+
+// Single-pass template fill. Sequential replace() calls rescan
+// text inserted by earlier replacements, so an app name of
+// "__TABS__" (or "__TAGLINE__") had the tabs/tagline code spliced
+// inside its quoted Kotlin string -- template injection. Here
+// placeholders are found only in the not-yet-consumed template
+// tail; inserted name/tagline/tabs are never rescanned.
+fn android_fill(tpl: str, name: str, tagline: str,
+                tabs: str) -> str {
+    out = ""
+    rest = tpl
+    while true {
+        pa = index_of(rest, "__APP_NAME__")
+        pt = index_of(rest, "__TAGLINE__")
+        pb = index_of(rest, "__TABS__")
+        p = 0 - 1
+        plen = 0
+        val = ""
+        if pa >= 0 && (p < 0 || pa < p) {
+            p = pa
+            plen = 12
+            val = kt_str(name)
+        }
+        if pt >= 0 && (p < 0 || pt < p) {
+            p = pt
+            plen = 11
+            val = kt_str(tagline)
+        }
+        if pb >= 0 && (p < 0 || pb < p) {
+            p = pb
+            plen = 8
+            val = tabs
+        }
+        if p < 0 { return out + rest }
+        out = out + substr(rest, 0, p) + val
+        rest = substr(rest, p + plen, len(rest) - p - plen)
+    }
+    return out + rest
 }
 
 fn android_sarg(g: dict, call_node: i64, idx: i64,
@@ -143,13 +190,130 @@ fn android_tabs_kt(g: dict) -> str {
     return out + ")"
 }
 
-fn android_manifest(name: str) -> str {
+fn android_perm_add(perms: str, perm: str) -> str {
+    line = "    <uses-permission android:name=\"android.permission." +
+        perm + "\" />\n"
+    if str_contains(perms, line) { return perms }
+    return perms + line
+}
+
+// Least-privilege permissions: only for row kinds the app
+// actually uses, matching what the Kotlin template does with
+// them (WebView/URL rows open sockets; intent-delegated rows
+// like phone/sms/open do not need INTERNET). Previously every
+// generated APK requested all 21 permissions including
+// INTERNET/CAMERA/RECORD_AUDIO/location, contradicting the
+// documented "no INTERNET permission by default" promise.
+fn android_permissions(g: dict) -> str {
+    perms = ""
+    i = 0
+    while i < gi(g, "ntab") {
+        k = 0
+        rows = gi(g, "tab_rows" + str_of_int(i))
+        while k < rows {
+            base = str_of_int(i) + "_" + str_of_int(k)
+            kind = gstr(g, "row_kind" + base)
+            if kind == "web" || kind == "fetch" ||
+                    kind == "video" || kind == "map" {
+                perms = android_perm_add(perms, "INTERNET")
+            }
+            if kind == "notify" || kind == "alarm" ||
+                    kind == "background" {
+                perms = android_perm_add(perms,
+                                         "POST_NOTIFICATIONS")
+            }
+            if kind == "camera" || kind == "qr" {
+                perms = android_perm_add(perms, "CAMERA")
+            }
+            if kind == "mic" || kind == "listen" {
+                perms = android_perm_add(perms, "RECORD_AUDIO")
+            }
+            if kind == "location" || kind == "map" {
+                perms = android_perm_add(perms,
+                                         "ACCESS_FINE_LOCATION")
+                perms = android_perm_add(perms,
+                                         "ACCESS_COARSE_LOCATION")
+            }
+            if kind == "phone" {
+                perms = android_perm_add(perms, "CALL_PHONE")
+            }
+            if kind == "sms" {
+                perms = android_perm_add(perms, "SEND_SMS")
+            }
+            if kind == "contacts" {
+                perms = android_perm_add(perms, "READ_CONTACTS")
+            }
+            if kind == "calendar" || kind == "date" ||
+                    kind == "time" {
+                perms = android_perm_add(perms, "READ_CALENDAR")
+                perms = android_perm_add(perms, "WRITE_CALENDAR")
+            }
+            if kind == "vibrate" {
+                perms = android_perm_add(perms, "VIBRATE")
+            }
+            if kind == "flashlight" {
+                perms = android_perm_add(perms, "FLASHLIGHT")
+            }
+            if kind == "bluetooth" {
+                perms = android_perm_add(perms,
+                                         "BLUETOOTH_CONNECT")
+            }
+            if kind == "wifi" {
+                perms = android_perm_add(perms,
+                                         "ACCESS_WIFI_STATE")
+            }
+            if kind == "background" {
+                perms = android_perm_add(perms,
+                                         "FOREGROUND_SERVICE")
+                perms = android_perm_add(perms,
+                                         "RECEIVE_BOOT_COMPLETED")
+            }
+            if kind == "alarm" {
+                perms = android_perm_add(perms,
+                                         "SCHEDULE_EXACT_ALARM")
+                perms = android_perm_add(perms,
+                                         "RECEIVE_BOOT_COMPLETED")
+            }
+            if kind == "overlay" {
+                perms = android_perm_add(perms,
+                                         "SYSTEM_ALERT_WINDOW")
+            }
+            if kind == "sensor" {
+                perms = android_perm_add(perms, "BODY_SENSORS")
+                perms = android_perm_add(perms,
+                                         "ACTIVITY_RECOGNITION")
+            }
+            if kind == "permission" {
+                // Explicit permission("...", "INTERNET") row:
+                // declare it so the runtime request can succeed,
+                // but only a plain [A-Z_] name may reach the
+                // manifest (no XML injection via row text).
+                want = upper(trim(gstr(g, "row_sub" + base)))
+                ok = len(want) > 0
+                j = 0
+                while j < len(want) {
+                    c = byte_at(want, j)
+                    if !((c >= 65 && c <= 90) || c == 95) {
+                        ok = false
+                    }
+                    j = j + 1
+                }
+                if ok { perms = android_perm_add(perms, want) }
+            }
+            k = k + 1
+        }
+        i = i + 1
+    }
+    return perms
+}
+
+fn android_manifest(g: dict, name: str) -> str {
     return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
         "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"\n" +
         "    package=\"com.scargox.app\"\n" +
         "    android:versionCode=\"2\"\n" +
         "    android:versionName=\"1.1\">\n" +
-        "        <uses-permission android:name=\"android.permission.INTERNET\" />\n        <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n        <uses-permission android:name=\"android.permission.CAMERA\" />\n        <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n        <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />\n        <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" />\n        <uses-permission android:name=\"android.permission.CALL_PHONE\" />\n        <uses-permission android:name=\"android.permission.SEND_SMS\" />\n        <uses-permission android:name=\"android.permission.READ_CONTACTS\" />\n        <uses-permission android:name=\"android.permission.READ_CALENDAR\" />\n        <uses-permission android:name=\"android.permission.WRITE_CALENDAR\" />\n        <uses-permission android:name=\"android.permission.VIBRATE\" />\n        <uses-permission android:name=\"android.permission.FLASHLIGHT\" />\n        <uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />\n        <uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\" />\n        <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />\n        <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\" />\n        <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\" />\n        <uses-permission android:name=\"android.permission.SYSTEM_ALERT_WINDOW\" />\n        <uses-permission android:name=\"android.permission.BODY_SENSORS\" />\n        <uses-permission android:name=\"android.permission.ACTIVITY_RECOGNITION\" />\n" +
+        android_permissions(g) +
         "    <uses-sdk android:minSdkVersion=\"26\" android:targetSdkVersion=\"34\" />\n" +
         "    <application android:label=\"" + xml_escape(name) + "\"\n" +
         "        android:theme=\"@android:style/Theme.Material.NoActionBar\"\n" +
@@ -189,12 +353,10 @@ fn build_android_app(g: dict, src_path: str, out_path: str) -> i64 {
     if has_err(g) { return 0 - 1 }
     if parse_android_app(g, expanded) < 0 { return 0 - 1 }
     name = gstr(g, "app_name")
-    kotlin = tpl_android_kotlin()
-    kotlin = replace(kotlin, "__APP_NAME__", kt_str(name))
-    kotlin = replace(kotlin, "__TAGLINE__",
-                     kt_str(gstr(g, "app_tagline")))
-    kotlin = replace(kotlin, "__TABS__", android_tabs_kt(g))
-    manifest = android_manifest(name)
+    kotlin = android_fill(tpl_android_kotlin(), name,
+                          gstr(g, "app_tagline"),
+                          android_tabs_kt(g))
+    manifest = android_manifest(g, name)
 
     home = env("HOME")
     sdk = env("ANDROID_HOME")

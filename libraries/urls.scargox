@@ -66,25 +66,48 @@ fn query_value(url: str, key: str) -> str {
 }
 fn url_host(url: str) -> str {
     // "https://example.in:8080/page" -> "example.in"
+    // The real host: userinfo is stripped, so
+    // "https://trusted.com@evil.com/" -> "evil.com", and an
+    // IPv6 literal keeps its address without the brackets:
+    // "https://[::1]:8080/" -> "::1".
     rest = url
     scheme = index_of(url, "://")
     if scheme >= 0 { rest = substr(url, scheme + 3, len(url)) }
     end = len(rest)
     for i in 0..len(rest) {
         c = rest[i]
-        if (c == 47 || c == 63 || c == 35 || c == 58) && i < end {
+        if (c == 47 || c == 63 || c == 35) && i < end {
             end = i
         }
     }
-    return substr(rest, 0, end)
+    auth = substr(rest, 0, end)
+    at = 0 - 1
+    for i in 0..len(auth) {
+        if auth[i] == 64 { at = i }
+    }
+    if at >= 0 { auth = substr(auth, at + 1, len(auth)) }
+    if starts_with(auth, "[") {
+        close = index_of(auth, "]")
+        if close > 1 { return substr(auth, 1, close - 1) }
+        return ""
+    }
+    colon = index_of(auth, ":")
+    if colon >= 0 { auth = substr(auth, 0, colon) }
+    return auth
 }
 fn url_path(url: str) -> str {
     // "https://example.in/about?x=1" -> "/about"; "/" if none
     rest = url
     scheme = index_of(url, "://")
     if scheme >= 0 { rest = substr(url, scheme + 3, len(url)) }
+    // a ? or # before any / means there is no path, even if
+    // the query/fragment itself contains a slash
     slash = index_of(rest, "/")
+    q0 = index_of(rest, "?")
+    h0 = index_of(rest, "#")
     if slash < 0 { return "/" }
+    if q0 >= 0 && q0 < slash { return "/" }
+    if h0 >= 0 && h0 < slash { return "/" }
     path = substr(rest, slash, len(rest))
     q = index_of(path, "?")
     if q >= 0 { path = substr(path, 0, q) }

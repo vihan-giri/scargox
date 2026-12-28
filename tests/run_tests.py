@@ -254,8 +254,28 @@ DYN_CASES = {
         'print(db_exec("drop table if exists t"))\n'
         'print(db_exec("create table t (name text, score int)"))\n'
         "print(db_exec(\"insert into t values ('Vihan', 95)\"))\n"
-        'print(db_query("select name, score from t"))\n',
-        "true\ntrue\ntrue\ntrue\nVihan|95\n"),
+        'print(db_query("select name, score from t"))\n'
+        # UPDATE OR REPLACE: conflicting row before the target
+        # is deleted, target updated, later rows untouched
+        # (regression: stale index overwrote the third row).
+        'print(db_exec("drop table if exists u"))\n'
+        'print(db_exec("create table u (id integer primary key, '
+        'email text unique, v text not null default '"'"'def'"'"')"))\n'
+        "print(db_exec(\"insert into u values (1,'a@x','first'),"
+        "(2,'b@x','target'),(3,'c@x','third')\"))\n"
+        "print(db_exec(\"update or replace u set email='a@x', "
+        "v='updated' where id=2\"))\n"
+        'print(db_query("select id, email, v from u '
+        'order by id"))\n'
+        # REPLACE + NOT NULL: column default is substituted.
+        "print(db_exec(\"update or replace u set email='c@x', "
+        "v=null where id=2\"))\n"
+        'print(db_query("select id, email, v from u '
+        'order by id"))\n',
+        "true\ntrue\ntrue\ntrue\nVihan|95\n"
+        "true\ntrue\ntrue\ntrue\n"
+        "2|a@x|updated\n3|c@x|third\n"
+        "true\n2|c@x|def\n"),
     "llm few lines": (
         'text = "scargox tez hai. scargox asaan hai. vihan scargox banata hai. "\n'
         "model = llm(text + text + text + text)\n"

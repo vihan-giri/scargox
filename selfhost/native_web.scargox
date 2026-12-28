@@ -780,11 +780,29 @@ fn cgxrt_brand(name: str) {
     cgxrt_web_sets("brand_name", name)
     cgxrt_web_seti("has_brand", 1)
 }
+// Escape one field for the tab-separated store file, so a
+// submitted value cannot forge extra fields or whole records:
+// backslash, tab, CR and LF become backslash escapes.
+fn cgxrt_web_store_escape(s: str) -> str {
+    out = replace(s, "\\\\", "\\\\\\\\")
+    out = replace(out, "\\t", "\\\\t")
+    out = replace(out, "\\r", "\\\\r")
+    out = replace(out, "\\n", "\\\\n")
+    return out
+}
 // store(path, file, thanks_html): form submissions appended to
-// a local file (tab-separated), thanks page served with {field}
-// placeholders. Self-hosted storage, no cloud. One store, last
-// call wins, exactly like the C runtime's globals; the request
-// handler checks it before static files and routes.
+// a local file (tab-separated, fields escaped as above),
+// thanks page served with {field} placeholders. Self-hosted
+// storage, no cloud. One store, last call wins; the request
+// handler checks it before static files and routes. POST
+// only: a GET/HEAD must never write (crawlers, prefetchers
+// and cross-site <img> tags would otherwise create records).
+// The file is capped (default 10 MiB, override with
+// SCARGOX_STORE_MAX_BYTES) so unauthenticated submissions
+// cannot fill the disk; over the cap the answer is 507 and
+// nothing is appended. Submissions are unauthenticated by
+// design (public contact form): there is no login, captcha
+// or per-IP rate limit in the runtime.
 fn cgxrt_store(path: str, file: str, thanks: str) {
     cgxrt_web_sets("store_path", path)
     cgxrt_web_sets("store_file", file)
@@ -2366,6 +2384,9 @@ fn cgxrt_web_header(out: i64, status: i64, type_ptr: i64,
     } elif status == 503 {
         pos = cgxrt_web_out_str(out, pos,
                                 "503 Service Unavailable")
+    } elif status == 507 {
+        pos = cgxrt_web_out_str(out, pos,
+                                "507 Insufficient Storage")
     } else {
         pos = cgxrt_web_out_str(out, pos, "400 Bad Request")
     }
@@ -2711,14 +2732,26 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
         __mem_set64(scratch, 0, visits)
         served = 0
         // store(): append form submission to a local file
-        // (tab-separated, first-seen param order), serve the
-        // thanks page with {field} placeholders. Checked before
-        // static files and routes, for GET/POST/HEAD alike, and
-        // the thanks page is served even if the file cannot be
-        // opened -- all exactly as in the C runtime. The whole
-        // append+render runs under the mutex, which also
-        // serializes appends from concurrent workers.
-        if __mem64(ctrl, 8920) != 0 &&
+        // (tab-separated, escaped fields, first-seen param
+        // order), serve the thanks page with {field}
+        // placeholders. Checked before static files and
+        // routes. POST only -- GET/HEAD get 405 and write
+        // nothing, so crawlers/prefetch/cross-site images
+        // cannot create records. The whole append+render runs
+        // under the mutex, which also serializes appends from
+        // concurrent workers and makes the size-cap check
+        // race-free.
+        if __mem64(ctrl, 8920) != 0 && is_post == 0 &&
+                cgxrt_web_mem_eq(scratch + 40, 0, path_len,
+                    __str(__mem64(ctrl, 8896))) != 0 {
+            cgxrt_web_respond_str(fd, out, 405,
+                "text/plain; charset=utf-8",
+                "Method not allowed: use POST",
+                __mem64(scratch, 0), keep_alive, 0, "")
+            served = 1
+        }
+        if served == 0 && __mem64(ctrl, 8920) != 0 &&
+                is_post != 0 &&
                 cgxrt_web_mem_eq(scratch + 40, 0, path_len,
                     __str(__mem64(ctrl, 8896))) != 0 {
             cgxrt_web_lock(ctrl)
@@ -2739,23 +2772,44 @@ fn cgxrt_web_handle_one(ctrl: i64, fd: i64, buf: i64,
             ki = 0
             while ki < array_len(skeys) {
                 pkey = array_get_str(skeys, ki)
-                array_push_str(line_parts, pkey + "=" +
-                    get_str(sparams, pkey) + "\\t")
+                array_push_str(line_parts,
+                    cgxrt_web_store_escape(pkey) + "=" +
+                    cgxrt_web_store_escape(
+                        get_str(sparams, pkey)) + "\\t")
                 ki = ki + 1
             }
             array_push_str(line_parts, "\\n")
-            append_file(__str(__mem64(ctrl, 8904)),
-                        array_join(line_parts))
+            sline = array_join(line_parts)
+            // Disk-fill guard: refuse (507, no append) once
+            // the store file would pass the cap.
+            smax = 10485760
+            senv = env("SCARGOX_STORE_MAX_BYTES")
+            if senv != "" && cgxrt_web_atol(senv) > 0 {
+                smax = cgxrt_web_atol(senv)
+            }
+            ssize = file_size(__str(__mem64(ctrl, 8904)))
+            if ssize < 0 { ssize = 0 }
+            sstatus = 200
+            if ssize + len(sline) > smax {
+                sstatus = 507
+            } else {
+                append_file(__str(__mem64(ctrl, 8904)), sline)
+            }
             scookie = ""
             if cookie_off >= 0 {
                 scookie = slice(__str(buf), cookie_off,
                                 cookie_len)
             }
-            srendered = cgxrt_web_wrap(cgxrt_web_render(
-                __str(__mem64(ctrl, 8912)), 0, sparams,
-                scookie, visits))
+            srendered = ""
+            if sstatus == 507 {
+                srendered = "Storage full"
+            } else {
+                srendered = cgxrt_web_wrap(cgxrt_web_render(
+                    __str(__mem64(ctrl, 8912)), 0, sparams,
+                    scookie, visits))
+            }
             cgxrt_web_unlock(ctrl)
-            cgxrt_web_respond(fd, out, 200,
+            cgxrt_web_respond(fd, out, sstatus,
                 __ptr("text/html; charset=utf-8"), 24,
                 __ptr(srendered), len(srendered),
                 visits, keep_alive, head_only, "")
