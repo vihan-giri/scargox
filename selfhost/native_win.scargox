@@ -72,12 +72,16 @@ fn nx_emit_win_shim(g: dict) {
     // r9=a5, a6 on stack
     nb_load(g, 9, 4, 168)
     nb_push(g, 9)
-    nb_load(g, 9, 4, 160)
-    nb_load(g, 8, 4, 152)
-    nb_load(g, 1, 4, 144)
-    nb_load(g, 2, 4, 136)
-    nb_load(g, 6, 4, 128)
-    nb_load(g, 7, 4, 176)
+    // push dropped rsp by 8: saved slots are now +8 further.
+    // (Pre-fix loads read one slot low, so nr came from frame
+    // padding, the mmap bypass never fired, and cgxrt_win_st
+    // recursed until STATUS_STACK_OVERFLOW.)
+    nb_load(g, 9, 4, 168)
+    nb_load(g, 8, 4, 160)
+    nb_load(g, 1, 4, 152)
+    nb_load(g, 2, 4, 144)
+    nb_load(g, 6, 4, 136)
+    nb_load(g, 7, 4, 184)
     nb_call(g, "fn_cgxrt_os_syscall")
     nb_add_ri(g, 4, 8)
     nb_jmp(g, "rt_os_done")
@@ -207,6 +211,9 @@ fn cgxrt_win_st() -> i64 {
     // 12288, PAGE_READWRITE 4; VirtualAlloc zero-fills.
     st = __win_call("VirtualAlloc", 0, 16640, 12288, 4, 0, 0)
     if st == 0 { return 0 }
+    // register before any __alloc: a stray syscall during
+    // init must reuse this state, never re-enter cgxrt_win_st
+    set_key(d, "win_st", st as f64)
     __mem_set64(st, 0, 1)
     __mem_set64(st, 72, __alloc(1024))
     __mem_set64(st, 88, __alloc(64))

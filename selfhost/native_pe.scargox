@@ -634,10 +634,10 @@ fn nt_write_pe(g: dict, out_path: str, subsystem: i64,
     // while .text is RWX; restore it with the RX/R/RW split.
     pe_p16(bytes, opt + 70, 0x8060)
     // stack reserve 16 MiB (compiler frames are node-count
-    // sized; A2 bug 8), commit 64 KiB; heap unused by the
+    // sized; A2 bug 8), commit 1 MiB; heap unused by the
     // runtime, kept at the old 1 MiB / 4 KiB
     pe_p64(bytes, opt + 72, 0x1000000)
-    pe_p64(bytes, opt + 80, 0x10000)
+    pe_p64(bytes, opt + 80, 0x100000)
     pe_p64(bytes, opt + 88, 0x100000)
     pe_p64(bytes, opt + 96, 0x1000)
     pe_p32(bytes, opt + 108, 16)

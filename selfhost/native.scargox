@@ -226,10 +226,21 @@ fn nb_mov_ri(g: dict, reg: i64, imm: i64) {
 fn nt_emit_frame_sub(g: dict, frame: i64) {
     if frame <= 4096 {
         nb_sub_ri(g, 4, frame)
+        if frame > 0 {
+            // touch final page: or qword ptr [rsp],0
+            nb_b(g, 72)
+            nb_b(g, 131)
+            nb_b(g, 12)
+            nb_b(g, 36)
+            nb_b(g, 0)
+        }
         return
     }
-    pages = frame / 4096
-    rem = frame - pages * 4096
+    // ceil: probe at-or-below final rsp, add overshoot back;
+    // a floor+rem tail left up to 4080 bytes untouched below
+    // the last probed page and could still jump the guard.
+    pages = (frame + 4095) / 4096
+    rem = pages * 4096 - frame
     nb_mov_ri(g, 11, pages)
     // loop: sub rsp,4096 ; or qword ptr [rsp],0 ;
     //       dec r11 ; jnz loop   (17 bytes, rel8 = -17)
@@ -244,7 +255,7 @@ fn nt_emit_frame_sub(g: dict, frame: i64) {
     nb_b(g, 203)
     nb_b(g, 117)
     nb_b(g, 0 - 17)
-    if rem > 0 { nb_sub_ri(g, 4, rem) }
+    if rem > 0 { nb_add_ri(g, 4, rem) }
 }
 
 fn nb_push(g: dict, reg: i64) {
