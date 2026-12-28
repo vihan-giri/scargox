@@ -1,8 +1,12 @@
 # Scargox
 
-> Scargox is a beginner-easy, plain-English programming language by Vihan Labs. Very few lines, fast native binaries, no cloud. Free and open source (MIT + Apache-2.0).
+> Scargox programming language by Vihan Labs. Beginner-easy, plain-English, very few lines, fast native binaries, no cloud. Free and open source (MIT + Apache-2.0).
 
-Scargox compiles directly to native machine code; the compiler is self-hosted (written in Scargox). A website is 2 lines, a 3D game 5 lines, an Android app about 15 lines. Honest limits: 903 libraries, 8733 functions (far behind Rust/Python ecosystems), borrow checker not Rust-equal, software renderer not GPU/AAA, anime engine in development.
+Scargox compiles directly to native machine code; the compiler is self-hosted (written in Scargox). A website is 2 lines, a 3D game 5 lines, an Android app about 15 lines. 903 libraries / 8733 functions (far behind Rust/Python ecosystems). Plain English intact: set score to 95, print "Score is" and score, prints Score is 95.
+
+Update 2026-12-28, three operating systems honestly: Linux x86_64 is full and proven. Windows x86_64 and macOS arm64 compiler hosts are built from the same self-hosted Scargox source, with installers and a CI workflow included to run them on real Windows and Mac runners; that proof is pending, not yet green, so proven equality on real Windows/Mac is not claimed yet. Builds are unsigned (SmartScreen/Gatekeeper warnings; verify the sha256). No Mac GUI yet; Mac web serving is single-threaded.
+
+Scargox vs Blood (measured 2026-12-27, same machine): ahead on lines, binary size, startup, compile speed and one-line-change check (57 ms vs Blood 89 ms); behind on loop runtime (about 5%), web throughput (91-95% of Blood in sequential close-mode, rough parity concurrent), default-on safety, users (Blood 8,000+ stars vs Scargox about 1) and HTTPS serving (not implemented yet for Scargox-served sites).
 
 ## Pages
 - [Home](https://vihan-giri.github.io/scargox/): overview, install, numbers, limits
@@ -10,7 +14,7 @@ Scargox compiles directly to native machine code; the compiler is self-hosted (w
 - [Examples](https://vihan-giri.github.io/scargox/examples.html): website, game, LLM, API server, Android app examples
 - [Learn in 1 day](https://vihan-giri.github.io/scargox/learn.html): free beginner tutorial
 - [Use cases](https://vihan-giri.github.io/scargox/use-cases.html): what you can build, with honest limits
-- [Honest comparison](https://vihan-giri.github.io/scargox/compare.html): measured wins and losses vs Rust, Python, Go
+- [Honest comparison](https://vihan-giri.github.io/scargox/compare.html): measured wins and losses vs Rust, Python, Go and Blood
 - [हिंदी में Scargox](https://vihan-giri.github.io/scargox/hi.html): Hindi introduction for Indian beginners
 - [FAQ](https://vihan-giri.github.io/scargox/faq.html): common questions answered
 

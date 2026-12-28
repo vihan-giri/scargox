@@ -3175,6 +3175,7 @@ fn cgxrt_start(port: i64) {
         __syscall6(54, server, 1, 20, ctrl + 9448, 16, 0)
     }
     // clone the pool
+    spawned = 0
     i = 0
     while i < workers {
         stack = __alloc(1048576)
@@ -3184,8 +3185,10 @@ fn cgxrt_start(port: i64) {
         __mem_set64(ctrl, 88, 0)
         // CLONE_VM|FS|FILES|SIGHAND|THREAD|SYSVSEM|
         // PARENT_SETTID = 1380096
-        if __syscall6(56, 1380096, top, ctrl + 88,
-                      0, 0, 0) == 0 {
+        clone_r = __syscall6(56, 1380096, top, ctrl + 88,
+                      0, 0, 0)
+        if clone_r > 0 { spawned = spawned + 1 }
+        if clone_r == 0 {
             idx = __mem64(ctrl, 72)
             cgxrt_web_sys(1, __mem64(ctrl, 40), ctrl + 184, 1)
             if __mem64(ctrl, 8928) != 0 {
@@ -3204,6 +3207,20 @@ fn cgxrt_start(port: i64) {
             }
         }
         i = i + 1
+    }
+    if spawned == 0 {
+        // No worker threads on this OS yet: serve inline
+        // in the main thread (same routes/responses).
+        print("Website running at http://localhost:" +
+              str_of_int(port) + "/")
+        print("Press Ctrl+C to stop.")
+        while true {
+            client = cgxrt_web_sys(43, server, 0, 0)
+            if client >= 0 {
+                cgxrt_web_handle_client(ctrl, client,
+                    __mem64(ctrl, 8384))
+            }
+        }
     }
     print("Website running at http://localhost:" +
           str_of_int(port) + "/")

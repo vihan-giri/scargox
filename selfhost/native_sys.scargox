@@ -628,6 +628,12 @@ fn nx_emit_sys_runtime(g: dict) {
     // 127, as glibc's system() child does. Unlike system(), no
     // SIGINT/SIGQUIT/SIGCHLD disposition juggling is done.
     nb_label(g, "rt_run_cmd")
+    if gi(g, "nt_target") == 1 {
+        nb_call(g, "rt_str_flat")
+        nb_mov_rr(g, 7, 0)
+        nb_call(g, "fn_cgxrt_win_run_cmd")
+        nb_ret(g)
+    }
     nb_push(g, 12)
     nb_call(g, "rt_str_flat")
     nb_mov_rr(g, 12, 0)

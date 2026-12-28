@@ -48,6 +48,7 @@ fn nb_init(g: dict) {
     gs(g, "nt_nscope", 0)
     gs(g, "nt_nloop", 0)
     gs(g, "nt_label_seq", 0)
+    pe_init(g)
 }
 
 fn nb_b(g: dict, b: i64) {
@@ -349,7 +350,15 @@ fn nb_ret(g: dict) {
     nb_b(g, 195)
     gs(g, "nb_term", 1)
 }
-fn nb_syscall(g: dict) { nb_b(g, 15); nb_b(g, 5) }
+fn nb_syscall(g: dict) {
+    // Windows target: same register contract, shim instead
+    // of the Linux syscall instruction (native_win.scargox).
+    if gi(g, "nt_target") == 1 {
+        nb_call(g, "rt_os_syscall")
+    } else {
+        nb_b(g, 15); nb_b(g, 5)
+    }
+}
 fn nb_cqo(g: dict) { nb_b(g, 72); nb_b(g, 153) }
 
 fn nb_idiv(g: dict, reg: i64) {
@@ -7871,6 +7880,10 @@ fn nt_emit_fn(g: dict, fi: i64) -> i64 {
 }
 
 fn nt_emit_entry(g: dict) {
+    if gi(g, "nt_target") == 1 {
+        nt_emit_win_entry(g)
+        return
+    }
     nb_label(g, "_start")
     nb_load(g, 0, 4, 0)
     nb_store_label(g, "g_argc", 0)
@@ -8295,22 +8308,31 @@ fn compile_native_source(g: dict, src: str,
     }
     // anime runtime uses text_hash (native_rt module) internally
     if need_anime == 1 { need_rt = 1 }
+    need_win = 0
+    if gi(g, "nt_target") == 1 { need_win = 1 }
     rt_src = ""
-    if need_rt == 1 { rt_src = rt_src + nx_runtime_source() }
+    if need_win == 1 { rt_src = rt_src + nx_win_runtime_source() }
+    if need_rt == 1 { if rt_src != "" { rt_src = rt_src + "\n" }
+        rt_src = rt_src + nx_runtime_source() }
     if need_llm == 1 {
-        rt_src = rt_src + "\n" + nx_llm_runtime_source()
+        if rt_src != "" { rt_src = rt_src + "\n" }
+        rt_src = rt_src + nx_llm_runtime_source()
     }
     if need_web == 1 {
-        rt_src = rt_src + "\n" + nx_web_runtime_source()
+        if rt_src != "" { rt_src = rt_src + "\n" }
+        rt_src = rt_src + nx_web_runtime_source()
     }
     if need_game == 1 {
-        rt_src = rt_src + "\n" + nx_game_runtime_source()
+        if rt_src != "" { rt_src = rt_src + "\n" }
+        rt_src = rt_src + nx_game_runtime_source()
     }
     if need_anime == 1 {
-        rt_src = rt_src + "\n" + nx_anime_runtime_source()
+        if rt_src != "" { rt_src = rt_src + "\n" }
+        rt_src = rt_src + nx_anime_runtime_source()
     }
     if need_netdb == 1 {
-        rt_src = rt_src + "\n" + nx_netdb_runtime_source()
+        if rt_src != "" { rt_src = rt_src + "\n" }
+        rt_src = rt_src + nx_netdb_runtime_source()
     }
     if rt_src != "" {
         gsets(g, "src", rt_src)
@@ -8368,7 +8390,15 @@ fn compile_native_source(g: dict, src: str,
     nx_emit_rec_runtime(g)
     nx_emit_all_vec_runtime(g)
     nx_emit_sys_runtime(g)
-    if !nt_write_elf(g, out_path) {
+    if gi(g, "nt_target") == 1 { nx_emit_win_shim(g) }
+    if gi(g, "nt_target") == 1 && !nt_write_pe(g, out_path, 3, "_start") {
+        if gi(g, "nt_fatal") == 1 { return 0 - 1 }
+        gs(g, "nt_fatal", 1)
+        return set_err(g, "could not write " + out_path, 0 - 1,
+                       "Check the folder exists and is " +
+                       "writable, then build again.")
+    }
+    if gi(g, "nt_target") != 1 && !nt_write_elf(g, out_path) {
         if gi(g, "nt_fatal") == 1 { return 0 - 1 }
         gs(g, "nt_fatal", 1)
         return set_err(g, "could not write " + out_path, 0 - 1,

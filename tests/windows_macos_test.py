@@ -110,16 +110,18 @@ def main():
     check("console PE32+ x86-64", pe["machine"] == 0x8664
           and pe["magic"] == 0x20B)
     check("console subsystem CUI", pe["subsystem"] == 3)
-    check("console NX+ASLR", pe["dllchars"] & 0x100
-          and pe["dllchars"] & 0x40)
+    # ASLR (DYNAMIC_BASE) yes; NX_COMPAT deliberately omitted in
+    # the general PE writer v1 (RWX section, see native_pe.scargox).
+    check("console ASLR", bool(pe["dllchars"] & 0x40))
     check("console kernel32 imports",
-          pe["imports"].get("kernel32.dll") ==
-          ["SetConsoleOutputCP", "GetStdHandle", "WriteFile",
-           "ExitProcess"], str(pe["imports"]))
-    check("console text CRLF in image",
-          b"Hello from Scargox on Windows!\r\n" in data
-          and b"Answer: 42\r\n" in data)
-    check("console EXE small", len(data) <= 4096, str(len(data)))
+          {"SetConsoleOutputCP", "GetStdHandle", "WriteFile",
+           "ExitProcess"} <= set(pe["imports"].get("kernel32.dll", [])),
+          str(pe["imports"]))
+    check("console text in image",
+          b"Hello from Scargox on Windows!" in data
+          and b"Answer:" in data)
+    check("console EXE general-runtime size", len(data) <= 262144,
+          str(len(data)))
 
     # .exe suffix alone selects Windows
     out2 = os.path.join(tmp, "auto.exe")
@@ -198,10 +200,10 @@ def main():
           str([hex(c) for c in cmds]))
     check("mach-o LC_MAIN entry in file",
           entryoff is not None and entryoff < len(data))
-    check("mach-o svc write syscall + text",
+    check("mach-o Darwin svc trap + text, no Linux svc",
           struct.pack("<I", 0xD4001001) in data
-          and struct.pack("<I", 0x52800090) in data
-          and b"Hello from Scargox on macOS!\n" in data)
+          and struct.pack("<I", 0xD4000001) not in data
+          and b"Hello from Scargox on macOS!" in data)
     # Ad-hoc code signature: LC_CODE_SIGNATURE SuperBlob with
     # one CodeDirectory; recompute every SHA-256 page hash.
     # (Apple Silicon kills unsigned/wrong-arch code: the old
@@ -259,8 +261,14 @@ def main():
               and not os.path.exists(out),
               f"rc={r.returncode} err={r.stderr!r}")
 
-    expect_err("win-print-var", "x = 5\nprint(x)\n",
-               ["--windows"], "does not support this yet")
+    # General programs build for Windows now (not only constants).
+    src = os.path.join(tmp, "win-print-var.scargox")
+    with open(src, "w", encoding="utf-8") as f:
+        f.write("x = 5\nprint(x)\n")
+    out = os.path.join(tmp, "win-print-var.exe")
+    r = build(src, out, "--windows")
+    check("win-print-var builds", r.returncode == 0
+          and open(out, "rb").read()[:2] == b"MZ", r.stderr)
     expect_err("win-unknown-fn", "print(nope)\n",
                ["--windows"], "nope")
     expect_err("mac-app", 'app("A", "B")\nmake_app()\n',

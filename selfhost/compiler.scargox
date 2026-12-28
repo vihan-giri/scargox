@@ -28,6 +28,9 @@ import "native_anime"
 import "native_netdb"
 import "native_arm64"
 import "native_android"
+import "native_pe"
+import "native_win"
+import "native_mac"
 import "windows"
 import "macos"
 
@@ -399,6 +402,18 @@ fn main() -> i64 {
     } else {
         gsets(g, "compiler_dir", compiler_dir)
     }
+    // Host layouts (Windows drive/UNC arg(0), bare name
+    // found via PATH, macOS .app Resources, SCARGOX_HOME
+    // with backslashes): re-probe with host rules; a hit
+    // overrides the POSIX probe above.
+    resolved_exe = host_arg0_resolve(arg(0))
+    if resolved_exe != "" {
+        gsets(g, "exe_path", resolved_exe)
+    }
+    host_dir = host_compiler_dir(arg(0))
+    if host_dir != "" {
+        gsets(g, "compiler_dir", host_dir)
+    }
 
     if argc() < 2 || arg(1) == "-h" || arg(1) == "--help" {
         print_help()
@@ -482,16 +497,19 @@ fn main() -> i64 {
         }
         code = voice_to_code(words)
         write(code)
+        if out_path != "" { out_path = host_path_norm(out_path) }
         if out_path != "" {
             save(out_path, code)
             print_err("saved: " + out_path)
         }
         if run_it == 1 {
-            tmp = env("TMPDIR")
-            if tmp == "" { tmp = "/tmp" }
-            src = tmp + "/scargox-voice-" + str_of_int(time_ms()) +
-                ".scargox"
-            binary = tmp + "/scargox-voice-" + str_of_int(time_ms())
+            tmp = host_temp_dir()
+            host_ensure_dir(tmp)
+            stamp = str_of_int(process_id()) + "-" +
+                str_of_int(time_ms())
+            src = tmp + "/scargox-voice-" + stamp + ".scargox"
+            binary = tmp + "/scargox-voice-" + stamp
+            if host_is_windows() == 1 { binary = binary + ".exe" }
             save(src, code)
             // Native, like build/run: no cc needed. A valid
             // program outside the native subset gets a
@@ -605,6 +623,11 @@ fn main() -> i64 {
             i = i + 1
         }
     }
+    // Source/output paths may use "\" on a Windows host;
+    // program args after "--" are user data, not paths,
+    // and are deliberately not normalised.
+    src_path = host_path_norm(src_path)
+    if out_path != "" { out_path = host_path_norm(out_path) }
     // Opt-in strict safety: validate.scargox reads these in
     // sp_strict. Default 0 = today's behaviour exactly;
     // safety annotation comments in the source also opt in
@@ -622,9 +645,10 @@ fn main() -> i64 {
     packed_tmp = ""
     head = substr(read(src_path), 0, 8)
     if head == "SCARGXZ1" {
-        tmp = env("TMPDIR")
-        if tmp == "" { tmp = "/tmp" }
+        tmp = host_temp_dir()
+        host_ensure_dir(tmp)
         packed_tmp = tmp + "/scargox-unpacked-" +
+            str_of_int(process_id()) + "-" +
             str_of_int(time_ms()) + ".scargox"
         if !unpack_file(src_path, packed_tmp) {
             print_err("error: cannot unpack " + src_path)
@@ -717,10 +741,13 @@ fn main() -> i64 {
             inc_cache = ""
             inc_done = 0
             if env("SCARGOX_NO_CACHE") == "" {
-                cdir = env("SCARGOX_CACHE")
-                if cdir == "" {
-                    cdir = env("HOME") + "/.cache/scargox"
-                }
+                // SCARGOX_CACHE, else XDG_CACHE_HOME, else
+                // %LOCALAPPDATA%\Scargox\Cache, else
+                // ~/Library/Caches/scargox (macOS), else
+                // ~/.cache/scargox; never "/.cache/scargox"
+                // when HOME is unset (normal on Windows).
+                cdir = host_cache_dir()
+                host_ensure_dir(cdir)
                 if fast == 0 && native_only == 0 &&
                         strict_safety == 0 &&
                         strict_bounds == 0 &&
@@ -830,8 +857,8 @@ fn main() -> i64 {
             }
         }
     } elif cmd == "deskcheck" {
-        tmp = env("TMPDIR")
-        if tmp == "" { tmp = "/tmp" }
+        tmp = host_temp_dir()
+        host_ensure_dir(tmp)
         check_out = tmp + "/scargox-desk-check-" +
             str_of_int(process_id()) + "-" + str_of_int(time_ms())
         if windows == 1 { check_out = check_out + ".exe" }
@@ -866,8 +893,8 @@ fn main() -> i64 {
     } elif cmd == "arm64check" {
         // Validate against the ARM64 subset without keeping the
         // artifact: build to a temp file, then delete it.
-        tmp = env("TMPDIR")
-        if tmp == "" { tmp = "/tmp" }
+        tmp = host_temp_dir()
+        host_ensure_dir(tmp)
         check_out = tmp + "/scargox-arm64-check-" +
             str_of_int(process_id()) + "-" + str_of_int(time_ms())
         if build_arm64_validated(g, src_path, src_text,
@@ -983,9 +1010,14 @@ fn main() -> i64 {
         // run
         binary = out_path
         if binary == "" {
-            tmp = env("TMPDIR")
-            if tmp == "" { tmp = "/tmp" }
-            binary = tmp + "/scargox-run-" + str_of_int(time_ms())
+            tmp = host_temp_dir()
+            host_ensure_dir(tmp)
+            binary = tmp + "/scargox-run-" +
+                str_of_int(process_id()) + "-" +
+                str_of_int(time_ms())
+            // CreateProcess will not execute a PE by a
+            // bare path without the .exe extension.
+            if host_is_windows() == 1 { binary = binary + ".exe" }
         }
         if build_maybe_native(g, src_path, src_text, binary, fast,
                               emit_c, timings, small, native,
@@ -1118,7 +1150,7 @@ fn build_desk_validated(g: dict, src_path: str, src_text: str,
     expanded = expand_imports(g, src_text,
         path_dirname(path_abs(src_path)), path_abs(src_path))
     if has_err(g) { return 0 - 1 }
-    if desk_target == 2 && str_contains(expanded, "make_app") {
+    if desk_target == 2 && (str_contains(expanded, "\nmake_app(") || starts_with(expanded, "make_app(")) {
         // macOS app error first: check_validate would report
         // Android-app details for a target with no GUI yet.
         return build_macos(g, expanded, out_path)
@@ -1127,9 +1159,18 @@ fn build_desk_validated(g: dict, src_path: str, src_text: str,
         return 0 - 1
     }
     if desk_target == 1 {
-        return build_windows(g, expanded, out_path)
+        if (str_contains(expanded, "\nmake_app(") || starts_with(expanded, "make_app(")) {
+            return build_windows(g, expanded, out_path)
+        }
+        gs(g, "nt_target", 1)
+        rc = compile_native_source(g, expanded, out_path)
+        gs(g, "nt_target", 0)
+        return rc
     }
-    return build_macos(g, expanded, out_path)
+    if (str_contains(expanded, "\nmake_app(") || starts_with(expanded, "make_app(")) {
+        return build_macos(g, expanded, out_path)
+    }
+    return compile_native_macos_source(g, expanded, out_path)
 }
 
 // Native-subset validation for `check --native-only`: native
@@ -1139,8 +1180,8 @@ fn build_desk_validated(g: dict, src_path: str, src_text: str,
 // plain check, so a non-fatal subset error gets a hint that
 // fits check.
 fn native_check(g: dict, expanded: str) -> i64 {
-    tmp = env("TMPDIR")
-    if tmp == "" { tmp = "/tmp" }
+    tmp = host_temp_dir()
+    host_ensure_dir(tmp)
     check_out = tmp + "/scargox-native-check-" +
         str_of_int(process_id()) + "-" + str_of_int(time_ms())
     rc = compile_native_source(g, expanded, check_out)

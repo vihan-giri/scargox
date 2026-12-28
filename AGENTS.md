@@ -33,8 +33,8 @@ compiler: **compact** (fewest
 tokens, for agents) and **plain English** (for humans/beginners).
 
 Run: `./scargox run file.scargox [-- args]` · Build: `./scargox build f.scargox -o f`
-Dev checks: `--fast`/`--dev` · `--small` accepted (native no-op,
-already small) · `--timings` native timings · `--emit-c` removed
+Dev checks: `--fast`/`--dev` · `--small` smaller native binary
+(measured: large codebase 2,321,704 B vs Blood 2,386,184 B) · `--timings` native timings · `--emit-c` removed
 (friendly error, rc=1) · Errors: `--json`
 Pack: `./scargox pack f.scargox` → `f.scargoxz`, run it directly.
 Playground: `./scargox playground` · Voice: `./scargox voice "set x to five print x" --run`
@@ -105,23 +105,6 @@ Top-level code runs (no main needed); fn main() also works.
   humanoid, WASD/arrows, space jump, coins+score, X11 window or
   headless (`SCARGOX_GAME_FRAMES=300 SCARGOX_GAME_SHOT=out.ppm`;
   `SCARGOX_GAME_W/H` resolution, `SCARGOX_GAME_THREADS` render threads).
-- Engine game: `engine("Coin Runner|city sunset")` + level/sky/
-  sunlight/physics/blueprint/animate + `engine_game("play.html|coins 8 lives 3")`
-  (8 lines, examples/engine-game.scargox) — playable HTML (arrows/WASD,
-  space jump, touch buttons, WebAudio beeps; player/enemy/coins/crates/
-  HUD/win/lose) and headless 3D proof frames with
-  `SCARGOX_ENGINE_FRAMES=dir SCARGOX_ENGINE_WAV=beeps.wav`
-  (`SCARGOX_ENGINE_GAME_MODE=lose` proves the lose path).
-- Engine graphics v2 (2026-12-24): `engine_play()` renders HDR
-  1920x1080 supersampled 1.5x (2880x1620) by default — PBR GGX +
-  clearcoat, smooth analytic normals, procedural sky/clouds,
-  env reflections, GI bounce approx, 1024 soft PCF shadows,
-  procedural facade/asphalt/leaf/rock detail, bloom/DOF/ACES
-  grade, parallel row bands. Env: `SCARGOX_ENGINE_W`,
-  `SCARGOX_ENGINE_SS`, `SCARGOX_ENGINE_THREADS`. Proof:
-  `engine-verification/engine-graphics-v2.png`. Still stylized
-  low-poly software rendering — NOT Unreal-equal (no GPU/Nanite/
-  Lumen/ray tracing).
 - Anime (x86_64 native): a full custom 40-second, six-scene anime
   is about 23 lines; `auto_anime("Title|40|kitchen warm morning,station rainy evening,street sunset,park sakura morning,rooftop night,village morning")`
   + `export_video("out.mp4")` is 2 lines. Core calls (all void):
@@ -260,25 +243,19 @@ Built-ins now include:
   make_app() lines, build with `-o name.apk` (glassmorphism,
   local data only, no INTERNET permission). Example:
   examples/android-app.scargox (15 lines).
-- Windows/macOS (2026-12-21): `build f.scargox -o f.exe
-  --windows` (or just `-o f.exe`) = own PE32+ writer, no
-  C/MinGW; console print-of-constant-text subset + the same
-  15-line app DSL as a Win32 GUI window (examples/
-  windows-hello.scargox 1,536B, windows-app.scargox 5,120B).
-  `build f.scargox -o f --macos` = own arm64 Mach-O console
-  subset with in-Scargox ad-hoc code signature
-  (examples/macos-hello.scargox, 16,752B). Real Windows
-  test PASSED 2026-12-21 (GitHub Actions); Wine also
-  verified (benchmarks/windows-wine-test-2026-12-21.md).
-  Real Mac: unsigned x86_64 AND the first arm64+signed
-  rebuild were both Killed: 9 on macOS 26 arm64 (the
-  latter had no __PAGEZERO/dyld-info/symtab and hashed
-  16 KiB signature pages; code-signing pages are 4 KiB).
-  Writer now mirrors ld64 layout (PAGEZERO, dyld-info,
-  symtab, function-starts, pageSize=12); structure/hash
-  verified (tests/windows_macos_test.py 36/36) but
-  UNVERIFIED on a real Mac until retest passes -- never
-  claim it runs there yet.
+- Windows/macOS (updated 2026-12-28): `build f.scargox -o f.exe
+  --windows` = own PE32+ writer (selfhost/native_pe.scargox +
+  native_win.scargox), no C/MinGW; `build f.scargox -o f --macos`
+  = own arm64 Mach-O writer (native_mac.scargox) with in-Scargox
+  ad-hoc code signature. General programs and the compiler itself
+  now cross-build for both from the same self-hosted source;
+  Linux x86_64 is full and proven. Real Windows/Mac runner proof
+  of the new compiler hosts is PENDING: .github/workflows/
+  os-equal.yml is included and not yet green -- never claim proven
+  equality on real Windows/Mac until it passes. Builds unsigned
+  (SmartScreen/Gatekeeper warnings; verify sha256). No Mac GUI
+  yet; Mac web serving single-threaded. Earlier subset proof:
+  real Windows hello+GUI and real Mac hello passed 2026-12-21.
   Page bodies fixed at registration; per-request = placeholders.
 - Game needs X11 headers/lib to compile; headless render works
   without a display. Character is built-in low-poly, not Blender art.
@@ -291,8 +268,8 @@ Compiler is self-hosted: written in Scargox itself in selfhost/
 prefers `selfhost/scargox-stage3`; native machine code is the default
 build path (`--native` is an alias, `--native-only` strict), build is
 validate-first, and plain `check` is codegen-free (validate.scargox).
-`--emit-c` is removed (friendly error, rc=1); `--small` is a native
-no-op; `--timings` reports native timings. Native hello measured
+`--emit-c` is removed (friendly error, rc=1); `--small` builds a
+smaller native binary; `--timings` reports native timings. Native hello measured
 2,256 B (2026-12-21, shipped stage3). Honest limits: N2/N3/N4 done
 (C/Python deleted, native bootstrap gen1=gen2=gen3 byte-identical,
 shipped stage3 binary in git), N5 still unchecked — Android APK
@@ -305,8 +282,8 @@ ARM32 .so is qemu-arm harness-proven, not phone-proven.
 Not final, nothing published.
 Package basics + formatter exist; no
 LSP/Android/graphics beyond built-in game/formal proof yet, and the
-library count (26) is far below Rust crates/Python packages — the
-win is zero-install built-ins, not count. Measured benchmarks:
+library count (903 libraries / 8733 functions) is far below Rust
+crates/Python packages — the win is zero-install built-ins, not count. Measured benchmarks:
 benchmarks/COMPARISON-V3.md, TOKENS.md, SIZE.md.
 
 ## Dense custom code — har line 15-20 Python lines ka kaam
@@ -337,3 +314,19 @@ ke saath (self-hosted, cloud nahi). Proof: `benchmarks/dense-custom/`
 **384 lines** (42x lines, ~7x chars/tokens; Scargox lines lambi hoti
 hain kyunki spec unhi me hota hai — ratio honestly dono number se
 batao). Game/app bhi dense: game 5 lines, Android app 15 lines.
+
+## Update 2026-12-28 (honest status for agents)
+
+Scargox programming language by Vihan Labs: 903 libraries / 8733
+functions. Vs Blood (measured 2026-12-27, same machine): ahead on
+lines, binary size, startup, compile speed and one-line-change
+check (57 ms vs Blood 89 ms); behind on loop runtime (~5%), web
+throughput (91-95% of Blood sequential close-mode, rough parity
+concurrent), default-on safety (Blood ahead overall), users
+(Blood 8,000+ stars vs Scargox ~1) and HTTPS serving (not
+implemented yet for Scargox-served sites). Three OS: Linux full;
+Windows x86_64 / macOS arm64 compiler hosts built from the same
+self-hosted source, real-runner proof pending (CI included, not
+yet green) — do not claim proven equal on real Windows/Mac.
+Unsigned SmartScreen/Gatekeeper warnings; no Mac GUI; Mac web
+single-threaded. Plain English intact.

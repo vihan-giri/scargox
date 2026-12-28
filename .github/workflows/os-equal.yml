@@ -1,0 +1,564 @@
+# OS-equal compiler-host proof: Windows x86_64 + macOS arm64.
+#
+# Shape (compiler-host checks, not only generated programs):
+#   1. ubuntu-latest: the Linux stage3 compiler cross-builds the
+#      full compiler source (selfhost/compiler.scargox) into a
+#      Windows PE (scargox.exe) and a macOS arm64 Mach-O (scargox-macos),
+#      hashes both, uploads them as artifacts.
+#   2. windows-latest / macos-15 (arm64): download, verify the
+#      SHA-256 of the exact bytes about to run, then use THAT
+#      compiler on its own OS to check / build / run hello, run
+#      the plain-English Score program, and build + serve the
+#      two-line website (curl asserts HTTP 200 + body).
+#
+# Every command's exit code is asserted, never just echoed: a
+# non-zero exit, a missing expected line, a wrong hash, or a
+# dead website server fails the job. A green run therefore means
+# "the Scargox compiler itself runs on Windows / macOS and
+# builds+runs programs there", not merely "a generated hello ran".
+#
+# Status 2026-12-28: the --windows/--macos backends build general
+# programs and the compiler itself on Linux (structure-verified),
+# but this workflow has not yet run green on real Windows/Mac
+# runners. Until it does, proven equality on real Windows/Mac is
+# not claimed. A red run is the gate working, not a workflow bug.
+
+name: os-equal (Windows + macOS compiler hosts)
+
+"on":
+  workflow_dispatch:
+  push:
+    paths:
+      - "selfhost/**"
+      - "examples/hello.scargox"
+      - "examples/easy/10-english.scargox"
+      - "examples/two-line-website.scargox"
+      - "tests/windows_macos_test.py"
+      - ".github/workflows/os-equal.yml"
+  pull_request:
+    paths:
+      - "selfhost/**"
+      - "examples/hello.scargox"
+      - "examples/easy/10-english.scargox"
+      - "examples/two-line-website.scargox"
+      - "tests/windows_macos_test.py"
+      - ".github/workflows/os-equal.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: os-equal-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # No check/build cache may mask a failure or a stale success.
+  SCARGOX_NO_CACHE: "1"
+
+jobs:
+  # ----------------------------------------------------------------
+  # 1. Cross-build both compilers on Ubuntu.
+  # ----------------------------------------------------------------
+  build-compilers:
+    name: cross-build compilers (ubuntu, stage3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Runner + seed identity
+        run: |
+          set -euo pipefail
+          echo "commit: $GITHUB_SHA"
+          uname -a
+          file selfhost/scargox-stage3
+          sha256sum selfhost/scargox-stage3
+          version_out="$(./selfhost/scargox-stage3 --version)"
+          echo "$version_out"
+          case "$version_out" in
+            *"Scargox v"*) ;;
+            *) echo "FAIL: stage3 --version missing 'Scargox v'" >&2; exit 1 ;;
+          esac
+
+      # Structure gate on the same tree (PE/Mach-O headers,
+      # imports, code signature). Structure only: the real-OS
+      # execution proof is the two jobs below.
+      - name: Structure tests (windows_macos_test.py)
+        run: |
+          set -euo pipefail
+          python3 tests/windows_macos_test.py 2>&1 | tee structure.log
+          grep -q ", 0 failed" structure.log
+
+      - name: Cross-build Windows + macOS compilers
+        run: |
+          set -euo pipefail
+          mkdir -p dist/windows dist/macos
+
+          cap() {
+            echo "== $*"
+            RC=0; OUT=$("$@" 2>cap-stderr.txt) || RC=$?
+            printf '%s\n' "$OUT"
+            if [ -s cap-stderr.txt ]; then
+              echo "[stderr]"; cat cap-stderr.txt
+            fi
+            echo "-- exit=$RC"
+            if [ "$RC" -ne 0 ]; then
+              echo "FAIL: exit $RC (want 0): $*" >&2; exit 1
+            fi
+          }
+          assert_contains() {
+            case "$1" in
+              *"$2"*) ;;
+              *) echo "FAIL: output missing: $2" >&2; exit 1 ;;
+            esac
+          }
+
+          cap ./selfhost/scargox-stage3 build selfhost/compiler.scargox \
+            -o dist/windows/scargox.exe --windows
+          assert_contains "$OUT" "built: dist/windows/scargox.exe"
+
+          cap ./selfhost/scargox-stage3 build selfhost/compiler.scargox \
+            -o dist/macos/scargox-macos --macos
+          assert_contains "$OUT" "built: dist/macos/scargox-macos"
+
+          echo "== binary formats"
+          file dist/windows/scargox.exe dist/macos/scargox-macos
+          file dist/windows/scargox.exe | grep -q "PE32+"
+          file dist/windows/scargox.exe | grep -q "x86-64"
+          file dist/macos/scargox-macos | grep -q "Mach-O 64-bit"
+          file dist/macos/scargox-macos | grep -q "arm64"
+          test -s dist/windows/scargox.exe
+          test -s dist/macos/scargox-macos
+          chmod +x dist/macos/scargox-macos
+          ls -l dist/windows/scargox.exe dist/macos/scargox-macos
+
+          # Per-OS SHA256SUMS with bare filenames, so each target
+          # job verifies exactly the file it is about to execute.
+          (cd dist/windows && sha256sum scargox.exe > SHA256SUMS)
+          (cd dist/macos && sha256sum scargox-macos > SHA256SUMS)
+          # Inside each per-OS dir: upload-artifact preserves
+          # paths relative to the common ancestor, so mixing
+          # ./structure.log with dist/windows/* would nest the
+          # compiler under dist/windows/ inside the artifact.
+          cp structure.log dist/windows/structure.log
+          cp structure.log dist/macos/structure.log
+          cat dist/windows/SHA256SUMS dist/macos/SHA256SUMS
+          {
+            echo "## Cross-built compilers"
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- stage3: \`$(sha256sum selfhost/scargox-stage3 | cut -d' ' -f1)\`"
+            echo "- windows scargox.exe: \`$(cut -d' ' -f1 dist/windows/SHA256SUMS)\`"
+            echo "- macos scargox-macos: \`$(cut -d' ' -f1 dist/macos/SHA256SUMS)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scargox-compiler-windows-x86_64
+          path: |
+            dist/windows/scargox.exe
+            dist/windows/SHA256SUMS
+            dist/windows/structure.log
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scargox-compiler-macos-arm64
+          path: |
+            dist/macos/scargox-macos
+            dist/macos/SHA256SUMS
+            dist/macos/structure.log
+          if-no-files-found: error
+          retention-days: 14
+
+  # ----------------------------------------------------------------
+  # 2. Windows: the cross-built compiler must work on Windows.
+  #    windows-latest is Windows Server x64, not consumer
+  #    Windows 11; the in-job OS log below is the claim's basis.
+  # ----------------------------------------------------------------
+  windows-compiler:
+    name: compiler host test (windows-latest x64)
+    needs: build-compilers
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      # libraries/ lookup: SCARGOX_HOME first, then exe-dir and
+      # exe-dir/.. (compiler-bin/.. is the repo root).
+      SCARGOX_HOME: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: scargox-compiler-windows-x86_64
+          path: compiler-bin
+
+      - name: Runner identity + hash verify (before executing anything)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Native exit codes are asserted explicitly below; never
+          # let pwsh turn an expected non-zero into a script abort.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $os = Get-CimInstance Win32_OperatingSystem
+          Write-Host "OS: $($os.Caption) $($os.Version) build $($os.BuildNumber) $($os.OSArchitecture)"
+          Write-Host "arch env: $env:PROCESSOR_ARCHITECTURE"
+          if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
+            throw "FAIL: want AMD64 runner, got $env:PROCESSOR_ARCHITECTURE"
+          }
+          Write-Host "pwsh: $($PSVersionTable.PSVersion)"
+          Get-ChildItem compiler-bin | Format-Table Name, Length
+          $sumParts = (Get-Content compiler-bin\SHA256SUMS -Raw).Trim() -split '\s+'
+          if ($sumParts.Count -ne 2 -or $sumParts[1] -ne 'scargox.exe') {
+            throw "FAIL: SHA256SUMS must name scargox.exe, got: $($sumParts -join ' ')"
+          }
+          $expected = $sumParts[0].ToLower()
+          if ($expected -notmatch '^[0-9a-f]{64}$') {
+            throw "FAIL: SHA256SUMS hash is not SHA-256 hex: $expected"
+          }
+          $actual = (Get-FileHash compiler-bin\scargox.exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "expected sha256: $expected"
+          Write-Host "actual   sha256: $actual"
+          if ($actual -ne $expected) { throw "FAIL: scargox.exe hash mismatch" }
+          "## Windows compiler host`n- OS: $($os.Caption) $($os.Version) build $($os.BuildNumber) $($os.OSArchitecture)`n- scargox.exe sha256: ``$actual``" |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: check / build / run hello + Score is 95 + website serve
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Invoke-Cap / curl exit codes are asserted explicitly;
+          # an expected non-zero must not abort the script early.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $compiler = '.\compiler-bin\scargox.exe'
+          New-Item -ItemType Directory -Force out | Out-Null
+
+          # Run a command, capture stdout/stderr separately, and
+          # assert the exit code. Nothing is merely echoed.
+          function Invoke-Cap {
+            param([string]$Name, [string]$Exe, [string[]]$CmdArgs,
+                  [int]$WantRc = 0)
+            Write-Host "== $Name : $Exe $($CmdArgs -join ' ')"
+            $o = 'cap-stdout.txt'; $e = 'cap-stderr.txt'
+            Remove-Item $o, $e -ErrorAction SilentlyContinue
+            $sp = @{ FilePath = $Exe; Wait = $true; PassThru = $true
+                     NoNewWindow = $true; RedirectStandardOutput = $o
+                     RedirectStandardError = $e }
+            if ($CmdArgs.Count -gt 0) { $sp.ArgumentList = $CmdArgs }
+            $p = Start-Process @sp
+            $script:RC = $p.ExitCode
+            $script:OUT = [string](if (Test-Path $o) { Get-Content $o -Raw })
+            $script:ERR = [string](if (Test-Path $e) { Get-Content $e -Raw })
+            if ($script:OUT) { Write-Host $script:OUT.TrimEnd() }
+            if ($script:ERR) { Write-Host "[stderr]`n$($script:ERR.TrimEnd())" }
+            Write-Host "-- exit=$script:RC (want $WantRc)"
+            if ($script:RC -ne $WantRc) {
+              throw "FAIL $Name : exit $script:RC, want $WantRc"
+            }
+          }
+          function Assert-Contains {
+            param([string]$Name, [string]$Text, [string]$Needle)
+            if (-not ([string]$Text).Contains($Needle)) {
+              throw "FAIL $Name : output missing '$Needle'"
+            }
+          }
+
+          # --- compiler itself starts ---
+          Invoke-Cap 'version' $compiler @('--version')
+          Assert-Contains 'version' $OUT 'Scargox v'
+
+          # --- check: hello, plain-English Score, website ---
+          Invoke-Cap 'check hello' $compiler @('check', 'examples/hello.scargox')
+          Assert-Contains 'check hello' $OUT 'ok: no errors'
+          Invoke-Cap 'check score' $compiler @('check', 'examples/easy/10-english.scargox')
+          Assert-Contains 'check score' $OUT 'ok: no errors'
+          Invoke-Cap 'check website' $compiler @('check', 'examples/two-line-website.scargox')
+          Assert-Contains 'check website' $OUT 'ok: no errors'
+
+          # --- negative: missing file must fail with exit 1 ---
+          Invoke-Cap 'check missing file' $compiler `
+            @('check', 'examples/does-not-exist.scargox') -WantRc 1
+
+          # --- build + run hello (native Windows program) ---
+          Invoke-Cap 'build hello' $compiler `
+            @('build', 'examples/hello.scargox', '-o', 'out/hello.exe')
+          Assert-Contains 'build hello' $OUT 'built: out/hello.exe'
+          if (-not (Test-Path out\hello.exe)) { throw 'FAIL: out/hello.exe not written' }
+          Invoke-Cap 'run built hello' '.\out\hello.exe' @()
+          Assert-Contains 'run built hello' $OUT 'Hello from Scargox!'
+          Assert-Contains 'run built hello' $OUT 'Vihan'
+          Assert-Contains 'run built hello' $OUT 'x is big'
+          Assert-Contains 'run built hello' $OUT '21'
+
+          # --- build + run plain-English Score program ---
+          Invoke-Cap 'build score' $compiler `
+            @('build', 'examples/easy/10-english.scargox', '-o', 'out/score.exe')
+          Assert-Contains 'build score' $OUT 'built: out/score.exe'
+          Invoke-Cap 'run built score' '.\out\score.exe' @()
+          Assert-Contains 'run built score' $OUT 'Score is 95'
+          Assert-Contains 'run built score' $OUT 'Excellent Vihan'
+          Assert-Contains 'run built score' $OUT 'Total is 55'
+          Assert-Contains 'run built score' $OUT 'Double is 42'
+
+          # --- compiler `run` path (build + execute in one go) ---
+          Invoke-Cap 'compiler run hello' $compiler @('run', 'examples/hello.scargox')
+          Assert-Contains 'compiler run hello' $OUT 'Hello from Scargox!'
+          Invoke-Cap 'compiler run score' $compiler @('run', 'examples/easy/10-english.scargox')
+          Assert-Contains 'compiler run score' $OUT 'Score is 95'
+
+          # --- website: build, serve on 8080, curl, kill ---
+          Invoke-Cap 'build website' $compiler `
+            @('build', 'examples/two-line-website.scargox', '-o', 'out/website.exe')
+          Assert-Contains 'build website' $OUT 'built: out/website.exe'
+          if (-not (Test-Path out\website.exe)) { throw 'FAIL: out/website.exe not written' }
+
+          Write-Host '== serve website + curl http://127.0.0.1:8080/'
+          $server = Start-Process -FilePath '.\out\website.exe' -PassThru `
+            -NoNewWindow -RedirectStandardOutput 'website-stdout.txt' `
+            -RedirectStandardError 'website-stderr.txt'
+          try {
+            $code = ''; $body = ''
+            foreach ($i in 1..30) {
+              if ($server.HasExited) {
+                throw "FAIL: website exited early, exit=$($server.ExitCode)"
+              }
+              $code = [string](& curl.exe -sS --max-time 5 -o website-body.html `
+                -w '%{http_code}' http://127.0.0.1:8080/)
+              if ($LASTEXITCODE -eq 0 -and $code.Trim() -eq '200') { break }
+              Start-Sleep -Seconds 1
+            }
+            Write-Host "curl http_code=$code"
+            if ($code.Trim() -ne '200') { throw "FAIL: website HTTP $code, want 200" }
+            $body = [string](Get-Content website-body.html -Raw)
+            Write-Host "body bytes: $($body.Length)"
+            Assert-Contains 'website body' $body 'Scargox'
+            if ($server.HasExited) {
+              throw "FAIL: website died while serving, exit=$($server.ExitCode)"
+            }
+            Write-Host 'website alive and serving: OK'
+          } finally {
+            if (-not $server.HasExited) {
+              # /T kills the whole tree (worker children included),
+              # so nothing keeps port 8080 bound after the step.
+              & taskkill.exe /PID $server.Id /T /F | Out-Null
+              $server.WaitForExit()
+            }
+            foreach ($f in 'website-stdout.txt', 'website-stderr.txt') {
+              if (Test-Path $f) {
+                Write-Host "[$f]"; Get-Content $f | Write-Host
+              }
+            }
+          }
+
+          Get-ChildItem out | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            Write-Host "built $($_.Name) $($_.Length) bytes sha256=$h"
+          }
+          Write-Host 'WINDOWS COMPILER HOST: ALL ASSERTIONS PASSED'
+
+      - name: Upload Windows proof (built programs + website body)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proof-windows
+          path: |
+            out/
+            website-body.html
+            website-stdout.txt
+            website-stderr.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ----------------------------------------------------------------
+  # 3. macOS arm64: the cross-built compiler must work on macOS.
+  #    macos-15 is Apple Silicon arm64 (macos-14 is retired;
+  #    *-large labels are Intel + billed, never use them).
+  # ----------------------------------------------------------------
+  macos-compiler:
+    name: compiler host test (macos-15 arm64)
+    needs: build-compilers
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      SCARGOX_HOME: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: scargox-compiler-macos-arm64
+          path: compiler-bin
+
+      - name: Runner identity + hash verify + codesign (before executing)
+        run: |
+          set -euo pipefail
+          sw_vers
+          uname -a
+          arch="$(uname -m)"
+          echo "arch: $arch"
+          if [ "$arch" != "arm64" ]; then
+            echo "FAIL: want arm64 runner, got $arch" >&2; exit 1
+          fi
+          ls -l compiler-bin
+          chmod +x compiler-bin/scargox-macos
+          file compiler-bin/scargox-macos
+          file compiler-bin/scargox-macos | grep -q "Mach-O 64-bit"
+          file compiler-bin/scargox-macos | grep -q "arm64"
+          (cd compiler-bin && shasum -a 256 -c SHA256SUMS)
+          # Ad-hoc signature must verify on real macOS; an
+          # unsigned/invalid arm64 binary is Killed: 9 (exit 137).
+          codesign -dv compiler-bin/scargox-macos
+          codesign --verify --verbose compiler-bin/scargox-macos
+          echo "codesign verify exit=0"
+          {
+            echo "## macOS compiler host"
+            echo "- OS: $(sw_vers -productName) $(sw_vers -productVersion) ($(sw_vers -buildVersion)), $arch"
+            echo "- scargox-macos sha256: \`$(shasum -a 256 compiler-bin/scargox-macos | cut -d' ' -f1)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: check / build / run hello + Score is 95 + website serve
+        run: |
+          set -euo pipefail
+          compiler=./compiler-bin/scargox-macos
+          mkdir -p out
+
+          cap() {
+            echo "== $*"
+            RC=0; OUT=$("$@" 2>cap-stderr.txt) || RC=$?
+            printf '%s\n' "$OUT"
+            if [ -s cap-stderr.txt ]; then
+              echo "[stderr]"; cat cap-stderr.txt
+            fi
+            echo "-- exit=$RC"
+          }
+          assert_rc() {  # assert_rc <want> <name>
+            if [ "$RC" -ne "$1" ]; then
+              echo "FAIL $2: exit $RC, want $1" >&2; exit 1
+            fi
+          }
+          assert_contains() {  # assert_contains <name> <needle>
+            case "$OUT" in
+              *"$2"*) ;;
+              *) echo "FAIL $1: output missing: $2" >&2; exit 1 ;;
+            esac
+          }
+
+          # --- compiler itself starts ---
+          cap "$compiler" --version
+          assert_rc 0 version
+          assert_contains version "Scargox v"
+
+          # --- check: hello, plain-English Score, website ---
+          cap "$compiler" check examples/hello.scargox
+          assert_rc 0 "check hello"
+          assert_contains "check hello" "ok: no errors"
+          cap "$compiler" check examples/easy/10-english.scargox
+          assert_rc 0 "check score"
+          assert_contains "check score" "ok: no errors"
+          cap "$compiler" check examples/two-line-website.scargox
+          assert_rc 0 "check website"
+          assert_contains "check website" "ok: no errors"
+
+          # --- negative: missing file must fail with exit 1 ---
+          cap "$compiler" check examples/does-not-exist.scargox
+          assert_rc 1 "check missing file"
+
+          # --- build + run hello (native macOS arm64 program) ---
+          cap "$compiler" build examples/hello.scargox -o out/hello
+          assert_rc 0 "build hello"
+          assert_contains "build hello" "built: out/hello"
+          test -x out/hello
+          file out/hello | grep -q "Mach-O 64-bit"
+          file out/hello | grep -q "arm64"
+          codesign --verify --verbose out/hello
+          cap ./out/hello
+          assert_rc 0 "run built hello"
+          assert_contains "run built hello" "Hello from Scargox!"
+          assert_contains "run built hello" "Vihan"
+          assert_contains "run built hello" "x is big"
+          assert_contains "run built hello" "21"
+
+          # --- build + run plain-English Score program ---
+          cap "$compiler" build examples/easy/10-english.scargox -o out/score
+          assert_rc 0 "build score"
+          assert_contains "build score" "built: out/score"
+          test -x out/score
+          cap ./out/score
+          assert_rc 0 "run built score"
+          assert_contains "run built score" "Score is 95"
+          assert_contains "run built score" "Excellent Vihan"
+          assert_contains "run built score" "Total is 55"
+          assert_contains "run built score" "Double is 42"
+
+          # --- compiler `run` path (build + execute in one go) ---
+          cap "$compiler" run examples/hello.scargox
+          assert_rc 0 "compiler run hello"
+          assert_contains "compiler run hello" "Hello from Scargox!"
+          cap "$compiler" run examples/easy/10-english.scargox
+          assert_rc 0 "compiler run score"
+          assert_contains "compiler run score" "Score is 95"
+
+          # --- website: build, serve on 8080, curl, kill ---
+          cap "$compiler" build examples/two-line-website.scargox -o out/website
+          assert_rc 0 "build website"
+          assert_contains "build website" "built: out/website"
+          test -x out/website
+          codesign --verify --verbose out/website
+
+          echo "== serve website + curl http://127.0.0.1:8080/"
+          ./out/website >website-stdout.txt 2>website-stderr.txt &
+          server_pid=$!
+          cleanup_server() {
+            # Children first (forked workers), then the server, so
+            # nothing keeps port 8080 bound after the step.
+            pkill -P "$server_pid" 2>/dev/null || true
+            if kill -0 "$server_pid" 2>/dev/null; then
+              kill "$server_pid" 2>/dev/null || true
+              wait "$server_pid" 2>/dev/null || true
+            fi
+          }
+          trap cleanup_server EXIT
+          code=""
+          for i in $(seq 1 30); do
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              echo "FAIL: website exited early" >&2
+              cat website-stdout.txt website-stderr.txt >&2 || true
+              exit 1
+            fi
+            code=$(curl -sS --max-time 5 -o website-body.html \
+              -w '%{http_code}' http://127.0.0.1:8080/ || true)
+            if [ "$code" = "200" ]; then break; fi
+            sleep 1
+          done
+          echo "curl http_code=$code"
+          if [ "$code" != "200" ]; then
+            echo "FAIL: website HTTP $code, want 200" >&2
+            cat website-stdout.txt website-stderr.txt >&2 || true
+            exit 1
+          fi
+          echo "body bytes: $(wc -c < website-body.html | tr -d ' ')"
+          grep -q "Scargox" website-body.html
+          kill -0 "$server_pid"
+          echo "website alive and serving: OK"
+          cleanup_server
+          trap - EXIT
+          echo "[website-stdout.txt]"; cat website-stdout.txt || true
+          echo "[website-stderr.txt]"; cat website-stderr.txt || true
+
+          for f in out/hello out/score out/website; do
+            echo "built $f $(wc -c < "$f" | tr -d ' ') bytes sha256=$(shasum -a 256 "$f" | cut -d' ' -f1)"
+          done
+          echo "MACOS COMPILER HOST: ALL ASSERTIONS PASSED"
+
+      - name: Upload macOS proof (built programs + website body)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proof-macos
+          path: |
+            out/
+            website-body.html
+            website-stdout.txt
+            website-stderr.txt
+          if-no-files-found: ignore
+          retention-days: 14

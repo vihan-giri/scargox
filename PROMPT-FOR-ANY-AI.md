@@ -154,9 +154,10 @@ KNOWN LIMITS (be honest about these, do not hide them)
   arithmetic errors and mutating a list while a for-each loop
   reads it. There is still no borrow checker / formal proof
   like Rust yet.
-- Server: multi-threaded, caching, low load; server TLS and
-  websockets not yet. Game character is built-in low-poly,
-  not AAA/Blender art. Library count is small; the win is
+- Server: multi-threaded, caching, low load; server TLS (HTTPS
+  serving) and websockets not yet. Game character is built-in
+  low-poly, not AAA/Blender art. 903 libraries / 8733 functions
+  is still small vs Rust/Python ecosystems; the win is
   zero-install built-ins, not count.
 - Native machine code only (launcher uses the shipped native
   selfhost/scargox-stage3; check is codegen-free/validate-first;
@@ -178,6 +179,22 @@ HOW TO WORK FOR ME
   (median of repeated runs, same work) and name the workload.
   Never claim "faster" without the numbers.
 - Do not publish/open-source Scargox until I say it is final.
+
+UPDATE 2026-12-28 (honest status)
+- Scargox programming language by Vihan Labs: 903 libraries /
+  8733 functions. Plain English intact.
+- Vs Blood (measured 2026-12-27, same machine): ahead on lines,
+  binary size, startup, compile and one-line check (57 ms vs
+  89 ms); behind on loop (~5%), web (91-95% sequential
+  close-mode, rough parity concurrent), default-on safety,
+  users (8,000+ stars vs ~1) and HTTPS serving (not implemented
+  for Scargox-served sites).
+- Three OS: Linux x86_64 full and proven. Windows x86_64 and
+  macOS arm64 compiler hosts are built from the same self-hosted
+  source; real Windows/Mac runner proof is pending (CI workflow
+  included, not yet green) — never claim proven equal there yet.
+  Unsigned builds: SmartScreen/Gatekeeper warnings. No Mac GUI
+  yet; Mac web serving single-threaded.
 
 Now wait for my task. When I give it, write the shortest correct
 Scargox, run it, verify it, and show me the proof.

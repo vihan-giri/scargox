@@ -1,5 +1,17 @@
 # Scargox libraries
 
+Scargox programming language by Vihan Labs: **903 libraries /
+8733 functions**, zero install, same set on Linux (full) and on
+the Windows x86_64 / macOS arm64 compiler hosts built from the
+same self-hosted source (real-runner proof pending, CI included
+and not yet green; unsigned SmartScreen/Gatekeeper warnings;
+no Mac GUI yet; Mac web single-threaded). Vs Blood (measured
+2026-12-27): ahead on lines, binary size, startup, compile and
+one-line check (57 ms vs 89 ms); behind on loop (~5%), web
+(91-95% sequential close-mode, rough parity concurrent),
+default-on safety, users (8,000+ stars vs ~1) and HTTPS serving
+(not implemented for Scargox-served sites).
+
 Zero-install standard libraries. Import in one line:
 
 ```rust

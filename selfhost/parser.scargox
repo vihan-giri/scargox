@@ -1387,12 +1387,12 @@ fn parse_compare(g: dict) -> i64 {
             save = gi(g, "pos")
             p_next(g)
             negated = p_eat_word(g, "not")
-            op = ""
+            eop = ""
             if p_eat_word(g, "greater") {
                 if !p_expect_word(g, "than", "score is greater than 90") {
                     return 0 - 1
                 }
-                op = ">"
+                eop = ">"
                 if p_eat_word(g, "or") {
                     if !p_expect_word(g, "equal",
                             "score is greater than or equal to 90") {
@@ -1402,13 +1402,13 @@ fn parse_compare(g: dict) -> i64 {
                             "score is greater than or equal to 90") {
                         return 0 - 1
                     }
-                    op = ">="
+                    eop = ">="
                 }
             } elif p_eat_word(g, "less") {
                 if !p_expect_word(g, "than", "score is less than 50") {
                     return 0 - 1
                 }
-                op = "<"
+                eop = "<"
                 if p_eat_word(g, "or") {
                     if !p_expect_word(g, "equal",
                             "score is less than or equal to 50") {
@@ -1418,25 +1418,25 @@ fn parse_compare(g: dict) -> i64 {
                             "score is less than or equal to 50") {
                         return 0 - 1
                     }
-                    op = "<="
+                    eop = "<="
                 }
             } elif p_eat_word(g, "equal") {
                 if !p_expect_word(g, "to", "score is equal to 100") {
                     return 0 - 1
                 }
-                if negated { op = "!=" } else { op = "==" }
+                if negated { eop = "!=" } else { eop = "==" }
                 negated = false
             } elif p_eat_word(g, "at") {
                 if p_eat_word(g, "least") {
-                    op = ">="
+                    eop = ">="
                 } elif p_eat_word(g, "most") {
-                    op = "<="
+                    eop = "<="
                 } else {
                     return set_err(g, "after 'is at' write least or " +
                         "most, like: score is at least 50", line, "")
                 }
             } elif negated {
-                op = "!="
+                eop = "!="
             } else {
                 // bare "is" only counts as == when a value follows
                 // on the same line (else it was an assignment, which
@@ -1447,21 +1447,21 @@ fn parse_compare(g: dict) -> i64 {
                         (nk == 3 || nk == 4 || nk == 5 || nk == 1 ||
                          (nk == 2 && (tok_val(g, nxt) == "true" ||
                                       tok_val(g, nxt) == "false"))) {
-                    op = "=="
+                    eop = "=="
                 } else {
                     gs(g, "pos", save)
                     done = true
                 }
             }
             if !done {
-                if negated && op != "!=" {
+                if negated && eop != "!=" {
                     return set_err(g, "write it without 'not' here, " +
                         "like: score is greater than 90 — or use " +
                         "is not equal to", line, "")
                 }
                 right = parse_bitor(g)
                 if right < 0 { return 0 - 1 }
-                left = p_bin(g, line, op, left, right)
+                left = p_bin(g, line, eop, left, right)
             }
             continue
         }

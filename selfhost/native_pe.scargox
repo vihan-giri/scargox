@@ -1,0 +1,701 @@
+// ============================================================
+// B1 prototype: general PE32+ writer for full native codegen
+// (wave2, 2026-12-28). SNIPPET, not yet integrated: coordinator
+// pastes this into selfhost/windows.scargox (or native.scargox)
+// and wires compile_native_source to call nt_write_pe when
+// g["nt_target"] == 1 (Windows). Do not paste into the repo
+// without the integration notes in B1-pe-writer-notes.md.
+//
+// Design in one paragraph: mirror the ELF writer's single
+// unified offset space. ONE section, .text, RWX, RVA 0x1000,
+// file offset 0x200, containing in order: nb_bytes code,
+// string constants (16-aligned, 2 under --small: rope-tag
+// even-address rule), float constants (8-aligned), import
+// descriptors, IAT, ILT, hint/name entries, DLL names, a
+// dummy base-reloc block, then BSS globals as a virtual-only
+// tail (VirtualSize > SizeOfRawData). Because everything
+// lives in one section, every existing nb_fix kind 0/1
+// (rel32 / rip-rel32) resolves with the ELF formula
+// disp = target_off - (pos + 4), independent of ImageBase:
+// ASLR-safe with no real relocations. Kind 2 (absolute
+// imm64) is REJECTED on this target (zero call sites today,
+// A2 section 3); that rejection is what keeps DYNAMIC_BASE
+// honest. RWX + no NX_COMPAT is the deliberate v1 trade:
+// it matches the ELF's single RWE PT_LOAD and defers the
+// .text RX / .rdata R / .data RW split (A2 section 5) until
+// the runtime port is proven; splitting later only changes
+// this writer's layout arithmetic, not codegen or fixups,
+// because labels stay in the unified offset space until the
+// final offset->RVA map. W+X will trip some AV heuristics
+// and is not the shipping posture; see notes.
+//
+// Imports: registered on demand by the OS wrappers via
+// pe_call_imp / pe_import, deduped by dll+name (fixes A2
+// bug 4), exposed to codegen as ordinary labels
+// "imp_<dllbase>_<Name>" (e.g. imp_kernel32_WriteFile,
+// imp_ws2_32_send) so a wrapper emits FF 15 + nb_fix(1,
+// label) exactly like a BSS load. Imports whose only
+// referencing chunks were dead-runtime-eliminated are
+// PRUNED from the descriptor table (live-fixup scan), so
+// pre-registering the standard kernel32+ws2_32 set via
+// pe_std_imports costs nothing in the output; a hello
+// program imports kernel32 only and never loads ws2_32.
+//
+// Entry: AddressOfEntryPoint = 0x1000 + offset of the named
+// entry label (fixes A2 bug 1, hardcoded entry). v1 asserts
+// the entry label is at offset 0, because
+// nx_dead_runtime_eliminate roots reachability at chunk 0:
+// the Windows entry shim must be emitted first, exactly as
+// nt_emit_entry is today. Lifting the assert requires
+// rooting DRE at the entry chunk instead; the formula here
+// is already general.
+//
+// Output bytes: int array + write_bytes_arr, sparse zeros,
+// like nt_write_elf (fixes A2 bug 2, the dict-keyed byte
+// sink). Deterministic: zero timestamp/checksum, imports in
+// first-use order, no embedded paths.
+// ============================================================
+
+// ---- import registry ----
+// Parallel arrays in g: pe_imp_names / pe_imp_dlli per
+// import, pe_imp_dlls in first-use order. pe_init must run
+// once per build (call from nb_init or compile_native_source
+// when the target is Windows) so a previous build's imports
+// can never leak into this one. Stale nbl_imp_* dict entries
+// from an earlier build are harmless: the writer validates
+// every fixup target against labels assigned THIS build.
+fn pe_init(g: dict) {
+    array_clear(arr_h(g, "pe_imp_names"))
+    array_clear(arr_h(g, "pe_imp_dlls"))
+    array_clear(arr_h(g, "pe_imp_dlli"))
+}
+
+fn pe_dll_base(dll: str) -> str {
+    if ends_with(dll, ".dll") {
+        return substr(dll, 0, len(dll) - 4)
+    }
+    return dll
+}
+
+// Register (dll, name) if new; return its IAT label.
+// dll is the file name as the loader must see it,
+// e.g. "kernel32.dll", "ws2_32.dll".
+fn pe_import(g: dict, dll: str, name: str) -> str {
+    imps = arr_h(g, "pe_imp_names")
+    impdll = arr_h(g, "pe_imp_dlli")
+    dlls = arr_h(g, "pe_imp_dlls")
+    di = 0 - 1
+    j = 0
+    while j < array_len(dlls) {
+        if array_get_str(dlls, j) == dll { di = j }
+        j = j + 1
+    }
+    if di < 0 {
+        array_push_str(dlls, dll)
+        di = array_len(dlls) - 1
+    }
+    i = 0
+    while i < array_len(imps) {
+        if array_get_str(imps, i) == name &&
+                array_get_int(impdll, i) == di {
+            return "imp_" + pe_dll_base(dll) + "_" + name
+        }
+        i = i + 1
+    }
+    array_push_str(imps, name)
+    array_push_int(impdll, di)
+    return "imp_" + pe_dll_base(dll) + "_" + name
+}
+
+// call qword ptr [rip + IAT slot]. The caller owns the
+// Win64 ABI at the call site: rcx/rdx/r8/r9, 32-byte shadow
+// space, stack args at [rsp+32...], rsp 16-aligned before
+// the call. Internal SysV->Win64 translation lives in the
+// rt_* wrappers (A2 section 6 option A), not here.
+fn pe_call_imp(g: dict, dll: str, name: str) {
+    lbl = pe_import(g, dll, name)
+    nb_b(g, 0xFF)
+    nb_b(g, 0x15)
+    nb_fix(g, 1, lbl)
+}
+
+// jmp qword ptr [rip + IAT slot] (tail call, e.g. ExitProcess
+// from a trap path that must not return).
+fn pe_jmp_imp(g: dict, dll: str, name: str) {
+    lbl = pe_import(g, dll, name)
+    nb_b(g, 0xFF)
+    nb_b(g, 0x25)
+    nb_fix(g, 1, lbl)
+}
+
+// mov rax, [rip + IAT slot]  (function pointer value)
+fn pe_mov_rax_imp(g: dict, dll: str, name: str) {
+    lbl = pe_import(g, dll, name)
+    nb_b(g, 0x48)
+    nb_b(g, 0x8B)
+    nb_b(g, 0x05)
+    nb_fix(g, 1, lbl)
+}
+
+// lea rax, [rip + IAT slot]  (address of the slot itself)
+fn pe_lea_rax_imp(g: dict, dll: str, name: str) {
+    lbl = pe_import(g, dll, name)
+    nb_b(g, 0x48)
+    nb_b(g, 0x8D)
+    nb_b(g, 0x05)
+    nb_fix(g, 1, lbl)
+}
+
+// The standard import set for a full native program /
+// compiler host (A2 section 7 + A1 Win32 column). Optional:
+// wrappers register on demand via pe_call_imp, and the
+// writer prunes anything no live chunk references, so
+// calling this up front only fixes first-use ORDER
+// (kernel32 descriptors before ws2_32). Names are exact
+// export names; all are kernel32.dll / ws2_32.dll exports.
+// Deliberately absent: BCryptGenRandom (bcrypt.dll) and
+// RtlGenRandom (advapi32.dll) for getrandom, and shell32
+// CommandLineToArgvW -- adding a third DLL later is one
+// pe_import call, no writer change.
+fn pe_std_imports(g: dict) {
+    k = "kernel32.dll"
+    // entry / args / env / process
+    pe_import(g, k, "GetCommandLineW")
+    pe_import(g, k, "GetModuleFileNameW")
+    pe_import(g, k, "GetModuleHandleW")
+    pe_import(g, k, "GetEnvironmentStringsW")
+    pe_import(g, k, "FreeEnvironmentStringsW")
+    pe_import(g, k, "GetEnvironmentVariableW")
+    pe_import(g, k, "ExitProcess")
+    pe_import(g, k, "ExitThread")
+    pe_import(g, k, "GetCurrentProcessId")
+    pe_import(g, k, "GetLastError")
+    pe_import(g, k, "SetLastError")
+    pe_import(g, k, "CreateProcessW")
+    pe_import(g, k, "WaitForSingleObject")
+    pe_import(g, k, "WaitForMultipleObjects")
+    pe_import(g, k, "GetExitCodeProcess")
+    pe_import(g, k, "SetHandleInformation")
+    pe_import(g, k, "GetStartupInfoW")
+    pe_import(g, k, "CreateThread")
+    pe_import(g, k, "SwitchToThread")
+    pe_import(g, k, "CreateEventW")
+    pe_import(g, k, "SetEvent")
+    pe_import(g, k, "ResetEvent")
+    pe_import(g, k, "CreatePipe")
+    pe_import(g, k, "LoadLibraryW")
+    pe_import(g, k, "GetProcAddress")
+    pe_import(g, k, "LocalFree")
+    // console
+    pe_import(g, k, "GetStdHandle")
+    pe_import(g, k, "SetConsoleOutputCP")
+    pe_import(g, k, "SetConsoleCP")
+    pe_import(g, k, "GetConsoleMode")
+    pe_import(g, k, "SetConsoleMode")
+    pe_import(g, k, "SetConsoleCtrlHandler")
+    // memory (arena / shared vecs)
+    pe_import(g, k, "VirtualAlloc")
+    pe_import(g, k, "VirtualFree")
+    pe_import(g, k, "VirtualProtect")
+    pe_import(g, k, "CreateFileMappingW")
+    pe_import(g, k, "MapViewOfFile")
+    pe_import(g, k, "UnmapViewOfFile")
+    pe_import(g, k, "FlushViewOfFile")
+    pe_import(g, k, "GetSystemInfo")
+    pe_import(g, k, "GetActiveProcessorCount")
+    // file IO / metadata / directories
+    pe_import(g, k, "CreateFileW")
+    pe_import(g, k, "ReadFile")
+    pe_import(g, k, "WriteFile")
+    pe_import(g, k, "CloseHandle")
+    pe_import(g, k, "GetFileSizeEx")
+    pe_import(g, k, "SetFilePointerEx")
+    pe_import(g, k, "FlushFileBuffers")
+    pe_import(g, k, "GetFileAttributesW")
+    pe_import(g, k, "GetFileAttributesExW")
+    pe_import(g, k, "SetFileAttributesW")
+    pe_import(g, k, "GetFileInformationByHandle")
+    pe_import(g, k, "FindFirstFileW")
+    pe_import(g, k, "FindNextFileW")
+    pe_import(g, k, "FindClose")
+    pe_import(g, k, "CreateDirectoryW")
+    pe_import(g, k, "RemoveDirectoryW")
+    pe_import(g, k, "DeleteFileW")
+    pe_import(g, k, "MoveFileExW")
+    pe_import(g, k, "CopyFileW")
+    pe_import(g, k, "GetCurrentDirectoryW")
+    pe_import(g, k, "SetCurrentDirectoryW")
+    pe_import(g, k, "GetFullPathNameW")
+    pe_import(g, k, "GetTempPathW")
+    // UTF-8 <-> UTF-16 crossings
+    pe_import(g, k, "MultiByteToWideChar")
+    pe_import(g, k, "WideCharToMultiByte")
+    // time / sleep
+    pe_import(g, k, "QueryPerformanceCounter")
+    pe_import(g, k, "QueryPerformanceFrequency")
+    pe_import(g, k, "GetTickCount64")
+    pe_import(g, k, "Sleep")
+    pe_import(g, k, "GetSystemTimeAsFileTime")
+    // ws2_32: sockets (WSAStartup before first use; SOCKET
+    // is not a HANDLE, closesocket not CloseHandle)
+    w = "ws2_32.dll"
+    pe_import(g, w, "WSAStartup")
+    pe_import(g, w, "WSACleanup")
+    pe_import(g, w, "WSAGetLastError")
+    pe_import(g, w, "socket")
+    pe_import(g, w, "closesocket")
+    pe_import(g, w, "bind")
+    pe_import(g, w, "listen")
+    pe_import(g, w, "accept")
+    pe_import(g, w, "connect")
+    pe_import(g, w, "shutdown")
+    pe_import(g, w, "recv")
+    pe_import(g, w, "send")
+    pe_import(g, w, "recvfrom")
+    pe_import(g, w, "sendto")
+    pe_import(g, w, "setsockopt")
+    pe_import(g, w, "getsockopt")
+    pe_import(g, w, "ioctlsocket")
+    pe_import(g, w, "WSAPoll")
+    pe_import(g, w, "getaddrinfo")
+    pe_import(g, w, "freeaddrinfo")
+    pe_import(g, w, "getpeername")
+    pe_import(g, w, "getsockname")
+    pe_import(g, w, "htons")
+    pe_import(g, w, "ntohs")
+    pe_import(g, w, "htonl")
+    pe_import(g, w, "ntohl")
+}
+
+// ---- byte-array patch helpers (nt_patch32/64 analogues) ----
+fn pe_align(v: i64, a: i64) -> i64 {
+    return ((v + a - 1) / a) * a
+}
+
+fn pe_p16(bytes: i64, pos: i64, v: i64) {
+    i = 0
+    while i < 2 {
+        b = (v >> (i * 8)) & 255
+        if b != 0 { array_set_int(bytes, pos + i, b) }
+        i = i + 1
+    }
+}
+
+fn pe_p32(bytes: i64, pos: i64, v: i64) {
+    i = 0
+    while i < 4 {
+        b = (v >> (i * 8)) & 255
+        if b != 0 { array_set_int(bytes, pos + i, b) }
+        i = i + 1
+    }
+}
+
+fn pe_p64(bytes: i64, pos: i64, v: i64) {
+    i = 0
+    while i < 8 {
+        b = (v >> (i * 8)) & 255
+        if b != 0 { array_set_int(bytes, pos + i, b) }
+        i = i + 1
+    }
+}
+
+fn pe_pstr(bytes: i64, pos: i64, s: str) {
+    i = 0
+    while i < len(s) {
+        b = byte_at(s, i)
+        if b != 0 { array_set_int(bytes, pos + i, b) }
+        i = i + 1
+    }
+}
+
+fn pe_fail(g: dict, what: str) -> bool {
+    gs(g, "nt_fatal", 1)
+    set_err(g, "sorry, the compiler hit an internal " +
+            "problem building this Windows program (" +
+            what + ")", 0 - 1,
+            "Nothing was built. Please report this " +
+            "program as a compiler bug.")
+    return false
+}
+
+// ---- the writer ----
+// Consumes the same pools nt_write_elf consumes (nb_bytes,
+// nbf_*, nbs_texts, nbfv_*, nbbss_names, nb_lab_*) plus the
+// pe_imp_* registry. subsystem: 3 console, 2 GUI.
+// entry_name: label of the entry shim, emitted first.
+fn nt_write_pe(g: dict, out_path: str, subsystem: i64,
+                entry_name: str) -> bool {
+    if subsystem != 2 && subsystem != 3 {
+        return pe_fail(g, "bad subsystem")
+    }
+    nx_dead_runtime_eliminate(g)
+    code_h = arr_h(g, "nb_bytes")
+    code_len = array_len(code_h)
+    if code_len == 0 { return pe_fail(g, "empty code") }
+
+    // Labels valid THIS build. A fixup naming anything else
+    // is an internal bug, never a stale dict hit.
+    valid = dict()
+    lab_names = arr_h(g, "nb_lab_names")
+    i = 0
+    while i < array_len(lab_names) {
+        set_key(valid, array_get_str(lab_names, i), 1)
+        i = i + 1
+    }
+    if get_num(valid, entry_name) == 0 {
+        return pe_fail(g, "missing entry label " + entry_name)
+    }
+    entry_off = gi(g, "nbl_" + entry_name)
+    if entry_off != 0 {
+        // DRE roots at chunk 0; an entry elsewhere could be
+        // eliminated as dead. Emit the shim first.
+        return pe_fail(g, "entry label not at offset 0")
+    }
+
+    // Prune imports: only those a live fixup references.
+    fkinds = arr_h(g, "nbf_kinds")
+    fposs = arr_h(g, "nbf_poss")
+    fnames = arr_h(g, "nbf_names")
+    used_imp = dict()
+    i = 0
+    while i < array_len(fposs) {
+        if array_get_int(fposs, i) >= 0 {
+            nm = array_get_str(fnames, i)
+            if starts_with(nm, "imp_") {
+                set_key(used_imp, nm, 1)
+            }
+        }
+        i = i + 1
+    }
+    imps = arr_h(g, "pe_imp_names")
+    impdll = arr_h(g, "pe_imp_dlli")
+    dlls = arr_h(g, "pe_imp_dlls")
+    nimp = array_len(imps)
+    ndll = array_len(dlls)
+    imp_used = array_new()
+    dll_used = array_new()
+    array_resize(dll_used, ndll)
+    nused_dll = 0
+    i = 0
+    while i < nimp {
+        lbl = "imp_" + pe_dll_base(array_get_str(dlls,
+            array_get_int(impdll, i))) + "_" +
+            array_get_str(imps, i)
+        if get_num(used_imp, lbl) > 0 {
+            array_push_int(imp_used, 1)
+            d = array_get_int(impdll, i)
+            if array_get_int(dll_used, d) == 0 {
+                array_set_int(dll_used, d, 1)
+                nused_dll = nused_dll + 1
+            }
+        } else {
+            array_push_int(imp_used, 0)
+        }
+        i = i + 1
+    }
+
+    // ---- layout (offsets from section start, RVA 0x1000) ----
+    off = code_len
+    // strings: 16-align (2 under --small). Section RVA and
+    // ImageBase are even, so offset parity == address
+    // parity for the rope-tag rule. (No --small dedupe /
+    // suffix sharing yet; parity with default ELF layout.
+    // TODO mirror nt_write_elf's sm_* pass.)
+    str_offs = array_new()
+    texts = arr_h(g, "nbs_texts")
+    salign = 16
+    if gi(g, "nt_small") == 1 { salign = 2 }
+    i = 0
+    while i < array_len(texts) {
+        off = pe_align(off, salign)
+        array_push_int(str_offs, off)
+        gs(g, "nbl_str" + str_of_int(i), off)
+        set_key(valid, "str" + str_of_int(i), 1)
+        off = off + len(array_get_str(texts, i)) + 1
+        i = i + 1
+    }
+    // floats: 8-align, lo/hi u32 pair like the ELF writer
+    flt_offs = array_new()
+    flos = arr_h(g, "nbfv_los")
+    off = pe_align(off, 8)
+    i = 0
+    while i < array_len(flos) {
+        array_push_int(flt_offs, off)
+        gs(g, "nbl_flt" + str_of_int(i), off)
+        set_key(valid, "flt" + str_of_int(i), 1)
+        off = off + 8
+        i = i + 1
+    }
+    // import descriptors (null-terminated array of 20)
+    desc_off = 0
+    if nused_dll > 0 {
+        off = pe_align(off, 8)
+        desc_off = off
+        off = off + (nused_dll + 1) * 20
+    }
+    // IAT: per-DLL runs, each null-terminated; this is where
+    // imp_* labels point. Writable because .text is RWX.
+    imp_offs = array_new()
+    array_resize(imp_offs, nimp)
+    iat_dll = array_new()
+    array_resize(iat_dll, ndll)
+    off = pe_align(off, 8)
+    iat_off = off
+    d = 0
+    while d < ndll {
+        if array_get_int(dll_used, d) == 1 {
+            array_set_int(iat_dll, d, off)
+            i = 0
+            while i < nimp {
+                if array_get_int(imp_used, i) == 1 &&
+                        array_get_int(impdll, i) == d {
+                    array_set_int(imp_offs, i, off)
+                    lbl = "imp_" + pe_dll_base(
+                        array_get_str(dlls, d)) + "_" +
+                        array_get_str(imps, i)
+                    gs(g, "nbl_" + lbl, off)
+                    set_key(valid, lbl, 1)
+                    off = off + 8
+                }
+                i = i + 1
+            }
+            off = off + 8
+        }
+        d = d + 1
+    }
+    iat_size = off - iat_off
+    // ILT: mirror of the IAT (loader reads OriginalFirstThunk
+    // for names, writes FirstThunk; keeping both is the
+    // textbook layout and survives IAT patching)
+    ilt_dll = array_new()
+    array_resize(ilt_dll, ndll)
+    off = pe_align(off, 8)
+    d = 0
+    while d < ndll {
+        if array_get_int(dll_used, d) == 1 {
+            array_set_int(ilt_dll, d, off)
+            cnt = 0
+            i = 0
+            while i < nimp {
+                if array_get_int(imp_used, i) == 1 &&
+                        array_get_int(impdll, i) == d {
+                    cnt = cnt + 1
+                }
+                i = i + 1
+            }
+            off = off + (cnt + 1) * 8
+        }
+        d = d + 1
+    }
+    // hint/name entries: u16 hint (0) + name + NUL, even align
+    hn_offs = array_new()
+    array_resize(hn_offs, nimp)
+    i = 0
+    while i < nimp {
+        if array_get_int(imp_used, i) == 1 {
+            off = pe_align(off, 2)
+            array_set_int(hn_offs, i, off)
+            off = off + 2 + len(array_get_str(imps, i)) + 1
+        }
+        i = i + 1
+    }
+    // DLL names
+    dllname_offs = array_new()
+    array_resize(dllname_offs, ndll)
+    d = 0
+    while d < ndll {
+        if array_get_int(dll_used, d) == 1 {
+            array_set_int(dllname_offs, d, off)
+            off = off + len(array_get_str(dlls, d)) + 1
+        }
+        d = d + 1
+    }
+    // dummy base-reloc block: one ABSOLUTE padding entry.
+    // No real relocations exist (rip-rel only, kind 2
+    // rejected below); the block keeps DYNAMIC_BASE
+    // well-formed for the loader.
+    off = pe_align(off, 4)
+    reloc_off = off
+    off = off + 10
+    // BSS globals: 8 bytes each, virtual-only tail. Labels
+    // may land in the raw-size padding; those bytes are
+    // file zeros, still zero-initialised and writable.
+    off = pe_align(off, 8)
+    bss_names = arr_h(g, "nbbss_names")
+    i = 0
+    while i < array_len(bss_names) {
+        gs(g, "nbl_" + array_get_str(bss_names, i), off)
+        set_key(valid, array_get_str(bss_names, i), 1)
+        off = off + 8
+        i = i + 1
+    }
+    virt_size = off
+    raw_size = pe_align(reloc_off + 10, 0x200)
+    total = 0x200 + raw_size
+    image_size = 0x1000 + pe_align(virt_size, 0x1000)
+
+    // ---- assemble file bytes (sparse int array) ----
+    bytes = array_new()
+    i = 0
+    while i < code_len {
+        b = array_get_int(code_h, i)
+        if b != 0 { array_set_int(bytes, 0x200 + i, b) }
+        i = i + 1
+    }
+    i = 0
+    while i < array_len(texts) {
+        pe_pstr(bytes, 0x200 + array_get_int(str_offs, i),
+                array_get_str(texts, i))
+        i = i + 1
+    }
+    fhis = arr_h(g, "nbfv_his")
+    i = 0
+    while i < array_len(flos) {
+        fo = 0x200 + array_get_int(flt_offs, i)
+        pe_p32(bytes, fo, array_get_int(flos, i))
+        pe_p32(bytes, fo + 4, array_get_int(fhis, i))
+        i = i + 1
+    }
+    // descriptors + IAT/ILT + hint/name + DLL names.
+    // Descriptor slot order = first-use DLL order, used only.
+    slot = 0
+    d = 0
+    while d < ndll {
+        if array_get_int(dll_used, d) == 1 {
+            desc = 0x200 + desc_off + slot * 20
+            pe_p32(bytes, desc,
+                   0x1000 + array_get_int(ilt_dll, d))
+            pe_p32(bytes, desc + 12,
+                   0x1000 + array_get_int(dllname_offs, d))
+            pe_p32(bytes, desc + 16,
+                   0x1000 + array_get_int(iat_dll, d))
+            pe_pstr(bytes,
+                    0x200 + array_get_int(dllname_offs, d),
+                    array_get_str(dlls, d))
+            islot = 0
+            i = 0
+            while i < nimp {
+                if array_get_int(imp_used, i) == 1 &&
+                        array_get_int(impdll, i) == d {
+                    hn_rva = 0x1000 +
+                        array_get_int(hn_offs, i)
+                    pe_p64(bytes, 0x200 +
+                        array_get_int(imp_offs, i), hn_rva)
+                    pe_p64(bytes, 0x200 +
+                        array_get_int(ilt_dll, d) +
+                        islot * 8, hn_rva)
+                    pe_pstr(bytes, 0x200 +
+                        array_get_int(hn_offs, i) + 2,
+                        array_get_str(imps, i))
+                    islot = islot + 1
+                }
+                i = i + 1
+            }
+            slot = slot + 1
+        }
+        d = d + 1
+    }
+    pe_p32(bytes, 0x200 + reloc_off, 0x1000)
+    pe_p32(bytes, 0x200 + reloc_off + 4, 10)
+    // entry u16 at +8 stays 0: ABSOLUTE, offset 0.
+
+    // ---- headers ----
+    pe_pstr(bytes, 0, "MZ")
+    pe_pstr(bytes, 0x40,
+            "This program cannot be run in DOS mode.\r\n$")
+    pe_p32(bytes, 0x3C, 0x80)
+    pe_pstr(bytes, 0x80, "PE")
+    coff = 0x84
+    pe_p16(bytes, coff, 0x8664)
+    pe_p16(bytes, coff + 2, 1)
+    // timestamp + symbol table stay 0: deterministic output
+    pe_p16(bytes, coff + 16, 240)
+    // EXECUTABLE_IMAGE | LARGE_ADDRESS_AWARE
+    // (never RELOCS_STRIPPED while ASLR is claimed)
+    pe_p16(bytes, coff + 18, 0x0022)
+    opt = coff + 20
+    pe_p16(bytes, opt, 0x20B)
+    pe_p32(bytes, opt + 4, raw_size)
+    if virt_size > raw_size {
+        pe_p32(bytes, opt + 12, virt_size - raw_size)
+    }
+    pe_p32(bytes, opt + 16, 0x1000 + entry_off)
+    pe_p32(bytes, opt + 20, 0x1000)
+    pe_p64(bytes, opt + 24, 0x140000000)
+    pe_p32(bytes, opt + 32, 0x1000)
+    pe_p32(bytes, opt + 36, 0x200)
+    pe_p16(bytes, opt + 40, 6)
+    pe_p16(bytes, opt + 48, 6)
+    pe_p32(bytes, opt + 56, image_size)
+    pe_p32(bytes, opt + 60, 0x200)
+    pe_p16(bytes, opt + 68, subsystem)
+    // DYNAMIC_BASE | HIGH_ENTROPY_VA | TERMINAL_SERVER_AWARE
+    // = 0x8060. NX_COMPAT (0x0100) deliberately omitted
+    // while .text is RWX; restore it with the RX/R/RW split.
+    pe_p16(bytes, opt + 70, 0x8060)
+    // stack reserve 16 MiB (compiler frames are node-count
+    // sized; A2 bug 8), commit 64 KiB; heap unused by the
+    // runtime, kept at the old 1 MiB / 4 KiB
+    pe_p64(bytes, opt + 72, 0x1000000)
+    pe_p64(bytes, opt + 80, 0x10000)
+    pe_p64(bytes, opt + 88, 0x100000)
+    pe_p64(bytes, opt + 96, 0x1000)
+    pe_p32(bytes, opt + 108, 16)
+    // data directories at opt+112: 1 import, 5 base reloc,
+    // 12 IAT. No export/TLS/exception/debug/load-config/
+    // resource yet (.pdata is phase 2, A2 section 6).
+    if nused_dll > 0 {
+        pe_p32(bytes, opt + 112 + 8, 0x1000 + desc_off)
+        pe_p32(bytes, opt + 112 + 12, (nused_dll + 1) * 20)
+        pe_p32(bytes, opt + 112 + 96, 0x1000 + iat_off)
+        pe_p32(bytes, opt + 112 + 100, iat_size)
+    }
+    pe_p32(bytes, opt + 112 + 40, 0x1000 + reloc_off)
+    pe_p32(bytes, opt + 112 + 44, 10)
+    // the one section header (ends 0x188 < 0x200 headers)
+    sec = opt + 240
+    pe_pstr(bytes, sec, ".text")
+    pe_p32(bytes, sec + 8, virt_size)
+    pe_p32(bytes, sec + 12, 0x1000)
+    pe_p32(bytes, sec + 16, raw_size)
+    pe_p32(bytes, sec + 20, 0x200)
+    // CODE | INITIALIZED_DATA | UNINITIALIZED_DATA |
+    // MEM_EXECUTE | MEM_READ | MEM_WRITE
+    pe_p32(bytes, sec + 36, 0xE00000E0)
+
+    // ---- fixups: same formula as the ELF writer ----
+    i = 0
+    while i < array_len(fposs) {
+        pos = array_get_int(fposs, i)
+        if pos >= 0 {
+            kind = array_get_int(fkinds, i)
+            name = array_get_str(fnames, i)
+            if kind == 2 {
+                return pe_fail(g, "absolute-address fixup " +
+                               "to " + name)
+            }
+            if kind != 0 && kind != 1 {
+                return pe_fail(g, "bad fixup kind")
+            }
+            if get_num(valid, name) == 0 {
+                return pe_fail(g, "unknown label " + name)
+            }
+            disp = gi(g, "nbl_" + name) - (pos + 4)
+            if disp < 0 - 2147483648 || disp > 2147483647 {
+                return pe_fail(g, "disp32 out of range")
+            }
+            pe_p32(bytes, 0x200 + pos, disp)
+        }
+        i = i + 1
+    }
+
+    array_resize(bytes, total)
+    if !write_bytes_arr(out_path, bytes, total) {
+        gs(g, "nt_fatal", 1)
+        set_err(g, "could not write " + out_path, 0 - 1,
+                "Check the folder exists and is writable, " +
+                "then try again.")
+        return false
+    }
+    return true
+}

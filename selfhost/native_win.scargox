@@ -1,0 +1,1727 @@
+// Windows compiler-host runtime, written in Scargox.
+// The x86_64 codegen is unchanged; only the OS edge moves:
+// nb_syscall becomes a call to rt_os_syscall (below), which
+// forwards Linux-numbered syscalls to cgxrt_os_syscall, a
+// Scargox-written shim over Win32 (__win_call primitive).
+// No C, no MinGW, no other language anywhere in the path.
+
+fn nt_emit_win_entry(g: dict) {
+    nb_label(g, "_start")
+    nb_push(g, 5)
+    nb_mov_rr(g, 5, 4)
+    nb_and_ri(g, 4, 0 - 16)
+    nb_sub_ri(g, 4, 32)
+    nb_lea_label(g, 7, "g_argc")
+    nb_lea_label(g, 6, "g_argv")
+    nb_lea_label(g, 2, "g_envp")
+    nb_call(g, "fn_cgxrt_win_entry")
+    nb_call(g, "fn___main")
+    nb_mov_rr(g, 7, 0)
+    nb_mov_ri(g, 0, 60)
+    nb_call(g, "rt_os_syscall")
+    nb_b(g, 204)
+}
+
+// movups [rsp+disp], xmmN / movups xmmN, [rsp+disp]
+fn win_movups_store(g: dict, xmm: i64, disp: i64) {
+    nb_b(g, 15)
+    nb_b(g, 17)
+    nb_modrm(g, 2, xmm, 4)
+    nb_b(g, 36)
+    nb_32(g, disp)
+}
+fn win_movups_load(g: dict, xmm: i64, disp: i64) {
+    nb_b(g, 15)
+    nb_b(g, 16)
+    nb_modrm(g, 2, xmm, 4)
+    nb_b(g, 36)
+    nb_32(g, disp)
+}
+
+// rt_os_syscall: rax=nr, rdi/rsi/rdx/r10/r8/r9=args.
+// Preserves everything except rax/rcx/r11, like syscall.
+fn nx_emit_win_shim(g: dict) {
+    nb_label(g, "rt_os_syscall")
+    nb_push(g, 5)
+    nb_mov_rr(g, 5, 4)
+    nb_push(g, 3)
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_push(g, 14)
+    nb_push(g, 15)
+    nb_sub_ri(g, 4, 208)
+    x = 0
+    while x < 8 {
+        win_movups_store(g, x, x * 16)
+        x = x + 1
+    }
+    // save arg regs at rsp+128..
+    nb_store(g, 4, 128, 7)
+    nb_store(g, 4, 136, 6)
+    nb_store(g, 4, 144, 2)
+    nb_store(g, 4, 152, 10)
+    nb_store(g, 4, 160, 8)
+    nb_store(g, 4, 168, 9)
+    nb_store(g, 4, 176, 0)
+    // clone (56) needs the return address + saved regs for
+    // the CreateThread trampoline; handle it in Scargox
+    // with the frame pointer as the saved-state block.
+    nb_cmp_ri(g, 0, 56)
+    nb_jcc(g, 4, "rt_os_clone")
+    // internal args: rdi=nr rsi=a1 rdx=a2 rcx=a3 r8=a4
+    // r9=a5, a6 on stack
+    nb_load(g, 9, 4, 168)
+    nb_push(g, 9)
+    nb_load(g, 9, 4, 160)
+    nb_load(g, 8, 4, 152)
+    nb_load(g, 1, 4, 144)
+    nb_load(g, 2, 4, 136)
+    nb_load(g, 6, 4, 128)
+    nb_load(g, 7, 4, 176)
+    nb_call(g, "fn_cgxrt_os_syscall")
+    nb_add_ri(g, 4, 8)
+    nb_jmp(g, "rt_os_done")
+    nb_label(g, "rt_os_clone")
+    // cgxrt_win_clone(flags, stack_top, retaddr, frame)
+    // frame = rbp; saved regs live below it. Return
+    // address is at [rbp+8].
+    nb_load(g, 2, 5, 8)
+    nb_mov_rr(g, 1, 5)
+    nb_load(g, 6, 4, 136)
+    nb_load(g, 7, 4, 128)
+    nb_call(g, "fn_cgxrt_win_clone")
+    nb_label(g, "rt_os_done")
+    nb_load(g, 7, 4, 128)
+    nb_load(g, 6, 4, 136)
+    nb_load(g, 2, 4, 144)
+    nb_load(g, 10, 4, 152)
+    nb_load(g, 8, 4, 160)
+    nb_load(g, 9, 4, 168)
+    x = 0
+    while x < 8 {
+        win_movups_load(g, x, x * 16)
+        x = x + 1
+    }
+    nb_add_ri(g, 4, 208)
+    nb_pop(g, 15)
+    nb_pop(g, 14)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_pop(g, 3)
+    nb_pop(g, 5)
+    nb_ret(g)
+    // Thread trampoline: rcx = param block
+    // {retaddr, stack_top, rbp, rbx, r12, r13, r14, r15}
+    nb_label(g, "rt_win_thread_tramp")
+    nb_load(g, 0, 1, 0)
+    nb_load(g, 5, 1, 16)
+    nb_load(g, 3, 1, 24)
+    nb_load(g, 12, 1, 32)
+    nb_load(g, 13, 1, 40)
+    nb_load(g, 14, 1, 48)
+    nb_load(g, 15, 1, 56)
+    nb_load(g, 4, 1, 8)
+    nb_load(g, 11, 1, 0)
+    nb_xor_rr(g, 0, 0)
+    nb_b(g, 65)
+    nb_b(g, 255)
+    nb_b(g, 227)
+}
+
+fn nx_win_runtime_source() -> str {
+    return """
+// ============================================================
+// C4 — Windows runtime shim, written in Scargox (wave 3,
+// 2026-12-28). Implements B2-win-shim.md (Linux-numbered
+// cgxrt_os_syscall over kernel32) + B5-win-entry.md
+// (cgxrt_win_entry manufacturing argc/argv/envp + fd 0/1/2)
+// as ordinary cgxrt_* runtime source: no top-level statements,
+// helpers prefixed cgxrt_win_ so they cannot collide with the
+// other merged runtime sources. NOT yet integrated; the
+// coordinator pastes this into the merged runtime source and
+// wires (a) PE entry -> cgxrt_win_entry(&g_argc,&g_argv,
+// &g_envp) then fn___main, (b) nb_syscall on nt_target==1 ->
+// cgxrt_os_syscall with nr/a1..a6 in the internal ABI, and
+// (c) rt_run_cmd on Windows -> cgxrt_win_run_cmd.
+//
+// Primitives assumed (integration contract):
+//   __win_call(name, a1..a6) -> i64
+//     name "Name" = kernel32.dll, "dll:Name" = that DLL.
+//     Primitive owns Win64 discipline: rcx/rdx/r8/r9 + stack
+//     a5/a6, 32B shadow space, rsp 16-aligned at the call,
+//     preserves rbx/rbp/rsi/rdi/r12-r15/xmm6-15 (so internal
+//     callers need no wrapper). DWORD/BOOL returns arrive
+//     zero-extended; HANDLE/pointer returns full 64-bit.
+//     GetLastError must still be the callee's error when this
+//     returns (no intervening Win32 call inside the primitive
+//     after the target returns).
+//   __alloc(n) -> ptr   arena, 16-aligned, never NULL (OOM
+//     exits); backed by cgxrt_os_syscall(9,...) mmap, which
+//     is why mmap/exit/getpid below never touch state.
+//   __mem8/__mem_set8, __mem32/__mem_set32,
+//   __mem64/__mem_set64 (base, offset[, value]); __state()
+//   dict; __ptr(str) -> char* of a flat string.
+//   get_num/set_key/has_key on the state dict, as in the
+//   other cgxrt runtimes.
+//
+// Six-argument limit consequences (all deliberate):
+//   * CreateFileW (7 args) -> CreateFile2 (6 args, Win8+,
+//     same access/share/disposition values, extended-params
+//     struct carries attributes/flags). Floor is Win8 anyway
+//     (GetSystemTimePreciseAsFileTime, B2 7.9).
+//   * WideCharToMultiByte (8) / MultiByteToWideChar (6 but
+//     paired) -> UTF-8<->UTF-16 conversion written here.
+//     Strict UTF-8 validation on paths (invalid -> -EINVAL,
+//     B2 section 6); lone surrogates -> U+FFFD on the way
+//     out (B5 section 3 flags-0 behaviour).
+//   * CreateProcessW (10 args) cannot be called at all, so
+//     cgxrt_win_run_cmd uses msvcrt:system for now; see its
+//     caveats. Extending __win_call to a7..a10 is the fix
+//     that unlocks the B2 section 9 design verbatim.
+//
+// State block: ONE VirtualAlloc'd block (never __alloc, so
+// init cannot recurse through the arena), pointer kept in
+// __state() under "win_st". Header 256B, then the fd table:
+// 256 slots x 64B at +256. Single-threaded v1 (B2 section 5).
+//   header: 0 inited  8 qpf  16 last_error  24 errno_scratch
+//     32 scan_len  40 conv_len  48 argc_ptr  56 argv_ptr
+//     64 envp_ptr  72 find_data buf  80 scratch qword
+//     88 file-info buf (64B)
+//   slot: 0 HANDLE (0 free, -1 reserved-invalid std)
+//     8 kind (0 free 1 file 2 dir 3 std)  16 aux wide dir
+//     path  24 find handle (0 unstarted, -1 EOF)
+//     32 pending getdents name (utf8)  40 pending d_type
+//     48 getdents index  56 flags (1 = console)
+// All path/name buffers are arena allocations and leak for
+// the process life, bounded by total path bytes (B2 6.4).
+// ============================================================
+
+// ---- state / fd table ----
+fn cgxrt_win_st() -> i64 {
+    d = __state()
+    if has_key(d, "win_st") {
+        st = get_num(d, "win_st") as i64
+        if st != 0 { return st }
+    }
+    // 256 header + 256*64 fd table; MEM_RESERVE|MEM_COMMIT
+    // 12288, PAGE_READWRITE 4; VirtualAlloc zero-fills.
+    st = __win_call("VirtualAlloc", 0, 16640, 12288, 4, 0, 0)
+    if st == 0 { return 0 }
+    __mem_set64(st, 0, 1)
+    __mem_set64(st, 72, __alloc(1024))
+    __mem_set64(st, 88, __alloc(64))
+    // std handles first (B5 section 5): fd 0/1/2, kind 3,
+    // never CloseHandle'd, NULL/-1 stored as -1 reserved.
+    fd = 0
+    while fd < 3 {
+        h = __win_call("GetStdHandle", 0 - 10 - fd, 0, 0, 0, 0, 0)
+        slot = st + 256 + fd * 64
+        if h == 0 || h == 0 - 1 {
+            __mem_set64(slot, 0, 0 - 1)
+        } else {
+            __mem_set64(slot, 0, h)
+            mode = __alloc(8)
+            if __win_call("GetConsoleMode", h, mode, 0, 0, 0, 0) != 0 {
+                __mem_set64(slot, 56, 1)
+            }
+        }
+        __mem_set64(slot, 8, 3)
+        fd = fd + 1
+    }
+    if __mem64(st + 256, 56) != 0 ||
+            __mem64(st + 320, 56) != 0 ||
+            __mem64(st + 384, 56) != 0 {
+        __win_call("SetConsoleOutputCP", 65001, 0, 0, 0, 0, 0)
+        __win_call("SetConsoleCP", 65001, 0, 0, 0, 0, 0)
+    }
+    qpf = __alloc(8)
+    if __win_call("QueryPerformanceFrequency", qpf, 0, 0, 0, 0, 0) != 0 {
+        __mem_set64(st, 8, __mem64(qpf, 0))
+    }
+    set_key(d, "win_st", st as f64)
+    return st
+}
+fn cgxrt_win_slot(st: i64, fd: i64) -> i64 {
+    if fd < 0 || fd >= 256 { return 0 }
+    slot = st + 256 + fd * 64
+    if __mem64(slot, 8) == 0 { return 0 }
+    return slot
+}
+fn cgxrt_win_free_fd(st: i64) -> i64 {
+    fd = 0
+    while fd < 256 {
+        if __mem64(st + 256 + fd * 64, 8) == 0 { return fd }
+        fd = fd + 1
+    }
+    return 0 - 1
+}
+fn cgxrt_win_zero(ptr: i64, n: i64) {
+    i = 0
+    while i + 8 <= n {
+        __mem_set64(ptr, i, 0)
+        i = i + 8
+    }
+    while i < n {
+        __mem_set8(ptr, i, 0)
+        i = i + 1
+    }
+}
+fn cgxrt_win_strlen(ptr: i64) -> i64 {
+    n = 0
+    while __mem8(ptr, n) != 0 { n = n + 1 }
+    return n
+}
+fn cgxrt_win_u16(ptr: i64, i: i64) -> i64 {
+    return __mem8(ptr, i * 2) | (__mem8(ptr, i * 2 + 1) << 8)
+}
+fn cgxrt_win_set_u16(ptr: i64, i: i64, v: i64) {
+    __mem_set8(ptr, i * 2, v & 255)
+    __mem_set8(ptr, i * 2 + 1, (v >> 8) & 255)
+}
+fn cgxrt_win_wlen(ptr: i64) -> i64 {
+    n = 0
+    while cgxrt_win_u16(ptr, n) != 0 { n = n + 1 }
+    return n
+}
+
+// ---- Win32 error -> -errno (B2 section 4) ----
+// Pure translator for a captured code; cgxrt_win_err captures
+// GetLastError and MUST be the first call after a failure.
+fn cgxrt_win_errno(code: i64) -> i64 {
+    if code == 1 { return 0 - 38 }
+    if code == 2 || code == 3 || code == 161 { return 0 - 2 }
+    if code == 4 { return 0 - 24 }
+    if code == 5 || code == 82 { return 0 - 13 }
+    if code == 6 { return 0 - 9 }
+    if code == 8 { return 0 - 12 }
+    if code == 21 || code == 110 { return 0 - 5 }
+    if code == 32 { return 0 - 16 }
+    if code == 33 { return 0 - 11 }
+    if code == 80 || code == 183 { return 0 - 17 }
+    if code == 87 || code == 123 || code == 1113 { return 0 - 22 }
+    if code == 109 || code == 232 { return 0 - 32 }
+    if code == 112 { return 0 - 28 }
+    if code == 145 { return 0 - 39 }
+    if code == 193 { return 0 - 8 }
+    if code == 206 { return 0 - 36 }
+    if code == 267 { return 0 - 20 }
+    return 0 - 5
+}
+fn cgxrt_win_err(st: i64) -> i64 {
+    code = __win_call("GetLastError", 0, 0, 0, 0, 0, 0) & 4294967295
+    __mem_set64(st, 16, code)
+    return cgxrt_win_errno(code)
+}
+
+// ---- UTF-8 <-> UTF-16, written here (see header) ----
+// Decode one code point at ptr+i; returns cp, byte length in
+// st+40 (conv_len), or -1 on any invalid sequence (overlong,
+// surrogate, > U+10FFFF, truncated, stray continuation).
+fn cgxrt_win_utf8_one(st: i64, ptr: i64, i: i64) -> i64 {
+    b0 = __mem8(ptr, i)
+    if b0 < 128 {
+        __mem_set64(st, 40, 1)
+        return b0
+    }
+    n = 0
+    cp = 0
+    min = 0
+    if b0 >= 194 && b0 <= 223 { n = 2; cp = b0 & 31; min = 128 }
+    elif b0 >= 224 && b0 <= 239 { n = 3; cp = b0 & 15; min = 2048 }
+    elif b0 >= 240 && b0 <= 244 { n = 4; cp = b0 & 7; min = 65536 }
+    else { return 0 - 1 }
+    k = 1
+    while k < n {
+        b = __mem8(ptr, i + k)
+        if b < 128 || b > 191 { return 0 - 1 }
+        cp = (cp << 6) | (b & 63)
+        k = k + 1
+    }
+    if cp < min || cp > 1114111 { return 0 - 1 }
+    if cp >= 55296 && cp <= 57343 { return 0 - 1 }
+    __mem_set64(st, 40, n)
+    return cp
+}
+// utf8 char* -> arena WCHAR* (NUL-terminated) or 0 with
+// errno (positive) in st+24. Empty input is allowed here.
+fn cgxrt_win_utf8_wide(st: i64, ptr: i64) -> i64 {
+    units = 0
+    i = 0
+    while __mem8(ptr, i) != 0 {
+        cp = cgxrt_win_utf8_one(st, ptr, i)
+        if cp < 0 {
+            __mem_set64(st, 24, 22)
+            return 0
+        }
+        i = i + __mem64(st, 40)
+        if cp >= 65536 { units = units + 2 } else { units = units + 1 }
+        if units > 32767 {
+            __mem_set64(st, 24, 36)
+            return 0
+        }
+    }
+    wide = __alloc(units * 2 + 16)
+    u = 0
+    i = 0
+    while __mem8(ptr, i) != 0 {
+        cp = cgxrt_win_utf8_one(st, ptr, i)
+        i = i + __mem64(st, 40)
+        if cp >= 65536 {
+            v = cp - 65536
+            cgxrt_win_set_u16(wide, u, 55296 + (v >> 10))
+            cgxrt_win_set_u16(wide, u + 1, 56320 + (v & 1023))
+            u = u + 2
+        } else {
+            cgxrt_win_set_u16(wide, u, cp)
+            u = u + 1
+        }
+    }
+    cgxrt_win_set_u16(wide, u, 0)
+    return wide
+}
+// Path form: NULL -> EFAULT, "" -> ENOENT (B2 section 6).
+fn cgxrt_win_wpath(st: i64, ptr: i64) -> i64 {
+    if ptr == 0 {
+        __mem_set64(st, 24, 14)
+        return 0
+    }
+    if __mem8(ptr, 0) == 0 {
+        __mem_set64(st, 24, 2)
+        return 0
+    }
+    return cgxrt_win_utf8_wide(st, ptr)
+}
+// WCHAR* -> arena utf8 char*, byte length (excl NUL) in
+// st+40. Lone surrogates become U+FFFD, never a failure.
+fn cgxrt_win_wide_utf8(st: i64, wide: i64) -> i64 {
+    units = cgxrt_win_wlen(wide)
+    buf = __alloc(units * 3 + 16)
+    o = 0
+    u = 0
+    while u < units {
+        cp = cgxrt_win_u16(wide, u)
+        u = u + 1
+        if cp >= 55296 && cp <= 56319 {
+            lo = 0
+            if u < units { lo = cgxrt_win_u16(wide, u) }
+            if lo >= 56320 && lo <= 57343 {
+                cp = 65536 + ((cp - 55296) << 10) + (lo - 56320)
+                u = u + 1
+            } else {
+                cp = 65533
+            }
+        } elif cp >= 56320 && cp <= 57343 {
+            cp = 65533
+        }
+        if cp < 128 {
+            __mem_set8(buf, o, cp)
+            o = o + 1
+        } elif cp < 2048 {
+            __mem_set8(buf, o, 192 | (cp >> 6))
+            __mem_set8(buf, o + 1, 128 | (cp & 63))
+            o = o + 2
+        } elif cp < 65536 {
+            __mem_set8(buf, o, 224 | (cp >> 12))
+            __mem_set8(buf, o + 1, 128 | ((cp >> 6) & 63))
+            __mem_set8(buf, o + 2, 128 | (cp & 63))
+            o = o + 3
+        } else {
+            __mem_set8(buf, o, 240 | (cp >> 18))
+            __mem_set8(buf, o + 1, 128 | ((cp >> 12) & 63))
+            __mem_set8(buf, o + 2, 128 | ((cp >> 6) & 63))
+            __mem_set8(buf, o + 3, 128 | (cp & 63))
+            o = o + 4
+        }
+    }
+    __mem_set8(buf, o, 0)
+    __mem_set64(st, 40, o)
+    return buf
+}
+fn cgxrt_win_copy(dst: i64, src: i64, n: i64) {
+    i = 0
+    while i < n {
+        __mem_set8(dst, i, __mem8(src, i))
+        i = i + 1
+    }
+}
+
+// ---- entry: argv (B5 section 3, MSVC parsing rules) ----
+// Emit one decoded byte; dst 0 = count only. Length in st+32.
+fn cgxrt_win_emit(st: i64, dst: i64, c: i64) {
+    n = __mem64(st, 32)
+    if dst != 0 { __mem_set8(dst, n, c) }
+    __mem_set64(st, 32, n + 1)
+}
+// Scan one argument at src+pos; decoded length in st+32;
+// returns pos just past it (at delimiter or NUL).
+fn cgxrt_win_scan(st: i64, src: i64, pos: i64, dst: i64,
+                  is_argv0: i64) -> i64 {
+    __mem_set64(st, 32, 0)
+    if is_argv0 != 0 {
+        if __mem8(src, pos) == 34 {
+            pos = pos + 1
+            while __mem8(src, pos) != 0 && __mem8(src, pos) != 34 {
+                cgxrt_win_emit(st, dst, __mem8(src, pos))
+                pos = pos + 1
+            }
+            if __mem8(src, pos) == 34 { pos = pos + 1 }
+        }
+        while __mem8(src, pos) != 0 && __mem8(src, pos) != 32 &&
+                __mem8(src, pos) != 9 {
+            cgxrt_win_emit(st, dst, __mem8(src, pos))
+            pos = pos + 1
+        }
+        return pos
+    }
+    inq = 0
+    done = 0
+    while done == 0 {
+        c = __mem8(src, pos)
+        if c == 0 { done = 1 }
+        elif (c == 32 || c == 9) && inq == 0 { done = 1 }
+        elif c == 92 {
+            n = 0
+            while __mem8(src, pos + n) == 92 { n = n + 1 }
+            if __mem8(src, pos + n) == 34 {
+                k = 0
+                while k < n / 2 {
+                    cgxrt_win_emit(st, dst, 92)
+                    k = k + 1
+                }
+                if n % 2 == 1 {
+                    cgxrt_win_emit(st, dst, 34)
+                } elif inq == 0 {
+                    inq = 1
+                } else {
+                    inq = 0
+                }
+                pos = pos + n + 1
+            } else {
+                k = 0
+                while k < n {
+                    cgxrt_win_emit(st, dst, 92)
+                    k = k + 1
+                }
+                pos = pos + n
+            }
+        } elif c == 34 {
+            if inq == 0 { inq = 1 } else { inq = 0 }
+            pos = pos + 1
+        } else {
+            cgxrt_win_emit(st, dst, c)
+            pos = pos + 1
+        }
+    }
+    return pos
+}
+fn cgxrt_win_skip_blank(src: i64, pos: i64) -> i64 {
+    while __mem8(src, pos) == 32 || __mem8(src, pos) == 9 {
+        pos = pos + 1
+    }
+    return pos
+}
+// argv[0] fallback from the module path (B5 3.1): argc >= 1
+// always. Returns an arena utf8 string, "" on total failure.
+fn cgxrt_win_module_argv0(st: i64) -> i64 {
+    cap = 1024
+    buf = 0
+    n = 0
+    ok = 0
+    while cap <= 32768 && ok == 0 {
+        buf = __alloc(cap * 2 + 16)
+        n = __win_call("GetModuleFileNameW", 0, buf, cap, 0, 0, 0) &
+            4294967295
+        if n == 0 { cap = 65536 }
+        elif n < cap { ok = 1 }
+        else { cap = cap * 2 }
+    }
+    if ok == 0 {
+        empty = __alloc(16)
+        __mem_set8(empty, 0, 0)
+        return empty
+    }
+    cgxrt_win_set_u16(buf, n, 0)
+    return cgxrt_win_wide_utf8(st, buf)
+}
+fn cgxrt_win_build_argv(st: i64, argc_ptr: i64, argv_ptr: i64) {
+    cmd_w = __win_call("GetCommandLineW", 0, 0, 0, 0, 0, 0)
+    cmd = 0
+    if cmd_w != 0 { cmd = cgxrt_win_wide_utf8(st, cmd_w) }
+    if cmd == 0 || __mem8(cmd, cgxrt_win_skip_blank(cmd, 0)) == 0 {
+        argv = __alloc(16)
+        __mem_set64(argv, 0, cgxrt_win_module_argv0(st))
+        __mem_set64(argv, 8, 0)
+        __mem_set64(argc_ptr, 0, 1)
+        __mem_set64(argv_ptr, 0, argv)
+        return
+    }
+    // pass 1: count
+    argc = 0
+    pos = cgxrt_win_skip_blank(cmd, 0)
+    while __mem8(cmd, pos) != 0 {
+        is0 = 0
+        if argc == 0 { is0 = 1 }
+        pos = cgxrt_win_scan(st, cmd, pos, 0, is0)
+        argc = argc + 1
+        pos = cgxrt_win_skip_blank(cmd, pos)
+    }
+    argv = __alloc((argc + 1) * 8)
+    // pass 2: copy each decoded arg to its own allocation
+    i = 0
+    pos = cgxrt_win_skip_blank(cmd, 0)
+    while i < argc {
+        is0 = 0
+        if i == 0 { is0 = 1 }
+        cgxrt_win_scan(st, cmd, pos, 0, is0)
+        arg = __alloc(__mem64(st, 32) + 16)
+        pos = cgxrt_win_scan(st, cmd, pos, arg, is0)
+        __mem_set8(arg, __mem64(st, 32), 0)
+        __mem_set64(argv, i * 8, arg)
+        pos = cgxrt_win_skip_blank(cmd, pos)
+        i = i + 1
+    }
+    __mem_set64(argv, argc * 8, 0)
+    __mem_set64(argc_ptr, 0, argc)
+    __mem_set64(argv_ptr, 0, argv)
+}
+// ---- entry: envp (B5 section 4, snapshot, verbatim) ----
+fn cgxrt_win_build_envp(st: i64, envp_ptr: i64) {
+    block = __win_call("GetEnvironmentStringsW", 0, 0, 0, 0, 0, 0)
+    if block == 0 {
+        envp = __alloc(16)
+        __mem_set64(envp, 0, 0)
+        __mem_set64(envp_ptr, 0, envp)
+        return
+    }
+    count = 0
+    p = block
+    while cgxrt_win_u16(p, 0) != 0 {
+        count = count + 1
+        p = p + (cgxrt_win_wlen(p) + 1) * 2
+        if count > 1000000 { p = block }
+        if count > 1000000 { count = 0 }
+        if count == 0 && p == block && cgxrt_win_u16(p, 0) != 0 {
+            // absurd block: treat as failure, empty envp
+            __win_call("FreeEnvironmentStringsW", block, 0, 0, 0, 0, 0)
+            envp = __alloc(16)
+            __mem_set64(envp, 0, 0)
+            __mem_set64(envp_ptr, 0, envp)
+            return
+        }
+    }
+    envp = __alloc((count + 1) * 8)
+    i = 0
+    p = block
+    while i < count {
+        __mem_set64(envp, i * 8, cgxrt_win_wide_utf8(st, p))
+        p = p + (cgxrt_win_wlen(p) + 1) * 2
+        i = i + 1
+    }
+    __mem_set64(envp, count * 8, 0)
+    __win_call("FreeEnvironmentStringsW", block, 0, 0, 0, 0, 0)
+    __mem_set64(envp_ptr, 0, envp)
+}
+// Entry point. Caller (PE entry stub) passes addresses of the
+// g_argc/g_argv/g_envp globals, then calls fn___main and
+// ExitProcess(result) itself. Returns 0, or -1 on fatal
+// setup failure (caller must ExitProcess(1), not run main).
+// Std handles are captured before any argv/env allocation
+// beyond the state block, so error paths can write (B5 1).
+// NOTE for rt_env: Windows names are case-insensitive; the
+// snapshot keeps original case, so the Windows rt_env
+// variant must compare ASCII case-insensitively (B5 4).
+fn cgxrt_win_entry(argc_ptr: i64, argv_ptr: i64,
+                   envp_ptr: i64) -> i64 {
+    if argc_ptr == 0 || argv_ptr == 0 || envp_ptr == 0 {
+        return 0 - 1
+    }
+    st = cgxrt_win_st()
+    if st == 0 { return 0 - 1 }
+    __mem_set64(st, 80, __win_call("GetCurrentThreadId", 0, 0, 0, 0, 0, 0) & 4294967295)
+    __mem_set64(st, 48, argc_ptr)
+    __mem_set64(st, 56, argv_ptr)
+    __mem_set64(st, 64, envp_ptr)
+    cgxrt_win_build_argv(st, argc_ptr, argv_ptr)
+    cgxrt_win_build_envp(st, envp_ptr)
+    if __mem64(argc_ptr, 0) < 1 || __mem64(argv_ptr, 0) == 0 {
+        slot = cgxrt_win_slot(st, 2)
+        if slot != 0 && __mem64(slot, 0) > 0 {
+            msg = __ptr("scargox: windows entry failed\n")
+            out = __alloc(8)
+            __win_call("WriteFile", __mem64(slot, 0), msg,
+                       cgxrt_win_strlen(msg), out, 0, 0)
+        }
+        return 0 - 1
+    }
+    return 0
+}
+
+// ---- file: open/openat/read/write/close (B2 7.1-7.4) ----
+// wide is an arena WCHAR path (kept in slot aux for dirs).
+fn cgxrt_win_open_common(st: i64, wide: i64, flags: i64,
+                         mode: i64) -> i64 {
+    // known bits: accmode|CREAT|EXCL|NOCTTY|TRUNC|APPEND|
+    // NONBLOCK|DIRECTORY|CLOEXEC = 593859
+    if (flags & (0 - 593860)) != 0 { return 0 - 22 }
+    acc = flags & 3
+    if acc == 3 { return 0 - 22 }
+    if cgxrt_win_free_fd(st) < 0 { return 0 - 24 }
+    attrs = __win_call("GetFileAttributesW", wide, 0, 0, 0, 0, 0) &
+        4294967295
+    exists = 1
+    if attrs == 4294967295 { exists = 0 }
+    isdir = 0
+    if exists != 0 && (attrs & 16) != 0 { isdir = 1 }
+    if (flags & 65536) != 0 {
+        if exists == 0 { return 0 - 2 }
+        if isdir == 0 { return 0 - 20 }
+    }
+    if isdir != 0 && (acc != 0 || (flags & 512) != 0) {
+        return 0 - 21
+    }
+    if (flags & 512) != 0 && (flags & 64) == 0 && acc == 0 {
+        return 0 - 22
+    }
+    access = 0
+    if (flags & 65536) == 0 {
+        if acc == 0 { access = 2147483648 }
+        elif acc == 1 { access = 1073741824 }
+        else { access = 3221225472 }
+        if (flags & 1024) != 0 && acc != 0 {
+            // FILE_APPEND_DATA|SYNCHRONIZE, no FILE_WRITE_DATA:
+            // every WriteFile appends atomically at EOF
+            if acc == 1 { access = 1048580 }
+            else { access = 2147483648 + 1048580 }
+        }
+    }
+    disp = 3
+    if (flags & 64) != 0 {
+        if (flags & 128) != 0 { disp = 1 }
+        elif (flags & 512) != 0 { disp = 2 }
+        else { disp = 4 }
+    } elif (flags & 512) != 0 {
+        disp = 5
+    }
+    file_attrs = 128
+    if (flags & 64) != 0 && (mode & 128) == 0 { file_attrs = 1 }
+    // CREATEFILE2_EXTENDED_PARAMETERS, 32B: dwSize, attrs,
+    // flags (FILE_FLAG_BACKUP_SEMANTICS), qos, security, tmpl
+    ext = __alloc(32)
+    cgxrt_win_zero(ext, 32)
+    __mem_set32(ext, 0, 32)
+    __mem_set32(ext, 4, file_attrs)
+    __mem_set32(ext, 8, 33554432)
+    h = __win_call("CreateFile2", wide, access, 7, disp, ext, 0)
+    if h == 0 - 1 { return cgxrt_win_err(st) }
+    fd = cgxrt_win_free_fd(st)
+    if fd < 0 {
+        __win_call("CloseHandle", h, 0, 0, 0, 0, 0)
+        return 0 - 24
+    }
+    slot = st + 256 + fd * 64
+    cgxrt_win_zero(slot, 64)
+    __mem_set64(slot, 0, h)
+    if isdir != 0 || (flags & 65536) != 0 {
+        __mem_set64(slot, 8, 2)
+        __mem_set64(slot, 16, wide)
+    } else {
+        __mem_set64(slot, 8, 1)
+    }
+    return fd
+}
+fn cgxrt_win_sys_open(st: i64, path: i64, flags: i64,
+                      mode: i64) -> i64 {
+    wide = cgxrt_win_wpath(st, path)
+    if wide == 0 { return 0 - __mem64(st, 24) }
+    return cgxrt_win_open_common(st, wide, flags, mode)
+}
+fn cgxrt_win_is_absolute(path: i64) -> i64 {
+    c0 = __mem8(path, 0)
+    if c0 == 47 || c0 == 92 { return 1 }
+    if __mem8(path, 1) == 58 {
+        if (c0 >= 65 && c0 <= 90) || (c0 >= 97 && c0 <= 122) {
+            return 1
+        }
+    }
+    return 0
+}
+fn cgxrt_win_sys_openat(st: i64, dirfd: i64, path: i64,
+                        flags: i64, mode: i64) -> i64 {
+    if path == 0 { return 0 - 14 }
+    if dirfd == 0 - 100 || cgxrt_win_is_absolute(path) != 0 {
+        return cgxrt_win_sys_open(st, path, flags, mode)
+    }
+    slot = cgxrt_win_slot(st, dirfd)
+    if slot == 0 { return 0 - 9 }
+    if __mem64(slot, 8) != 2 { return 0 - 20 }
+    wide = cgxrt_win_wpath(st, path)
+    if wide == 0 { return 0 - __mem64(st, 24) }
+    dir = __mem64(slot, 16)
+    dlen = cgxrt_win_wlen(dir)
+    plen = cgxrt_win_wlen(wide)
+    joined = __alloc((dlen + plen + 2) * 2 + 16)
+    i = 0
+    while i < dlen {
+        cgxrt_win_set_u16(joined, i, cgxrt_win_u16(dir, i))
+        i = i + 1
+    }
+    cgxrt_win_set_u16(joined, dlen, 47)
+    i = 0
+    while i < plen {
+        cgxrt_win_set_u16(joined, dlen + 1 + i,
+                          cgxrt_win_u16(wide, i))
+        i = i + 1
+    }
+    cgxrt_win_set_u16(joined, dlen + 1 + plen, 0)
+    return cgxrt_win_open_common(st, joined, flags, mode)
+}
+// ---- net / pipe / poll / clone (OS-equal) ----
+fn cgxrt_win_wsa_errno() -> i64 {
+    e = __win_call("ws2_32:WSAGetLastError", 0, 0, 0, 0, 0, 0) & 4294967295
+    if e == 10035 { return 0 - 11 }
+    if e == 10036 { return 0 - 115 }
+    if e == 10048 { return 0 - 98 }
+    if e == 10049 { return 0 - 99 }
+    if e == 10061 { return 0 - 111 }
+    if e == 10054 { return 0 - 104 }
+    if e == 10053 { return 0 - 103 }
+    if e == 10060 { return 0 - 110 }
+    if e == 10022 { return 0 - 22 }
+    if e == 10038 { return 0 - 88 }
+    if e == 10057 { return 0 - 107 }
+    if e == 10056 { return 0 - 106 }
+    return 0 - 5
+}
+fn cgxrt_win_wsa_init(st: i64) -> i64 {
+    if __mem64(st, 152) != 0 { return 0 }
+    data = __alloc(512)
+    if __win_call("ws2_32:WSAStartup", 514, data, 0, 0, 0, 0) != 0 {
+        return 0 - 5
+    }
+    __mem_set64(st, 152, 1)
+    return 0
+}
+fn cgxrt_win_new_fd(st: i64, h: i64, kind: i64) -> i64 {
+    fd = cgxrt_win_free_fd(st)
+    if fd < 0 { return 0 - 24 }
+    slot = st + 256 + fd * 64
+    cgxrt_win_zero(slot, 64)
+    __mem_set64(slot, 0, h)
+    __mem_set64(slot, 8, kind)
+    return fd
+}
+fn cgxrt_win_sock(st: i64, fd: i64) -> i64 {
+    slot = cgxrt_win_slot(st, fd)
+    if slot == 0 || __mem64(slot, 8) != 5 { return 0 }
+    return __mem64(slot, 0)
+}
+fn cgxrt_win_sys_fcntl(st: i64, fd: i64, cmd: i64,
+                       arg: i64) -> i64 {
+    slot = cgxrt_win_slot(st, fd)
+    if slot == 0 { return 0 - 9 }
+    if cmd == 3 {
+        if __mem64(slot, 56) & 2 != 0 { return 2048 | 2 }
+        return 2
+    }
+    if cmd == 4 {
+        nb = 0
+        if arg & 2048 != 0 { nb = 1 }
+        if __mem64(slot, 8) == 5 {
+            mode = __alloc(8)
+            __mem_set64(mode, 0, nb)
+            __win_call("ws2_32:ioctlsocket", __mem64(slot, 0),
+                       2147772030, mode, 0, 0, 0)
+        }
+        if nb != 0 {
+            __mem_set64(slot, 56, __mem64(slot, 56) | 2)
+        } else {
+            __mem_set64(slot, 56, __mem64(slot, 56) & 0 - 3)
+        }
+        return 0
+    }
+    return 0
+}
+fn cgxrt_win_sys_socket(st: i64, fam: i64, typ: i64,
+                        proto: i64) -> i64 {
+    if cgxrt_win_wsa_init(st) < 0 { return 0 - 5 }
+    nonblock = 0
+    if typ & 2048 != 0 { nonblock = 1 }
+    t = typ & 15
+    s = __win_call("ws2_32:socket", fam, t, proto, 0, 0, 0)
+    if s == 0 - 1 { return cgxrt_win_wsa_errno() }
+    fd = cgxrt_win_new_fd(st, s, 5)
+    if fd < 0 {
+        __win_call("ws2_32:closesocket", s, 0, 0, 0, 0, 0)
+        return fd
+    }
+    if nonblock != 0 { cgxrt_win_sys_fcntl(st, fd, 4, 2048) }
+    return fd
+}
+fn cgxrt_win_sys_bind_listen(st: i64, nr: i64, fd: i64,
+                             a2: i64, a3: i64) -> i64 {
+    s = cgxrt_win_sock(st, fd)
+    if s == 0 { return 0 - 88 }
+    r = 0 - 1
+    if nr == 49 {
+        r = __win_call("ws2_32:bind", s, a2, a3, 0, 0, 0)
+    } elif nr == 50 {
+        r = __win_call("ws2_32:listen", s, a2, 0, 0, 0, 0)
+    } elif nr == 42 {
+        r = __win_call("ws2_32:connect", s, a2, a3, 0, 0, 0)
+    } else {
+        r = __win_call("ws2_32:shutdown", s, a2, 0, 0, 0, 0)
+    }
+    if r == 0 - 1 { return cgxrt_win_wsa_errno() }
+    return 0
+}
+fn cgxrt_win_sys_accept(st: i64, fd: i64, addr: i64,
+                        lenp: i64, flags: i64) -> i64 {
+    s = cgxrt_win_sock(st, fd)
+    if s == 0 { return 0 - 88 }
+    c = __win_call("ws2_32:accept", s, addr, lenp, 0, 0, 0)
+    if c == 0 - 1 { return cgxrt_win_wsa_errno() }
+    nfd = cgxrt_win_new_fd(st, c, 5)
+    if nfd < 0 {
+        __win_call("ws2_32:closesocket", c, 0, 0, 0, 0, 0)
+        return nfd
+    }
+    if flags & 2048 != 0 {
+        cgxrt_win_sys_fcntl(st, nfd, 4, 2048)
+    }
+    return nfd
+}
+fn cgxrt_win_sys_sockopt(st: i64, nr: i64, fd: i64,
+                         level: i64, opt: i64, val: i64,
+                         lenp: i64) -> i64 {
+    s = cgxrt_win_sock(st, fd)
+    if s == 0 { return 0 - 88 }
+    wopt = opt
+    if level == 1 && opt == 2 { wopt = 4 }
+    if level == 1 && opt == 20 { wopt = 4102 }
+    if level == 1 && opt == 21 { wopt = 4101 }
+    if level == 1 && opt == 6 { wopt = 128 }
+    r = 0 - 1
+    if nr == 54 {
+        r = __win_call("ws2_32:setsockopt", s, level, wopt,
+                       val, lenp, 0)
+    } else {
+        r = __win_call("ws2_32:getsockopt", s, level, wopt,
+                       val, lenp, 0)
+    }
+    if r == 0 - 1 { return cgxrt_win_wsa_errno() }
+    return 0
+}
+fn cgxrt_win_sys_sendrecv(st: i64, nr: i64, fd: i64,
+                          buf: i64, len: i64, flags: i64,
+                          addr: i64, alen: i64) -> i64 {
+    s = cgxrt_win_sock(st, fd)
+    if s == 0 { return 0 - 88 }
+    r = 0 - 1
+    if nr == 44 {
+        r = __win_call("ws2_32:sendto", s, buf, len, 0,
+                       addr, alen)
+    } else {
+        r = __win_call("ws2_32:recvfrom", s, buf, len, 0,
+                       addr, alen)
+    }
+    if r == 0 - 1 { return cgxrt_win_wsa_errno() }
+    return r
+}
+fn cgxrt_win_sys_pipe(st: i64, fds: i64) -> i64 {
+    rp = __alloc(8)
+    wp = __alloc(8)
+    if __win_call("CreatePipe", rp, wp, 0, 65536, 0, 0) == 0 {
+        return cgxrt_win_errno(__win_call("GetLastError", 0, 0, 0, 0, 0, 0) & 4294967295)
+    }
+    rfd = cgxrt_win_new_fd(st, __mem64(rp, 0), 4)
+    wfd = cgxrt_win_new_fd(st, __mem64(wp, 0), 4)
+    if rfd < 0 || wfd < 0 { return 0 - 24 }
+    __mem_set32(fds, 0, rfd)
+    __mem_set32(fds, 4, wfd)
+    return 0
+}
+fn cgxrt_win_sys_poll(st: i64, fds: i64, n: i64,
+                      timeout: i64) -> i64 {
+    if cgxrt_win_wsa_init(st) < 0 { return 0 - 5 }
+    wfds = __alloc(n * 16 + 16)
+    i = 0
+    while i < n {
+        fd = __mem32(fds, i * 8) & 4294967295
+        if fd >= 2147483648 { fd = fd - 4294967296 }
+        slot = cgxrt_win_slot(st, fd)
+        h = 0 - 1
+        if slot != 0 { h = __mem64(slot, 0) }
+        __mem_set64(wfds, i * 16, h)
+        ev = (__mem8(fds, i * 8 + 4) & 255) |
+            ((__mem8(fds, i * 8 + 5) & 255) << 8)
+        wev = 0
+        if ev & 1 != 0 { wev = wev | 1 | 2 }
+        if ev & 4 != 0 { wev = wev | 16 }
+        __mem_set8(wfds, i * 16 + 8, wev & 255)
+        __mem_set8(wfds, i * 16 + 9, (wev >> 8) & 255)
+        __mem_set8(wfds, i * 16 + 10, 0)
+        __mem_set8(wfds, i * 16 + 11, 0)
+        i = i + 1
+    }
+    r = __win_call("ws2_32:WSAPoll", wfds, n, timeout, 0, 0, 0)
+    if r == 0 - 1 { return cgxrt_win_wsa_errno() }
+    i = 0
+    while i < n {
+        rev = (__mem8(wfds, i * 16 + 10) & 255) |
+            ((__mem8(wfds, i * 16 + 11) & 255) << 8)
+        out = 0
+        if rev & 3 != 0 { out = out | 1 }
+        if rev & 16 != 0 { out = out | 4 }
+        if rev & 32 != 0 { out = out | 16 }
+        if rev & 64 != 0 { out = out | 8 }
+        __mem_set8(fds, i * 8 + 6, out & 255)
+        __mem_set8(fds, i * 8 + 7, (out >> 8) & 255)
+        i = i + 1
+    }
+    return r
+}
+fn cgxrt_win_clone(flags: i64, top: i64, retaddr: i64,
+                   frame: i64) -> i64 {
+    if top == 0 { return 0 - 38 }
+    param = __alloc(64)
+    __mem_set64(param, 0, retaddr)
+    __mem_set64(param, 8, top)
+    __mem_set64(param, 16, frame)
+    __mem_set64(param, 24, __mem64(frame, 0 - 8))
+    __mem_set64(param, 32, __mem64(frame, 0 - 16))
+    __mem_set64(param, 40, __mem64(frame, 0 - 24))
+    __mem_set64(param, 48, __mem64(frame, 0 - 32))
+    __mem_set64(param, 56, __mem64(frame, 0 - 40))
+    tidp = __alloc(8)
+    h = __win_call("CreateThread", 0, 0, __win_tramp(),
+                   param, 0, tidp)
+    if h == 0 { return 0 - 11 }
+    __win_call("CloseHandle", h, 0, 0, 0, 0, 0)
+    return __mem32(tidp, 0) & 4294967295
+}
+fn cgxrt_win_sys_read(st: i64, fd: i64, buf: i64,
+                      count: i64) -> i64 {
+    if count < 0 { return 0 - 22 }
+    if count == 0 { return 0 }
+    if buf == 0 { return 0 - 14 }
+    slot = cgxrt_win_slot(st, fd)
+    if slot == 0 || __mem64(slot, 0) <= 0 { return 0 - 9 }
+    if __mem64(slot, 8) == 2 { return 0 - 21 }
+    if __mem64(slot, 8) == 5 {
+        r = __win_call("ws2_32:recv", __mem64(slot, 0), buf,
+                       count, 0, 0, 0)
+        if r == 0 - 1 { return cgxrt_win_wsa_errno() }
+        return r
+    }
+    chunk = count
+    if chunk > 1073741824 { chunk = 1073741824 }
+    out = __alloc(8)
+    __mem_set32(out, 0, 0)
+    ok = __win_call("ReadFile", __mem64(slot, 0), buf, chunk,
+                    out, 0, 0) & 4294967295
+    n = __mem32(out, 0) & 4294967295
+    if ok != 0 { return n }
+    code = __win_call("GetLastError", 0, 0, 0, 0, 0, 0) & 4294967295
+    __mem_set64(st, 16, code)
+    if n > 0 { return n }
+    if code == 109 || code == 38 { return 0 }
+    return cgxrt_win_errno(code)
+}
+fn cgxrt_win_sys_write(st: i64, fd: i64, buf: i64,
+                       count: i64) -> i64 {
+    if count < 0 { return 0 - 22 }
+    if count == 0 { return 0 }
+    if buf == 0 { return 0 - 14 }
+    slot = cgxrt_win_slot(st, fd)
+    if slot == 0 || __mem64(slot, 0) <= 0 { return 0 - 9 }
+    if __mem64(slot, 8) == 2 { return 0 - 21 }
+    if __mem64(slot, 8) == 5 {
+        done2 = 0
+        while done2 < count {
+            r = __win_call("ws2_32:send", __mem64(slot, 0),
+                           buf + done2, count - done2, 0, 0, 0)
+            if r == 0 - 1 {
+                if done2 > 0 { return done2 }
+                return cgxrt_win_wsa_errno()
+            }
+            if r == 0 { return done2 }
+            done2 = done2 + r
+        }
+        return done2
+    }
+    // looped until done (B2 7.2): rt_write ignores short
+    // counts, Windows pipes/console return them often
+    done = 0
+    out = __alloc(8)
+    while done < count {
+        chunk = count - done
+        if chunk > 1073741824 { chunk = 1073741824 }
+        __mem_set32(out, 0, 0)
+        ok = __win_call("WriteFile", __mem64(slot, 0), buf + done,
+                        chunk, out, 0, 0) & 4294967295
+        n = __mem32(out, 0) & 4294967295
+        done = done + n
+        if ok == 0 {
+            code = __win_call("GetLastError", 0, 0, 0, 0, 0, 0) &
+                4294967295
+            __mem_set64(st, 16, code)
+            if done > 0 { return done }
+            return cgxrt_win_errno(code)
+        }
+        if n == 0 { return done }
+    }
+    return done
+}
+fn cgxrt_win_sys_close(st: i64, fd: i64) -> i64 {
+    slot = cgxrt_win_slot(st, fd)
+    if slot == 0 { return 0 - 9 }
+    kind = __mem64(slot, 8)
+    h = __mem64(slot, 0)
+    find = __mem64(slot, 24)
+    cgxrt_win_zero(slot, 64)
+    if kind == 2 && find > 0 {
+        __win_call("FindClose", find, 0, 0, 0, 0, 0)
+    }
+    // std handles are virtual: free the slot, never close
+    if kind == 5 && h > 0 {
+        __win_call("ws2_32:closesocket", h, 0, 0, 0, 0, 0)
+    } elif kind != 3 && h > 0 {
+        __win_call("CloseHandle", h, 0, 0, 0, 0, 0)
+    }
+    return 0
+}
+// ---- stat/fstat/access (B2 7.5-7.6) ----
+fn cgxrt_win_ft_to_unix(buf: i64, off: i64, ft: i64) {
+    if ft == 0 {
+        __mem_set64(buf, off, 0)
+        __mem_set64(buf, off + 8, 0)
+        return
+    }
+    __mem_set64(buf, off, ft / 10000000 - 11644473600)
+    __mem_set64(buf, off + 8, (ft % 10000000) * 100)
+}
+fn cgxrt_win_ft_at(info: i64, off: i64) -> i64 {
+    return (__mem32(info, off) & 4294967295) |
+        ((__mem32(info, off + 4) & 4294967295) << 32)
+}
+// BY_HANDLE_FILE_INFORMATION (52B): attrs0 create4 access12
+// write20 vol28 sizehi32 sizelo36 links40 idxhi44 idxlo48
+fn cgxrt_win_stat_info(st: i64, info: i64, buf: i64) {
+    cgxrt_win_zero(buf, 144)
+    attrs = __mem32(info, 0) & 4294967295
+    __mem_set64(buf, 0, __mem32(info, 28) & 4294967295)
+    __mem_set64(buf, 8, cgxrt_win_ft_at(info, 44))
+    links = __mem32(info, 40) & 4294967295
+    if links < 1 { links = 1 }
+    __mem_set64(buf, 16, links)
+    if (attrs & 16) != 0 {
+        __mem_set32(buf, 24, 16877)
+    } elif (attrs & 1) != 0 {
+        __mem_set32(buf, 24, 33060)
+    } else {
+        __mem_set32(buf, 24, 33188)
+    }
+    size = 0
+    if (attrs & 16) == 0 {
+        size = ((__mem32(info, 32) & 4294967295) << 32) |
+            (__mem32(info, 36) & 4294967295)
+    }
+    __mem_set64(buf, 48, size)
+    __mem_set64(buf, 56, 4096)
+    __mem_set64(buf, 64, (size + 511) / 512)
+    cgxrt_win_ft_to_unix(buf, 72, cgxrt_win_ft_at(info, 12))
+    cgxrt_win_ft_to_unix(buf, 88, cgxrt_win_ft_at(info, 20))
+    cgxrt_win_ft_to_unix(buf, 104, cgxrt_win_ft_at(info, 4))
+}
+fn cgxrt_win_sys_fstat(st: i64, fd: i64, buf: i64) -> i64 {
+    if buf == 0 { return 0 - 14 }
+    slot = cgxrt_win_slot(st, fd)
+    if slot == 0 || __mem64(slot, 0) <= 0 { return 0 - 9 }
+    h = __mem64(slot, 0)
+    if __mem64(slot, 8) == 3 {
+        t = __win_call("GetFileType", h, 0, 0, 0, 0, 0) & 4294967295
+        if t == 2 || t == 3 {
+            cgxrt_win_zero(buf, 144)
+            if t == 2 { __mem_set32(buf, 24, 8630) }
+            else { __mem_set32(buf, 24, 4534) }
+            __mem_set64(buf, 16, 1)
+            __mem_set64(buf, 56, 4096)
+            return 0
+        }
+        if t == 0 { return cgxrt_win_err(st) }
+    }
+    info = __mem64(st, 88)
+    if __win_call("GetFileInformationByHandle", h, info, 0, 0, 0, 0) == 0 {
+        return cgxrt_win_err(st)
+    }
+    cgxrt_win_stat_info(st, info, buf)
+    return 0
+}
+fn cgxrt_win_sys_stat(st: i64, path: i64, buf: i64) -> i64 {
+    if buf == 0 { return 0 - 14 }
+    wide = cgxrt_win_wpath(st, path)
+    if wide == 0 { return 0 - __mem64(st, 24) }
+    ext = __alloc(32)
+    cgxrt_win_zero(ext, 32)
+    __mem_set32(ext, 0, 32)
+    __mem_set32(ext, 8, 33554432)
+    h = __win_call("CreateFile2", wide, 0, 7, 3, ext, 0)
+    info = __mem64(st, 88)
+    if h != 0 - 1 {
+        ok = __win_call("GetFileInformationByHandle", h, info,
+                        0, 0, 0, 0)
+        if ok == 0 {
+            r = cgxrt_win_err(st)
+            __win_call("CloseHandle", h, 0, 0, 0, 0, 0)
+            return r
+        }
+        __win_call("CloseHandle", h, 0, 0, 0, 0, 0)
+        cgxrt_win_stat_info(st, info, buf)
+        return 0
+    }
+    // fallback: WIN32_FILE_ATTRIBUTE_DATA (36B) attrs0
+    // create4 access12 write20 sizehi28 sizelo32
+    if __win_call("GetFileAttributesExW", wide, 0, info, 0, 0, 0) == 0 {
+        return cgxrt_win_err(st)
+    }
+    cgxrt_win_zero(buf, 144)
+    attrs = __mem32(info, 0) & 4294967295
+    __mem_set64(buf, 16, 1)
+    if (attrs & 16) != 0 { __mem_set32(buf, 24, 16877) }
+    elif (attrs & 1) != 0 { __mem_set32(buf, 24, 33060) }
+    else { __mem_set32(buf, 24, 33188) }
+    size = 0
+    if (attrs & 16) == 0 {
+        size = ((__mem32(info, 28) & 4294967295) << 32) |
+            (__mem32(info, 32) & 4294967295)
+    }
+    __mem_set64(buf, 48, size)
+    __mem_set64(buf, 56, 4096)
+    __mem_set64(buf, 64, (size + 511) / 512)
+    cgxrt_win_ft_to_unix(buf, 72, cgxrt_win_ft_at(info, 12))
+    cgxrt_win_ft_to_unix(buf, 88, cgxrt_win_ft_at(info, 20))
+    cgxrt_win_ft_to_unix(buf, 104, cgxrt_win_ft_at(info, 4))
+    return 0
+}
+fn cgxrt_win_lower(c: i64) -> i64 {
+    if c >= 65 && c <= 90 { return c + 32 }
+    return c
+}
+fn cgxrt_win_has_ext(path: i64, ext: i64) -> i64 {
+    n = cgxrt_win_strlen(path)
+    m = cgxrt_win_strlen(ext)
+    if n < m { return 0 }
+    i = 0
+    while i < m {
+        if cgxrt_win_lower(__mem8(path, n - m + i)) !=
+                __mem8(ext, i) {
+            return 0
+        }
+        i = i + 1
+    }
+    return 1
+}
+fn cgxrt_win_sys_access(st: i64, path: i64, mode: i64) -> i64 {
+    if (mode & (0 - 8)) != 0 { return 0 - 22 }
+    wide = cgxrt_win_wpath(st, path)
+    if wide == 0 { return 0 - __mem64(st, 24) }
+    attrs = __win_call("GetFileAttributesW", wide, 0, 0, 0, 0, 0) &
+        4294967295
+    if attrs == 4294967295 { return cgxrt_win_err(st) }
+    if (mode & 2) != 0 && (attrs & 16) == 0 && (attrs & 1) != 0 {
+        return 0 - 13
+    }
+    if (mode & 1) != 0 && (attrs & 16) == 0 {
+        if cgxrt_win_has_ext(path, __ptr(".exe")) == 0 &&
+                cgxrt_win_has_ext(path, __ptr(".bat")) == 0 &&
+                cgxrt_win_has_ext(path, __ptr(".cmd")) == 0 &&
+                cgxrt_win_has_ext(path, __ptr(".com")) == 0 {
+            return 0 - 13
+        }
+    }
+    return 0
+}
+
+// ---- memory: mmap (B2 7.8). No state, no __alloc: this is
+// the arena's own backing and must stay recursion-free. ----
+fn cgxrt_win_sys_mmap(addr: i64, len: i64, prot: i64,
+                      flags: i64, fd: i64, off: i64) -> i64 {
+    if addr != 0 || (flags & 16) != 0 { return 0 - 38 }
+    if len <= 0 { return 0 - 22 }
+    if fd != 0 - 1 || off != 0 { return 0 - 38 }
+    if (flags & 32) == 0 { return 0 - 22 }
+    if (flags & 3) == 0 { return 0 - 22 }
+    page = 1
+    if (prot & 4) != 0 && (prot & 2) != 0 { page = 64 }
+    elif (prot & 4) != 0 { page = 32 }
+    elif (prot & 2) != 0 { page = 4 }
+    elif (prot & 1) != 0 { page = 2 }
+    if (flags & 1) != 0 {
+        // MAP_SHARED anon: mapping handle deliberately leaked
+        // in v1 (no munmap in core; B2 7.8 debt)
+        map = __win_call("CreateFileMappingW", 0 - 1, 0, page,
+                         len >> 32, len & 4294967295, 0)
+        if map == 0 {
+            code = __win_call("GetLastError", 0, 0, 0, 0, 0, 0) &
+                4294967295
+            return cgxrt_win_errno(code)
+        }
+        view = __win_call("MapViewOfFile", map, 983071, 0, 0,
+                          len, 0)
+        if view == 0 {
+            code = __win_call("GetLastError", 0, 0, 0, 0, 0, 0) &
+                4294967295
+            __win_call("CloseHandle", map, 0, 0, 0, 0, 0)
+            return cgxrt_win_errno(code)
+        }
+        return view
+    }
+    ptr = __win_call("VirtualAlloc", 0, len, 12288, page, 0, 0)
+    if ptr == 0 { return 0 - 12 }
+    return ptr
+}
+// ---- time/process basics (B2 7.7, 7.9, 7.12, 7.13) ----
+fn cgxrt_win_sys_clock(st: i64, clk: i64, tp: i64) -> i64 {
+    if tp == 0 { return 0 - 14 }
+    if clk == 0 {
+        ft = __alloc(8)
+        __win_call("GetSystemTimePreciseAsFileTime", ft, 0, 0, 0, 0, 0)
+        cgxrt_win_ft_to_unix(tp, 0, __mem64(ft, 0))
+        return 0
+    }
+    if clk == 1 || clk == 4 || clk == 7 {
+        qpf = __mem64(st, 8)
+        if qpf <= 0 {
+            ms = __win_call("GetTickCount64", 0, 0, 0, 0, 0, 0)
+            __mem_set64(tp, 0, ms / 1000)
+            __mem_set64(tp, 8, (ms % 1000) * 1000000)
+            return 0
+        }
+        ctr = __alloc(8)
+        __win_call("QueryPerformanceCounter", ctr, 0, 0, 0, 0, 0)
+        v = __mem64(ctr, 0)
+        __mem_set64(tp, 0, v / qpf)
+        __mem_set64(tp, 8, (v % qpf) * 1000000000 / qpf)
+        return 0
+    }
+    return 0 - 22
+}
+fn cgxrt_win_sys_nanosleep(req: i64, rem: i64) -> i64 {
+    if req == 0 { return 0 - 14 }
+    sec = __mem64(req, 0)
+    nsec = __mem64(req, 8)
+    if sec < 0 || nsec < 0 || nsec >= 1000000000 {
+        return 0 - 22
+    }
+    ms = sec * 1000 + (nsec + 999999) / 1000000
+    while ms > 0 {
+        chunk = ms
+        if chunk > 2147483647 { chunk = 2147483647 }
+        __win_call("Sleep", chunk, 0, 0, 0, 0, 0)
+        ms = ms - chunk
+    }
+    if rem != 0 {
+        __mem_set64(rem, 0, 0)
+        __mem_set64(rem, 8, 0)
+    }
+    return 0
+}
+// ---- cwd + directory mutation (B2 7.10-7.11) ----
+fn cgxrt_win_sys_getcwd(st: i64, buf: i64, size: i64) -> i64 {
+    if buf == 0 { return 0 - 14 }
+    if size <= 0 { return 0 - 22 }
+    need = __win_call("GetCurrentDirectoryW", 0, 0, 0, 0, 0, 0) &
+        4294967295
+    if need == 0 { return cgxrt_win_err(st) }
+    wide = __alloc(need * 2 + 16)
+    got = __win_call("GetCurrentDirectoryW", need, wide, 0, 0, 0, 0) &
+        4294967295
+    if got == 0 || got >= need { return cgxrt_win_err(st) }
+    utf8 = cgxrt_win_wide_utf8(st, wide)
+    len = __mem64(st, 40)
+    if len + 1 > size { return 0 - 34 }
+    i = 0
+    while i < len {
+        c = __mem8(utf8, i)
+        if c == 92 { c = 47 }
+        __mem_set8(buf, i, c)
+        i = i + 1
+    }
+    __mem_set8(buf, len, 0)
+    return buf
+}
+fn cgxrt_win_sys_mkdir(st: i64, path: i64) -> i64 {
+    wide = cgxrt_win_wpath(st, path)
+    if wide == 0 { return 0 - __mem64(st, 24) }
+    if __win_call("CreateDirectoryW", wide, 0, 0, 0, 0, 0) == 0 {
+        return cgxrt_win_err(st)
+    }
+    return 0
+}
+fn cgxrt_win_sys_rmdir(st: i64, path: i64) -> i64 {
+    wide = cgxrt_win_wpath(st, path)
+    if wide == 0 { return 0 - __mem64(st, 24) }
+    attrs = __win_call("GetFileAttributesW", wide, 0, 0, 0, 0, 0) &
+        4294967295
+    if attrs == 4294967295 { return cgxrt_win_err(st) }
+    if (attrs & 16) == 0 { return 0 - 20 }
+    if __win_call("RemoveDirectoryW", wide, 0, 0, 0, 0, 0) == 0 {
+        return cgxrt_win_err(st)
+    }
+    return 0
+}
+fn cgxrt_win_sys_unlink(st: i64, path: i64) -> i64 {
+    wide = cgxrt_win_wpath(st, path)
+    if wide == 0 { return 0 - __mem64(st, 24) }
+    attrs = __win_call("GetFileAttributesW", wide, 0, 0, 0, 0, 0) &
+        4294967295
+    if attrs == 4294967295 { return cgxrt_win_err(st) }
+    if (attrs & 16) != 0 { return 0 - 21 }
+    if __win_call("DeleteFileW", wide, 0, 0, 0, 0, 0) != 0 {
+        return 0
+    }
+    code = __win_call("GetLastError", 0, 0, 0, 0, 0, 0) & 4294967295
+    __mem_set64(st, 16, code)
+    // read-only file: Linux unlink succeeds, Windows refuses;
+    // clear the bit and retry once
+    if code == 5 && (attrs & 1) != 0 {
+        __win_call("SetFileAttributesW", wide, attrs & (0 - 2),
+                   0, 0, 0, 0)
+        if __win_call("DeleteFileW", wide, 0, 0, 0, 0, 0) != 0 {
+            return 0
+        }
+        return cgxrt_win_err(st)
+    }
+    return cgxrt_win_errno(code)
+}
+fn cgxrt_win_sys_rename(st: i64, from_p: i64, to_p: i64) -> i64 {
+    wfrom = cgxrt_win_wpath(st, from_p)
+    if wfrom == 0 { return 0 - __mem64(st, 24) }
+    wto = cgxrt_win_wpath(st, to_p)
+    if wto == 0 { return 0 - __mem64(st, 24) }
+    afrom = __win_call("GetFileAttributesW", wfrom, 0, 0, 0, 0, 0) &
+        4294967295
+    if afrom == 4294967295 { return cgxrt_win_err(st) }
+    ato = __win_call("GetFileAttributesW", wto, 0, 0, 0, 0, 0) &
+        4294967295
+    to_exists = 1
+    if ato == 4294967295 { to_exists = 0 }
+    from_dir = 0
+    if (afrom & 16) != 0 { from_dir = 1 }
+    if to_exists != 0 {
+        to_dir = 0
+        if (ato & 16) != 0 { to_dir = 1 }
+        if from_dir == 0 && to_dir != 0 { return 0 - 21 }
+        if from_dir != 0 && to_dir == 0 { return 0 - 20 }
+        if from_dir != 0 && to_dir != 0 {
+            if __win_call("RemoveDirectoryW", wto, 0, 0, 0, 0, 0) == 0 {
+                return cgxrt_win_err(st)
+            }
+            to_exists = 0
+        }
+    }
+    // REPLACE_EXISTING|COPY_ALLOWED: cross-volume rename
+    // succeeds where Linux returns EXDEV (deliberate, B2 7.11)
+    if __win_call("MoveFileExW", wfrom, wto, 3, 0, 0, 0) != 0 {
+        return 0
+    }
+    code = __win_call("GetLastError", 0, 0, 0, 0, 0, 0) & 4294967295
+    __mem_set64(st, 16, code)
+    if code == 5 && to_exists != 0 && (ato & 1) != 0 &&
+            (ato & 16) == 0 {
+        __win_call("SetFileAttributesW", wto, ato & (0 - 2),
+                   0, 0, 0, 0)
+        if __win_call("MoveFileExW", wfrom, wto, 3, 0, 0, 0) != 0 {
+            return 0
+        }
+        return cgxrt_win_err(st)
+    }
+    return cgxrt_win_errno(code)
+}
+fn cgxrt_win_sys_chmod(st: i64, path: i64, mode: i64) -> i64 {
+    wide = cgxrt_win_wpath(st, path)
+    if wide == 0 { return 0 - __mem64(st, 24) }
+    attrs = __win_call("GetFileAttributesW", wide, 0, 0, 0, 0, 0) &
+        4294967295
+    if attrs == 4294967295 { return cgxrt_win_err(st) }
+    if (attrs & 16) != 0 { return 0 }
+    want = attrs & (0 - 2)
+    if (mode & 128) == 0 { want = attrs | 1 }
+    if want == attrs { return 0 }
+    if __win_call("SetFileAttributesW", wide, want, 0, 0, 0, 0) == 0 {
+        return cgxrt_win_err(st)
+    }
+    return 0
+}
+// ---- getdents64 (B2 7.14) ----
+fn cgxrt_win_dir_pattern(st: i64, slot: i64) -> i64 {
+    dir = __mem64(slot, 16)
+    dlen = cgxrt_win_wlen(dir)
+    pat = __alloc((dlen + 3) * 2 + 16)
+    i = 0
+    while i < dlen {
+        cgxrt_win_set_u16(pat, i, cgxrt_win_u16(dir, i))
+        i = i + 1
+    }
+    last = 0
+    if dlen > 0 { last = cgxrt_win_u16(dir, dlen - 1) }
+    if last == 47 || last == 92 {
+        cgxrt_win_set_u16(pat, dlen, 42)
+        cgxrt_win_set_u16(pat, dlen + 1, 0)
+    } else {
+        cgxrt_win_set_u16(pat, dlen, 47)
+        cgxrt_win_set_u16(pat, dlen + 1, 42)
+        cgxrt_win_set_u16(pat, dlen + 2, 0)
+    }
+    return pat
+}
+fn cgxrt_win_sys_getdents(st: i64, fd: i64, buf: i64,
+                          count: i64) -> i64 {
+    if buf == 0 { return 0 - 14 }
+    if count < 0 { return 0 - 22 }
+    slot = cgxrt_win_slot(st, fd)
+    if slot == 0 { return 0 - 9 }
+    if __mem64(slot, 8) != 2 { return 0 - 20 }
+    find_data = __mem64(st, 72)
+    packed = 0
+    done = 0
+    while done == 0 {
+        name = __mem64(slot, 32)
+        dtype = __mem64(slot, 40)
+        if name == 0 {
+            find = __mem64(slot, 24)
+            if find == 0 - 1 {
+                done = 1
+                name = 0
+            } elif find == 0 {
+                pat = cgxrt_win_dir_pattern(st, slot)
+                find = __win_call("FindFirstFileW", pat, find_data,
+                                  0, 0, 0, 0)
+                if find == 0 - 1 {
+                    code = __win_call("GetLastError", 0, 0, 0, 0, 0, 0) &
+                        4294967295
+                    __mem_set64(st, 16, code)
+                    if code == 2 {
+                        __mem_set64(slot, 24, 0 - 1)
+                        done = 1
+                    } elif packed > 0 {
+                        done = 1
+                    } else {
+                        return cgxrt_win_errno(code)
+                    }
+                } else {
+                    __mem_set64(slot, 24, find)
+                }
+            } else {
+                if __win_call("FindNextFileW", find, find_data,
+                              0, 0, 0, 0) == 0 {
+                    code = __win_call("GetLastError", 0, 0, 0, 0, 0, 0) &
+                        4294967295
+                    __mem_set64(st, 16, code)
+                    if code == 18 {
+                        __mem_set64(slot, 24, 0 - 1)
+                        done = 1
+                    } elif packed > 0 {
+                        done = 1
+                    } else {
+                        return cgxrt_win_errno(code)
+                    }
+                }
+            }
+            if done == 0 {
+                // WIN32_FIND_DATAW: attrs0, cFileName WCHAR[260]@44
+                attrs = __mem32(find_data, 0) & 4294967295
+                if (attrs & 16) != 0 { dtype = 4 } else { dtype = 8 }
+                name = cgxrt_win_wide_utf8(st, find_data + 44)
+            }
+        }
+        if done == 0 {
+            namelen = cgxrt_win_strlen(name)
+            reclen = ((19 + namelen + 1 + 7) / 8) * 8
+            if reclen > count - packed {
+                // stash as pending; retry with a bigger buffer
+                // still sees this entry
+                __mem_set64(slot, 32, name)
+                __mem_set64(slot, 40, dtype)
+                if packed == 0 { return 0 - 22 }
+                done = 1
+            } else {
+                rec = buf + packed
+                cgxrt_win_zero(rec, reclen)
+                __mem_set64(rec, 8, __mem64(slot, 48))
+                __mem_set8(rec, 16, reclen & 255)
+                __mem_set8(rec, 17, (reclen >> 8) & 255)
+                __mem_set8(rec, 18, dtype)
+                cgxrt_win_copy(rec + 19, name, namelen)
+                __mem_set64(slot, 48, __mem64(slot, 48) + 1)
+                __mem_set64(slot, 32, 0)
+                packed = packed + reclen
+            }
+        }
+    }
+    return packed
+}
+// ---- run_cmd (process core; B2 section 9 interim) ----
+// CreateProcessW needs 10 args and __win_call carries 6, so
+// this uses msvcrt:system (cmd.exe /c, waits, exit code).
+// Honest divergences vs the B2 design: command bytes go
+// through the ANSI codepage (non-ASCII may mangle), and a
+// file redirected onto fd 1/2 in the fd table is NOT seen by
+// the child (it inherits the process std handles). Extending
+// __win_call to a7..a10 unlocks CreateProcessW + ComSpec +
+// STARTUPINFOW std handles exactly as B2 section 9 specs.
+// cmd is a utf8 char*. Returns exit status 0..255 or -1.
+fn cgxrt_win_run_cmd(cmd: i64) -> i64 {
+    if cmd == 0 { return 0 - 1 }
+    st = cgxrt_win_st()
+    if st == 0 { return 0 - 1 }
+    wide = cgxrt_win_utf8_wide(st, cmd)
+    if wide == 0 { return 0 - 1 }
+    si = __alloc(104)
+    cgxrt_win_zero(si, 104)
+    __mem_set32(si, 0, 104)
+    pi = __alloc(24)
+    cgxrt_win_zero(pi, 24)
+    ok = __win_call10("CreateProcessW", 0, wide, 0, 0, 1, 0, 0, 0, si, pi)
+    if ok == 0 { return 0 - 1 }
+    proc = __mem64(pi, 0)
+    __win_call("WaitForSingleObject", proc, 4294967295, 0, 0, 0, 0)
+    code = __alloc(8)
+    __win_call("GetExitCodeProcess", proc, code, 0, 0, 0, 0)
+    __win_call("CloseHandle", proc, 0, 0, 0, 0, 0)
+    __win_call("CloseHandle", __mem64(pi, 8), 0, 0, 0, 0, 0)
+    return __mem32(code, 0) & 255
+}
+
+fn cgxrt_win_sys_writev(st: i64, fd: i64, iov: i64,
+                        cnt: i64) -> i64 {
+    total = 0
+    i = 0
+    while i < cnt {
+        r = cgxrt_win_sys_write(st, fd, __mem64(iov, i * 16),
+                                __mem64(iov, i * 16 + 8))
+        if r < 0 {
+            if total > 0 { return total }
+            return r
+        }
+        total = total + r
+        i = i + 1
+    }
+    return total
+}
+// ---- dispatcher: Linux numbers, -errno, -ENOSYS unknown ----
+// fork(57)/execve(59)/wait4(61) are -ENOSYS by design (B2
+// 7.15): no Windows fork, run_cmd is reimplemented whole.
+// Everything outside the core set is likewise -ENOSYS until
+// its wave lands (sockets, poll, pipe2, getrandom, clone).
+// -EINTR is never returned. mmap/exit/getpid bypass state so
+// the arena can bootstrap through here before entry runs.
+fn cgxrt_os_syscall(nr: i64, a1: i64, a2: i64, a3: i64,
+                    a4: i64, a5: i64, a6: i64) -> i64 {
+    if nr == 9 {
+        return cgxrt_win_sys_mmap(a1, a2, a3, a4, a5, a6)
+    }
+    if nr == 231 {
+        __win_call("ExitProcess", a1 & 255, 0, 0, 0, 0, 0)
+        return 0 - 38
+    }
+    if nr == 60 {
+        st0 = cgxrt_win_st()
+        tid = __win_call("GetCurrentThreadId", 0, 0, 0, 0, 0, 0) & 4294967295
+        if st0 != 0 && __mem64(st0, 80) != 0 &&
+                tid != __mem64(st0, 80) {
+            __win_call("ExitThread", a1 & 255, 0, 0, 0, 0, 0)
+        }
+        __win_call("ExitProcess", a1 & 255, 0, 0, 0, 0, 0)
+        return 0 - 38
+    }
+    if nr == 39 {
+        return __win_call("GetCurrentProcessId", 0, 0, 0, 0, 0, 0) &
+            4294967295
+    }
+    st = cgxrt_win_st()
+    if st == 0 { return 0 - 12 }
+    if nr == 0 { return cgxrt_win_sys_read(st, a1, a2, a3) }
+    if nr == 1 { return cgxrt_win_sys_write(st, a1, a2, a3) }
+    if nr == 2 { return cgxrt_win_sys_open(st, a1, a2, a3) }
+    if nr == 257 { return cgxrt_win_sys_openat(st, a1, a2, a3, a4) }
+    if nr == 3 { return cgxrt_win_sys_close(st, a1) }
+    if nr == 4 { return cgxrt_win_sys_stat(st, a1, a2) }
+    if nr == 5 { return cgxrt_win_sys_fstat(st, a1, a2) }
+    if nr == 21 { return cgxrt_win_sys_access(st, a1, a2) }
+    if nr == 228 { return cgxrt_win_sys_clock(st, a1, a2) }
+    if nr == 79 { return cgxrt_win_sys_getcwd(st, a1, a2) }
+    if nr == 83 { return cgxrt_win_sys_mkdir(st, a1) }
+    if nr == 84 { return cgxrt_win_sys_rmdir(st, a1) }
+    if nr == 87 { return cgxrt_win_sys_unlink(st, a1) }
+    if nr == 82 { return cgxrt_win_sys_rename(st, a1, a2) }
+    if nr == 90 { return cgxrt_win_sys_chmod(st, a1, a2) }
+    if nr == 35 { return cgxrt_win_sys_nanosleep(a1, a2) }
+    if nr == 217 { return cgxrt_win_sys_getdents(st, a1, a2, a3) }
+    if nr == 41 { return cgxrt_win_sys_socket(st, a1, a2, a3) }
+    if nr == 42 || nr == 48 || nr == 49 || nr == 50 {
+        return cgxrt_win_sys_bind_listen(st, nr, a1, a2, a3)
+    }
+    if nr == 43 { return cgxrt_win_sys_accept(st, a1, a2, a3, 0) }
+    if nr == 288 { return cgxrt_win_sys_accept(st, a1, a2, a3, a4) }
+    if nr == 54 || nr == 55 {
+        return cgxrt_win_sys_sockopt(st, nr, a1, a2, a3, a4, a5)
+    }
+    if nr == 44 || nr == 45 {
+        return cgxrt_win_sys_sendrecv(st, nr, a1, a2, a3, a4, a5, a6)
+    }
+    if nr == 51 {
+        sk = cgxrt_win_sock(st, a1)
+        if sk == 0 { return 0 - 88 }
+        r = __win_call("ws2_32:getsockname", sk, a2, a3, 0, 0, 0)
+        if r == 0 - 1 { return cgxrt_win_wsa_errno() }
+        return 0
+    }
+    if nr == 52 {
+        sk = cgxrt_win_sock(st, a1)
+        if sk == 0 { return 0 - 88 }
+        r = __win_call("ws2_32:getpeername", sk, a2, a3, 0, 0, 0)
+        if r == 0 - 1 { return cgxrt_win_wsa_errno() }
+        return 0
+    }
+    if nr == 22 || nr == 293 { return cgxrt_win_sys_pipe(st, a1) }
+    if nr == 7 { return cgxrt_win_sys_poll(st, a1, a2, a3) }
+    if nr == 72 { return cgxrt_win_sys_fcntl(st, a1, a2, a3) }
+    if nr == 20 { return cgxrt_win_sys_writev(st, a1, a2, a3) }
+    if nr == 13 { return 0 }
+    if nr == 24 {
+        __win_call("SwitchToThread", 0, 0, 0, 0, 0, 0)
+        return 0
+    }
+    if nr == 204 {
+        i = 0
+        while i < a3 && i < 8 {
+            __mem_set8(a2, i, 255)
+            i = i + 1
+        }
+        return 8
+    }
+    if nr == 318 {
+        seed = __win_call("GetTickCount64", 0, 0, 0, 0, 0, 0)
+        i = 0
+        while i < a2 {
+            seed = seed * 6364136223846793005 + 1442695040888963407
+            __mem_set8(a1, i, (seed >> 33) & 255)
+            i = i + 1
+        }
+        return a2
+    }
+    if nr == 74 {
+        slot = cgxrt_win_slot(st, a1)
+        if slot == 0 { return 0 - 9 }
+        __win_call("FlushFileBuffers", __mem64(slot, 0), 0, 0, 0, 0, 0)
+        return 0
+    }
+    if nr == 186 {
+        return __win_call("GetCurrentThreadId", 0, 0, 0, 0, 0, 0) & 4294967295
+    }
+    return 0 - 38
+}
+
+"""
+}

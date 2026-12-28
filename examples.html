@@ -108,7 +108,7 @@ play()</code></pre>
 model = llm(text + text + text + text)
 print("loss", train(model, 300))
 print(generate(model, "vihan "))</code></pre>
-<p>The repository also contains a real 2-layer character transformer written in Scargox (19,164 parameters, manual backprop + Adam, no PyTorch). Measured: 300 training steps + generation in 0.73 seconds, peak RAM 11 MB. Honestly: PyTorch expresses the same model in fewer lines today, and this is a tiny-model proof, not a ChatGPT claim.</p>
+<p>The repository also contains a real 2-layer character transformer written in Scargox (19,164 parameters, manual backprop + Adam, no PyTorch). Measured: 300 training steps + generation in 0.73 seconds, peak RAM 11 MB. Honestly: PyTorch expresses the same model in fewer lines today, and this is a tiny-model proof, not a large-model claim.</p>
 <h2>API server in 3 lines</h2>
 <pre><code>api("/api/status", '{"ok": true, "language": "Scargox"}')
 page("/", "&lt;h1&gt;API server&lt;/h1&gt;&lt;p&gt;Try /api/status&lt;/p&gt;")
@@ -132,6 +132,11 @@ otherwise
 end</code></pre>
 <p>Plain English mode is about 90% English with fixed, learnable sentences. It is not an AI that understands any English sentence; unknown sentences get a friendly error with a hint.</p>
 <p><a href="get-started.html">Install Scargox</a> and run these yourself, or <a href="learn.html">learn the language in 1 day</a>.</p>
+<section id="update-2026-12-28"><h2>Update 2026-12-28: honest numbers, three operating systems</h2>
+<p>Scargox programming language by Vihan Labs now has <b>903 libraries / 8733 functions</b>, zero install. Plain English stays intact: <code>set score to 95</code> then <code>print "Score is" and score</code> prints <code>Score is 95</code>.</p>
+<p><b>Windows, macOS and Linux, honestly:</b> Linux x86_64 is full and proven. Windows x86_64 and macOS arm64 compiler hosts are now <b>built from the same self-hosted Scargox source</b>, and a CI workflow that runs them on real Windows and Mac runners is included — but that real-runner proof is <b>pending, not yet green</b>, so Scargox is not claimed proven equal on real Windows/Mac yet. Downloads are unsigned, so Windows SmartScreen and macOS Gatekeeper warnings are expected (verify the sha256, then allow it). There is no Mac GUI yet, and the Mac web server is single-threaded.</p>
+<p><b>Scargox vs Blood (measured 2026-12-27, same machine):</b> Scargox is ahead on lines, binary size, startup, compile speed and the one-line-change check (57 ms vs Blood 89 ms). Blood is ahead on loop runtime (Scargox about 5% behind), web throughput (Scargox about 91-95% of Blood in sequential close-mode, rough parity concurrent), default-on safety, users (Blood 8,000+ stars vs Scargox about 1) and HTTPS: HTTPS serving is not implemented yet for Scargox-served sites. Full table: <a href="compare.html">honest comparison</a>.</p>
+</section>
 </main>
 <footer><div class="wrap">Scargox programming language by Vihan Labs. <a href="index.html">Home</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="use-cases.html">Use cases</a><a href="compare.html">Honest comparison</a><a href="faq.html">FAQ</a><a href="hi.html">हिंदी में Scargox</a> · <a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
 </body>

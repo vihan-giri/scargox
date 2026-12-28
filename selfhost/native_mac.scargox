@@ -1,0 +1,2263 @@
+// macOS arm64 host: see native_arm64.scargox darwin mode.
+fn nx_mac_runtime_source() -> str {
+    return """// ============================================================
+// C3 -- Darwin arm64 OS syscall shim, Scargox runtime source
+// (wave 3, 2026-12-28). Plain cgxrt_* functions only; paste
+// into the merged runtime source for the macOS arm64 target.
+// Implements the B4 design (work/B4-darwin-shim.md) at source
+// level instead of as emitted asm. No repo edits here.
+//
+// CONTRACT
+//   cgxrt_os_syscall(nr, a1..a6) -> i64
+//     nr is a Linux x86_64 syscall number -- the canonical
+//     numbering the merged runtime source (web/game/netdb)
+//     already issues through __syscall6. Args and caller
+//     buffers are Linux-shaped (open flags, MAP_*, MSG_*,
+//     AT_FDCWD=-100, AF_INET6=10, stat = x86_64 layout,
+//     linux_dirent64, sockaddr family u16 at offset 0).
+//     Returns the Linux-shaped result, or -errno with a
+//     *Linux* errno number. Unknown or untranslatable
+//     numbers/flags return -38 (ENOSYS) / -22 (EINVAL) and
+//     issue NO trap: a number is never passed through
+//     (Linux 60 exit is Darwin 60 umask; Linux 41 socket
+//     is Darwin 41 dup).
+//   cgxrt_os_syscall_arm(nr, a1..a6) -> i64
+//     Same, but nr is a Linux AArch64 (asm-generic) number,
+//     for the direct runtime sites. Converts the number
+//     (and ppoll's shape) and delegates. Buffer layouts
+//     stay the canonical x86_64 ones above -- in
+//     particular stat buffers must hold 144 bytes with
+//     st_mode at offset 24, not the asm-generic 128/16.
+//
+// PRIMITIVE ASSUMED (integrator provides, arm64 backend)
+//   __darwin_syscall(nr, a1..a6) -> i64
+//     nr is a Darwin BSD syscall number; args go in x0..x5,
+//     nr in x16, trap is svc #0x80 (0xD4001001, no class
+//     bits on arm64). On success returns x0. On failure
+//     (carry set) returns -errno with the *Darwin* errno
+//     number; cgxrt_drw_raw below is the single place that
+//     translates Darwin errno -> Linux errno, so if the
+//     primitive ever returns Linux errno instead, delete
+//     that one translation. The primitive exposes only x0:
+//     Darwin pipe/fork also return a second value in x1,
+//     which is therefore unavailable here (see pipe/fork
+//     notes). x18 must not be touched by the primitive.
+//   Plus __alloc, __mem64, __mem8, __mem_set64, __state
+//   (with get_num/set_key, as every cgxrt_* source uses).
+//   Byte/half/word writes are built from __mem_set64
+//   read-modify-write; no __mem_set8/__mem_set32 assumed.
+//
+// DEVIATIONS FORCED BY THE SINGLE-RESULT PRIMITIVE
+//   pipe/pipe2: Darwin pipe (42) returns the two fds in
+//     x0/x1, and pipe2 (148) must not be used (empty slot
+//     before very recent macOS, B4 section 0.2). Emulated
+//     with socketpair(AF_UNIX, SOCK_STREAM) (135), which
+//     writes int[2] to memory. Read/write/poll/fcntl/
+//     close/EPIPE behave the same for the runtime's token
+//     and semaphore pipes; differences: the ends are
+//     bidirectional sockets (shutdown works, F_GETPIPE_SZ
+//     does not, capacity is socket-buffer sized). If the
+//     primitive later exposes x1, switch to real pipe.
+//   fork: child flag is in x1, unavailable. Detected by
+//     getpid() changing across the trap -- exact, since
+//     the parent is alive so its pid cannot be reused by
+//     the child. Child returns 0, parent the child pid.
+//   clone: thread pattern returns -38. Creating a thread
+//     that resumes in cgxrt code needs pthread_create
+//     imports (B4 section 6.5); plain runtime source has
+//     no way to do it, and faking it would corrupt state.
+//     The fork pattern (flags == 17, stack == 0) is done
+//     as fork. Web worker pool therefore gets no workers
+//     until the integrator adds the pthread route.
+//   exit/exit_group: both are process exit (Darwin 1).
+//     With clone threads unsupported there is no worker
+//     thread that would need bsdthread_terminate.
+//
+// OTHER B4 DEVIATIONS KEPT
+//   clock_gettime MONOTONIC family is gettimeofday-based
+//     with a non-decreasing clamp (no Darwin syscall
+//     exists); nanosleep rounds up to whole ms and uses
+//     poll as the sleep; getcwd caps at 1024 bytes
+//     (MAXPATHLEN) via open(".") + fcntl F_GETPATH;
+//     MADV_DONTNEED maps to MADV_FREE; listen backlog is
+//     silently capped at 128 by the kernel; real signal
+//     handlers (handler > SIG_IGN), futex, epoll,
+//     sendfile, memfd, statx, uname, getrusage, prlimit
+//     and SCM_RIGHTS return -38.
+//   Scratch space is one cached 2048-byte block in
+//     __state (timeval, getcwd path, msghdr, sigaction,
+//     sysctl). Concurrent calls of the same kind from
+//     several threads would race on it; today those calls
+//     are single-threaded or under the runtime mutex, and
+//     clock tearing is bounded by the monotonic clamp.
+//     sockaddr conversion patches the caller's buffer in
+//     place and restores it, so no scratch is needed and
+//     concurrent sends on distinct buffers are safe.
+// ============================================================
+
+// ---- state / scratch ----
+fn cgxrt_drw_geti(k: str) -> i64 {
+    return get_num(__state(), "drw_" + k) as i64
+}
+fn cgxrt_drw_seti(k: str, v: i64) {
+    set_key(__state(), "drw_" + k, v)
+}
+// ---- memory helpers (only __mem_set64 writes) ----
+fn cgxrt_drw_set8(p: i64, off: i64, v: i64) {
+    a = p + off
+    base = a & (0 - 8)
+    sh = (a - base) * 8
+    w = __mem64(base, 0)
+    w = (w & (0 - 1 - (255 << sh))) | ((v & 255) << sh)
+    __mem_set64(base, 0, w)
+}
+fn cgxrt_drw_set16(p: i64, off: i64, v: i64) {
+    cgxrt_drw_set8(p, off, v)
+    cgxrt_drw_set8(p, off + 1, v >> 8)
+}
+fn cgxrt_drw_set32(p: i64, off: i64, v: i64) {
+    cgxrt_drw_set8(p, off, v)
+    cgxrt_drw_set8(p, off + 1, v >> 8)
+    cgxrt_drw_set8(p, off + 2, v >> 16)
+    cgxrt_drw_set8(p, off + 3, v >> 24)
+}
+fn cgxrt_drw_get16(p: i64, off: i64) -> i64 {
+    return __mem8(p, off) | (__mem8(p, off + 1) << 8)
+}
+fn cgxrt_drw_get32u(p: i64, off: i64) -> i64 {
+    return __mem8(p, off) | (__mem8(p, off + 1) << 8) |
+        (__mem8(p, off + 2) << 16) | (__mem8(p, off + 3) << 24)
+}
+fn cgxrt_drw_get32s(p: i64, off: i64) -> i64 {
+    v = cgxrt_drw_get32u(p, off)
+    if v >= 2147483648 { v = v - 4294967296 }
+    return v
+}
+fn cgxrt_drw_zero(p: i64, n: i64) {
+    i = 0
+    while i + 8 <= n {
+        __mem_set64(p, i, 0)
+        i = i + 8
+    }
+    while i < n {
+        cgxrt_drw_set8(p, i, 0)
+        i = i + 1
+    }
+}
+fn cgxrt_drw_copy(dst: i64, src: i64, n: i64) {
+    i = 0
+    while i < n {
+        cgxrt_drw_set8(dst, i, __mem8(src, i))
+        i = i + 1
+    }
+}
+fn cgxrt_drw_strlen_cap(p: i64, cap: i64) -> i64 {
+    i = 0
+    while i < cap && __mem8(p, i) != 0 { i = i + 1 }
+    return i
+}
+
+// Scratch layout: 0 timeval(16) | 16 basep(8) | 24 ncpu/len
+// (16) | 64 msghdr(48) | 128 sigact(24) | 160 sigold(24) |
+// 192 sigmask(8) | 200 sockopt int(8) | 256 cwd path(1024) |
+// 1280 dot path(16) | 1296 mib(16) | 1408 poll events(512)
+fn cgxrt_drw_scratch() -> i64 {
+    p = cgxrt_drw_geti("scratch")
+    if p == 0 {
+        p = __alloc(2048)
+        cgxrt_drw_seti("scratch", p)
+        cgxrt_drw_zero(p, 2048)
+    }
+    return p
+}
+
+// ---- errno translation (B4 section 3) ----
+// Darwin 1..34 == Linux 1..34 except 11 (EDEADLK; Linux
+// EAGAIN is 11, Darwin EAGAIN is 35).
+fn cgxrt_drw_errno(d: i64) -> i64 {
+    if d <= 0 { return 5 }
+    if d <= 10 { return d }
+    if d == 11 { return 35 }
+    if d <= 34 { return d }
+    if d == 35 { return 11 }
+    if d == 36 { return 115 }
+    if d == 37 { return 114 }
+    if d == 38 { return 88 }
+    if d == 39 { return 89 }
+    if d == 40 { return 90 }
+    if d == 41 { return 91 }
+    if d == 42 { return 92 }
+    if d == 43 { return 93 }
+    if d == 44 { return 94 }
+    if d == 45 { return 95 }
+    if d == 46 { return 96 }
+    if d == 47 { return 97 }
+    if d == 48 { return 98 }
+    if d == 49 { return 99 }
+    if d == 50 { return 100 }
+    if d == 51 { return 101 }
+    if d == 52 { return 102 }
+    if d == 53 { return 103 }
+    if d == 54 { return 104 }
+    if d == 55 { return 105 }
+    if d == 56 { return 106 }
+    if d == 57 { return 107 }
+    if d == 58 { return 108 }
+    if d == 59 { return 109 }
+    if d == 60 { return 110 }
+    if d == 61 { return 111 }
+    if d == 62 { return 40 }
+    if d == 63 { return 36 }
+    if d == 64 { return 112 }
+    if d == 65 { return 113 }
+    if d == 66 { return 39 }
+    if d == 67 { return 11 }
+    if d == 68 { return 87 }
+    if d == 69 { return 122 }
+    if d == 70 { return 116 }
+    if d == 71 { return 121 }
+    if d >= 72 && d <= 76 { return 38 }
+    if d == 77 { return 37 }
+    if d == 78 { return 38 }
+    if d == 79 { return 22 }
+    if d == 80 || d == 81 { return 13 }
+    if d == 82 || d == 83 { return 5 }
+    if d == 84 { return 75 }
+    if d >= 85 && d <= 88 { return 8 }
+    if d == 89 { return 125 }
+    if d == 90 { return 43 }
+    if d == 91 { return 42 }
+    if d == 92 { return 84 }
+    if d == 93 { return 61 }
+    if d == 94 { return 74 }
+    if d == 95 { return 72 }
+    if d == 96 { return 61 }
+    if d == 97 { return 67 }
+    if d == 98 { return 63 }
+    if d == 99 { return 60 }
+    if d == 100 { return 71 }
+    if d == 101 { return 62 }
+    if d == 102 { return 95 }
+    if d == 103 { return 38 }
+    if d == 104 { return 131 }
+    if d == 105 { return 130 }
+    return 5
+}
+// One raw Darwin trap, result or -Linux errno. Every
+// Darwin number below goes through here and nowhere else.
+fn cgxrt_drw_raw(nr: i64, a1: i64, a2: i64, a3: i64,
+        a4: i64, a5: i64, a6: i64) -> i64 {
+    r = __darwin_syscall(nr, a1, a2, a3, a4, a5, a6)
+    if r < 0 { return 0 - cgxrt_drw_errno(0 - r) }
+    return r
+}
+
+// ---- flag / constant translation (B4 section 4) ----
+// Linux open flags -> Darwin, or -1 if any unknown bit
+// (O_TMPFILE/O_PATH/O_NOATIME/... reject, never guess).
+fn cgxrt_drw_open_flags(f: i64) -> i64 {
+    if (f & 1834947) != f { return 0 - 1 }
+    if (f & 3) == 3 { return 0 - 1 }
+    o = f & 3
+    if (f & 64) != 0 { o = o | 512 }
+    if (f & 128) != 0 { o = o | 2048 }
+    if (f & 256) != 0 { o = o | 131072 }
+    if (f & 512) != 0 { o = o | 1024 }
+    if (f & 1024) != 0 { o = o | 8 }
+    if (f & 2048) != 0 { o = o | 4 }
+    if (f & 8192) != 0 { o = o | 64 }
+    // 16384 O_DIRECT, 32768 O_LARGEFILE: dropped, no
+    // Darwin equivalent / always 64-bit.
+    if (f & 65536) != 0 { o = o | 1048576 }
+    if (f & 131072) != 0 { o = o | 256 }
+    if (f & 524288) != 0 { o = o | 16777216 }
+    if (f & 1052672) != 0 { o = o | 128 }
+    return o
+}
+// fcntl F_SETFL arg: only status flags are settable.
+fn cgxrt_drw_setfl_flags(f: i64) -> i64 {
+    o = 0
+    if (f & 2048) != 0 { o = o | 4 }
+    if (f & 1024) != 0 { o = o | 8 }
+    if (f & 8192) != 0 { o = o | 64 }
+    return o
+}
+// fcntl F_GETFL result: back to Linux shape, drop the
+// rest (Darwin returns e.g. O_NOCTTY bits that would
+// corrupt Linux-side tests like flags | 2048).
+fn cgxrt_drw_getfl_flags(f: i64) -> i64 {
+    o = f & 3
+    if (f & 4) != 0 { o = o | 2048 }
+    if (f & 8) != 0 { o = o | 1024 }
+    if (f & 64) != 0 { o = o | 8192 }
+    return o
+}
+fn cgxrt_drw_dirfd(d: i64) -> i64 {
+    if d == 0 - 100 { return 0 - 2 }
+    return d
+}
+// Linux mmap flags -> Darwin, or -1 on unknown bits.
+fn cgxrt_drw_mmap_flags(f: i64) -> i64 {
+    if (f & 180275) != f { return 0 - 1 }
+    o = f & 19
+    if (f & 32) != 0 { o = o | 4096 }
+    // 32768 POPULATE, 16384 NORESERVE, 131072 STACK: drop.
+    return o
+}
+// Linux MSG_* -> Darwin, or -1 on unknown bits.
+// MSG_NOSIGNAL (16384) is stripped here; the caller sets
+// SO_NOSIGPIPE on the socket instead. MSG_MORE (32768)
+// and MSG_CONFIRM (2048) are dropped (hints only).
+fn cgxrt_drw_msg_flags(f: i64) -> i64 {
+    if (f & 51695) != f { return 0 - 1 }
+    o = f & 7
+    if (f & 8) != 0 { o = o | 32 }
+    if (f & 32) != 0 { o = o | 16 }
+    if (f & 64) != 0 { o = o | 128 }
+    if (f & 128) != 0 { o = o | 8 }
+    if (f & 256) != 0 { o = o | 64 }
+    return o
+}
+fn cgxrt_drw_nosigpipe(fd: i64) {
+    s = cgxrt_drw_scratch()
+    __mem_set64(s, 200, 1)
+    cgxrt_drw_raw(105, fd, 65535, 4130, s + 200, 4, 0)
+}
+// Linux signal -> Darwin, or -1 (SIGPWR 30, >31).
+fn cgxrt_drw_sig(sig: i64) -> i64 {
+    if sig == 0 { return 0 }
+    if sig >= 1 && sig <= 9 { return sig }
+    if sig == 10 { return 30 }
+    if sig == 11 { return 11 }
+    if sig == 12 { return 31 }
+    if sig >= 13 && sig <= 15 { return sig }
+    // 16 SIGSTKFLT has no Darwin equivalent: reject.
+    if sig == 17 { return 20 }
+    if sig == 18 { return 19 }
+    if sig == 19 { return 17 }
+    if sig == 20 { return 18 }
+    if sig == 21 || sig == 22 { return sig }
+    if sig == 23 { return 16 }
+    if sig >= 24 && sig <= 28 { return sig }
+    if sig == 29 { return 23 }
+    if sig == 31 { return 12 }
+    return 0 - 1
+}
+
+// Linux sigset (u64, bit sig-1) -> Darwin sigset (u32).
+fn cgxrt_drw_mask_to_darwin(m: i64) -> i64 {
+    o = 0
+    sig = 1
+    while sig <= 31 {
+        if (m & (1 << (sig - 1))) != 0 {
+            d = cgxrt_drw_sig(sig)
+            if d > 0 { o = o | (1 << (d - 1)) }
+        }
+        sig = sig + 1
+    }
+    return o
+}
+fn cgxrt_drw_mask_to_linux(m: i64) -> i64 {
+    o = 0
+    sig = 1
+    while sig <= 31 {
+        d = cgxrt_drw_sig(sig)
+        if d > 0 && (m & (1 << (d - 1))) != 0 {
+            o = o | (1 << (sig - 1))
+        }
+        sig = sig + 1
+    }
+    return o
+}
+
+// ---- sockaddr conversion (B4 section 7.3) ----
+// In: patch caller buffer to Darwin form (sa_len byte 0,
+// sa_family byte 1; rest identical offsets). Returns the
+// original Linux family (>= 0) for restore, or a negative
+// Linux errno to return without trapping.
+fn cgxrt_drw_sockaddr_in(addr: i64, len: i64) -> i64 {
+    if addr == 0 { return 0 }
+    if len < 2 || len > 128 { return 0 - 22 }
+    fam = cgxrt_drw_get16(addr, 0)
+    dfam = fam
+    if fam == 10 { dfam = 30 }
+    elif fam != 1 && fam != 2 { return 0 - 97 }
+    cgxrt_drw_set8(addr, 0, len)
+    cgxrt_drw_set8(addr, 1, dfam)
+    return fam
+}
+fn cgxrt_drw_sockaddr_restore(addr: i64, fam: i64) {
+    if addr != 0 && fam > 0 {
+        cgxrt_drw_set16(addr, 0, fam)
+    }
+}
+// Out: kernel wrote Darwin form into caller buffer and
+// the length through lenptr; patch family back to Linux.
+fn cgxrt_drw_sockaddr_out(addr: i64, lenptr: i64) {
+    if addr == 0 || lenptr == 0 { return }
+    if cgxrt_drw_get32s(lenptr, 0) < 2 { return }
+    dfam = __mem8(addr, 1)
+    fam = dfam
+    if dfam == 30 { fam = 10 }
+    cgxrt_drw_set16(addr, 0, fam)
+}
+// Same for recvfrom, where the length is the value the
+// kernel stored through the in/out pointer (identical).
+// Apply stripped SOCK_NONBLOCK/SOCK_CLOEXEC (or pipe2
+// O_NONBLOCK/O_CLOEXEC) to a fresh fd via fcntl.
+// Returns 0 or -Linux errno.
+fn cgxrt_drw_apply_fd_flags(fd: i64, nonblock: i64,
+        cloexec: i64) -> i64 {
+    r = cgxrt_drw_raw(92, fd, 2, cloexec, 0, 0, 0)
+    if r < 0 { return r }
+    cur = cgxrt_drw_raw(92, fd, 3, 0, 0, 0, 0)
+    if cur < 0 { return cur }
+    nf = cur & (0 - 1 - 4)
+    if nonblock != 0 { nf = nf | 4 }
+    if nf != cur {
+        r = cgxrt_drw_raw(92, fd, 4, nf, 0, 0, 0)
+        if r < 0 { return r }
+    }
+    return 0
+}
+// Validate/strip socket type flags. Returns base type,
+// or -1 on unknown bits. nonblock/cloexec are read from
+// the original type by the caller.
+fn cgxrt_drw_sock_type(t: i64) -> i64 {
+    if (t & 526351) != t { return 0 - 1 }
+    base = t & 15
+    if base != 1 && base != 2 && base != 3 && base != 5 {
+        return 0 - 1
+    }
+    return base
+}
+fn cgxrt_drw_family(fam: i64) -> i64 {
+    if fam == 1 || fam == 2 { return fam }
+    if fam == 10 { return 30 }
+    return 0 - 1
+}
+
+// ---- stat conversion (B4 section 7.1) ----
+// Darwin stat64 (144 B) already in buf; rewrite in place
+// as Linux x86_64 stat (144 B). All source fields are
+// read into locals before the buffer is zeroed.
+fn cgxrt_drw_dev_encode(devu: i64) -> i64 {
+    major = devu >> 24
+    minor = devu & 16777215
+    return ((major & 4095) << 8) | (minor & 255) |
+        ((minor & 16776960) << 12) |
+        ((major & (0 - 1 - 4095)) << 32)
+}
+fn cgxrt_drw_stat_convert(buf: i64) {
+    dev = cgxrt_drw_get32u(buf, 0)
+    mode = cgxrt_drw_get16(buf, 4)
+    nlink = cgxrt_drw_get16(buf, 6)
+    ino = __mem64(buf, 8)
+    uid = cgxrt_drw_get32u(buf, 16)
+    gid = cgxrt_drw_get32u(buf, 20)
+    rdev = cgxrt_drw_get32u(buf, 24)
+    atime = __mem64(buf, 32)
+    atimens = __mem64(buf, 40)
+    mtime = __mem64(buf, 48)
+    mtimens = __mem64(buf, 56)
+    ctime = __mem64(buf, 64)
+    ctimens = __mem64(buf, 72)
+    size = __mem64(buf, 96)
+    blocks = __mem64(buf, 104)
+    blksize = cgxrt_drw_get32s(buf, 112)
+    cgxrt_drw_zero(buf, 144)
+    __mem_set64(buf, 0, cgxrt_drw_dev_encode(dev))
+    __mem_set64(buf, 8, ino)
+    __mem_set64(buf, 16, nlink)
+    cgxrt_drw_set32(buf, 24, mode)
+    cgxrt_drw_set32(buf, 28, uid)
+    cgxrt_drw_set32(buf, 32, gid)
+    __mem_set64(buf, 40, cgxrt_drw_dev_encode(rdev))
+    __mem_set64(buf, 48, size)
+    __mem_set64(buf, 56, blksize)
+    __mem_set64(buf, 64, blocks)
+    __mem_set64(buf, 72, atime)
+    __mem_set64(buf, 80, atimens)
+    __mem_set64(buf, 88, mtime)
+    __mem_set64(buf, 96, mtimens)
+    __mem_set64(buf, 104, ctime)
+    __mem_set64(buf, 112, ctimens)
+}
+
+// ---- getdents64 (B4 section 7.2) ----
+// getdirentries64 (344) into the caller buffer, then
+// in-place compaction Darwin record (name at 21) ->
+// linux_dirent64 (name at 19). dst never passes src.
+fn cgxrt_drw_getdents(fd: i64, buf: i64, count: i64) -> i64 {
+    if buf == 0 { return 0 - 14 }
+    if count < 0 { return 0 - 22 }
+    s = cgxrt_drw_scratch()
+    __mem_set64(s, 16, 0)
+    total = cgxrt_drw_raw(344, fd, buf, count, s + 16, 0, 0)
+    if total <= 0 { return total }
+    src = 0
+    dst = 0
+    while src + 21 <= total {
+        reclen = cgxrt_drw_get16(buf, src + 16)
+        if reclen < 21 || src + reclen > total { break }
+        namlen = cgxrt_drw_get16(buf, src + 18)
+        dtype = __mem8(buf, src + 20)
+        ino = __mem64(buf, src)
+        off = __mem64(buf, src + 8)
+        newlen = ((19 + namlen + 1 + 7) / 8) * 8
+        __mem_set64(buf, dst, ino)
+        __mem_set64(buf, dst + 8, off)
+        cgxrt_drw_set16(buf, dst + 16, newlen)
+        cgxrt_drw_set8(buf, dst + 18, dtype)
+        cgxrt_drw_copy(buf + dst + 19, buf + src + 21,
+            namlen + 1)
+        // zero the padding tail of the new record
+        pad = dst + 19 + namlen + 1
+        while pad < dst + newlen {
+            cgxrt_drw_set8(buf, pad, 0)
+            pad = pad + 1
+        }
+        src = src + reclen
+        dst = dst + newlen
+    }
+    return dst
+}
+
+// ---- time (B4 sections 6.1, 6.4) ----
+// Wall-clock nanoseconds via gettimeofday (116), or a
+// negative Linux errno. sec*1e9 fits i64 until 2262.
+fn cgxrt_drw_now_ns() -> i64 {
+    s = cgxrt_drw_scratch()
+    r = cgxrt_drw_raw(116, s, 0, 0, 0, 0, 0)
+    if r < 0 { return r }
+    sec = __mem64(s, 0)
+    usec = cgxrt_drw_get32s(s, 8)
+    return sec * 1000000000 + usec * 1000
+}
+fn cgxrt_drw_clock(clk: i64, buf: i64) -> i64 {
+    if clk < 0 || clk > 7 { return 0 - 22 }
+    if buf == 0 { return 0 - 14 }
+    ns = cgxrt_drw_now_ns()
+    if ns < 0 { return ns }
+    if clk != 0 && clk != 5 {
+        // MONOTONIC family, BOOTTIME, CPU clocks: clamp
+        // to non-decreasing (wall-based, B4 section 6.1).
+        last = cgxrt_drw_geti("mono_ns")
+        if ns < last { ns = last }
+        else { cgxrt_drw_seti("mono_ns", ns) }
+    }
+    __mem_set64(buf, 0, ns / 1000000000)
+    __mem_set64(buf, 8, ns % 1000000000)
+    return 0
+}
+fn cgxrt_drw_nanosleep(req: i64, rem: i64) -> i64 {
+    if req == 0 { return 0 - 14 }
+    sec = __mem64(req, 0)
+    nsec = __mem64(req, 8)
+    if sec < 0 || nsec < 0 || nsec > 999999999 {
+        return 0 - 22
+    }
+    start = cgxrt_drw_now_ns()
+    if start < 0 { return start }
+    deadline = start + sec * 1000000000 + nsec
+    while 1 == 1 {
+        now = cgxrt_drw_now_ns()
+        if now < 0 { return now }
+        left = deadline - now
+        if left <= 0 { return 0 }
+        ms = (left + 999999) / 1000000
+        if ms > 2147483647 { ms = 2147483647 }
+        r = cgxrt_drw_raw(230, 0, 0, ms, 0, 0, 0)
+        if r == 0 - 4 {
+            if rem != 0 {
+                now = cgxrt_drw_now_ns()
+                left = deadline - now
+                if left < 0 { left = 0 }
+                __mem_set64(rem, 0, left / 1000000000)
+                __mem_set64(rem, 8, left % 1000000000)
+            }
+            return 0 - 4
+        }
+        if r < 0 { return r }
+    }
+    return 0
+}
+
+// ---- getcwd (B4 section 6.2) ----
+fn cgxrt_drw_getcwd(buf: i64, size: i64) -> i64 {
+    if buf == 0 || size == 0 { return 0 - 22 }
+    s = cgxrt_drw_scratch()
+    __mem_set64(s, 1280, 46)
+    fd = cgxrt_drw_raw(5, s + 1280, 1048576, 0, 0, 0, 0)
+    if fd < 0 { return fd }
+    r = cgxrt_drw_raw(92, fd, 50, s + 256, 0, 0, 0)
+    cgxrt_drw_raw(6, fd, 0, 0, 0, 0, 0)
+    if r < 0 { return r }
+    len = cgxrt_drw_strlen_cap(s + 256, 1024)
+    if len + 1 > size { return 0 - 34 }
+    cgxrt_drw_copy(buf, s + 256, len + 1)
+    return len + 1
+}
+
+// ---- sched affinity / getrandom (B4 section 6.3) ----
+fn cgxrt_drw_getaffinity(size: i64, mask: i64) -> i64 {
+    if size <= 0 || mask == 0 { return 0 - 22 }
+    s = cgxrt_drw_scratch()
+    cgxrt_drw_set32(s, 1296, 6)
+    cgxrt_drw_set32(s, 1300, 3)
+    __mem_set64(s, 24, 0)
+    __mem_set64(s, 32, 4)
+    r = cgxrt_drw_raw(202, s + 1296, 2, s + 24, s + 32, 0, 0)
+    ncpu = 1
+    if r >= 0 {
+        ncpu = cgxrt_drw_get32s(s, 24)
+        if ncpu < 1 { ncpu = 1 }
+    }
+    cgxrt_drw_zero(mask, size)
+    bits = ncpu
+    if bits > size * 8 { bits = size * 8 }
+    i = 0
+    while i < bits {
+        cgxrt_drw_set8(mask, i / 8,
+            __mem8(mask, i / 8) | (1 << (i % 8)))
+        i = i + 1
+    }
+    return size
+}
+fn cgxrt_drw_getrandom(buf: i64, len: i64,
+        flags: i64) -> i64 {
+    if len < 0 { return 0 - 22 }
+    if (flags & 7) != flags { return 0 - 22 }
+    if len > 0 && buf == 0 { return 0 - 14 }
+    done = 0
+    while done < len {
+        chunk = len - done
+        if chunk > 256 { chunk = 256 }
+        r = cgxrt_drw_raw(500, buf + done, chunk, 0, 0, 0, 0)
+        if r < 0 {
+            if done > 0 { return done }
+            return r
+        }
+        done = done + chunk
+    }
+    return len
+}
+
+// ---- pipe/pipe2 via socketpair (see header) ----
+fn cgxrt_drw_pipe(buf: i64, flags: i64) -> i64 {
+    if buf == 0 { return 0 - 14 }
+    if (flags & 526336) != flags { return 0 - 22 }
+    r = cgxrt_drw_raw(135, 1, 1, 0, buf, 0, 0)
+    if r < 0 { return r }
+    nonblock = 0
+    if (flags & 2048) != 0 { nonblock = 1 }
+    cloexec = 0
+    if (flags & 524288) != 0 { cloexec = 1 }
+    if nonblock != 0 || cloexec != 0 {
+        i = 0
+        while i < 2 {
+            fd = cgxrt_drw_get32s(buf, i * 4)
+            e = cgxrt_drw_apply_fd_flags(fd, nonblock,
+                cloexec)
+            if e < 0 {
+                cgxrt_drw_raw(6, cgxrt_drw_get32s(buf, 0),
+                    0, 0, 0, 0, 0)
+                cgxrt_drw_raw(6, cgxrt_drw_get32s(buf, 4),
+                    0, 0, 0, 0, 0)
+                return e
+            }
+            i = i + 1
+        }
+    }
+    return 0
+}
+
+// ---- fork (x1 child flag unavailable; see header) ----
+fn cgxrt_drw_fork() -> i64 {
+    before = cgxrt_drw_raw(20, 0, 0, 0, 0, 0, 0)
+    r = cgxrt_drw_raw(2, 0, 0, 0, 0, 0, 0)
+    if r < 0 { return r }
+    now = cgxrt_drw_raw(20, 0, 0, 0, 0, 0, 0)
+    if now != before { return 0 }
+    return r
+}
+
+// ---- poll (B4 section 4.3) ----
+// pollfd layout identical. Events are masked to the
+// common bits, POLLWRNORM (256) -> Darwin 4; originals
+// for up to 64 fds are kept in scratch and restored,
+// with revents translated back. Beyond 64 fds events
+// stay masked (callers rebuild pollfds per call).
+fn cgxrt_drw_poll(fds: i64, nfds: i64, timeout: i64) -> i64 {
+    if nfds < 0 { return 0 - 22 }
+    if nfds > 0 && fds == 0 { return 0 - 14 }
+    s = cgxrt_drw_scratch()
+    saved = nfds
+    if saved > 64 { saved = 64 }
+    i = 0
+    while i < nfds {
+        ev = cgxrt_drw_get16(fds, i * 8 + 4)
+        if i < saved { __mem_set64(s, 1408 + i * 8, ev) }
+        dev = ev & 63
+        if (ev & 256) != 0 { dev = dev | 4 }
+        cgxrt_drw_set16(fds, i * 8 + 4, dev)
+        i = i + 1
+    }
+    r = cgxrt_drw_raw(230, fds, nfds, timeout, 0, 0, 0)
+    i = 0
+    while i < saved {
+        ev = __mem64(s, 1408 + i * 8)
+        cgxrt_drw_set16(fds, i * 8 + 4, ev)
+        if r > 0 {
+            rev = cgxrt_drw_get16(fds, i * 8 + 6)
+            if (ev & 256) != 0 && (rev & 4) != 0 {
+                rev = rev | 256
+                if (ev & 4) == 0 { rev = rev & (0 - 1 - 4) }
+                cgxrt_drw_set16(fds, i * 8 + 6, rev)
+            }
+        }
+        i = i + 1
+    }
+    return r
+}
+
+// ---- setsockopt/getsockopt level+option (B4 4.3) ----
+// Returns Darwin option, or -1: caller returns -92
+// without trapping. Level is mapped by the caller via
+// cgxrt_drw_sock_level (SOL_SOCKET 1 -> 65535).
+fn cgxrt_drw_sock_level(level: i64) -> i64 {
+    if level == 1 { return 65535 }
+    if level == 0 || level == 6 || level == 17 ||
+            level == 41 {
+        return level
+    }
+    return 0 - 1
+}
+fn cgxrt_drw_sock_opt(level: i64, opt: i64) -> i64 {
+    if level == 6 {
+        if opt == 1 { return 1 }
+        if opt == 4 { return 16 }
+        return 0 - 1
+    }
+    if level != 1 { return 0 - 1 }
+    if opt == 2 { return 4 }
+    if opt == 3 { return 4104 }
+    if opt == 4 { return 4103 }
+    if opt == 5 { return 16 }
+    if opt == 6 { return 32 }
+    if opt == 7 { return 4097 }
+    if opt == 8 { return 4098 }
+    if opt == 9 { return 8 }
+    if opt == 10 { return 256 }
+    if opt == 13 { return 4224 }
+    if opt == 15 { return 512 }
+    if opt == 20 { return 4102 }
+    if opt == 21 { return 4101 }
+    if opt == 30 { return 2 }
+    return 0 - 1
+}
+
+// ---- rt_sigaction / rt_sigprocmask (B4 7.4, 5.1) ----
+// Only SIG_DFL (0) / SIG_IGN (1) handlers: a real handler
+// needs a Darwin trampoline this source cannot provide.
+fn cgxrt_drw_sigaction(sig: i64, act: i64,
+        oldact: i64) -> i64 {
+    dsig = cgxrt_drw_sig(sig)
+    if dsig <= 0 { return 0 - 22 }
+    s = cgxrt_drw_scratch()
+    dact = 0
+    if act != 0 {
+        handler = __mem64(act, 0)
+        if handler > 1 || handler < 0 { return 0 - 38 }
+        flags = __mem64(act, 8)
+        if (flags & 3690987527) != flags {
+            return 0 - 22
+        }
+        dflags = 0
+        if (flags & 1) != 0 { dflags = dflags | 8 }
+        if (flags & 2) != 0 { dflags = dflags | 32 }
+        if (flags & 134217728) != 0 { dflags = dflags | 1 }
+        if (flags & 268435456) != 0 { dflags = dflags | 2 }
+        if (flags & 2147483648) != 0 { dflags = dflags | 4 }
+        if (flags & 1073741824) != 0 { dflags = dflags | 16 }
+        // 4 SA_SIGINFO, 67108864 SA_RESTORER: dropped
+        // (handler is DFL/IGN, checked above).
+        cgxrt_drw_zero(s + 128, 24)
+        __mem_set64(s, 128, handler)
+        cgxrt_drw_set32(s, 144,
+            cgxrt_drw_mask_to_darwin(__mem64(act, 24)))
+        cgxrt_drw_set32(s, 148, dflags)
+        dact = s + 128
+    }
+    dold = 0
+    if oldact != 0 {
+        cgxrt_drw_zero(s + 160, 24)
+        dold = s + 160
+    }
+    r = cgxrt_drw_raw(46, dsig, dact, dold, 0, 0, 0)
+    if r < 0 { return r }
+    if oldact != 0 {
+        dflags = cgxrt_drw_get32u(s, 180)
+        flags = 0
+        if (dflags & 8) != 0 { flags = flags | 1 }
+        if (dflags & 32) != 0 { flags = flags | 2 }
+        if (dflags & 1) != 0 { flags = flags | 134217728 }
+        if (dflags & 2) != 0 { flags = flags | 268435456 }
+        if (dflags & 4) != 0 { flags = flags | 2147483648 }
+        if (dflags & 16) != 0 { flags = flags | 1073741824 }
+        cgxrt_drw_zero(oldact, 32)
+        __mem_set64(oldact, 0, __mem64(s, 160))
+        __mem_set64(oldact, 8, flags)
+        __mem_set64(oldact, 24,
+            cgxrt_drw_mask_to_linux(
+                cgxrt_drw_get32u(s, 176)))
+    }
+    return 0
+}
+fn cgxrt_drw_sigprocmask(how: i64, set: i64,
+        oldset: i64) -> i64 {
+    dhow = 0
+    if how == 0 { dhow = 1 }
+    elif how == 1 { dhow = 2 }
+    elif how == 2 { dhow = 3 }
+    else { return 0 - 22 }
+    s = cgxrt_drw_scratch()
+    dset = 0
+    if set != 0 {
+        __mem_set64(s, 192,
+            cgxrt_drw_mask_to_darwin(__mem64(set, 0)))
+        dset = s + 192
+    }
+    dold = 0
+    if oldset != 0 {
+        __mem_set64(s, 200, 0)
+        dold = s + 200
+    }
+    r = cgxrt_drw_raw(48, dhow, dset, dold, 0, 0, 0)
+    if r < 0 { return r }
+    if oldset != 0 {
+        __mem_set64(oldset, 0,
+            cgxrt_drw_mask_to_linux(
+                cgxrt_drw_get32u(s, 200)))
+    }
+    return 0
+}
+
+// ---- sendmsg/recvmsg (B4 section 7.6) ----
+// msghdr Linux 56 B -> Darwin 48 B in scratch. Control
+// data (SCM_RIGHTS) is -38. For recvmsg the name buffer
+// is an out sockaddr and namelen/flags are copied back.
+fn cgxrt_drw_msghdr(fd: i64, msg: i64, flags: i64,
+        is_recv: i64) -> i64 {
+    if msg == 0 { return 0 - 14 }
+    if __mem64(msg, 32) != 0 || __mem64(msg, 40) > 0 {
+        return 0 - 38
+    }
+    dflags = cgxrt_drw_msg_flags(flags)
+    if dflags < 0 { return 0 - 22 }
+    name = __mem64(msg, 0)
+    namelen = cgxrt_drw_get32s(msg, 8)
+    iovlen = __mem64(msg, 24)
+    if iovlen < 0 || iovlen > 1024 { return 0 - 22 }
+    fam = 0
+    if is_recv == 0 {
+        if (flags & 16384) != 0 { cgxrt_drw_nosigpipe(fd) }
+        fam = cgxrt_drw_sockaddr_in(name, namelen)
+        if fam < 0 { return fam }
+    }
+    s = cgxrt_drw_scratch()
+    cgxrt_drw_zero(s + 64, 48)
+    __mem_set64(s, 64, name)
+    cgxrt_drw_set32(s, 72, namelen)
+    __mem_set64(s, 80, __mem64(msg, 16))
+    cgxrt_drw_set32(s, 88, iovlen)
+    nr = 28
+    if is_recv != 0 { nr = 27 }
+    r = cgxrt_drw_raw(nr, fd, s + 64, dflags, 0, 0, 0)
+    if is_recv == 0 {
+        cgxrt_drw_sockaddr_restore(name, fam)
+    }
+    if r < 0 { return r }
+    if is_recv != 0 {
+        outlen = cgxrt_drw_get32s(s, 72)
+        cgxrt_drw_set32(msg, 8, outlen)
+        if name != 0 && outlen >= 2 {
+            dfam = __mem8(name, 1)
+            lfam = dfam
+            if dfam == 30 { lfam = 10 }
+            cgxrt_drw_set16(name, 0, lfam)
+        }
+        dfl = cgxrt_drw_get32u(s, 108)
+        fl = dfl & 7
+        if (dfl & 32) != 0 { fl = fl | 8 }
+        if (dfl & 16) != 0 { fl = fl | 32 }
+        if (dfl & 8) != 0 { fl = fl | 128 }
+        cgxrt_drw_set32(msg, 48, fl)
+    }
+    return r
+}
+
+// ---- shared socket/open/accept shapes ----
+fn cgxrt_drw_socket(fam: i64, typ: i64, proto: i64) -> i64 {
+    dfam = cgxrt_drw_family(fam)
+    if dfam < 0 { return 0 - 97 }
+    base = cgxrt_drw_sock_type(typ)
+    if base < 0 { return 0 - 22 }
+    fd = cgxrt_drw_raw(97, dfam, base, proto, 0, 0, 0)
+    if fd < 0 { return fd }
+    nonblock = 0
+    if (typ & 2048) != 0 { nonblock = 1 }
+    cloexec = 0
+    if (typ & 524288) != 0 { cloexec = 1 }
+    if nonblock != 0 || cloexec != 0 {
+        e = cgxrt_drw_apply_fd_flags(fd, nonblock, cloexec)
+        if e < 0 {
+            cgxrt_drw_raw(6, fd, 0, 0, 0, 0, 0)
+            return e
+        }
+    }
+    return fd
+}
+fn cgxrt_drw_accept(fd: i64, addr: i64, lenptr: i64,
+        flags: i64) -> i64 {
+    if (flags & 526336) != flags { return 0 - 22 }
+    nfd = cgxrt_drw_raw(30, fd, addr, lenptr, 0, 0, 0)
+    if nfd < 0 { return nfd }
+    cgxrt_drw_sockaddr_out(addr, lenptr)
+    nonblock = 0
+    if (flags & 2048) != 0 { nonblock = 1 }
+    cloexec = 0
+    if (flags & 524288) != 0 { cloexec = 1 }
+    if nonblock != 0 || cloexec != 0 {
+        e = cgxrt_drw_apply_fd_flags(nfd, nonblock, cloexec)
+        if e < 0 {
+            cgxrt_drw_raw(6, nfd, 0, 0, 0, 0, 0)
+            return e
+        }
+    }
+    return nfd
+}
+
+// ============================================================
+// cgxrt_os_syscall: Linux x86_64 number in, Darwin arm64
+// trap(s) out. See header for the full contract.
+// ============================================================
+fn cgxrt_os_syscall(nr: i64, a1: i64, a2: i64, a3: i64,
+        a4: i64, a5: i64, a6: i64) -> i64 {
+    // -- hot same-shape --
+    if nr == 0 { return cgxrt_drw_raw(3, a1, a2, a3, 0, 0, 0) }
+    if nr == 1 { return cgxrt_drw_raw(4, a1, a2, a3, 0, 0, 0) }
+    if nr == 3 { return cgxrt_drw_raw(6, a1, 0, 0, 0, 0, 0) }
+    if nr == 39 { return cgxrt_drw_raw(20, 0, 0, 0, 0, 0, 0) }
+    if nr == 228 { return cgxrt_drw_clock(a1, a2) }
+    if nr == 60 || nr == 231 {
+        while 1 == 1 {
+            cgxrt_drw_raw(1, a1, 0, 0, 0, 0, 0)
+        }
+    }
+    // -- open family --
+    if nr == 2 || nr == 85 {
+        flags = a2
+        mode = a3
+        if nr == 85 { flags = 577; mode = a2 }
+        df = cgxrt_drw_open_flags(flags)
+        if df < 0 { return 0 - 22 }
+        return cgxrt_drw_raw(5, a1, df, mode, 0, 0, 0)
+    }
+    if nr == 257 {
+        df = cgxrt_drw_open_flags(a3)
+        if df < 0 { return 0 - 22 }
+        return cgxrt_drw_raw(463, cgxrt_drw_dirfd(a1), a2,
+            df, a4, 0, 0)
+    }
+    // -- stat family: trap into caller buf, convert --
+    if nr == 4 || nr == 5 || nr == 6 {
+        if a2 == 0 { return 0 - 14 }
+        dnr = 338
+        if nr == 5 { dnr = 339 }
+        if nr == 6 { dnr = 340 }
+        r = cgxrt_drw_raw(dnr, a1, a2, 0, 0, 0, 0)
+        if r < 0 { return r }
+        cgxrt_drw_stat_convert(a2)
+        return 0
+    }
+    if nr == 262 {
+        if a3 == 0 { return 0 - 14 }
+        if (a4 & 4352) != a4 { return 0 - 22 }
+        if (a4 & 4096) != 0 && a2 != 0 &&
+                __mem8(a2, 0) == 0 {
+            r = cgxrt_drw_raw(339, a1, a3, 0, 0, 0, 0)
+        } else {
+            r = cgxrt_drw_raw(470, cgxrt_drw_dirfd(a1), a2,
+                a3, a4 & 256, 0, 0)
+        }
+        if r < 0 { return r }
+        cgxrt_drw_stat_convert(a3)
+        return 0
+    }
+    if nr == 21 {
+        return cgxrt_drw_raw(33, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 269 {
+        if (a4 & 768) != a4 { return 0 - 22 }
+        dfl = a4 & 256
+        if (a4 & 512) != 0 { dfl = dfl | 16 }
+        return cgxrt_drw_raw(466, cgxrt_drw_dirfd(a1), a2,
+            a3, dfl, 0, 0)
+    }
+    // -- memory --
+    if nr == 9 {
+        if (a3 & 7) != a3 { return 0 - 22 }
+        df = cgxrt_drw_mmap_flags(a4)
+        if df < 0 { return 0 - 22 }
+        return cgxrt_drw_raw(197, a1, a2, a3, df, a5, a6)
+    }
+    if nr == 10 {
+        return cgxrt_drw_raw(74, a1, a2, a3, 0, 0, 0)
+    }
+    if nr == 11 {
+        return cgxrt_drw_raw(73, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 28 {
+        adv = a3
+        if adv == 4 { adv = 5 }
+        elif adv < 0 || adv > 3 { return 0 - 22 }
+        return cgxrt_drw_raw(75, a1, a2, adv, 0, 0, 0)
+    }
+    // -- fd / file same-shape and near --
+    if nr == 7 { return cgxrt_drw_poll(a1, a2, a3) }
+    if nr == 8 {
+        if a3 < 0 || a3 > 2 { return 0 - 22 }
+        return cgxrt_drw_raw(199, a1, a2, a3, 0, 0, 0)
+    }
+    if nr == 17 {
+        return cgxrt_drw_raw(153, a1, a2, a3, a4, 0, 0)
+    }
+    if nr == 18 {
+        return cgxrt_drw_raw(154, a1, a2, a3, a4, 0, 0)
+    }
+    if nr == 19 {
+        return cgxrt_drw_raw(120, a1, a2, a3, 0, 0, 0)
+    }
+    if nr == 20 {
+        return cgxrt_drw_raw(121, a1, a2, a3, 0, 0, 0)
+    }
+    if nr == 22 { return cgxrt_drw_pipe(a1, 0) }
+    if nr == 293 { return cgxrt_drw_pipe(a1, a2) }
+    if nr == 32 { return cgxrt_drw_raw(41, a1, 0, 0, 0, 0, 0) }
+    if nr == 33 {
+        return cgxrt_drw_raw(90, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 292 {
+        if (a3 & 524288) != a3 { return 0 - 22 }
+        if a1 == a2 { return 0 - 22 }
+        r = cgxrt_drw_raw(90, a1, a2, 0, 0, 0, 0)
+        if r < 0 { return r }
+        if a3 != 0 {
+            e = cgxrt_drw_raw(92, a2, 2, 1, 0, 0, 0)
+            if e < 0 { return e }
+        }
+        return r
+    }
+    if nr == 72 {
+        cmd = a2
+        if cmd == 0 || cmd == 1 || cmd == 2 {
+            return cgxrt_drw_raw(92, a1, cmd, a3, 0, 0, 0)
+        }
+        if cmd == 3 {
+            r = cgxrt_drw_raw(92, a1, 3, 0, 0, 0, 0)
+            if r < 0 { return r }
+            return cgxrt_drw_getfl_flags(r)
+        }
+        if cmd == 4 {
+            return cgxrt_drw_raw(92, a1, 4,
+                cgxrt_drw_setfl_flags(a3), 0, 0, 0)
+        }
+        if cmd == 1030 {
+            return cgxrt_drw_raw(92, a1, 67, a3, 0, 0, 0)
+        }
+        if cmd == 50 {
+            // F_GETPATH is a Darwin cmd, not Linux; a
+            // Linux caller asking 50 means F_GETSIG.
+            return 0 - 38
+        }
+        return 0 - 38
+    }
+    if nr == 73 {
+        return cgxrt_drw_raw(131, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 74 { return cgxrt_drw_raw(95, a1, 0, 0, 0, 0, 0) }
+    if nr == 75 {
+        return cgxrt_drw_raw(187, a1, 0, 0, 0, 0, 0)
+    }
+    if nr == 76 {
+        return cgxrt_drw_raw(200, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 77 {
+        return cgxrt_drw_raw(201, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 79 { return cgxrt_drw_getcwd(a1, a2) }
+    if nr == 80 { return cgxrt_drw_raw(12, a1, 0, 0, 0, 0, 0) }
+    if nr == 81 { return cgxrt_drw_raw(13, a1, 0, 0, 0, 0, 0) }
+    if nr == 82 {
+        return cgxrt_drw_raw(128, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 83 {
+        return cgxrt_drw_raw(136, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 84 { return cgxrt_drw_raw(137, a1, 0, 0, 0, 0, 0) }
+    if nr == 86 {
+        return cgxrt_drw_raw(9, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 87 { return cgxrt_drw_raw(10, a1, 0, 0, 0, 0, 0) }
+    if nr == 88 {
+        return cgxrt_drw_raw(57, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 89 {
+        return cgxrt_drw_raw(58, a1, a2, a3, 0, 0, 0)
+    }
+    if nr == 90 {
+        return cgxrt_drw_raw(15, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 91 {
+        return cgxrt_drw_raw(124, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 92 {
+        return cgxrt_drw_raw(16, a1, a2, a3, 0, 0, 0)
+    }
+    if nr == 93 {
+        return cgxrt_drw_raw(123, a1, a2, a3, 0, 0, 0)
+    }
+    if nr == 95 { return cgxrt_drw_raw(60, a1, 0, 0, 0, 0, 0) }
+    if nr == 217 { return cgxrt_drw_getdents(a1, a2, a3) }
+    // -- *at family --
+    if nr == 258 {
+        return cgxrt_drw_raw(475, cgxrt_drw_dirfd(a1), a2,
+            a3, 0, 0, 0)
+    }
+    if nr == 260 {
+        if (a5 & 256) != a5 { return 0 - 22 }
+        return cgxrt_drw_raw(468, cgxrt_drw_dirfd(a1), a2,
+            a3, a4, a5, 0)
+    }
+    if nr == 263 {
+        if (a3 & 512) != a3 { return 0 - 22 }
+        dfl = 0
+        if a3 != 0 { dfl = 128 }
+        return cgxrt_drw_raw(472, cgxrt_drw_dirfd(a1), a2,
+            dfl, 0, 0, 0)
+    }
+    if nr == 264 {
+        return cgxrt_drw_raw(465, cgxrt_drw_dirfd(a1), a2,
+            cgxrt_drw_dirfd(a3), a4, 0, 0)
+    }
+    if nr == 316 {
+        if a5 != 0 { return 0 - 38 }
+        return cgxrt_drw_raw(465, cgxrt_drw_dirfd(a1), a2,
+            cgxrt_drw_dirfd(a3), a4, 0, 0)
+    }
+    if nr == 265 {
+        if (a5 & 1024) != a5 { return 0 - 22 }
+        dfl = 0
+        if a5 != 0 { dfl = 64 }
+        return cgxrt_drw_raw(471, cgxrt_drw_dirfd(a1), a2,
+            cgxrt_drw_dirfd(a3), a4, dfl, 0)
+    }
+    if nr == 266 {
+        return cgxrt_drw_raw(474, a1, cgxrt_drw_dirfd(a2),
+            a3, 0, 0, 0)
+    }
+    if nr == 267 {
+        return cgxrt_drw_raw(473, cgxrt_drw_dirfd(a1), a2,
+            a3, a4, 0, 0)
+    }
+    if nr == 268 {
+        if (a4 & 256) != a4 { return 0 - 22 }
+        return cgxrt_drw_raw(467, cgxrt_drw_dirfd(a1), a2,
+            a3, a4, 0, 0)
+    }
+    // -- sockets --
+    if nr == 41 { return cgxrt_drw_socket(a1, a2, a3) }
+    if nr == 42 || nr == 49 {
+        fam = cgxrt_drw_sockaddr_in(a2, a3)
+        if fam < 0 { return fam }
+        if a2 == 0 { return 0 - 14 }
+        dnr = 98
+        if nr == 49 { dnr = 104 }
+        r = cgxrt_drw_raw(dnr, a1, a2, a3, 0, 0, 0)
+        cgxrt_drw_sockaddr_restore(a2, fam)
+        return r
+    }
+    if nr == 43 { return cgxrt_drw_accept(a1, a2, a3, 0) }
+    if nr == 288 { return cgxrt_drw_accept(a1, a2, a3, a4) }
+    if nr == 44 {
+        dflags = cgxrt_drw_msg_flags(a4)
+        if dflags < 0 { return 0 - 22 }
+        if (a4 & 16384) != 0 { cgxrt_drw_nosigpipe(a1) }
+        fam = 0
+        if a5 != 0 {
+            fam = cgxrt_drw_sockaddr_in(a5, a6)
+            if fam < 0 { return fam }
+        }
+        r = cgxrt_drw_raw(133, a1, a2, a3, dflags, a5, a6)
+        cgxrt_drw_sockaddr_restore(a5, fam)
+        return r
+    }
+    if nr == 45 {
+        dflags = cgxrt_drw_msg_flags(a4)
+        if dflags < 0 { return 0 - 22 }
+        r = cgxrt_drw_raw(29, a1, a2, a3, dflags, a5, a6)
+        if r >= 0 { cgxrt_drw_sockaddr_out(a5, a6) }
+        return r
+    }
+    if nr == 46 { return cgxrt_drw_msghdr(a1, a2, a3, 0) }
+    if nr == 47 { return cgxrt_drw_msghdr(a1, a2, a3, 1) }
+    if nr == 48 {
+        if a2 < 0 || a2 > 2 { return 0 - 22 }
+        return cgxrt_drw_raw(134, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 50 {
+        return cgxrt_drw_raw(106, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 51 || nr == 52 {
+        dnr = 32
+        if nr == 52 { dnr = 31 }
+        r = cgxrt_drw_raw(dnr, a1, a2, a3, 0, 0, 0)
+        if r >= 0 { cgxrt_drw_sockaddr_out(a2, a3) }
+        return r
+    }
+    if nr == 53 {
+        dfam = cgxrt_drw_family(a1)
+        if dfam < 0 { return 0 - 97 }
+        base = cgxrt_drw_sock_type(a2)
+        if base < 0 { return 0 - 22 }
+        if a4 == 0 { return 0 - 14 }
+        r = cgxrt_drw_raw(135, dfam, base, a3, a4, 0, 0)
+        if r < 0 { return r }
+        nonblock = 0
+        if (a2 & 2048) != 0 { nonblock = 1 }
+        cloexec = 0
+        if (a2 & 524288) != 0 { cloexec = 1 }
+        if nonblock != 0 || cloexec != 0 {
+            i = 0
+            while i < 2 {
+                fd = cgxrt_drw_get32s(a4, i * 4)
+                e = cgxrt_drw_apply_fd_flags(fd, nonblock,
+                    cloexec)
+                if e < 0 {
+                    cgxrt_drw_raw(6,
+                        cgxrt_drw_get32s(a4, 0), 0, 0, 0, 0, 0)
+                    cgxrt_drw_raw(6,
+                        cgxrt_drw_get32s(a4, 4), 0, 0, 0, 0, 0)
+                    return e
+                }
+                i = i + 1
+            }
+        }
+        return 0
+    }
+    if nr == 54 || nr == 55 {
+        dlevel = cgxrt_drw_sock_level(a2)
+        dopt = cgxrt_drw_sock_opt(a2, a3)
+        if dlevel < 0 || dopt < 0 { return 0 - 92 }
+        dnr = 105
+        if nr == 55 { dnr = 118 }
+        return cgxrt_drw_raw(dnr, a1, dlevel, dopt, a4, a5, 0)
+    }
+    // -- process / thread / signals --
+    if nr == 56 {
+        // clone: fork pattern only; threads are -38
+        // (see header). a1 flags, a2 stack.
+        if a1 == 17 && a2 == 0 { return cgxrt_drw_fork() }
+        return 0 - 38
+    }
+    if nr == 57 { return cgxrt_drw_fork() }
+    if nr == 59 {
+        return cgxrt_drw_raw(59, a1, a2, a3, 0, 0, 0)
+    }
+    if nr == 61 {
+        if (a3 & 11) != a3 { return 0 - 22 }
+        dopt = a3 & 3
+        if (a3 & 8) != 0 { dopt = dopt | 16 }
+        r = cgxrt_drw_raw(7, a1, a2, dopt, 0, 0, 0)
+        if r >= 0 && a4 != 0 { cgxrt_drw_zero(a4, 144) }
+        return r
+    }
+    if nr == 62 {
+        dsig = cgxrt_drw_sig(a2)
+        if dsig < 0 { return 0 - 22 }
+        return cgxrt_drw_raw(37, a1, dsig, 0, 0, 0, 0)
+    }
+    if nr == 13 { return cgxrt_drw_sigaction(a1, a2, a3) }
+    if nr == 14 { return cgxrt_drw_sigprocmask(a1, a2, a3) }
+    if nr == 16 {
+        dreq = 0
+        if a2 == 21531 { dreq = 1074030207 }
+        elif a2 == 21537 { dreq = 2147772030 }
+        elif a2 == 21523 { dreq = 1074295912 }
+        else { return 0 - 38 }
+        return cgxrt_drw_raw(54, a1, dreq, a3, 0, 0, 0)
+    }
+    // -- ids / session --
+    if nr == 102 { return cgxrt_drw_raw(24, 0, 0, 0, 0, 0, 0) }
+    if nr == 104 { return cgxrt_drw_raw(47, 0, 0, 0, 0, 0, 0) }
+    if nr == 105 {
+        return cgxrt_drw_raw(23, a1, 0, 0, 0, 0, 0)
+    }
+    if nr == 106 {
+        return cgxrt_drw_raw(181, a1, 0, 0, 0, 0, 0)
+    }
+    if nr == 107 { return cgxrt_drw_raw(25, 0, 0, 0, 0, 0, 0) }
+    if nr == 108 { return cgxrt_drw_raw(43, 0, 0, 0, 0, 0, 0) }
+    if nr == 109 {
+        return cgxrt_drw_raw(82, a1, a2, 0, 0, 0, 0)
+    }
+    if nr == 110 { return cgxrt_drw_raw(39, 0, 0, 0, 0, 0, 0) }
+    if nr == 111 { return cgxrt_drw_raw(81, 0, 0, 0, 0, 0, 0) }
+    if nr == 112 {
+        return cgxrt_drw_raw(147, 0, 0, 0, 0, 0, 0)
+    }
+    if nr == 121 {
+        // getpgid: only self is emulatable without a
+        // guessed Darwin number; getpgrp covers it.
+        if a1 == 0 { return cgxrt_drw_raw(81, 0, 0, 0, 0, 0, 0) }
+        pid = cgxrt_drw_raw(20, 0, 0, 0, 0, 0, 0)
+        if a1 == pid {
+            return cgxrt_drw_raw(81, 0, 0, 0, 0, 0, 0)
+        }
+        return 0 - 38
+    }
+    if nr == 186 {
+        r = cgxrt_drw_raw(372, 0, 0, 0, 0, 0, 0)
+        if r < 0 {
+            return cgxrt_drw_raw(20, 0, 0, 0, 0, 0, 0)
+        }
+        return r
+    }
+    if nr == 218 {
+        return cgxrt_drw_raw(20, 0, 0, 0, 0, 0, 0)
+    }
+    // -- time / sleep / sched / random --
+    if nr == 35 { return cgxrt_drw_nanosleep(a1, a2) }
+    if nr == 24 {
+        cgxrt_drw_raw(230, 0, 0, 0, 0, 0, 0)
+        return 0
+    }
+    if nr == 96 {
+        if a1 != 0 {
+            s = cgxrt_drw_scratch()
+            r = cgxrt_drw_raw(116, s, 0, 0, 0, 0, 0)
+            if r < 0 { return r }
+            __mem_set64(a1, 0, __mem64(s, 0))
+            __mem_set64(a1, 8, cgxrt_drw_get32s(s, 8))
+        }
+        if a2 != 0 { cgxrt_drw_zero(a2, 8) }
+        return 0
+    }
+    if nr == 203 {
+        if a2 <= 0 || a3 == 0 { return 0 - 22 }
+        return 0
+    }
+    if nr == 204 { return cgxrt_drw_getaffinity(a2, a3) }
+    if nr == 229 {
+        if a1 < 0 || a1 > 7 { return 0 - 22 }
+        if a2 == 0 { return 0 - 14 }
+        __mem_set64(a2, 0, 0)
+        __mem_set64(a2, 8, 1000)
+        return 0
+    }
+    if nr == 318 { return cgxrt_drw_getrandom(a1, a2, a3) }
+    // Everything else (brk, sendfile, futex, epoll,
+    // memfd, statx, uname, getrusage, prlimit, clone3,
+    // and any unknown number): honest ENOSYS, no trap.
+    return 0 - 38
+}
+
+// ============================================================
+// cgxrt_os_syscall_arm: Linux AArch64 (asm-generic)
+// number in, same contract out. For the direct runtime
+// sites, which issue AArch64 numbers and *at-shaped
+// calls (openat, newfstatat, faccessat, mkdirat,
+// unlinkat, renameat) where x86_64 has plain forms.
+// Flag constants, signal numbers and ioctl requests in
+// the covered set are identical in the asm-generic and
+// x86_64 tables, so only the number changes, except
+// ppoll (timespec pointer -> poll milliseconds).
+// clone argument order differs (arm: flags, stack,
+// parent_tid, tls, child_tid; x86: flags, stack,
+// parent_tid, child_tid, tls) -- irrelevant here, only
+// the fork pattern is accepted and it uses a1/a2 only.
+// ============================================================
+fn cgxrt_os_syscall_arm(nr: i64, a1: i64, a2: i64,
+        a3: i64, a4: i64, a5: i64, a6: i64) -> i64 {
+    x = 0 - 1
+    if nr == 17 { x = 79 }
+    elif nr == 20 { x = 291 }
+    elif nr == 23 { x = 32 }
+    elif nr == 24 { x = 292 }
+    elif nr == 25 { x = 72 }
+    elif nr == 29 { x = 16 }
+    elif nr == 32 { x = 73 }
+    elif nr == 34 { x = 258 }
+    elif nr == 35 { x = 263 }
+    elif nr == 36 { x = 266 }
+    elif nr == 37 { x = 265 }
+    elif nr == 38 { x = 264 }
+    elif nr == 45 { x = 76 }
+    elif nr == 46 { x = 77 }
+    elif nr == 48 { x = 269 }
+    elif nr == 49 { x = 80 }
+    elif nr == 50 { x = 81 }
+    elif nr == 52 { x = 91 }
+    elif nr == 53 { x = 268 }
+    elif nr == 54 { x = 260 }
+    elif nr == 55 { x = 93 }
+    elif nr == 56 { x = 257 }
+    elif nr == 57 { x = 3 }
+    elif nr == 59 { x = 293 }
+    elif nr == 61 { x = 217 }
+    elif nr == 62 { x = 8 }
+    elif nr == 63 { x = 0 }
+    elif nr == 64 { x = 1 }
+    elif nr == 65 { x = 19 }
+    elif nr == 66 { x = 20 }
+    elif nr == 67 { x = 17 }
+    elif nr == 68 { x = 18 }
+    elif nr == 71 { x = 40 }
+    elif nr == 78 { x = 267 }
+    elif nr == 79 { x = 262 }
+    elif nr == 80 { x = 5 }
+    elif nr == 82 { x = 74 }
+    elif nr == 83 { x = 75 }
+    elif nr == 93 { x = 60 }
+    elif nr == 94 { x = 231 }
+    elif nr == 96 { x = 218 }
+    elif nr == 98 { x = 202 }
+    elif nr == 101 { x = 35 }
+    elif nr == 113 { x = 228 }
+    elif nr == 114 { x = 229 }
+    elif nr == 122 { x = 203 }
+    elif nr == 123 { x = 204 }
+    elif nr == 124 { x = 24 }
+    elif nr == 129 { x = 62 }
+    elif nr == 134 { x = 13 }
+    elif nr == 135 { x = 14 }
+    elif nr == 144 { x = 106 }
+    elif nr == 146 { x = 105 }
+    elif nr == 154 { x = 109 }
+    elif nr == 155 { x = 121 }
+    elif nr == 157 { x = 112 }
+    elif nr == 160 { x = 63 }
+    elif nr == 165 { x = 98 }
+    elif nr == 166 { x = 95 }
+    elif nr == 169 { x = 96 }
+    elif nr == 172 { x = 39 }
+    elif nr == 173 { x = 110 }
+    elif nr == 174 { x = 102 }
+    elif nr == 175 { x = 107 }
+    elif nr == 176 { x = 104 }
+    elif nr == 177 { x = 108 }
+    elif nr == 178 { x = 186 }
+    elif nr == 198 { x = 41 }
+    elif nr == 199 { x = 53 }
+    elif nr == 200 { x = 49 }
+    elif nr == 201 { x = 50 }
+    elif nr == 202 { x = 43 }
+    elif nr == 203 { x = 42 }
+    elif nr == 204 { x = 51 }
+    elif nr == 205 { x = 52 }
+    elif nr == 206 { x = 44 }
+    elif nr == 207 { x = 45 }
+    elif nr == 208 { x = 54 }
+    elif nr == 209 { x = 55 }
+    elif nr == 210 { x = 48 }
+    elif nr == 211 { x = 46 }
+    elif nr == 212 { x = 47 }
+    elif nr == 214 { x = 12 }
+    elif nr == 215 { x = 11 }
+    elif nr == 220 { x = 56 }
+    elif nr == 221 { x = 59 }
+    elif nr == 222 { x = 9 }
+    elif nr == 226 { x = 10 }
+    elif nr == 233 { x = 28 }
+    elif nr == 242 { x = 288 }
+    elif nr == 260 { x = 61 }
+    elif nr == 261 { x = 302 }
+    elif nr == 276 { x = 316 }
+    elif nr == 278 { x = 318 }
+    elif nr == 279 { x = 319 }
+    elif nr == 291 { x = 332 }
+    elif nr == 73 {
+        // ppoll(fds, nfds, timespec*, sigmask, sigsetsize)
+        // -> poll(fds, nfds, timeout_ms). The sigmask is
+        // dropped; no runtime caller passes one.
+        if a3 == 0 {
+            return cgxrt_os_syscall(7, a1, a2, 0 - 1,
+                0, 0, 0)
+        }
+        sec = __mem64(a3, 0)
+        nsec = __mem64(a3, 8)
+        if sec < 0 || nsec < 0 || nsec > 999999999 {
+            return 0 - 22
+        }
+        ms = sec * 1000 + (nsec + 999999) / 1000000
+        if ms > 2147483647 { ms = 2147483647 }
+        return cgxrt_os_syscall(7, a1, a2, ms, 0, 0, 0)
+    }
+    if x < 0 { return 0 - 38 }
+    return cgxrt_os_syscall(x, a1, a2, a3, a4, a5, a6)
+}
+
+"""
+}
+fn compile_native_macos_source(g: dict, src: str,
+                               out_path: str) -> i64 {
+    gs(g, "na_target", 2)
+    rc = na_compile(g, src, out_path, 2)
+    gs(g, "na_target", 0)
+    return rc
+}
+// ============================================================
+// C2 (wave 3): general macOS arm64 Mach-O writer for the full
+// native_arm64 codegen. SNIPPET, not yet integrated: paste into
+// selfhost/native_arm64.scargox after na_write_elf and call
+// na_write_macho(g, out_path) from na_compile when the target
+// is macOS (B3 section 2 target enum: 0=Linux ELF, 1=Android
+// .so, 2=macOS Mach-O). No repo edits in this wave.
+//
+// What this is: a third output mode beside na_write_elf, not a
+// new backend. Codegen, labels and the three fixup kinds
+// (0=b/bl imm26, 1=b.cond/cbz/cbnz imm19, 2=ADRP+ADD pair) are
+// reused unchanged; the code is position-independent with no
+// absolute pointers, so PIE needs zero dyld rebases/bind opcodes
+// and LC_DYLD_INFO_ONLY stays all-zero. Layout mirrors ld64 and
+// the proven console writer in selfhost/macos.scargox, plus the
+// __DATA segment that writer lacks:
+//
+//   __PAGEZERO  4 GiB unmapped (missing it was Killed: 9)
+//   __TEXT      R+X  mach_header_64 + 15 load commands,
+//                    __text (code), __cstring (rodata strings)
+//   __DATA      R+W  __bss (S_ZEROFILL): 512-byte globals area
+//                    + heap, filesize 0, virtual only
+//   __LINKEDIT  R    function-starts, symtab, strtab, ad-hoc
+//                    code signature last (4 KiB hash pages,
+//                    pageSize=12; 2^14 was Killed: 9 on macOS 26)
+//
+// No segment is both writable and executable (W^X; an RWX
+// segment in a signed main executable is rejected on Apple
+// Silicon). Base vmaddr 0x100000000, 16 KiB VM pages, MH flags
+// NOUNDEFS|DYLDLINK|TWOLEVEL|PIE, cpu arm64 subtype 0 (generic,
+// no PAC), LC_BUILD_VERSION minos/sdk 11.0.
+//
+// Entry: LC_MAIN entryoff = code_off + entry label. The entry
+// shim (separate wave) must be labelled "_main" (B6) or
+// "_main_entry" (B3 section 5); dyld calls it as
+// main(argc, argv, envp, apple) and exits with its return
+// value, so the Linux _start stack layout must NOT be reused.
+// This writer refuses to point LC_MAIN at _start: no entry
+// label is a loud error, never a silently wrong-ABI binary.
+//
+// Heap: g["na_heap_size"] if set (>0), else 2 GiB (B3 section
+// 2). Virtual only, so an oversized arena costs no file bytes
+// and untouched pages cost no RAM. INTEGRATION MUST keep
+// rt_alloc's hardcoded 67108864 cap/arena-end in sync with
+// this knob, or allocations still stop at 64 MiB (safe, just
+// smaller than the segment). Globals layout is byte-identical
+// to na_write_elf: +0 heap_ptr, +8 argc, +16 argv, +24 envp,
+// +32/+40 rand, +48..296 rand state, +304/+312 tensor rand,
+// +320 rt_state, heap at +512. All zero-initialised by design,
+// hence no __data content and __DATA filesize 0. RISK (B3 gate
+// G2, real Mac): ld64 never emits filesize=0/vmsize>0 outside
+// __PAGEZERO; if dyld rejects it, fallback is one zero file
+// page (filesize=16384, linkedit_fileoff += 16384) -- a
+// one-constant change in the layout block below.
+//
+// Output bytes: int array + write_bytes_arr, sparse zeros
+// (unset elements read back 0), like nt_write_elf. The dict
+// form (macos.scargox mac_p32/mac_byte) allocates a string key
+// per byte and does not scale to compiler-size output. Fixups
+// are patched into the output array only; na_bytes is left
+// pristine, so the same codegen state can be written twice
+// (unlike na_write_elf, which patches na_bytes in place).
+//
+// Label space: same virtual space as na_write_elf -- code and
+// string labels are code-relative, BSS labels are assigned
+// image_offset - code_off, so branch offsets are plain label
+// differences and ADRP page math is the ELF formula with
+// header=code_off: pg = (code_off+tgt)/4096 -
+// (code_off+pos)/4096 (4 KiB ADRP pages regardless of the
+// 16 KiB VM page; base 0x100000000 is page-aligned, PIE slide
+// is a page multiple, so image-offset math == VA math).
+// Plain ADR is never used here (range +-1 MiB, truncates at
+// general scale; that was the console writer's path).
+//
+// Honest limits: structure/signature only until a real-Mac run
+// (B3 gates G2/G3). This writer does not make the runtime run
+// on macOS by itself: the Darwin syscall layer (x16/svc #0x80,
+// carry-flag errno, BSD numbers/flags/struct shapes) and the
+// x18 scratch remap are separate, larger work (B3 sections
+// 5-6). Ad-hoc + linker-signed runs locally-built code; it is
+// not notarised, so quarantined downloads are Gatekeeper-
+// blocked. Deterministic: fixed UUID/ident, no timestamps,
+// byte-identical rebuilds.
+// ============================================================
+
+fn na_mo_align(v: i64, a: i64) -> i64 {
+    return ((v + a - 1) / a) * a
+}
+
+// ---- array byte sink (sparse zeros, little-endian) ----
+// Array twins of macos.scargox mac_p32/mac_p64/mac_b32/mac_b64/
+// mac_pstr, which take a dict. bytes is an array handle.
+fn mac_a32(bytes: i64, pos: i64, v: i64) {
+    i = 0
+    while i < 4 {
+        b = (v >> (i * 8)) & 255
+        if b != 0 { array_set_int(bytes, pos + i, b) }
+        i = i + 1
+    }
+}
+
+fn mac_a64(bytes: i64, pos: i64, v: i64) {
+    i = 0
+    while i < 8 {
+        b = (v >> (i * 8)) & 255
+        if b != 0 { array_set_int(bytes, pos + i, b) }
+        i = i + 1
+    }
+}
+
+// Big-endian u32/u64: code-signature blobs are big-endian even
+// though the Mach-O around them is little-endian.
+fn mac_ab32(bytes: i64, pos: i64, v: i64) {
+    i = 0
+    while i < 4 {
+        b = (v >> ((3 - i) * 8)) & 255
+        if b != 0 { array_set_int(bytes, pos + i, b) }
+        i = i + 1
+    }
+}
+
+fn mac_ab64(bytes: i64, pos: i64, v: i64) {
+    mac_ab32(bytes, pos, (v >> 32) & 4294967295)
+    mac_ab32(bytes, pos + 4, v & 4294967295)
+}
+
+fn mac_astr(bytes: i64, pos: i64, s: str) {
+    i = 0
+    while i < len(s) {
+        b = byte_at(s, i)
+        if b != 0 { array_set_int(bytes, pos + i, b) }
+        i = i + 1
+    }
+}
+
+fn na_mo_rotr(x: i64, n: i64) -> i64 {
+    return ((x & ((1 << n) - 1)) << (32 - n)) | (x >> n)
+}
+
+// SHA-256 of bytes[start .. start+len), 32 digest bytes written
+// into bytes at out_pos. Array twin of macos.scargox mac_sha256
+// (same algorithm, array_get_int instead of dict mac_byte).
+fn mac_sha256_arr(bytes: i64, start: i64, len: i64,
+                  out_pos: i64) {
+    mask = 4294967295
+    k = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+        0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+        0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+        0xfc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+        0x6ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+        0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+        0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+        0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]
+    h = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+    w = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    padded = na_mo_align(len + 9, 64)
+    bitlen = len * 8
+    blk = 0
+    while blk < padded {
+        t = 0
+        while t < 16 {
+            v = 0
+            j = 0
+            while j < 4 {
+                idx = blk + t * 4 + j
+                b = 0
+                if idx < len {
+                    b = array_get_int(bytes, start + idx)
+                } elif idx == len {
+                    b = 128
+                } elif idx >= padded - 8 {
+                    b = (bitlen >> ((padded - 1 - idx) * 8)) & 255
+                }
+                v = (v << 8) | b
+                j = j + 1
+            }
+            w[t] = v
+            t = t + 1
+        }
+        while t < 64 {
+            x = w[t - 15]
+            s0 = na_mo_rotr(x, 7) ^ na_mo_rotr(x, 18) ^ (x >> 3)
+            y = w[t - 2]
+            s1 = na_mo_rotr(y, 17) ^ na_mo_rotr(y, 19) ^ (y >> 10)
+            w[t] = (w[t - 16] + s0 + w[t - 7] + s1) & mask
+            t = t + 1
+        }
+        a = h[0]
+        b = h[1]
+        c = h[2]
+        d = h[3]
+        e = h[4]
+        f = h[5]
+        gg = h[6]
+        hh = h[7]
+        t = 0
+        while t < 64 {
+            s1 = na_mo_rotr(e, 6) ^ na_mo_rotr(e, 11) ^
+                na_mo_rotr(e, 25)
+            ch = (e & f) ^ ((e ^ mask) & gg)
+            t1 = (hh + s1 + ch + k[t] + w[t]) & mask
+            s0 = na_mo_rotr(a, 2) ^ na_mo_rotr(a, 13) ^
+                na_mo_rotr(a, 22)
+            maj = (a & b) ^ (a & c) ^ (b & c)
+            t2 = (s0 + maj) & mask
+            hh = gg
+            gg = f
+            f = e
+            e = (d + t1) & mask
+            d = c
+            c = b
+            b = a
+            a = (t1 + t2) & mask
+            t = t + 1
+        }
+        h[0] = (h[0] + a) & mask
+        h[1] = (h[1] + b) & mask
+        h[2] = (h[2] + c) & mask
+        h[3] = (h[3] + d) & mask
+        h[4] = (h[4] + e) & mask
+        h[5] = (h[5] + f) & mask
+        h[6] = (h[6] + gg) & mask
+        h[7] = (h[7] + hh) & mask
+        blk = blk + 64
+    }
+    i = 0
+    while i < 8 {
+        mac_ab32(bytes, out_pos + i * 4, h[i])
+        i = i + 1
+    }
+}
+
+// ---- ad-hoc signer (extracted from build_macos, array form) ----
+// SuperBlob + one CodeDirectory, SHA-256 per 4 KiB page over
+// [0, sig_off), last page hashed only up to sig_off.
+// mac_sig_len is pure arithmetic for layout; mac_sign writes
+// the blob at sig_off (caller sized the array) and returns the
+// same length. Keep the two formulas in sync: both derive
+// nslots/hash_off from (sig_off, ident) identically.
+fn mac_sig_len(sig_off: i64, ident: str) -> i64 {
+    nslots = (sig_off + 4095) / 4096
+    hash_off = na_mo_align(88 + len(ident) + 1, 8)
+    return 24 + hash_off + nslots * 32
+}
+
+fn mac_sign(bytes: i64, sig_off: i64, text_filesize: i64,
+            ident: str) -> i64 {
+    // Code-signing hash pages are 4 KiB, NOT the 16 KiB VM
+    // page (pageSize=14 was Killed: 9 on real macOS 26).
+    hash_page = 4096
+    nslots = (sig_off + hash_page - 1) / hash_page
+    cd_header = 88
+    ident_off = cd_header
+    hash_off = na_mo_align(ident_off + len(ident) + 1, 8)
+    cd_len = hash_off + nslots * 32
+    sig_len = 24 + cd_len
+    // SuperBlob: magic, length, count=1, index[0]={type 0
+    // (CSSLOT_CODEDIRECTORY), offset 24}. All big-endian.
+    mac_ab32(bytes, sig_off, 0xFADE0CC0)
+    mac_ab32(bytes, sig_off + 4, sig_len)
+    mac_ab32(bytes, sig_off + 8, 1)
+    mac_ab32(bytes, sig_off + 12, 0)
+    mac_ab32(bytes, sig_off + 16, 24)
+    cd = sig_off + 24
+    mac_ab32(bytes, cd, 0xFADE0C02)
+    mac_ab32(bytes, cd + 4, cd_len)
+    mac_ab32(bytes, cd + 8, 0x00020400)
+    // flags CS_ADHOC | CS_LINKER_SIGNED. No CS_RUNTIME
+    // (hardened runtime needs entitlements thought).
+    mac_ab32(bytes, cd + 12, 0x00020002)
+    mac_ab32(bytes, cd + 16, hash_off)
+    mac_ab32(bytes, cd + 20, ident_off)
+    mac_ab32(bytes, cd + 24, 0)
+    mac_ab32(bytes, cd + 28, nslots)
+    // codeLimit: everything before the signature.
+    mac_ab32(bytes, cd + 32, sig_off)
+    // hashSize=32, hashType=SHA-256(2), platform=0,
+    // pageSize=2^12. codeLimit64 (+56) stays 0 (only for
+    // >4 GiB images; sig_off is a file offset, far below).
+    mac_ab32(bytes, cd + 36, 0x2002000C)
+    // execSegBase=0, execSegLimit=__TEXT filesize,
+    // execSegFlags=1 (CS_EXECSEG_MAIN_BINARY).
+    mac_ab64(bytes, cd + 64, 0)
+    mac_ab64(bytes, cd + 72, text_filesize)
+    mac_ab64(bytes, cd + 80, 1)
+    mac_astr(bytes, cd + ident_off, ident)
+    i = 0
+    while i < nslots {
+        start = i * hash_page
+        plen = hash_page
+        if start + plen > sig_off { plen = sig_off - start }
+        mac_sha256_arr(bytes, start, plen,
+                       cd + hash_off + i * 32)
+        i = i + 1
+    }
+    return sig_len
+}
+
+// ---- general Mach-O writer ----
+// Reads the codegen state na_write_elf reads: na_bytes (code),
+// na_strs (string constants), na_fix_* (fixups), nal_* labels.
+// Assigns nal_str<i> and the nal_na_* BSS labels, exactly like
+// na_write_elf. Returns false with g err_* set on any failure;
+// never truncates a fixup and never writes a partial file
+// (write_bytes_arr is the last step but one).
+fn na_write_macho(g: dict, out_path: str) -> bool {
+    code_h = arr_h(g, "na_bytes")
+    code_len = array_len(code_h)
+    if code_len == 0 {
+        set_err(g, "ARM64 backend internal: no code to " +
+                "write as Mach-O", 0 - 1, "")
+        return false
+    }
+    // LC_MAIN entry label: "_main" (B6 shim) or "_main_entry"
+    // (B3 section 5). Deliberately NOT "_start": that shim
+    // reads the Linux initial stack and never returns, both
+    // wrong under dyld.
+    entry_name = ""
+    if has_key(g, "nal__main") {
+        entry_name = "_main"
+    } elif has_key(g, "nal__main_entry") {
+        entry_name = "_main_entry"
+    }
+    if entry_name == "" {
+        set_err(g, "ARM64 backend internal: no macOS entry " +
+                "label (_main/_main_entry) for LC_MAIN",
+                0 - 1, "")
+        return false
+    }
+    entry_pos = gi(g, "nal_" + entry_name)
+    if entry_pos < 0 || entry_pos >= code_len {
+        set_err(g, "ARM64 backend internal: macOS entry " +
+                "label outside the code", 0 - 1, "")
+        return false
+    }
+
+    // Layout. 16 KiB VM pages, base 0x100000000, PIE.
+    // Load-command order = ld64 order; sizes computed, not
+    // hardcoded (check: sizeofcmds=888, header_len=920,
+    // code_off=928 with the strings below).
+    page = 16384
+    vmaddr = 0x100000000
+    dylinker = "/usr/lib/dyld"
+    libsys = "/usr/lib/libSystem.B.dylib"
+    ident = "scargox-macos"
+    cmd_pagezero = 72
+    cmd_text = 72 + 2 * 80
+    cmd_data = 72 + 80
+    cmd_linkedit = 72
+    cmd_dyldinfo = 48
+    cmd_symtab = 24
+    cmd_dysymtab = 80
+    cmd_dylinker = na_mo_align(12 + len(dylinker) + 1, 8)
+    cmd_uuid = 24
+    cmd_buildver = 24
+    cmd_main = 24
+    cmd_libsys = na_mo_align(24 + len(libsys) + 1, 8)
+    cmd_funcstarts = 16
+    cmd_dataincode = 16
+    cmd_codesig = 16
+    ncmds = 15
+    sizeofcmds = cmd_pagezero + cmd_text + cmd_data +
+        cmd_linkedit + cmd_dyldinfo + cmd_symtab +
+        cmd_dysymtab + cmd_dylinker + cmd_uuid +
+        cmd_buildver + cmd_main + cmd_libsys +
+        cmd_funcstarts + cmd_dataincode + cmd_codesig
+    header_len = 32 + sizeofcmds
+    code_off = na_mo_align(header_len, 16)
+    entry_off = code_off + entry_pos
+
+    // rodata: strings right after code, each NUL-terminated,
+    // then align8 (as na_write_elf). Labels code-relative.
+    texts = arr_h(g, "na_strs")
+    nstr = array_len(texts)
+    ro = 0
+    i = 0
+    while i < nstr {
+        gs(g, "nal_str" + str_of_int(i), code_len + ro)
+        ro = ro + len(array_get_str(texts, i)) + 1
+        i = i + 1
+    }
+    cstring_size = ro
+    while (code_len + ro) % 8 != 0 { ro = ro + 1 }
+    str_off = code_off + code_len
+    text_filesize = na_mo_align(str_off + ro, page)
+
+    // __DATA/__bss: globals + heap, virtual only.
+    heap_size = gi(g, "na_heap_size")
+    if heap_size <= 0 { heap_size = 2147483648 }
+    bss_size = 512 + heap_size
+    data_off = text_filesize
+    data_vmsize = na_mo_align(bss_size, page)
+    // BSS labels in the code-relative virtual space:
+    // image_offset - code_off (see header comment).
+    gbase = data_off - code_off
+    gs(g, "nal_na_heap_ptr", gbase)
+    gs(g, "nal_na_g_argc", gbase + 8)
+    gs(g, "nal_na_g_argv", gbase + 16)
+    gs(g, "nal_na_g_envp", gbase + 24)
+    gs(g, "nal_na_g_rf", gbase + 32)
+    gs(g, "nal_na_g_rr", gbase + 40)
+    gs(g, "nal_na_g_rs", gbase + 48)
+    gs(g, "nal_na_g_rand32", gbase + 304)
+    gs(g, "nal_na_g_rand64", gbase + 312)
+    gs(g, "nal_na_g_state", gbase + 320)
+    gs(g, "nal_na_heap", gbase + 512)
+    gs(g, "nal_na_heap_end", gbase + bss_size)
+
+    // __LINKEDIT contents, ld64 order: function-starts,
+    // symtab, strtab, then the code signature last.
+    // __DATA contributes 0 file bytes, so __LINKEDIT fileoff
+    // is text_filesize while its vmaddr sits past the BSS gap
+    // (normal Mach-O; dyld maps by segment fields).
+    linkedit_fileoff = text_filesize
+    linkedit_vmoff = data_off + data_vmsize
+    func_off = linkedit_fileoff
+    sym_off = func_off + 8
+    nsyms = 2
+    // strtab: NUL, "_main", NUL, "__mh_execute_header", NUL
+    strtab_size = 1 + 6 + 20
+    strtab_off = sym_off + nsyms * 16
+    sig_off = na_mo_align(strtab_off + strtab_size, 16)
+    sig_len = mac_sig_len(sig_off, ident)
+    total = sig_off + sig_len
+    linkedit_filesize = total - linkedit_fileoff
+    linkedit_vmsize = na_mo_align(linkedit_filesize, page)
+
+    bytes = array_new()
+    // mach_header_64: arm64, MH_EXECUTE, PIE
+    mac_a32(bytes, 0, 0xFEEDFACF)
+    mac_a32(bytes, 4, 0x0100000C)
+    mac_a32(bytes, 8, 0)
+    mac_a32(bytes, 12, 2)
+    mac_a32(bytes, 16, ncmds)
+    mac_a32(bytes, 20, sizeofcmds)
+    mac_a32(bytes, 24, 0x200085)
+    p = 32
+    // LC_SEGMENT_64 __PAGEZERO (4 GiB unmapped; missing this
+    // was part of the Killed: 9 on real macOS 26)
+    mac_a32(bytes, p, 0x19)
+    mac_a32(bytes, p + 4, cmd_pagezero)
+    mac_astr(bytes, p + 8, "__PAGEZERO")
+    mac_a64(bytes, p + 32, 4294967296)
+    p = p + cmd_pagezero
+    // LC_SEGMENT_64 __TEXT (R+X) + __text + __cstring
+    mac_a32(bytes, p, 0x19)
+    mac_a32(bytes, p + 4, cmd_text)
+    mac_astr(bytes, p + 8, "__TEXT")
+    mac_a64(bytes, p + 24, vmaddr)
+    mac_a64(bytes, p + 32, text_filesize)
+    mac_a64(bytes, p + 40, 0)
+    mac_a64(bytes, p + 48, text_filesize)
+    mac_a32(bytes, p + 56, 5)
+    mac_a32(bytes, p + 60, 5)
+    mac_a32(bytes, p + 64, 2)
+    sec = p + 72
+    mac_astr(bytes, sec, "__text")
+    mac_astr(bytes, sec + 16, "__TEXT")
+    mac_a64(bytes, sec + 32, vmaddr + code_off)
+    mac_a64(bytes, sec + 40, code_len)
+    mac_a32(bytes, sec + 48, code_off)
+    mac_a32(bytes, sec + 52, 4)
+    // S_REGULAR | S_ATTR_PURE_INSTRUCTIONS |
+    // S_ATTR_SOME_INSTRUCTIONS
+    mac_a32(bytes, sec + 64, 0x80000400)
+    sec = sec + 80
+    mac_astr(bytes, sec, "__cstring")
+    mac_astr(bytes, sec + 16, "__TEXT")
+    mac_a64(bytes, sec + 32, vmaddr + str_off)
+    mac_a64(bytes, sec + 40, cstring_size)
+    mac_a32(bytes, sec + 48, str_off)
+    mac_a32(bytes, sec + 64, 2)
+    p = p + cmd_text
+    // LC_SEGMENT_64 __DATA (R+W, filesize 0) + __bss
+    mac_a32(bytes, p, 0x19)
+    mac_a32(bytes, p + 4, cmd_data)
+    mac_astr(bytes, p + 8, "__DATA")
+    mac_a64(bytes, p + 24, vmaddr + data_off)
+    mac_a64(bytes, p + 32, data_vmsize)
+    mac_a64(bytes, p + 40, data_off)
+    mac_a64(bytes, p + 48, 0)
+    mac_a32(bytes, p + 56, 3)
+    mac_a32(bytes, p + 60, 3)
+    mac_a32(bytes, p + 64, 1)
+    sec = p + 72
+    mac_astr(bytes, sec, "__bss")
+    mac_astr(bytes, sec + 16, "__DATA")
+    mac_a64(bytes, sec + 32, vmaddr + data_off)
+    mac_a64(bytes, sec + 40, bss_size)
+    mac_a32(bytes, sec + 48, data_off)
+    mac_a32(bytes, sec + 52, 4)
+    mac_a32(bytes, sec + 64, 1)
+    p = p + cmd_data
+    // LC_SEGMENT_64 __LINKEDIT (R; holds the signature)
+    mac_a32(bytes, p, 0x19)
+    mac_a32(bytes, p + 4, cmd_linkedit)
+    mac_astr(bytes, p + 8, "__LINKEDIT")
+    mac_a64(bytes, p + 24, vmaddr + linkedit_vmoff)
+    mac_a64(bytes, p + 32, linkedit_vmsize)
+    mac_a64(bytes, p + 40, linkedit_fileoff)
+    mac_a64(bytes, p + 48, linkedit_filesize)
+    mac_a32(bytes, p + 56, 1)
+    mac_a32(bytes, p + 60, 1)
+    p = p + cmd_linkedit
+    // LC_DYLD_INFO_ONLY (empty tables: no binds/rebases, the
+    // code has no absolute pointers; dyld expects the command)
+    mac_a32(bytes, p, 0x80000022)
+    mac_a32(bytes, p + 4, cmd_dyldinfo)
+    p = p + cmd_dyldinfo
+    // LC_SYMTAB
+    mac_a32(bytes, p, 0x02)
+    mac_a32(bytes, p + 4, cmd_symtab)
+    mac_a32(bytes, p + 8, sym_off)
+    mac_a32(bytes, p + 12, nsyms)
+    mac_a32(bytes, p + 16, strtab_off)
+    mac_a32(bytes, p + 20, strtab_size)
+    p = p + cmd_symtab
+    // LC_DYSYMTAB: 0 local, 2 extdef (iextdefsym=0,
+    // nextdefsym=2), 0 undef (iundefsym=2)
+    mac_a32(bytes, p, 0x0B)
+    mac_a32(bytes, p + 4, cmd_dysymtab)
+    mac_a32(bytes, p + 20, nsyms)
+    mac_a32(bytes, p + 24, nsyms)
+    p = p + cmd_dysymtab
+    // LC_LOAD_DYLINKER
+    mac_a32(bytes, p, 0x0E)
+    mac_a32(bytes, p + 4, cmd_dylinker)
+    mac_a32(bytes, p + 8, 12)
+    mac_astr(bytes, p + 12, dylinker)
+    p = p + cmd_dylinker
+    // LC_UUID (fixed, deterministic; every Scargox macOS
+    // binary shares it -- known cost, see B3 section 4)
+    mac_a32(bytes, p, 0x1B)
+    mac_a32(bytes, p + 4, cmd_uuid)
+    mac_astr(bytes, p + 8, "ScargoxMacArm6401")
+    p = p + cmd_uuid
+    // LC_BUILD_VERSION: platform macOS, min/sdk 11.0
+    mac_a32(bytes, p, 0x32)
+    mac_a32(bytes, p + 4, cmd_buildver)
+    mac_a32(bytes, p + 8, 1)
+    mac_a32(bytes, p + 12, 0x000B0000)
+    mac_a32(bytes, p + 16, 0x000B0000)
+    p = p + cmd_buildver
+    // LC_MAIN: entryoff is a file offset; stacksize 0 = dyld
+    // default 8 MiB main-thread stack.
+    mac_a32(bytes, p, 0x80000028)
+    mac_a32(bytes, p + 4, cmd_main)
+    mac_a64(bytes, p + 8, entry_off)
+    mac_a64(bytes, p + 16, 0)
+    p = p + cmd_main
+    // LC_LOAD_DYLIB libSystem (ld64 always links it and the
+    // LC_MAIN contract assumes libSystem initialised, even
+    // though we bind nothing from it yet)
+    mac_a32(bytes, p, 0x0C)
+    mac_a32(bytes, p + 4, cmd_libsys)
+    mac_a32(bytes, p + 8, 24)
+    mac_a32(bytes, p + 12, 2)
+    mac_a32(bytes, p + 16, 0x00010000)
+    mac_a32(bytes, p + 20, 0x00010000)
+    mac_astr(bytes, p + 24, libsys)
+    p = p + cmd_libsys
+    // LC_FUNCTION_STARTS (entry offset only; enumerating every
+    // fn_*/rt_* label needs a label list the backend does not
+    // expose -- degraded backtraces, noted not faked) and
+    // LC_DATA_IN_CODE (empty).
+    mac_a32(bytes, p, 0x26)
+    mac_a32(bytes, p + 4, cmd_funcstarts)
+    mac_a32(bytes, p + 8, func_off)
+    mac_a32(bytes, p + 12, 8)
+    p = p + cmd_funcstarts
+    mac_a32(bytes, p, 0x29)
+    mac_a32(bytes, p + 4, cmd_dataincode)
+    mac_a32(bytes, p + 8, func_off)
+    mac_a32(bytes, p + 12, 0)
+    p = p + cmd_dataincode
+    // LC_CODE_SIGNATURE
+    mac_a32(bytes, p, 0x1D)
+    mac_a32(bytes, p + 4, cmd_codesig)
+    mac_a32(bytes, p + 8, sig_off)
+    mac_a32(bytes, p + 12, sig_len)
+    p = p + cmd_codesig
+
+    // Code + strings into the output array (sparse zeros).
+    i = 0
+    while i < code_len {
+        b = array_get_int(code_h, i)
+        if b != 0 { array_set_int(bytes, code_off + i, b) }
+        i = i + 1
+    }
+    i = 0
+    while i < nstr {
+        text = array_get_str(texts, i)
+        at = code_off + gi(g, "nal_str" + str_of_int(i))
+        j = 0
+        while j < len(text) {
+            if text[j] != 0 {
+                array_set_int(bytes, at + j, text[j])
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+
+    // Fixups, patched into the output array (na_bytes stays
+    // pristine). Range-checked exactly like na_write_elf: a
+    // too-far branch/ADRP is a friendly error, never
+    // truncation. Immediate fields are masked clear before
+    // OR-ing, so a pre-filled field cannot corrupt the patch.
+    fkinds = arr_h(g, "na_fix_kinds")
+    fposs = arr_h(g, "na_fix_poss")
+    fnames = arr_h(g, "na_fix_names")
+    nfix = array_len(fkinds)
+    i = 0
+    while i < nfix {
+        pos = array_get_int(fposs, i)
+        kind = array_get_int(fkinds, i)
+        name = array_get_str(fnames, i)
+        if !has_key(g, "nalhas_" + name) &&
+                !has_key(g, "nal_" + name) {
+            set_err(g, "ARM64 backend internal: missing " +
+                    "label " + name, 0 - 1, "")
+            return false
+        }
+        tgt = gi(g, "nal_" + name)
+        off = tgt - pos
+        word = array_get_int(code_h, pos) |
+               (array_get_int(code_h, pos + 1) << 8) |
+               (array_get_int(code_h, pos + 2) << 16) |
+               (array_get_int(code_h, pos + 3) << 24)
+        if kind == 0 {
+            // b/bl imm26: +-128 MiB
+            if off % 4 != 0 || off >= 134217728 ||
+                    off < 0 - 134217728 {
+                set_err(g, "ARM64 backend: branch too far",
+                        0 - 1, "")
+                return false
+            }
+            word = (word & 0xFC000000) |
+                   ((off / 4) & 67108863)
+        } elif kind == 1 {
+            // b.cond/cbz/cbnz imm19: +-1 MiB (tightest limit;
+            // identical in ELF/.so, not Mach-O-specific)
+            if off % 4 != 0 || off >= 1048576 ||
+                    off < 0 - 1048576 {
+                set_err(g, "ARM64 backend: conditional " +
+                        "branch too far (program too large " +
+                        "for this subset yet)", 0 - 1, "")
+                return false
+            }
+            word = (word & 0xFF00001F) |
+                   (((off / 4) & 524287) << 5)
+        } else {
+            // ADRP+ADD pair: signed page difference in the
+            // ADRP imm21 (immlo/immhi), page offset in the
+            // ADD imm12 at pos+4. ELF formula, header=code_off.
+            pg = (code_off + tgt) / 4096 -
+                 (code_off + pos) / 4096
+            if pg >= 1048576 || pg < 0 - 1048576 {
+                set_err(g, "ARM64 backend: text/heap too " +
+                        "far from code (program too large " +
+                        "for this subset yet)", 0 - 1, "")
+                return false
+            }
+            word = (word & 0x9F00001F) |
+                   ((pg & 3) << 29) |
+                   (((pg >> 2) & 524287) << 5)
+            word2 = array_get_int(code_h, pos + 4) |
+                    (array_get_int(code_h, pos + 5) << 8) |
+                    (array_get_int(code_h, pos + 6) << 16) |
+                    (array_get_int(code_h, pos + 7) << 24)
+            word2 = (word2 & 0xFFC003FF) |
+                    (((code_off + tgt) % 4096) << 10)
+            array_set_int(bytes, code_off + pos + 4,
+                          word2 & 255)
+            array_set_int(bytes, code_off + pos + 5,
+                          (word2 >> 8) & 255)
+            array_set_int(bytes, code_off + pos + 6,
+                          (word2 >> 16) & 255)
+            array_set_int(bytes, code_off + pos + 7,
+                          (word2 >> 24) & 255)
+        }
+        // mac_a32 skips zero bytes, but a patched word may
+        // need to CLEAR a byte the unpatched copy set (mask
+        // above); write all four bytes explicitly.
+        array_set_int(bytes, code_off + pos, word & 255)
+        array_set_int(bytes, code_off + pos + 1,
+                      (word >> 8) & 255)
+        array_set_int(bytes, code_off + pos + 2,
+                      (word >> 16) & 255)
+        array_set_int(bytes, code_off + pos + 3,
+                      (word >> 24) & 255)
+        i = i + 1
+    }
+
+    // __LINKEDIT data: function-starts (ULEB128 entry offset,
+    // 0-terminated, zero-padded to 8), symtab (_main at the
+    // entry shim + __mh_execute_header, both external
+    // defined), strtab.
+    v = entry_off
+    fp = func_off
+    while v >= 128 {
+        array_set_int(bytes, fp, (v & 127) | 128)
+        v = v >> 7
+        fp = fp + 1
+    }
+    if v != 0 { array_set_int(bytes, fp, v) }
+    // nlist_64 _main: strx=1, N_SECT|N_EXT, sect=1 (__text)
+    mac_a32(bytes, sym_off, 1)
+    mac_a32(bytes, sym_off + 4, 0x010F)
+    mac_a64(bytes, sym_off + 8, vmaddr + entry_off)
+    // nlist_64 __mh_execute_header: strx=7, desc=16
+    mac_a32(bytes, sym_off + 16, 7)
+    mac_a32(bytes, sym_off + 20, 0x10010F)
+    mac_a64(bytes, sym_off + 24, vmaddr)
+    mac_astr(bytes, strtab_off + 1, "_main")
+    mac_astr(bytes, strtab_off + 7, "__mh_execute_header")
+
+    // Sign last, after fixups and all __LINKEDIT metadata are
+    // final: hashes cover exactly [0, sig_off).
+    if mac_sign(bytes, sig_off, text_filesize, ident) !=
+            sig_len {
+        set_err(g, "ARM64 backend internal: Mach-O signature " +
+                "length mismatch", 0 - 1, "")
+        return false
+    }
+    array_resize(bytes, total)
+    if !write_bytes_arr(out_path, bytes, total) {
+        set_err(g, "cannot write the macOS program to " +
+                out_path, 0,
+                "Check the folder exists and is writable, " +
+                "then build again.")
+        return false
+    }
+    return make_executable(out_path)
+}

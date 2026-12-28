@@ -131,7 +131,7 @@ chmod +x selfhost/scargox-stage3
 # Build a standalone binary
 ./scargox build examples/hello.scargox -o hello
 ./hello</code></pre>
-<p><b>Platform note, honestly:</b> the shipped bootstrap seed targets Linux x86_64, and building from source on Linux is the supported path today. Scargox programs can also be generated for Windows (.exe), macOS, ARM64/ARM32 and Android (APK). A prebuilt installer for every OS is on the roadmap.</p>
+<p><b>Platform note, honestly:</b> Linux x86_64 is full and proven, and the shipped bootstrap seed targets it. Windows x86_64 and macOS arm64 compiler hosts are built from the same self-hosted Scargox source (installers: packaging/install-windows.ps1, packaging/install-macos.sh), but real Windows/Mac runner proof is pending — the CI workflow is included and not yet green, so proven equality there is not claimed yet. Builds are unsigned (SmartScreen/Gatekeeper warnings; verify the sha256), there is no Mac GUI yet, and Mac web serving is single-threaded. Scargox programs can also be generated for Windows (.exe), macOS, ARM64/ARM32 and Android (APK). 903 libraries / 8733 functions.</p>
 <h2>Your first program</h2>
 <p>Create <code>hello.scargox</code> in plain English:</p>
 <pre><code>set name to "friend"
@@ -157,6 +157,11 @@ repeat 3 times { print("Scargox is easy") }</code></pre>
 <li><a href="learn.html">Learn Scargox in 1 day</a> with the free tutorial.</li>
 <li><a href="compare.html">Read the honest comparison</a> — wins and losses, measured.</li>
 </ul>
+<section id="update-2026-12-28"><h2>Update 2026-12-28: honest numbers, three operating systems</h2>
+<p>Scargox programming language by Vihan Labs now has <b>903 libraries / 8733 functions</b>, zero install. Plain English stays intact: <code>set score to 95</code> then <code>print "Score is" and score</code> prints <code>Score is 95</code>.</p>
+<p><b>Windows, macOS and Linux, honestly:</b> Linux x86_64 is full and proven. Windows x86_64 and macOS arm64 compiler hosts are now <b>built from the same self-hosted Scargox source</b>, and a CI workflow that runs them on real Windows and Mac runners is included — but that real-runner proof is <b>pending, not yet green</b>, so Scargox is not claimed proven equal on real Windows/Mac yet. Downloads are unsigned, so Windows SmartScreen and macOS Gatekeeper warnings are expected (verify the sha256, then allow it). There is no Mac GUI yet, and the Mac web server is single-threaded.</p>
+<p><b>Scargox vs Blood (measured 2026-12-27, same machine):</b> Scargox is ahead on lines, binary size, startup, compile speed and the one-line-change check (57 ms vs Blood 89 ms). Blood is ahead on loop runtime (Scargox about 5% behind), web throughput (Scargox about 91-95% of Blood in sequential close-mode, rough parity concurrent), default-on safety, users (Blood 8,000+ stars vs Scargox about 1) and HTTPS: HTTPS serving is not implemented yet for Scargox-served sites. Full table: <a href="compare.html">honest comparison</a>.</p>
+</section>
 </main>
 <footer><div class="wrap">Scargox programming language by Vihan Labs. <a href="index.html">Home</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="use-cases.html">Use cases</a><a href="compare.html">Honest comparison</a><a href="faq.html">FAQ</a><a href="hi.html">हिंदी में Scargox</a> · <a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
 </body>

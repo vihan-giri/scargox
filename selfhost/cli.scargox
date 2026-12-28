@@ -3,26 +3,15 @@
 // Voice/playground/pack/fmt/libs/add/Android live in their own
 // files (see SELF-HOSTING.md).
 
-fn path_dirname(p: str) -> str {
-    i = len(p) - 1
-    while i >= 0 && p[i] != 47 { i = i - 1 }
-    if i < 0 { return "" }
-    if i == 0 { return "/" }
-    return substr(p, 0, i)
-}
+// Path helpers delegate to the host_* block below: internal
+// paths are always "/"-joined, and on a Windows host "\"
+// input, drive (C:/) and UNC (//server/share/) roots are
+// handled there. On Linux/macOS results are unchanged.
+fn path_dirname(p: str) -> str { return host_path_dirname(p) }
 
-fn path_basename(p: str) -> str {
-    i = len(p) - 1
-    while i >= 0 && p[i] != 47 { i = i - 1 }
-    return substr(p, i + 1, len(p) - i - 1)
-}
+fn path_basename(p: str) -> str { return host_path_basename(p) }
 
-fn path_join(a: str, b: str) -> str {
-    if a == "" { return b }
-    if starts_with(b, "/") { return b }
-    if ends_with(a, "/") { return a + b }
-    return a + "/" + b
-}
+fn path_join(a: str, b: str) -> str { return host_path_join(a, b) }
 
 fn path_no_ext(p: str) -> str {
     base = path_basename(p)
@@ -36,21 +25,85 @@ fn path_no_ext(p: str) -> str {
     return substr(p, 0, len(p) - (len(base) - dot))
 }
 
-fn path_abs(p: str) -> str {
-    if starts_with(p, "/") { return normalize_path(p) }
-    return normalize_path(path_join(current_dir(), p))
+fn path_abs(p: str) -> str { return host_path_abs(p) }
+
+fn normalize_path(p: str) -> str { return host_normalize_path(p) }
+
+fn shell_quote(s: str) -> str { return host_shell_quote(s) }
+
+// ---- host paths (Windows/macOS/Linux compiler host) ----
+// Internal form is always "/"-joined (Windows file APIs
+// accept "/"). "\" is folded to "/" once, at the boundary,
+// only on a Windows host: a Linux filename may legally
+// contain "\". Drive and UNC prefixes are opaque roots
+// that ".." may never pop, and they are recognised only
+// on a Windows host, so Linux path results stay exactly
+// as they were. No host-OS builtin exists yet, so
+// detection is env/shape heuristics; when a runtime
+// host_os() lands, swap the body of host_is_windows only.
+
+fn host_is_windows() -> i64 {
+    if env("SystemRoot") != "" { return 1 }
+    if env("WINDIR") != "" { return 1 }
+    if env("USERPROFILE") != "" { return 1 }
+    if env("LOCALAPPDATA") != "" { return 1 }
+    if env("COMSPEC") != "" { return 1 }
+    cwd = current_dir()
+    if len(cwd) >= 2 && is_alpha(cwd[0]) && cwd[1] == 58 {
+        return 1
+    }
+    if starts_with(cwd, "\\\\") { return 1 }
+    return 0
 }
 
-fn normalize_path(p: str) -> str {
-    // Resolve "." and ".." segments textually (no symlink chasing).
+fn host_path_norm(p: str) -> str {
+    if host_is_windows() == 1 { return replace(p, "\\", "/") }
+    return p
+}
+
+// Length of the root prefix of a normalised path, else 0:
+// "/" -> 1, "C:/" -> 3, "//server/share/" -> through the
+// share. Drive/UNC roots count only on a Windows host.
+fn host_root_len(p: str) -> i64 {
+    if host_is_windows() == 1 {
+        if len(p) >= 3 && is_alpha(p[0]) && p[1] == 58 &&
+                p[2] == 47 {
+            return 3
+        }
+        if starts_with(p, "//") {
+            i = 2
+            slashes = 0
+            while i < len(p) && slashes < 2 {
+                if p[i] == 47 { slashes = slashes + 1 }
+                i = i + 1
+            }
+            return i
+        }
+    }
+    if starts_with(p, "/") { return 1 }
+    return 0
+}
+
+fn host_path_is_abs(p: str) -> i64 {
+    if host_root_len(host_path_norm(p)) > 0 { return 1 }
+    return 0
+}
+
+fn host_normalize_path(p: str) -> str {
+    // Resolve "." and ".." segments textually (no symlink
+    // chasing), never popping above the root prefix.
+    q = host_path_norm(p)
+    rl = host_root_len(q)
+    root = substr(q, 0, rl)
+    rest = substr(q, rl, len(q) - rl)
     parts = dict()
     count = 0
     i = 0
-    n = len(p)
+    n = len(rest)
     while i <= n {
         j = i
-        while j < n && p[j] != 47 { j = j + 1 }
-        seg = substr(p, i, j - i)
+        while j < n && rest[j] != 47 { j = j + 1 }
+        seg = substr(rest, i, j - i)
         if seg == ".." {
             if count > 0 { count = count - 1 }
         } elif seg != "" && seg != "." {
@@ -59,8 +112,7 @@ fn normalize_path(p: str) -> str {
         }
         i = j + 1
     }
-    out = ""
-    if starts_with(p, "/") { out = "/" }
+    out = root
     k = 0
     while k < count {
         if k > 0 { out = out + "/" }
@@ -71,8 +123,229 @@ fn normalize_path(p: str) -> str {
     return out
 }
 
-fn shell_quote(s: str) -> str {
-    return "'" + replace(s, "'", "'\\''") + "'"
+fn host_path_dirname(p: str) -> str {
+    q = host_path_norm(p)
+    rl = host_root_len(q)
+    i = len(q) - 1
+    while i >= rl && q[i] != 47 { i = i - 1 }
+    if i < rl {
+        if rl > 0 { return substr(q, 0, rl) }
+        return ""
+    }
+    if i == rl - 1 { return substr(q, 0, rl) }
+    return substr(q, 0, i)
+}
+
+fn host_path_basename(p: str) -> str {
+    q = host_path_norm(p)
+    i = len(q) - 1
+    while i >= 0 && q[i] != 47 { i = i - 1 }
+    return substr(q, i + 1, len(q) - i - 1)
+}
+
+fn host_path_join(a: str, b: str) -> str {
+    x = host_path_norm(a)
+    y = host_path_norm(b)
+    if x == "" { return y }
+    if host_root_len(y) > 0 { return y }
+    if ends_with(x, "/") { return x + y }
+    return x + "/" + y
+}
+
+fn host_path_abs(p: str) -> str {
+    q = host_path_norm(p)
+    if host_root_len(q) > 0 { return host_normalize_path(q) }
+    // Drive-relative "C:foo" is rooted at that drive's own
+    // working directory, which we cannot query; treat it
+    // as "C:/foo" rather than silently re-basing it under
+    // our working directory.
+    if host_is_windows() == 1 && len(q) >= 2 &&
+            is_alpha(q[0]) && q[1] == 58 {
+        return host_normalize_path(
+            substr(q, 0, 2) + "/" + substr(q, 2, len(q) - 2))
+    }
+    return host_normalize_path(host_path_join(
+        host_path_norm(current_dir()), q))
+}
+
+fn host_home_dir() -> str {
+    h = env("HOME")
+    if h != "" { return host_path_norm(h) }
+    h = env("USERPROFILE")
+    if h != "" { return host_path_norm(h) }
+    if env("HOMEDRIVE") != "" && env("HOMEPATH") != "" {
+        return host_path_norm(env("HOMEDRIVE") + env("HOMEPATH"))
+    }
+    return ""
+}
+
+fn host_temp_dir() -> str {
+    t = env("TMPDIR")
+    if t != "" { return host_path_norm(t) }
+    t = env("TEMP")
+    if t != "" { return host_path_norm(t) }
+    t = env("TMP")
+    if t != "" { return host_path_norm(t) }
+    t = env("LOCALAPPDATA")
+    if t != "" { return host_path_norm(t) + "/Temp" }
+    h = host_home_dir()
+    if host_is_windows() == 1 {
+        if h != "" { return h + "/AppData/Local/Temp" }
+        return host_path_join(current_dir(), ".scargox-tmp")
+    }
+    return "/tmp"
+}
+
+fn host_cache_dir() -> str {
+    c = env("SCARGOX_CACHE")
+    if c != "" { return host_path_norm(c) }
+    c = env("XDG_CACHE_HOME")
+    if c != "" { return host_path_norm(c) + "/scargox" }
+    c = env("LOCALAPPDATA")
+    if c != "" { return host_path_norm(c) + "/Scargox/Cache" }
+    h = host_home_dir()
+    if h != "" {
+        if starts_with(h, "/Users/") {
+            return h + "/Library/Caches/scargox"
+        }
+        if host_is_windows() == 1 {
+            return h + "/AppData/Local/Scargox/Cache"
+        }
+        return h + "/.cache/scargox"
+    }
+    return host_temp_dir() + "/scargox-cache"
+}
+
+// mkdir -p (make_dir is a single mkdir).
+fn host_ensure_dir(p: str) -> i64 {
+    q = host_normalize_path(p)
+    if is_dir(q) { return 1 }
+    parent = host_path_dirname(q)
+    if parent != "" && parent != q { host_ensure_dir(parent) }
+    make_dir(q)
+    if is_dir(q) { return 1 }
+    return 0
+}
+
+// Quote one argv word for the host process API. POSIX:
+// the original shell_quote. Windows: MSVC/CreateProcess
+// quoting (double quotes, backslash-escaped quotes).
+// The Windows run_cmd must therefore use CreateProcessW,
+// not cmd.exe, or %VAR% and & in a path would still
+// expand or split; POSIX shell strings elsewhere
+// (rm -rf, redirection, timeout) stay broken on a
+// Windows host until they get argv-based spawn.
+fn host_shell_quote(s: str) -> str {
+    if host_is_windows() == 0 {
+        return "'" + replace(s, "'", "'\\''") + "'"
+    }
+    needs = 0
+    i = 0
+    while i < len(s) {
+        if s[i] == 32 || s[i] == 9 || s[i] == 34 ||
+                s[i] == 10 || s[i] == 13 {
+            needs = 1
+        }
+        i = i + 1
+    }
+    if needs == 0 && s != "" { return s }
+    out = "\""
+    i = 0
+    while i < len(s) {
+        bs = 0
+        while i < len(s) && s[i] == 92 {
+            bs = bs + 1
+            i = i + 1
+        }
+        if i >= len(s) {
+            k = 0
+            while k < bs * 2 { out = out + "\\"; k = k + 1 }
+        } elif s[i] == 34 {
+            k = 0
+            while k < bs * 2 + 1 { out = out + "\\"; k = k + 1 }
+            out = out + "\""
+            i = i + 1
+        } else {
+            k = 0
+            while k < bs { out = out + "\\"; k = k + 1 }
+            out = out + substr(s, i, 1)
+            i = i + 1
+        }
+    }
+    return out + "\""
+}
+
+// Resolve a bare arg(0) ("scargox", no separator) via
+// PATH, trying ".exe" on Windows. Returns "" if not
+// found. A path with a separator is made absolute.
+fn host_arg0_resolve(exe: str) -> str {
+    q = host_path_norm(exe)
+    if str_contains(q, "/") { return host_path_abs(q) }
+    sep = 58
+    if host_is_windows() == 1 { sep = 59 }
+    path = env("PATH")
+    i = 0
+    n = len(path)
+    while i <= n {
+        j = i
+        while j < n && path[j] != sep { j = j + 1 }
+        dir = substr(path, i, j - i)
+        if dir != "" {
+            cand = host_path_join(dir, q)
+            if file_exists(cand) && !is_dir(cand) {
+                return host_path_abs(cand)
+            }
+            if host_is_windows() == 1 &&
+                    file_exists(cand + ".exe") &&
+                    !is_dir(cand + ".exe") {
+                return host_path_abs(cand + ".exe")
+            }
+        }
+        i = j + 1
+    }
+    return ""
+}
+
+// compiler_dir probe, host layouts included. Returns the
+// first root containing libraries/, else "". Order:
+// SCARGOX_HOME, exe dir, exe parent (selfhost/ or bin/),
+// exe parent/Resources (macOS .app: Contents/MacOS ->
+// Contents/Resources), exe grandparent, working dir.
+fn host_compiler_dir(exe: str) -> str {
+    cand = dict()
+    count = 0
+    home = env("SCARGOX_HOME")
+    if home != "" {
+        set_key(cand, str_of_int(count), host_path_abs(home))
+        count = count + 1
+    }
+    resolved = host_arg0_resolve(exe)
+    if resolved != "" {
+        exe_dir = host_path_dirname(resolved)
+        set_key(cand, str_of_int(count), exe_dir)
+        count = count + 1
+        set_key(cand, str_of_int(count),
+                host_path_dirname(exe_dir))
+        count = count + 1
+        set_key(cand, str_of_int(count), host_path_join(
+            host_path_dirname(exe_dir), "Resources"))
+        count = count + 1
+        set_key(cand, str_of_int(count), host_path_dirname(
+            host_path_dirname(exe_dir)))
+        count = count + 1
+    }
+    set_key(cand, str_of_int(count),
+            host_path_norm(current_dir()))
+    count = count + 1
+    i = 0
+    while i < count {
+        c = get_str(cand, str_of_int(i))
+        if c != "" && is_dir(host_path_join(c, "libraries")) {
+            return c
+        }
+        i = i + 1
+    }
+    return ""
 }
 
 // ---- import expansion ----
@@ -80,7 +353,7 @@ fn shell_quote(s: str) -> str {
 fn import_name_of(line: str) -> str {
     // Returns module name if the line is an import line, else "".
     // Mirrors the import-line pattern:
-    // \s*(import|use)\s+(the\s+)?"?([A-Za-z0-9_./-]+)"?
+    // \s*(import|use)\s+(the\s+)?"?([A-Za-z0-9_./\\-]+)"?
     //   (\s+library)?\s*;?\s*(//.*)?$
     t = trim(line)
     rest = ""
@@ -98,7 +371,8 @@ fn import_name_of(line: str) -> str {
     i = 0
     while i < len(rest) {
         c = rest[i]
-        ok = is_alnum(c) || c == 95 || c == 46 || c == 47 || c == 45
+        ok = is_alnum(c) || c == 95 || c == 46 || c == 47 ||
+            c == 45 || c == 92
         if !ok { break }
         i = i + 1
     }
@@ -115,7 +389,8 @@ fn import_name_of(line: str) -> str {
              str_contains(line, "game")) {
         return ""
     }
-    return name
+    // import "sub\helper" on Windows means sub/helper.
+    return host_path_norm(name)
 }
 
 fn resolve_import(g: dict, name: str, base_dir: str,

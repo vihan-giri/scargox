@@ -4135,6 +4135,87 @@ fn nx_internal(g: dict, e: i64, name: str, line: i64) -> i64 {
         nt_set_type(g, "void")
         return 0
     }
+    if name == "__win_tramp" {
+        nb_lea_label(g, 0, "rt_win_thread_tramp")
+        return 0
+    }
+    if (name == "__win_call" || name == "__win_call10") && gi(g, "nt_target") == 1 {
+        // __win_call("Name" | "dll:Name", a1..a6) -> i64
+        // Win64 call through the PE import table. Only
+        // meaningful on the Windows target; the shim source
+        // that uses it is merged only there.
+        name_node = child_at(g, e, 0)
+        imp = node_s(g, name_node)
+        dll = "kernel32.dll"
+        colon = index_of(imp, ":")
+        if colon >= 0 {
+            dll = substr(imp, 0, colon) + ".dll"
+            imp = substr(imp, colon + 1, len(imp) - colon - 1)
+        }
+        nb_push(g, 5)
+        nb_push(g, 12)
+        nb_push(g, 13)
+        nargs = 6
+        if name == "__win_call10" { nargs = 10 }
+        ai = 1
+        while ai < nargs + 1 {
+            if nt_expr(g, child_at(g, e, ai)) < 0 {
+                return 0 - 1
+            }
+            nb_push(g, 0)
+            ai = ai + 1
+        }
+        if nargs == 10 {
+            // stack currently: a10..a1 pushed in order.
+            // Move a5..a10 into a 64-byte block below rsp
+            // via r10/r11 scratch, then pop a4..a1.
+            nb_sub_ri(g, 4, 64)
+            ai = 0
+            while ai < 6 {
+                nb_load(g, 10, 4, 64 + (5 - ai) * 8)
+                nb_store(g, 4, ai * 8, 10)
+                ai = ai + 1
+            }
+            nb_load(g, 9, 4, 64 + 48)
+            nb_load(g, 8, 4, 64 + 56)
+            nb_load(g, 2, 4, 64 + 64)
+            nb_load(g, 1, 4, 64 + 72)
+            nb_mov_rr(g, 5, 4)
+            nb_and_ri(g, 4, 0 - 16)
+            nb_sub_ri(g, 4, 96)
+            ai = 0
+            while ai < 6 {
+                nb_load(g, 10, 5, ai * 8)
+                nb_store(g, 4, 32 + ai * 8, 10)
+                ai = ai + 1
+            }
+            pe_call_imp(g, dll, imp)
+            nb_lea_rbp(g, 4, 64 + 80)
+            nb_pop(g, 13)
+            nb_pop(g, 12)
+            nb_pop(g, 5)
+            nt_set_type(g, "i64")
+            return 0
+        }
+        nb_pop(g, 12)
+        nb_pop(g, 13)
+        nb_pop(g, 9)
+        nb_pop(g, 8)
+        nb_pop(g, 2)
+        nb_pop(g, 1)
+        nb_mov_rr(g, 5, 4)
+        nb_and_ri(g, 4, 0 - 16)
+        nb_sub_ri(g, 4, 48)
+        nb_store(g, 4, 32, 13)
+        nb_store(g, 4, 40, 12)
+        pe_call_imp(g, dll, imp)
+        nb_mov_rr(g, 4, 5)
+        nb_pop(g, 13)
+        nb_pop(g, 12)
+        nb_pop(g, 5)
+        nt_set_type(g, "i64")
+        return 0
+    }
     if name == "__syscall6" {
         if nx_eval_args_typed(g, e,
                 "i64,i64,i64,i64,i64,i64,i64") < 0 {

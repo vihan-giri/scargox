@@ -863,7 +863,9 @@ fn na_guess(g: dict, e: i64) -> str {
                 name == "brand" || name == "store" ||
                 name == "reap_children" || name == "game" ||
                 name == "trees" || name == "coins" ||
-                name == "houses" || name == "play" {
+                name == "houses" || name == "play" ||
+                name == "anime" || name == "scene" ||
+                name == "character" || name == "export_video" {
             return "void"
         }
         if name == "__state" { return "dict" }
@@ -2386,6 +2388,14 @@ fn na_call_web(g: dict, e: i64, name: str, line: i64) -> i64 {
         else { gsets(g, "na_t", "dict") }
         return 0
     }
+    if name == "__darwin_syscall" {
+        if na_need(g, name, 7, n,
+                "__darwin_syscall(4, 1, ptr, len, 0, 0, 0)",
+                line) < 0 { return 0 - 1 }
+        return na_call_rt(g, e, "rt_darwin_raw",
+                          "i64,i64,i64,i64,i64,i64,i64",
+                          "i64")
+    }
     if name == "__syscall6" {
         if na_need(g, name, 7, n,
                 "__syscall6(1, 1, ptr, len, 0, 0, 0)",
@@ -2881,6 +2891,9 @@ fn na_call(g: dict, e: i64) -> i64 {
     } elif name == "write_bytes" {
         sys_rt = "rt_write_bytes_dict"
         sys_types = "str,dict,i64"; sys_ret = "bool"
+    } elif name == "write_bytes_arr" {
+        sys_rt = "rt_write_bytes_arr"
+        sys_types = "str,i64,i64"; sys_ret = "bool"
     } elif name == "text_hash" {
         sys_rt = "fn_cgxrt_text_hash"; sys_types = "str"
         sys_ret = "str"
@@ -3358,7 +3371,13 @@ fn na_is_builtin_name(name: str) -> bool {
         "float_bits bits_float app tab card item toggle form " +
         "button make_app feature brand store cards menu " +
         "pricing gallery quotes faq stats table chart steps " +
-        "checklist strip searchbox tabs paginate cta block"
+        "checklist strip searchbox tabs paginate cta block " +
+        "anime episode scene shot character act rig keyframe " +
+        "ik expression outfit mocap camera camera_key lens " +
+        "focus particles weather vfx rain steam transition " +
+        "place layer grade dialogue subtitle music sound " +
+        "voice title_card credits fps export_video " +
+        "export_frames turnaround quality_check auto_anime style resolution"
     return str_contains(" " + words + " ", " " + name + " ")
 }
 
@@ -3647,7 +3666,17 @@ fn na_stmt(g: dict, e: i64) -> i64 {
             // x86_64: a compound assign to a record/dict/
             // model variable (p += q) just assigns, like p = q
             if na_expr(g, node_b(g, e)) < 0 { return 0 - 1 }
-            if (na_is_arr(gstr(g, "na_t")) ||
+            retype = 0
+            if op == "=" && gstr(g, "na_t") == "str" &&
+                    t != "str" { retype = 1 }
+            if op == "=" && gstr(g, "na_t") != "str" &&
+                    t == "str" { retype = 1 }
+            if retype == 1 && !na_is_record_t(t) &&
+                    t != "dict" {
+                // plain reassign may change kind (a = 1
+                // then a = "x"), like the x86_64 backend
+                na_sc_set_type(g, i, gstr(g, "na_t"))
+            } elif (na_is_arr(gstr(g, "na_t")) ||
                     na_is_dyn(gstr(g, "na_t")) ||
                     gstr(g, "na_t") == "llm") &&
                     !na_is_record_t(t) && t != "dict" {
@@ -4205,6 +4234,7 @@ fn na_emit_fn(g: dict, fi: i64) -> i64 {
     gs(g, "na_nscope", 0)
     gs(g, "na_nloop", 0)
     gsets(g, "na_cur_ret", ret)
+    gsets(g, "na_cur_fn", name)
     epi = na_new_label(g, "na_epilogue")
     gsets(g, "na_cur_epi", epi)
     p = 0
@@ -4289,10 +4319,11 @@ fn na_strb0(g: dict, rs: i64, rn: i64) {
 }
 
 fn na_emit_runtime(g: dict) {
-    // rt_exit(x0=code): exit syscall 93, never returns
+    // rt_exit(x0=code): exit syscall 93, never returns.
+    // Via na_syscall so the macOS target traps Darwin-style
+    // (svc #0x80 through rt_darwin_arm), never Linux svc #0.
     na_label(g, "rt_exit")
-    na_mov_imm(g, 8, 93)
-    na_svc0(g)
+    na_syscall(g, 93)
     na_ret(g)
     // rt_fail(x0=msg): stderr + exit 1, never returns
     na_label(g, "rt_fail")
@@ -4326,8 +4357,7 @@ fn na_emit_runtime(g: dict) {
     na_mov_rr(g, 0, 9)
     na_mov_rr(g, 1, 10)
     na_mov_rr(g, 2, 11)
-    na_mov_imm(g, 8, 64)
-    na_svc0(g)
+    na_syscall(g, 64)
     na_cmp_imm(g, 0, 0)
     na_bcond(g, 13, lbl_done)
     na_rr(g, 2332033024, 10, 10, 0)
@@ -4415,7 +4445,9 @@ fn na_emit_runtime(g: dict) {
     lbl_bad_size = na_new_label(g, "rt_alloc_bad_size")
     na_cmp_imm(g, 0, 0)
     na_bcond(g, 11, lbl_bad_size)
-    na_mov_imm(g, 12, 67108864)
+    heap_cap = 67108864
+    if gi(g, "na_target") == 2 { heap_cap = 1073741824 }
+    na_mov_imm(g, 12, heap_cap)
     na_cmp_rr(g, 0, 12)
     na_bcond(g, 12, lbl_bad_size)
     na_adr(g, 9, "na_heap_ptr")
@@ -4432,7 +4464,7 @@ fn na_emit_runtime(g: dict) {
     // it: ADR range is +-1MB; x13 scratch, x9 holds the
     // heap-pointer cell address here)
     na_adr(g, 12, "na_heap")
-    na_mov_imm(g, 13, 67108864)
+    na_mov_imm(g, 13, heap_cap)
     na_rr(g, 2332033024, 12, 12, 13)
     na_cmp_rr(g, 11, 12)
     lbl_ok = na_new_label(g, "rt_alloc_ok")
@@ -4559,6 +4591,11 @@ fn na_emit_runtime(g: dict) {
 // close 57, faccessat 48, unlinkat 35, lseek 62,
 // clock_gettime 113, nanosleep 101. AT_FDCWD = -100.
 fn na_syscall(g: dict, num: i64) {
+    if gi(g, "na_target") == 2 {
+        na_mov_imm(g, 7, num)
+        na_bl(g, "rt_darwin_arm")
+        return
+    }
     na_mov_imm(g, 8, num)
     na_svc0(g)
 }
@@ -4585,25 +4622,25 @@ fn na_asr_imm(g: dict, rd: i64, rn: i64, shift: i64) {
 // append helpers for rt_float_to_str frame: [sp]=buf,
 // [sp,8]=length, digit chars at [sp,48..62]. Clobber x15-x18.
 fn na_fapp_reg(g: dict, reg: i64) {
-    if reg != 18 { na_mov_rr(g, 18, reg) }
+    if reg != 9 { na_mov_rr(g, 9, reg) }
     na_ldr_off(g, 16, 31, 0)
     na_ldr_off(g, 17, 31, 8)
     na_rr(g, 2332033024, 16, 16, 17)
-    na_strb0(g, 18, 16)
+    na_strb0(g, 9, 16)
     na_ldr_off(g, 17, 31, 8)
     na_add_imm(g, 17, 17, 1)
     na_str_off(g, 17, 31, 8)
 }
 
 fn na_fapp_imm(g: dict, c: i64) {
-    na_mov_imm(g, 18, c)
-    na_fapp_reg(g, 18)
+    na_mov_imm(g, 9, c)
+    na_fapp_reg(g, 9)
 }
 
 fn na_fapp_digit(g: dict, reg: i64) {
     na_add_imm(g, 15, 31, 48)
-    na_ldrb_idx(g, 18, 15, reg)
-    na_fapp_reg(g, 18)
+    na_ldrb_idx(g, 9, 15, reg)
+    na_fapp_reg(g, 9)
 }
 
 // parse_float digit feed: digit in x17, mantissa x12, kept
@@ -5501,11 +5538,11 @@ fn na_emit_runtime2(g: dict) {
     na_bcond(g, 1, lbl_final)
     na_label(g, lbl_exp)
     na_add_imm(g, 10, 10, 1)
-    na_mov_imm(g, 18, 0)
+    na_mov_imm(g, 8, 0)
     na_ldrb0(g, 16, 10)
     na_cmp_imm(g, 16, 45)
     na_bcond(g, 1, lbl_exp_plus)
-    na_mov_imm(g, 18, 1)
+    na_mov_imm(g, 8, 1)
     na_add_imm(g, 10, 10, 1)
     na_b(g, lbl_exp_digits)
     na_label(g, lbl_exp_plus)
@@ -5533,7 +5570,7 @@ fn na_emit_runtime2(g: dict) {
     na_add_imm(g, 10, 10, 1)
     na_b(g, lbl_exp_loop)
     na_label(g, lbl_exp_apply)
-    na_cbz(g, 18, lbl_exp_add)
+    na_cbz(g, 8, lbl_exp_add)
     na_w(g, 3405775840 | (16 << 16) | 16)
     na_label(g, lbl_exp_add)
     na_rr(g, 2332033024, 14, 14, 16)
@@ -5655,8 +5692,8 @@ fn na_emit_runtime3(g: dict) {
     na_bcond(g, 10, lbl_found)
     na_rr(g, 2332033024, 16, 10, 14)
     na_ldrb_idx(g, 17, 16, 15)
-    na_ldrb_idx(g, 18, 12, 15)
-    na_cmp_rr(g, 17, 18)
+    na_ldrb_idx(g, 9, 12, 15)
+    na_cmp_rr(g, 17, 9)
     na_bcond(g, 1, lbl_next)
     na_add_imm(g, 15, 15, 1)
     na_b(g, lbl_inner)
@@ -10206,6 +10243,77 @@ fn na_emit_sys_runtime(g: dict) {
     na_mov_imm(g, 0, 0)
     na_unframe(g, 80)
     na_ret(g)
+
+    // rt_write_bytes_arr(x0=path, x1=array, x2=count) -> 0/1
+    na_label(g, "rt_write_bytes_arr")
+    na_frame(g, 80)
+    na_sst(g, 8, 1)
+    na_sst(g, 16, 2)
+    na_mov_rr(g, 1, 0)
+    na_mov_imm(g, 0, 0 - 100)
+    na_mov_imm(g, 2, 577)
+    na_mov_imm(g, 3, 438)
+    na_syscall(g, 56)
+    lbl_fail_open = na_new_label(g, "rt_wba_fail_open")
+    lbl_fail = na_new_label(g, "rt_wba_fail")
+    lbl_loop = na_new_label(g, "rt_wba_loop")
+    lbl_final = na_new_label(g, "rt_wba_final")
+    lbl_next = na_new_label(g, "rt_wba_next")
+    lbl_byte = na_new_label(g, "rt_wba_byte")
+    na_cmp_imm(g, 0, 0)
+    na_bcond(g, 11, lbl_fail_open)
+    na_sst(g, 0, 0)
+    na_mov_imm(g, 0, 8192)
+    na_bl(g, "rt_alloc")
+    na_sst(g, 32, 0)
+    na_smov(g, 24, 0)
+    na_smov(g, 40, 0)
+    na_label(g, lbl_loop)
+    na_sld(g, 10, 24)
+    na_sld(g, 11, 16)
+    na_cmp_rr(g, 10, 11)
+    na_bcond(g, 10, lbl_final)
+    na_mov_imm(g, 12, 0)
+    na_sld(g, 13, 8)
+    na_ldr_off(g, 14, 13, 16)
+    na_cmp_imm(g, 14, 0)
+    na_bcond(g, 4, lbl_byte)
+    na_ldr_off(g, 15, 13, 0)
+    na_cmp_rr(g, 10, 15)
+    na_bcond(g, 10, lbl_byte)
+    na_ldr_idx3(g, 12, 14, 10)
+    na_label(g, lbl_byte)
+    na_sld(g, 11, 40)
+    na_sld(g, 13, 32)
+    na_rr(g, 2332033024, 14, 13, 11)
+    na_strb0(g, 12, 14)
+    na_add_imm(g, 11, 11, 1)
+    na_sst(g, 40, 11)
+    na_cmp_imm(g, 11, 8192)
+    na_bcond(g, 1, lbl_next)
+    na_emit_wbd_flush(g, lbl_fail)
+    na_label(g, lbl_next)
+    na_sld(g, 10, 24)
+    na_add_imm(g, 10, 10, 1)
+    na_sst(g, 24, 10)
+    na_b(g, lbl_loop)
+    na_label(g, lbl_final)
+    na_emit_wbd_flush(g, lbl_fail)
+    na_sld(g, 0, 0)
+    na_syscall(g, 57)
+    na_mov_imm(g, 0, 1)
+    na_unframe(g, 80)
+    na_ret(g)
+    na_label(g, lbl_fail)
+    na_sld(g, 0, 0)
+    na_syscall(g, 57)
+    na_mov_imm(g, 0, 0)
+    na_unframe(g, 80)
+    na_ret(g)
+    na_label(g, lbl_fail_open)
+    na_mov_imm(g, 0, 0)
+    na_unframe(g, 80)
+    na_ret(g)
 }
 
 // ---- website runtime helpers (called from na_emit_runtime) ----
@@ -10959,6 +11067,55 @@ fn na_sys_case(g: dict, x86_num: i64, arm_num: i64,
 // getrandom 318 (-> 278); only poll needs a shape
 // change (ppoll 73 with a timespec, below).
 fn na_emit_syscall6_runtime(g: dict) {
+    if gi(g, "na_target") == 2 {
+        // Darwin: rt_syscall6(x86 nr, a1..a6) -> shim
+        na_label(g, "rt_syscall6")
+        na_push(g, 30)
+        r = 1
+        while r <= 15 { na_push(g, r); r = r + 1 }
+        na_push(g, 17)
+        na_bl(g, "fn_cgxrt_os_syscall")
+        na_pop(g, 17)
+        r = 15
+        while r >= 1 { na_pop(g, r); r = r - 1 }
+        na_pop(g, 30)
+        na_ret(g)
+        // rt_darwin_arm: num in x7, args x0..x5
+        na_label(g, "rt_darwin_arm")
+        na_push(g, 30)
+        r = 1
+        while r <= 15 { na_push(g, r); r = r + 1 }
+        na_push(g, 17)
+        na_mov_rr(g, 6, 5)
+        na_mov_rr(g, 5, 4)
+        na_mov_rr(g, 4, 3)
+        na_mov_rr(g, 3, 2)
+        na_mov_rr(g, 2, 1)
+        na_mov_rr(g, 1, 0)
+        na_mov_rr(g, 0, 7)
+        na_bl(g, "fn_cgxrt_os_syscall_arm")
+        na_pop(g, 17)
+        r = 15
+        while r >= 1 { na_pop(g, r); r = r - 1 }
+        na_pop(g, 30)
+        na_ret(g)
+        // rt_darwin_raw(nr, a1..a6): svc 0x80, carry -> -errno
+        na_label(g, "rt_darwin_raw")
+        na_mov_rr(g, 16, 0)
+        na_mov_rr(g, 0, 1)
+        na_mov_rr(g, 1, 2)
+        na_mov_rr(g, 2, 3)
+        na_mov_rr(g, 3, 4)
+        na_mov_rr(g, 4, 5)
+        na_mov_rr(g, 5, 6)
+        na_w(g, 3556773889)
+        lbl_ok = na_new_label(g, "rt_drw_ok")
+        na_bcond(g, 3, lbl_ok)
+        na_w(g, 3405775840 | (31 << 5) | 0)
+        na_label(g, lbl_ok)
+        na_ret(g)
+        return
+    }
     na_label(g, "rt_syscall6")
     lbl_do = na_new_label(g, "rt_sys_do")
     lbl_patch = na_new_label(g, "rt_sys_patch")
@@ -11307,7 +11464,20 @@ fn na_emit_syscall6_runtime(g: dict) {
 
 // entry + __main wrapper; so_flag picks NativeActivity entry
 fn na_emit_entry(g: dict, so_flag: i64) {
-    if so_flag == 1 {
+    if so_flag == 2 {
+        // LC_MAIN: dyld calls _main(argc, argv, envp, apple)
+        na_label(g, "_main")
+        na_adr(g, 9, "na_g_argc")
+        na_str_off(g, 0, 9, 0)
+        na_adr(g, 9, "na_g_argv")
+        na_str_off(g, 1, 9, 0)
+        na_adr(g, 9, "na_g_envp")
+        na_str_off(g, 2, 9, 0)
+        na_push(g, 30)
+        na_bl(g, "fn___main")
+        na_pop(g, 30)
+        na_ret(g)
+    } elif so_flag == 1 {
         // ANativeActivity_onCreate(activity, saved, size):
         // run the program, ignore its exit code, return.
         na_label(g, "ANativeActivity_onCreate")
@@ -11676,6 +11846,8 @@ fn na_write_elf(g: dict, out_path: str, so_flag: i64) -> bool {
 fn na_compile(g: dict, src: str, out_path: str,
               so_flag: i64) -> i64 {
     na_init(g)
+    gs(g, "na_target", so_flag)
+    if so_flag == 2 { gs(g, "na_heap_size", 1073741824) }
     gsets(g, "src", src)
     gsets(g, "err_msg", "")
     gs(g, "nnode", 0)
@@ -11814,6 +11986,24 @@ fn na_compile(g: dict, src: str, out_path: str,
         }
         if na_register(g, rt_root) < 0 { return 0 - 1 }
     }
+    if so_flag == 2 {
+        gsets(g, "src", nx_mac_runtime_source())
+        if lex(g) < 0 {
+            gs(g, "na_fatal", 0)
+            return set_err(g, "native runtime source failed " +
+                           "to read", 0 - 1, "")
+        }
+        gs(g, "parse_append", 1)
+        rt_root = parse_program(g)
+        gs(g, "parse_append", 0)
+        gsets(g, "src", src)
+        if rt_root < 0 {
+            gs(g, "na_fatal", 0)
+            return set_err(g, "native runtime source failed " +
+                           "to parse", 0 - 1, "")
+        }
+        if na_register(g, rt_root) < 0 { return 0 - 1 }
+    }
     if need_netdb == 1 {
         gsets(g, "src", nx_netdb_runtime_source())
         if lex(g) < 0 {
@@ -11840,6 +12030,16 @@ fn na_compile(g: dict, src: str, out_path: str,
         fi = fi + 1
     }
     na_emit_runtime(g)
+    if so_flag == 2 {
+        if !na_write_macho(g, out_path) {
+            if gstr(g, "err_msg") == "" {
+                return set_err(g, "could not write " + out_path,
+                               0 - 1, "")
+            }
+            return 0 - 1
+        }
+        return 0
+    }
     if !na_write_elf(g, out_path, so_flag) {
         if gstr(g, "err_msg") == "" {
             return set_err(g, "could not write " + out_path,

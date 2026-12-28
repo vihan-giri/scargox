@@ -1,81 +1,99 @@
 # Scargox platform matrix (honest)
 
-Last written: 2026-12-26, from `README.md` (Platform proof) and
-`AGENTS.md` in this repo. Where those two disagree, this file says so
-instead of picking the nicer claim.
+Scargox programming language by Vihan Labs: **903 libraries /
+8733 functions**, zero install, plain English intact. This page
+states exactly what is proven, what is built but not yet proven,
+and what does not exist yet. Updated 2026-12-28.
 
-The single most important distinction:
+## Status today (2026-12-28)
 
-- **Compiler host** = where you can *run the Scargox compiler itself*
-  (`scargox run/build/...`).
-- **Program target** = what kind of program the compiler can
-  *generate* for another platform.
-
-Scargox today has **one compiler host** and **several program
-targets**. Marketing that mixes the two up ("runs on Windows and
-Mac!") would be false today: what runs on Windows/Mac/Android is
-generated programs, in subsets — not the compiler.
+- **Linux x86_64: full and proven.** Self-hosted compiler,
+  bootstrap gen1 = gen2 = gen3 byte-identical, full test gates.
+- **Windows x86_64 and macOS arm64 compiler hosts: built** from
+  the same self-hosted Scargox source
+  (`selfhost/native_pe.scargox`, `selfhost/native_win.scargox`,
+  `selfhost/native_mac.scargox`), with installers
+  (`packaging/install-windows.ps1`, `packaging/install-macos.sh`,
+  `packaging/uninstall-windows.ps1`, `packaging/make-release-os.sh`).
+- **Real Windows/Mac runner proof is pending.** The CI workflow
+  `.github/workflows/os-equal.yml` runs the built compiler on
+  real Windows and Mac runners; it is included and **not yet
+  green**. Until it passes, proven equality on real Windows/Mac
+  is **not claimed**. Linux structure tests
+  (`tests/os_equal_test.py`) cross-build and parse the PE/Mach-O
+  bytes; structure alone does not prove execution.
+- Earlier subset proof (2026-12-21): Windows hello + GUI app ran
+  on real Windows; macOS hello ran on a real Mac. That was the
+  old console/app subset, not the new compiler hosts.
+- **No Mac GUI yet**, and Mac web serving is **single-threaded**.
+- Builds are **unsigned** (macOS arm64 ad-hoc signed, not
+  notarized): expect Windows SmartScreen and macOS Gatekeeper
+  warnings. Verify the sha256, then allow it. Scargox will never
+  tell you to disable Smart App Control or Gatekeeper.
 
 ## Compiler host (running `scargox` itself)
 
-| Host OS / arch | Status | How you get it today |
+| Host OS / arch | Status | How you get it |
 |---|---|---|
-| Linux x86_64 | ✅ Supported | Prebuilt `selfhost/scargox-stage3` (or decode `selfhost/scargox-stage3.b64.part*`), install with `packaging/install.sh`, or a release tarball from `packaging/make-release.sh` |
-| Linux ARM64 (aarch64) | ❌ No host build | ARM64 is a program target (qemu-proven, below); no ARM64-hosted compiler binary is shipped |
-| Linux ARM32 / x86 (32-bit) | ❌ No host build | — |
-| Windows x86_64 | ❌ No host build | `packaging/install-windows.ps1` explains and installs nothing. WSL2 x86_64 Linux is an *untested* workaround, not a support claim |
-| Windows ARM64 | ❌ No host build | — |
-| macOS Apple Silicon (arm64) | ❌ No host build | `packaging/install.sh` refuses on Darwin instead of half-installing |
-| macOS Intel (x86_64) | ❌ No host build | Same refusal |
-| Android (as a dev host) | ❌ No host build | Android is a program target (APK), not a compiler host |
-| BSD / other Unix | ❌ Not tested, no build | The launcher is POSIX `sh`, but the compiler binary is a Linux x86_64 ELF; do not claim BSD support |
+| Linux x86_64 | Full, proven | Release tarball + `packaging/install.sh` (no sudo, no network), or build from source |
+| Windows x86_64 | Built, real-runner proof pending | Release zip + `packaging/install-windows.ps1` (per-user, no admin, sha256 verified); unsigned, SmartScreen warning expected |
+| macOS Apple Silicon (arm64) | Built, real-runner proof pending | Release tarball + `packaging/install-macos.sh` (no sudo, sha256 verified); ad-hoc signed, not notarized, Gatekeeper warning expected |
+| macOS Intel (x86_64) | No host build | Not claimed |
+| Windows ARM64 | No host build | x86_64 under emulation is untested, not a support claim |
+| Linux ARM64 / ARM32 / x86 (32-bit) | No host build | ARM64/ARM32 are program targets, not compiler hosts |
+| Android (as a dev host) | No host build | Android is a program target (APK), not a compiler host |
+| BSD / other Unix | Not tested, no build | Do not claim BSD support |
 
-There is **no** `.msi`, `.pkg`, `.deb`, `.rpm`, Homebrew formula,
-winget/Scoop manifest, or signed/notarized download today. The only
-installer is `packaging/install.sh` (Linux x86_64, no sudo, no
-network) and the only prebuilt artifact format is the versioned
-`.tar.gz` + `.sha256` from `packaging/make-release.sh`. Nothing is
-published by these scripts; publishing is a separate, approved step
-(see `RELEASE-CHECKLIST.md`).
+Installers are per-user and need no admin/sudo and no network.
+There is no `.msi`, `.pkg`, `.deb`, `.rpm`, Homebrew formula or
+winget/Scoop manifest yet — the zip/tarball + install script is
+the supported route, with a `.sha256` beside every artifact.
 
-## Program targets (generated from a Linux x86_64 host)
+## Program targets (generated from a supported host)
 
-| Target | Status | Evidence / limits in repo |
+| Target | Status | Evidence / limits |
 |---|---|---|
-| Linux x86_64 ELF | ✅ Full language, native | Self-hosted compiler, bootstrap byte-identical, full test gates (`README.md` Platform proof) |
-| Windows PE32+ (`.exe`) | ✅ Subset, real-machine pass | Own PE writer; console print-of-constant-text subset + app-DSL Win32 GUI; ran on real Windows 2026-12-21 (`AGENTS.md`, `README.md`). Not the full language/runtime |
-| macOS arm64 Mach-O | ⚠️ Subset, **conflicting evidence — treat as unverified** | `README.md` says a real Mac ran hello (exit 0, 2026-12-21) after a signature fix. `AGENTS.md` (later, more detailed) says unsigned x86_64 and the first arm64+signed rebuild were both `Killed: 9` on macOS 26 arm64, the writer was then changed to mirror ld64 layout, structure/hash tests pass (36/36), but it is **unverified on a real Mac until a retest passes**. Until that retest is recorded, do not claim "runs on Mac" |
-| Android APK | ✅ Subset, real-phone pass | Pure Scargox APK v2.0 opened on Redmi 9, tabs working, 2026-12-22 (`README.md`); universal arm64-v8a + armeabi-v7a. App-DSL subset, local data; deep Android APIs are intent/settings-level (see `AGENTS.md`) |
-| ARM64 Linux | ✅ Emulated pass | 161/161 under qemu-aarch64 (`README.md`); real ARM64 hardware proof is the Redmi 9 Android test, not a general ARM64 Linux host claim |
-| ARM32 | ⚠️ Harness-proven only | ARM32 `.so` is qemu-arm harness-proven, not phone-proven (`AGENTS.md`) |
-| WebAssembly | ❌ No target yet | Listed as roadmap in `README.md` |
-| iOS | ❌ No target | — |
+| Linux x86_64 ELF | Full language, native | Self-hosted compiler, bootstrap byte-identical, full test gates |
+| Windows PE32+ (`.exe`) | General writer built, real-runner proof pending | Scargox's own PE writer, no C compiler/MinGW/external linker; console and GUI programs |
+| macOS arm64 Mach-O | General writer built, real-runner proof pending | Scargox's own Mach-O writer + ad-hoc signature, no external linker; no Mac GUI yet |
+| Android APK | Subset, real-phone pass | Pure Scargox APK opened on Redmi 9, tabs working, 2026-12-22; deep Android APIs are intent/settings-level |
+| ARM64 Linux | Emulated pass | 161/161 under qemu-aarch64; labelled emulated, never a real-device pass |
+| ARM32 | Harness-proven only | ARM32 `.so` is qemu-arm harness-proven, not phone-proven |
+| WebAssembly | No target yet | Roadmap |
+| iOS | No target | — |
 
-## What closing the gap actually requires (in order)
+## Real differences that remain
 
-1. **Linux x86_64 download that a stranger can use** — versioned
-   tarball + checksum + install/uninstall/verify scripts. *This
-   packaging/ folder is that step; it still needs a real published
-   release (approved upload) to count as "prebuilt binaries
-   available".*
-2. **A version number that exists** — today the repo has no version
-   file and no recorded compiler version string in `README.md`;
-   `make-release.sh` therefore requires `--version` explicitly.
-   Picking the first version (and where it lives: tag, manifest,
-   `--version` output) is a maintainer decision, not a script
-   default.
-3. **Windows/macOS compiler-host builds** — the compiler itself must
-   be built/hosted for those OSes (not just generate programs for
-   them), then: MSI/winget/Scoop + code signing on Windows;
-   `.pkg`/Homebrew + signing/notarization on macOS; clean-machine
-   install tests on real Windows and a real Mac.
-4. **Linux ARM64 host build** + `.deb`/`.rpm` or equivalent, if
-   demand justifies it.
-5. **macOS target retest** on a real Mac to resolve the
-   README-vs-AGENTS conflict above, whichever way it comes out.
+- **Paths:** Windows paths use `\` and drive letters; use `/` in
+  portable Scargox paths and let Scargox translate.
+  Case-insensitive filesystems (default Windows/macOS) can hide
+  filename-case bugs that Linux catches.
+- **Processes/signals:** Windows has no Unix signals or `fork`;
+  process and exit-code behaviour follows the host OS.
+- **GUI:** no Mac GUI yet. Each OS uses its own window system
+  where a GUI exists.
+- **Web:** Mac web serving is single-threaded. HTTPS serving is
+  not implemented yet for Scargox-served sites on any OS
+  (HTTPS client works).
+- **Security prompts:** unsigned-build prompts above; a website
+  server may trigger a Windows Firewall prompt on first run.
+- **Performance** numbers in the README were measured on Linux
+  x86_64 unless a row says otherwise. Equal features do not
+  promise identical speed on every OS — measure, then claim.
+- **Ecosystem:** 903 libraries / 8733 functions vs Rust's
+  ~150,000 crates and Python's ~500,000 packages. Lose by far.
+- **Safety:** opt-in `--strict-safety` / `--strict-proof`
+  fail-closed contract proof plus runtime checks, but default-on
+  safety is behind Blood (and not Rust-equal: no lifetimes,
+  moves, thread-safety or formal proof).
 
-Until steps 3–4 land, the honest one-liner is:
+## Scargox vs Blood (measured 2026-12-27, same machine)
 
-> Scargox compiler: Linux x86_64. Generated programs: Linux x86_64
-> (full), Windows and Android (subsets, real-device proven), macOS
-> arm64 (subset, retest pending), ARM64 (emulated).
+Ahead: lines, binary size, startup, compile speed, and the
+one-line-change check (57 ms vs Blood 89 ms). Behind: loop
+runtime (~5%), web throughput (91-95% of Blood in sequential
+close-mode, rough parity concurrent), default-on safety, users
+(Blood 8,000+ stars vs Scargox ~1), and HTTPS serving (Blood has
+TLS, unaudited; Scargox server HTTPS not implemented yet).
+
+Scargox is made by Vihan, under Vihan Labs.

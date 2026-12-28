@@ -222,12 +222,14 @@ Useful commands:
 Builds are cached: if the source did not change, a rebuild returns from
 cache almost instantly. Set `SCARGOX_NO_CACHE=1` to disable the cache.
 
-> **Platform note:** the shipped bootstrap seed targets Linux x86_64.
-> Scargox *programs* can also be generated for Windows (`.exe`), macOS,
-> ARM64/ARM32 and Android (APK) — see
-> [Platform proof](#platform-proof). A prebuilt installer for every OS is
-> on the [roadmap](#roadmap); today, building from source on Linux is the
-> supported path.
+> **Platform note:** Linux x86_64 is full and proven, and the shipped
+> bootstrap seed targets it. Windows x86_64 and macOS arm64 compiler
+> hosts are built from the same self-hosted Scargox source, with
+> installers and a real-runner CI workflow included — that proof is
+> pending, not yet green, so proven equality on real Windows/Mac is
+> not claimed yet. Builds are unsigned (SmartScreen/Gatekeeper
+> warnings). See [Platform proof](#platform-proof) and
+> `packaging/PLATFORM-MATRIX.md`.
 
 ---
 
@@ -500,7 +502,7 @@ a lines limit.
 And
 ChatGPT-scale AI is data + GPU compute + infrastructure — no language
 makes that half. This is a tiny-model proof with very low memory, not a
-ChatGPT claim. f16/int8 tensors, gradient checkpointing and mmap data
+large-model claim. f16/int8 tensors, gradient checkpointing and mmap data
 are roadmap items.
 
 For a small LLM interface, the `ai` library gives `make_llm`, `teach`
@@ -542,10 +544,14 @@ written in Scargox itself — no C compiler, no MinGW, no external linker.
   temporary private test repository used for this was deleted afterwards;
   no Scargox source was published and no money was spent.
 
-**Honest limits:** Windows/macOS support is a subset today (console
-output and the app DSL). Full-language Windows/macOS runtimes are roadmap
-work, and anything outside the subset gives a friendly error instead of
-building something broken.
+**Update 2026-12-28:** the Windows/macOS writers now build general
+programs and the compiler itself from the same self-hosted source
+(Windows x86_64 PE, macOS arm64 Mach-O), not only the old console/app
+subset. Real Windows/Mac runner proof of the new compiler hosts is
+pending — the CI workflow is included and not yet green — so proven
+equality on real Windows/Mac is not claimed yet. Builds are unsigned
+(SmartScreen/Gatekeeper warnings; verify the sha256). No Mac GUI yet;
+Mac web serving is single-threaded.
 
 ### Playground and voice coding
 
@@ -981,8 +987,10 @@ compact mode (it is for humans). Errors are token-cheap too:
   requests, and more): **20/20** (`tests/security_test.py`)
 - Main suite: **107/107** (`tests/run_tests.py`)
 - Native tests: **266 passed / 0 failed / 46 skipped**
-- Libraries: **72/72**
-- Windows/macOS structure tests: **36/36**
+- Libraries: **1844/1844** (`tests/libraries_test.py`)
+- Windows/macOS structure tests: **36/36** (`tests/windows_macos_test.py`)
+- OS-equal structure tests: **257/257** (`tests/os_equal_test.py`,
+  Linux cross-build + structure; real Windows/Mac execution pending CI)
 - ARM64 under qemu: **161/161**
 - Bootstrap: gen1 = gen2 = gen3 **byte-identical**
 
@@ -1015,15 +1023,16 @@ Measured and verified, with the proof level stated for each:
 | Platform | Status | Proof |
 |---|---|---|
 | Linux x86_64 | ✅ Full language, native | Self-hosted compiler, bootstrap byte-identical, full test gates |
-| Windows | ✅ Real-machine pass (subset) | Real Windows ran hello + GUI app, 2026-12-21 |
-| macOS | ✅ Real-machine pass (subset) | Real Mac ran hello, exit 0, 2026-12-21, after in-Scargox Mach-O signature fix |
+| Windows x86_64 | ⚠️ Compiler host built, proof pending | Host built from same self-hosted source; real-runner CI included, not yet green. Earlier subset hello + GUI ran on real Windows, 2026-12-21 |
+| macOS arm64 | ⚠️ Compiler host built, proof pending | Host built from same self-hosted source; real-runner CI included, not yet green. Earlier subset hello ran on a real Mac, 2026-12-21. No Mac GUI yet; web single-threaded |
 | Android (pure APK) | ✅ Real-phone pass | Pure Scargox APK v2.0 opens on Redmi 9, all tabs working, screenshots 2026-12-22 |
 | Android (emulator) | ✅ Pass | 32-bit ARM emulator, first frame drawn, full UI |
 | ARM64 | ✅ Emulated pass | 161/161 tests under qemu-aarch64: website server, SQLite, game, LLM |
 | ARM32 | ✅ Emulated pass | qemu-arm harness ALL PASS against the shipped armeabi-v7a library |
 
-Honest scope: Windows/macOS generation covers console programs and the
-app DSL today, not yet the full language runtime. Emulator/qemu passes
+Honest scope: Linux is full and proven. Windows/macOS compiler hosts
+are built from the same source; real-runner proof is pending and
+proven equality there is not claimed yet. Emulator/qemu passes
 are labelled as such and never presented as real-device passes. The
 Redmi 9 pass is a real device, confirmed by the owner's screenshots.
 
@@ -1059,8 +1068,9 @@ Where Scargox loses today (stated, not hidden):
 - **Renderer:** ~4.0x faster frame measured 2026-12-22 (248.1 -> 61.8 ms,
   same scene/quality); still a software renderer, not GPU/AAA.
 - **Tiny LLM lines:** PyTorch 58 lines vs Scargox 187 (manual backprop).
-- **Targets:** Windows/macOS are subsets; no wasm target yet; rope
-  strings not yet on ARM/Android/Windows/macOS runtimes.
+- **Targets:** Linux full; Windows x86_64 / macOS arm64 hosts built,
+  real-runner proof pending; no wasm target yet; rope strings not yet
+  on ARM/Android/Windows/macOS runtimes.
 - **Tooling:** no LSP/formatter/debugger maturity, no package registry,
   small hiring pool — the things companies need beyond speed.
 - **Unmeasured:** Java/C# were not benchmarked (toolchains too heavy for
@@ -1096,6 +1106,32 @@ size, startup, compile speed and large-codebase incremental check;
 behind on loop runtime, web close-mode throughput, default-on safety,
 community size and HTTPS. No number here is a promise for other
 machines or workloads.
+
+## Update 2026-12-28: three operating systems, honestly
+
+Scargox programming language by Vihan Labs: **903 libraries /
+8733 functions**, zero install, plain English intact
+(`set score to 95` + `print "Score is" and score` prints
+`Score is 95`).
+
+- **Linux x86_64: full and proven** — self-hosted compiler,
+  bootstrap gen1 = gen2 = gen3 byte-identical, full test gates.
+- **Windows x86_64 and macOS arm64 compiler hosts: built** from
+  the same self-hosted Scargox source (`selfhost/native_pe.scargox`,
+  `native_win.scargox`, `native_mac.scargox`), with installers
+  (`packaging/install-windows.ps1`, `packaging/install-macos.sh`)
+  and a CI workflow (`.github/workflows/os-equal.yml`) that runs
+  the built compiler on real Windows and Mac runners.
+- **Real Windows/Mac runner proof is pending** — the workflow is
+  included and **not yet green**, so proven equality on real
+  Windows/Mac is **not claimed yet**. Structure tests on Linux
+  (`tests/os_equal_test.py`) cross-build and parse the PE/Mach-O
+  bytes; they do not prove execution on those systems.
+- Builds are **unsigned**: expect Windows SmartScreen and macOS
+  Gatekeeper warnings (verify the sha256, then allow it). macOS
+  arm64 builds are ad-hoc signed, not notarized.
+- **No Mac GUI yet**, and Mac web serving is **single-threaded**.
+  See `packaging/PLATFORM-MATRIX.md` for the full matrix.
 
 Nobody promises companies will switch languages for one benchmark.
 Discord-class moves need ecosystem, safety guarantees, tooling,
@@ -1176,7 +1212,8 @@ Planned, not claimed:
 
 - Structs/classes, generics, modules/import improvements, closures,
   hash maps everywhere.
-- Full-language Windows/macOS runtimes; wasm target.
+- Real Windows/Mac runner proof (CI green), Mac GUI, signed/notarized
+  builds; wasm target.
 - Website: server TLS (HTTPS), websockets, database helpers.
 - Game: GLTF/OBJ model loading, textures, sound, physics, GPU path.
 - AI: autograd, f16/bf16/int8 tensors, mmap data.
