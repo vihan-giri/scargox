@@ -207,6 +207,46 @@ fn nb_mov_ri(g: dict, reg: i64, imm: i64) {
     }
 }
 
+// Allocate a function frame: sub rsp, frame, probing every
+// 4096-byte page on the way down when frame > 4096. Windows
+// commits only SizeOfStackCommit (64 KiB) plus ONE guard page
+// below it; a bare sub rsp of e.g. 77920 (the compiler's
+// largest frame) followed by a store at [rsp] jumps clean
+// over the guard page into reserved-but-uncommitted stack
+// and the loader reports STATUS_STACK_OVERFLOW
+// (0xC00000FD) before any user code runs -- that is exactly
+// how scargox.exe --version died on windows-latest while the
+// same code ran on Linux, whose stack faults grow anywhere
+// inside the rlimit. Touching each page in order (the
+// _chkstk discipline) makes Windows commit page by page.
+// r11 is caller-saved scratch, never an argument register in
+// the internal ABI (rdi/rsi/rdx/rcx/r8/r9), and nothing is
+// live in it at a prologue. Frames <= 4096 keep the exact
+// old single-sub encoding, so small functions are unchanged.
+fn nt_emit_frame_sub(g: dict, frame: i64) {
+    if frame <= 4096 {
+        nb_sub_ri(g, 4, frame)
+        return
+    }
+    pages = frame / 4096
+    rem = frame - pages * 4096
+    nb_mov_ri(g, 11, pages)
+    // loop: sub rsp,4096 ; or qword ptr [rsp],0 ;
+    //       dec r11 ; jnz loop   (17 bytes, rel8 = -17)
+    nb_sub_ri(g, 4, 4096)
+    nb_b(g, 72)
+    nb_b(g, 131)
+    nb_b(g, 12)
+    nb_b(g, 36)
+    nb_b(g, 0)
+    nb_b(g, 73)
+    nb_b(g, 255)
+    nb_b(g, 203)
+    nb_b(g, 117)
+    nb_b(g, 0 - 17)
+    if rem > 0 { nb_sub_ri(g, 4, rem) }
+}
+
 fn nb_push(g: dict, reg: i64) {
     if reg >= 8 { nb_b(g, 65) }
     nb_b(g, 80 + (reg & 7))
@@ -7797,7 +7837,7 @@ fn nt_emit_fn(g: dict, fi: i64) -> i64 {
     frame = frame + array_len(arr_h(g, "nt_reg_regs")) * 8
     frame = (frame + 15) / 16 * 16
     nt_reg_prologue(g, frame)
-    nb_sub_ri(g, 4, frame)
+    nt_emit_frame_sub(g, frame)
     gs(g, "nt_frame_slots", 0)
     gs(g, "nt_nscope", 0)
     gs(g, "nt_in_fn", 1)
@@ -7937,7 +7977,7 @@ fn nt_emit_main(g: dict, root: i64) -> i64 {
     frame = frame + array_len(arr_h(g, "nt_reg_regs")) * 8
     frame = (frame + 15) / 16 * 16
     nt_reg_prologue(g, frame)
-    nb_sub_ri(g, 4, frame)
+    nt_emit_frame_sub(g, frame)
     gs(g, "nt_frame_slots", 0)
     gs(g, "nt_nscope", 0)
     gs(g, "nt_in_fn", 1)
