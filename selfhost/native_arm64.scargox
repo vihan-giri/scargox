@@ -4592,8 +4592,19 @@ fn na_emit_runtime(g: dict) {
 // clock_gettime 113, nanosleep 101. AT_FDCWD = -100.
 fn na_syscall(g: dict, num: i64) {
     if gi(g, "na_target") == 2 {
+        // Darwin route is a bl into the shim, unlike the
+        // Linux svc leaf: bl overwrites x30, and most
+        // na_syscall callers are leaf runtime routines
+        // that never saved their return address (rt_is_dir
+        // first in compiler main: ret looped into itself,
+        // sp grew 128 per lap, SIGSEGV before --version).
+        // Save/restore x30 here so every caller keeps the
+        // Linux leaf contract. 16-byte push keeps SP
+        // 16-aligned; fork/exec child stacks are valid.
+        na_push(g, 30)
         na_mov_imm(g, 7, num)
         na_bl(g, "rt_darwin_arm")
+        na_pop(g, 30)
         return
     }
     na_mov_imm(g, 8, num)
@@ -9892,7 +9903,7 @@ fn na_emit_sys_runtime(g: dict) {
 
     // rt_is_dir(x0=path) -> 0/1 ; newfstatat + S_ISDIR
     na_label(g, "rt_is_dir")
-    na_sub_imm(g, 31, 31, 128)
+    na_sub_imm(g, 31, 31, 160)
     na_mov_rr(g, 1, 0)
     na_mov_imm(g, 0, 0 - 100)
     na_mov_rr(g, 2, 31)
@@ -9901,21 +9912,23 @@ fn na_emit_sys_runtime(g: dict) {
     lbl_fail = na_new_label(g, "rt_id_fail")
     na_cmp_imm(g, 0, 0)
     na_bcond(g, 1, lbl_fail)
-    na_ldrw_off(g, 0, 31, 16)
+    mode_off = 16
+    if gi(g, "na_target") == 2 { mode_off = 24 }
+    na_ldrw_off(g, 0, 31, mode_off)
     na_mov_imm(g, 9, 61440)
     na_rr(g, 2315255808, 0, 0, 9)
     na_cmp_imm(g, 0, 16384)
     na_cset(g, 0, 0)
-    na_add_imm(g, 31, 31, 128)
+    na_add_imm(g, 31, 31, 160)
     na_ret(g)
     na_label(g, lbl_fail)
     na_mov_imm(g, 0, 0)
-    na_add_imm(g, 31, 31, 128)
+    na_add_imm(g, 31, 31, 160)
     na_ret(g)
 
     // rt_file_size(x0=path) -> st_size or -1
     na_label(g, "rt_file_size")
-    na_sub_imm(g, 31, 31, 128)
+    na_sub_imm(g, 31, 31, 160)
     na_mov_rr(g, 1, 0)
     na_mov_imm(g, 0, 0 - 100)
     na_mov_rr(g, 2, 31)
@@ -9925,16 +9938,16 @@ fn na_emit_sys_runtime(g: dict) {
     na_cmp_imm(g, 0, 0)
     na_bcond(g, 1, lbl_fail)
     na_ldr_off(g, 0, 31, 48)
-    na_add_imm(g, 31, 31, 128)
+    na_add_imm(g, 31, 31, 160)
     na_ret(g)
     na_label(g, lbl_fail)
     na_mov_imm(g, 0, 0 - 1)
-    na_add_imm(g, 31, 31, 128)
+    na_add_imm(g, 31, 31, 160)
     na_ret(g)
 
     // rt_file_mtime(x0=path) -> st_mtime (seconds) or -1
     na_label(g, "rt_file_mtime")
-    na_sub_imm(g, 31, 31, 128)
+    na_sub_imm(g, 31, 31, 160)
     na_mov_rr(g, 1, 0)
     na_mov_imm(g, 0, 0 - 100)
     na_mov_rr(g, 2, 31)
@@ -9944,11 +9957,11 @@ fn na_emit_sys_runtime(g: dict) {
     na_cmp_imm(g, 0, 0)
     na_bcond(g, 1, lbl_fail)
     na_ldr_off(g, 0, 31, 88)
-    na_add_imm(g, 31, 31, 128)
+    na_add_imm(g, 31, 31, 160)
     na_ret(g)
     na_label(g, lbl_fail)
     na_mov_imm(g, 0, 0 - 1)
-    na_add_imm(g, 31, 31, 128)
+    na_add_imm(g, 31, 31, 160)
     na_ret(g)
 
     // rt_rename_file(x0=from, x1=to) -> 0/1
