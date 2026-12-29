@@ -42,6 +42,8 @@ fn nb_init(g: dict) {
     array_clear(arr_h(g, "nbfv_los"))
     array_clear(arr_h(g, "nbfv_his"))
     array_clear(arr_h(g, "nbbss_names"))
+    array_clear(arr_h(g, "nt_cold_lbl"))
+    array_clear(arr_h(g, "nt_cold_val"))
     gs(g, "nt_nfn", 0)
     gs(g, "nt_nconst", 0)
     gs(g, "nt_nrec", 0)
@@ -226,7 +228,14 @@ fn nb_mov_ri(g: dict, reg: i64, imm: i64) {
 fn nt_emit_frame_sub(g: dict, frame: i64) {
     if frame <= 4096 {
         nb_sub_ri(g, 4, frame)
-        if frame > 0 {
+        // Linux grows the stack VMA to the fault address, so a
+        // <=4096 frame needs no probe touch (the first slot
+        // access or call push faults the page in); the probe
+        // was a memory RMW in every function prologue. Windows
+        // keeps it: its guard page commits one page at a time.
+        // SCARGOX_NO_OPT keeps the old exact codegen.
+        if frame > 0 && (gi(g, "nt_target") == 1 ||
+                gi(g, "nt_opt") == 0) {
             // touch final page: or qword ptr [rsp],0
             nb_b(g, 72)
             nb_b(g, 131)
@@ -416,6 +425,23 @@ fn nb_idiv(g: dict, reg: i64) {
     nb_rex(g, 0, 0, reg)
     nb_b(g, 247)
     nb_modrm(g, 3, 7, reg)
+}
+
+// imul reg (signed rdx:rax = rax * reg, full 128-bit product)
+fn nb_imul_r(g: dict, reg: i64) {
+    nb_rex(g, 0, 0, reg)
+    nb_b(g, 247)
+    nb_modrm(g, 3, 5, reg)
+}
+
+// lea dst, [base + index * 2^scale]  (base&7 != 5: mod00 with
+// rm=101 would be rip-relative, not [rbp]/[r13])
+fn nb_lea_sib(g: dict, dst: i64, base: i64, index: i64,
+              scale: i64) {
+    nb_rex(g, dst, index, base)
+    nb_b(g, 141)
+    nb_modrm(g, 0, dst, 4)
+    nb_b(g, (scale << 6) | ((index & 7) << 3) | (base & 7))
 }
 
 fn nb_neg(g: dict, reg: i64) {
@@ -1180,12 +1206,16 @@ fn nt_emit_runtime(g: dict) {
     nb_mov_rr(g, 7, 13)
     nb_call(g, "rt_strlen")
     nb_mov_rr(g, 15, 0)
-    // rope above 8192 bytes total: link, do not copy. A
+    // rope above 256 bytes total: link, do not copy. A
     // total that wrapped negative is the clean OOM exit.
+    // (Was 8192: append-building a page/source string copied
+    // quadratically up to 8KB before linking. Flattening is
+    // cached in the node, so a consumer pays one O(n) copy
+    // either way; len() stays O(1) on the node.)
     nb_lea_idx(g, 0, 14, 15, 0)
     nb_cmp_ri(g, 0, 0)
     nb_jcc(g, 12, "rt_strcat_oom")
-    nb_cmp_ri(g, 0, 8192)
+    nb_cmp_ri(g, 0, 256)
     nb_jcc(g, 15, "rt_strcat_rope")
     nb_mov_rr(g, 7, 12)
     nb_call(g, "rt_str_flat")
@@ -3976,6 +4006,91 @@ fn nt_emit_divmod(g: dict, op: str, line: i64) {
     nb_label(g, lbl_done)
 }
 
+// Constant-divisor strength reduction (the Rust/LLVM trick):
+// x / d and x % d for a compile-time d become a 128-bit
+// multiply + correction instead of idiv (~20-40 cycles).
+// rax = x in, result in rax; clobbers rcx/rdx/r8/r9/r11.
+// Returns 1 when emitted, 0 to fall back to nt_emit_divmod
+// (d in {-1,0,1} or |d| > 2^62 keep the checked idiv path,
+// so INT64_MIN / -1 and divide-by-zero errors are unchanged).
+//
+// Method, a = |d|, M = ceil(2^63 / a) = (2^63-1)/a + 1, which
+// the compiler computes in plain i64 (a >= 2, so M <= 2^62):
+// q0 = floor(M*x / 2^63) from the signed 128-bit product
+// (rdx:rax >> 63). M = 2^63/a + delta with 0 <= delta < 1,
+// so q0 is the true truncating quotient q, q+1 (x >= 0), or
+// q-1/q-2 (x < 0) -- never further. r = x - q0*a (wrapping
+// hardware arithmetic; the true r fits i64 for a <= 2^62)
+// then decides the correction: x >= 0 and r < 0 means q0 was
+// one too big; x < 0 and r > 0 means one (or two) too small.
+// The remainder for d and for a is the same (sign of x), and
+// the quotient negates for d < 0. The r sign test is a
+// separate test, never the sub flags: r = x - q0*a can wrap
+// (x = INT64_MIN, a = 3) and the sub overflow flag would
+// flip a jle/jge. Verified against truncating
+// division on 634k cases incl. INT64_MIN/MAX before landing.
+fn nt_emit_divmod_const(g: dict, op: str, imm: i64) -> i64 {
+    if gi(g, "nt_opt") == 0 { return 0 }
+    if imm >= 0 - 1 && imm <= 1 { return 0 }
+    a = imm
+    if a < 0 { a = 0 - a }
+    if a > 4611686018427387904 { return 0 }
+    magic = 9223372036854775807 / a + 1
+    lbl_neg = nt_new_label(g, "nt_dm_neg")
+    lbl_done = nt_new_label(g, "nt_dm_done")
+    nb_mov_rr(g, 1, 0)
+    nb_mov_ri(g, 0, magic)
+    nb_imul_r(g, 1)
+    // q0 = (rax >> 63) + rdx*2  (logical shift, one lea)
+    nx_shift_ri(g, 5, 0, 63)
+    nb_lea_sib(g, 8, 0, 2, 1)
+    if op == "%" {
+        // only r is needed: q0*a in r8, r = x - q0*a in rcx
+        nb_imul_ri(g, 8, a)
+        nb_test_rr(g, 1, 1)
+        nb_jcc(g, 12, lbl_neg)
+        nb_sub_rr(g, 1, 8)
+        nb_test_rr(g, 1, 1)
+        nb_jcc(g, 13, lbl_done)
+        nb_add_ri(g, 1, a)
+        nb_jmp(g, lbl_done)
+        nb_label(g, lbl_neg)
+        nb_sub_rr(g, 1, 8)
+        nb_test_rr(g, 1, 1)
+        nb_jcc(g, 14, lbl_done)
+        nb_sub_ri(g, 1, a)
+        nb_test_rr(g, 1, 1)
+        nb_jcc(g, 14, lbl_done)
+        nb_sub_ri(g, 1, a)
+        nb_label(g, lbl_done)
+        nb_mov_rr(g, 0, 1)
+        return 1
+    }
+    // quotient: r = x - q0*a in rcx, q0 adjusted in r8
+    nb_mov_rr(g, 9, 8)
+    nb_imul_ri(g, 9, a)
+    nb_test_rr(g, 1, 1)
+    nb_jcc(g, 12, lbl_neg)
+    nb_sub_rr(g, 1, 9)
+    nb_test_rr(g, 1, 1)
+    nb_jcc(g, 13, lbl_done)
+    nb_dec(g, 8)
+    nb_jmp(g, lbl_done)
+    nb_label(g, lbl_neg)
+    nb_sub_rr(g, 1, 9)
+    nb_test_rr(g, 1, 1)
+    nb_jcc(g, 14, lbl_done)
+    nb_inc(g, 8)
+    nb_sub_ri(g, 1, a)
+    nb_test_rr(g, 1, 1)
+    nb_jcc(g, 14, lbl_done)
+    nb_inc(g, 8)
+    nb_label(g, lbl_done)
+    if imm < 0 { nb_neg(g, 8) }
+    nb_mov_rr(g, 0, 8)
+    return 1
+}
+
 // rax = f64 bits -> rax = i64, checked like the C backend
 // cgx_float_to_i64 (and the ARM64 backend): NaN or a value
 // outside [-2^63, 2^63) is a friendly error, never the
@@ -4145,6 +4260,22 @@ fn nt_check_fail(g: dict, msg: str) {
 // other add keeps the friendly error.
 fn nt_emit_ovf_check(g: dict, is_sub: i64, line: i64) {
     if gi(g, "nt_no_ovf") == 1 { return }
+    if gi(g, "nt_opt") == 1 {
+        // Cold outlining: the hot path is one jo to a stub
+        // emitted after all user functions (nt_flush_cold);
+        // the stub loads line*2+is_sub and jumps to the shared
+        // rt_ovf_trap, whose message is byte-identical. This
+        // removes a ~28-byte error block (and a unique string
+        // constant) from between every checked +,-,* site --
+        // icache and compile time both shrink. The trap exits
+        // the process, so the stub never returns.
+        lbl_cold = nt_new_label(g, "nt_ovf_cold")
+        nb_jcc(g, 0, lbl_cold)
+        array_push_str(arr_h(g, "nt_cold_lbl"), lbl_cold)
+        array_push_int(arr_h(g, "nt_cold_val"),
+                       line * 2 + is_sub)
+        return
+    }
     lbl_ok = nt_new_label(g, "nt_ovf_ok")
     nb_jcc(g, 1, lbl_ok)
     if gi(g, "nt_small") == 1 {
@@ -4163,6 +4294,26 @@ fn nt_emit_ovf_check(g: dict, is_sub: i64, line: i64) {
                       str_of_int(line) + ".\n")
     }
     nb_label(g, lbl_ok)
+}
+
+// Emit the queued cold overflow stubs (see nt_emit_ovf_check)
+// once, after every user/runtime-source function and before
+// the hand-written runtime, so no error block sits in hot
+// code. Each stub is reachable only via its jo fixup, which
+// is also how dead-runtime elimination keeps it (and through
+// its jmp, rt_ovf_trap) alive.
+fn nt_flush_cold(g: dict) {
+    lbls = arr_h(g, "nt_cold_lbl")
+    vals = arr_h(g, "nt_cold_val")
+    i = 0
+    while i < array_len(lbls) {
+        nb_label(g, array_get_str(lbls, i))
+        nb_mov_ri(g, 7, array_get_int(vals, i))
+        nb_jmp(g, "rt_ovf_trap")
+        i = i + 1
+    }
+    array_clear(lbls)
+    array_clear(vals)
 }
 
 // real program error (same as C backend): do not fall back
@@ -4606,6 +4757,10 @@ fn nt_bin(g: dict, e: i64) -> i64 {
                     nt_check_fail(g, "Oops! Dividing by zero at " +
                                   "line " + str_of_int(line) +
                                   ".\n")
+                    nt_set_type(g, "i64")
+                    return 0
+                }
+                if nt_emit_divmod_const(g, op, imm) == 1 {
                     nt_set_type(g, "i64")
                     return 0
                 }
@@ -7293,6 +7448,23 @@ fn nt_compound(g: dict, e: i64, op: str, t: str, vi: i64,
         if dst == 0 { nt_store_var(g, vi, 0) }
         return 0
     }
+    // optimizer: /= and %= by a constant use the same magic
+    // multiply as x / d (no idiv); other constants fall
+    // through to the generic checked path below.
+    if (t == "i64" || t == "i32") &&
+            node_tag(g, node_b(g, e)) == "int" &&
+            (op == "/=" || op == "%=") {
+        imm = parse_int(node_s(g, node_b(g, e)))
+        if imm > 1 || imm < 0 - 1 {
+            nt_load_var(g, 0, vi)
+            base_op = "/"
+            if op == "%=" { base_op = "%" }
+            if nt_emit_divmod_const(g, base_op, imm) == 1 {
+                nt_store_var(g, vi, 0)
+                return 0
+            }
+        }
+    }
     // optimizer: compound assign with leaf RHS (float/int var
     // or const) without push/pop; same ops and overflow checks
     rhs = node_b(g, e)
@@ -8533,6 +8705,7 @@ fn compile_native_source(g: dict, src: str,
         if nt_emit_fn(g, fi) < 0 { return 0 - 1 }
         fi = fi + 1
     }
+    nt_flush_cold(g)
     nt_emit_runtime(g)
     nx_emit_mem_runtime(g)
     nx_emit_dict_runtime(g)

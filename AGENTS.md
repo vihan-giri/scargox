@@ -37,6 +37,15 @@ Dev checks: `--fast`/`--dev` · `--small` smaller native binary
 (measured: large codebase 2,321,704 B vs Blood 2,386,184 B) · `--timings` native timings · `--emit-c` removed
 (friendly error, rc=1) · Errors: `--json`
 Pack: `./scargox pack f.scargox` → `f.scargoxz`, run it directly.
+Speed (x86_64 native, 2026-12-29): constant-divisor `/`/`%` (and
+`/=`/`%=`) compile to a magic-multiply + correction, not `idiv`;
+overflow error blocks are cold-outlined behind one `jo`; dict
+keys are pointer-compared when the same literal is looked up
+again; string concat ropes above 256 bytes. Measured same-day
+interleaved A/B on a loaded box (min of 15): `i%7` loop 100M
+2.2x, fib(32) 1.15x, append-string loop ~10x, hello startup
+0.28->0.17 ms/run, website binary -18%; web req/s and array
+sum at parity. Not 100x -- honest numbers only.
 Playground: `./scargox playground` · Voice: `./scargox voice "set x to five print x" --run`
 
 ## Compact syntax (prefer this when writing code)
