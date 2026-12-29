@@ -2478,6 +2478,17 @@ fn cgxrt_web_respond_str(fd: i64, out: i64, status: i64,
 // name is the decoded path after /static/. On a hit, result
 // ptr/len/type_ptr/type_len are stored at scratch+3200.. and 1
 // is returned; on any miss/guard failure 0 (fall through to 404).
+// The file is opened component by component from the static
+// folder with openat + O_NOFOLLOW (Linux flag values; the
+// macOS/Windows/ARM64 syscall layers translate them), so a
+// symlink inside the static folder -- the file itself or an
+// intermediate folder, e.g. public/notes.txt pointing at a
+// private file outside -- is refused instead of followed,
+// with no check-then-open race. The static folder itself is
+// the operator's own choice and may be a symlink; only what
+// is inside it is confined. Empty, "." and ".." components
+// and backslashes are refused here too (the route guard
+// already refuses ".." and backslash in the decoded path).
 fn cgxrt_web_static_type(name: str) -> str {
     dot = 0 - 1
     i = 0
@@ -2496,6 +2507,54 @@ fn cgxrt_web_static_type(name: str) -> str {
     if ext == ".html" { return "text/html; charset=utf-8" }
     return "application/octet-stream"
 }
+// Open name under the static folder, refusing symlinks in
+// every component below the folder itself. Returns the
+// file fd, or -1 on any miss/guard failure. Flags are
+// Linux values: O_DIRECTORY 65536, O_NOFOLLOW 131072,
+// O_NONBLOCK 2048 (final open only, so a fifo planted in
+// the static folder cannot block a worker; the caller
+// fstats and serves regular files only).
+fn cgxrt_web_static_open(name: str) -> i64 {
+    dir = ""
+    dir = cgxrt_web_gets("static_dir")
+    if dir == "" { dir = "/" }
+    fd = cgxrt_web_sys(2, __ptr(dir), 65536, 0)
+    if fd < 0 { return 0 - 1 }
+    start = 0
+    while start <= len(name) {
+        end = start
+        while end < len(name) && byte_at(name, end) != 47 {
+            end = end + 1
+        }
+        comp = ""
+        comp = substr(name, start, end - start)
+        last = end >= len(name)
+        bad = len(comp) == 0 || comp == "." || comp == ".."
+        j = 0
+        while j < len(comp) {
+            if byte_at(comp, j) == 92 { bad = true }
+            j = j + 1
+        }
+        if bad {
+            cgxrt_web_sys(3, fd, 0, 0)
+            return 0 - 1
+        }
+        flags = 131072
+        if last {
+            flags = flags + 2048
+        } else {
+            flags = flags + 65536
+        }
+        next = cgxrt_web_sys(257, fd, __ptr(comp), flags)
+        cgxrt_web_sys(3, fd, 0, 0)
+        if next < 0 { return 0 - 1 }
+        fd = next
+        if last { return fd }
+        start = end + 1
+    }
+    cgxrt_web_sys(3, fd, 0, 0)
+    return 0 - 1
+}
 fn cgxrt_web_static_hit(scratch: i64, name: str) -> i64 {
     names = cgxrt_web_arr("s_name")
     i = 0
@@ -2513,9 +2572,7 @@ fn cgxrt_web_static_hit(scratch: i64, name: str) -> i64 {
         i = i + 1
     }
     if array_len(names) >= 64 { return 0 }
-    full = cgxrt_web_gets("static_dir") + "/" + name
-    if len(full) > 1023 { full = substr(full, 0, 1023) }
-    fd = cgxrt_web_sys(2, __ptr(full), 0, 0)
+    fd = cgxrt_web_static_open(name)
     if fd < 0 { return 0 }
     statbuf = __alloc(144)
     sr = cgxrt_web_sys(5, fd, statbuf, 0)

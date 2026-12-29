@@ -13,7 +13,13 @@
   Constant mistakes are caught at compile time.
 - **Web server guards:** path traversal refused, header injection
   escaped, method whitelist, header/body size caps, slow-client
-  timeouts, bounded queue with fast 503 under overload.
+  timeouts, bounded queue with fast 503 under overload. Static
+  files are opened component by component without following
+  symlinks inside the static folder (the file itself or an
+  intermediate folder; on Windows, reparse points such as
+  symlinks/junctions), so a link planted in `public/` cannot
+  serve a file outside it. The static folder itself is the
+  operator's choice and may be a symlink.
 - **`store()` guards:** POST only, escaped fields, 10 MiB file cap
   (507), cross-site browser POSTs refused (403; Origin/Referer/
   Sec-Fetch-Site checked against Host, `SCARGOX_STORE_CSRF=off`
@@ -26,11 +32,23 @@
   reserved/documentation and other non-global destinations are
   refused by default, by name (`localhost`, `.local`, …) and by
   resolved address; the validated address is the one connected.
-  Local/LAN APIs opt in explicitly with
+  A literal IP target is classified from its text even when a
+  proxy is configured, so the proxy is never asked to fetch a
+  private address; a name the proxy itself resolves to a
+  private address cannot be checked here and remains the
+  proxy operator's responsibility. Local/LAN APIs opt in
+  explicitly with
   `SCARGOX_ALLOW_PRIVATE_HOSTS=localhost,192.168.1.10` (preferred)
   or `SCARGOX_ALLOW_PRIVATE_URLS=1`.
+- **`scargox add` guards:** a package name (built-in library,
+  folder basename or git repo basename) must be one safe path
+  component — `scargox add ../../x` cannot write outside
+  `scargox_packages/` — and the `scargox.toml` entry is escaped,
+  so a crafted folder path or git URL cannot inject extra
+  manifest keys or sections.
 - Verified by `tests/security_test.py` (attack cases include
-  CSRF, rate limiting and SSRF).
+  CSRF, rate limiting, SSRF including through a proxy, static
+  symlink escape and `add` traversal/TOML injection).
 
 ## Honest limits
 Scargox has a compile-time borrow/ownership checker for the
@@ -40,7 +58,11 @@ use-after-close; 2026-12-22), but it is not Rust's borrow
 checker: no lifetimes, moves, thread-safety or Rattle-style
 formal proof. Safety is runtime-checked + compile-time
 definite-error checks, not mathematically proven. We say this
-plainly.
+plainly. Builtins whose names start with `__` (for example
+`__mem8`, `__syscall6`, `__slice_raw`) are internal escape
+hatches for the runtime itself: they bypass the safety checks
+above, so a program that uses them is on its own, exactly like
+unsafe code in other languages. Normal programs never need them.
 
 ## Reporting
 Found a security hole? Please report it privately to the

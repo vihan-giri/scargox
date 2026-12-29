@@ -122,23 +122,178 @@ fn libs_cli(g: dict) -> i64 {
     return 0
 }
 
+// A package name becomes one file/folder inside
+// scargox_packages/ and one scargox.toml key, so it must be
+// a single safe path component on every host: no separator
+// ("/" or "\"), no "." / "..", no control bytes, none of
+// the Windows-invalid component characters <>:"|?*, no
+// trailing dot/space (Windows strips those, turning
+// ".. " back into ".."), and no reserved DOS device name.
+// A bare library name, a folder basename and a git repo
+// basename are all checked with this before anything is
+// copied or cloned, so `scargox add ../../x` can never
+// write outside scargox_packages/.
+fn add_name_ok(name: str) -> bool {
+    if len(name) == 0 || len(name) > 200 { return false }
+    if name == "." || name == ".." { return false }
+    last = byte_at(name, len(name) - 1)
+    if last == 46 || last == 32 { return false }
+    i = 0
+    while i < len(name) {
+        c = byte_at(name, i)
+        if c < 32 || c == 127 { return false }
+        if c == 47 || c == 92 || c == 60 || c == 62 ||
+                c == 58 || c == 34 || c == 124 || c == 63 ||
+                c == 42 {
+            return false
+        }
+        i = i + 1
+    }
+    base = ""
+    base = upper(name)
+    dot = index_of(base, ".")
+    if dot >= 0 { base = substr(base, 0, dot) }
+    reserved = " CON PRN AUX NUL COM1 COM2 COM3 COM4 COM5 " +
+        "COM6 COM7 COM8 COM9 LPT1 LPT2 LPT3 LPT4 LPT5 " +
+        "LPT6 LPT7 LPT8 LPT9 "
+    if str_contains(reserved, " " + base + " ") {
+        return false
+    }
+    return true
+}
+
+// Escape a string for a TOML basic string ("..."): the
+// manifest entry must stay one entry even when a folder
+// path or git URL contains a quote, a backslash (Windows
+// paths) or a newline. Without this a crafted target
+// could inject extra TOML keys/sections into scargox.toml.
+fn add_toml_escape(s: str) -> str {
+    out = ""
+    hex = "0123456789ABCDEF"
+    i = 0
+    while i < len(s) {
+        c = byte_at(s, i)
+        if c == 92 {
+            out = out + chr(92) + chr(92)
+        } elif c == 34 {
+            out = out + chr(92) + chr(34)
+        } elif c == 10 {
+            out = out + chr(92) + "n"
+        } elif c == 13 {
+            out = out + chr(92) + "r"
+        } elif c == 9 {
+            out = out + chr(92) + "t"
+        } elif c == 8 {
+            out = out + chr(92) + "b"
+        } elif c == 12 {
+            out = out + chr(92) + "f"
+        } elif c < 32 || c == 127 {
+            out = out + chr(92) + "u00" +
+                substr(hex, c / 16, 1) + substr(hex, c % 16, 1)
+        } else {
+            out = out + substr(s, i, 1)
+        }
+        i = i + 1
+    }
+    return out
+}
+
+// TOML key for a package name: bare when every byte is in
+// [A-Za-z0-9_-] (the common case, unchanged manifest
+// format), quoted+escaped otherwise (e.g. a folder named
+// my.lib), so the key can never break out of its entry.
+fn add_toml_key(name: str) -> str {
+    i = 0
+    while i < len(name) {
+        c = byte_at(name, i)
+        ok = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) ||
+            (c >= 48 && c <= 57) || c == 95 || c == 45
+        if !ok {
+            return chr(34) + add_toml_escape(name) + chr(34)
+        }
+        i = i + 1
+    }
+    if len(name) == 0 {
+        return chr(34) + chr(34)
+    }
+    return name
+}
+
+// Copy one package file without following a pre-planted
+// symlink at the destination (same unlink-first pattern
+// as the compiler cache): unlink removes the link itself,
+// then the copy creates a fresh regular file inside
+// scargox_packages/. Copying a file onto itself (adding a
+// folder that already is the package folder) is a no-op.
+fn add_copy_into(src: str, dest: str) -> bool {
+    if host_same_file(src, dest) == 1 { return true }
+    if is_dir(dest) { return false }
+    delete_file(dest)
+    return copy_file(src, dest)
+}
+
+fn add_ensure_pkg(pkg_dir: str) -> bool {
+    make_dir(pkg_dir)
+    return is_dir(pkg_dir)
+}
+
 fn add_cli(g: dict, target: str) -> i64 {
     if target == "" {
         print_err("usage: scargox add <library|folder|git-url>")
         return 1
     }
     pkg_dir = path_join(current_dir(), "scargox_packages")
-    make_dir(pkg_dir)
     name = ""
-    lib_path = path_join(path_join(gstr(g, "compiler_dir"),
-                                   "libraries"), target + ".scargox")
-    if file_exists(lib_path) && !is_dir(lib_path) {
+    // Built-in library: only a single safe component can be
+    // a library name. A target with a separator or ".."
+    // never reaches the libraries/ path join, so it cannot
+    // read or overwrite a .scargox file outside libraries/
+    // and scargox_packages/; it can still be a folder or a
+    // git URL below, whose destination name is checked too.
+    lib_path = ""
+    if add_name_ok(target) {
+        lib_path = path_join(path_join(gstr(g, "compiler_dir"),
+                                       "libraries"),
+                             target + ".scargox")
+    }
+    if lib_path != "" && file_exists(lib_path) &&
+            !is_dir(lib_path) {
         name = target
-        copy_file(lib_path, path_join(pkg_dir, name + ".scargox"))
+        if !add_ensure_pkg(pkg_dir) {
+            print_err("error: cannot create scargox_packages/")
+            return 1
+        }
+        if !add_copy_into(lib_path,
+                          path_join(pkg_dir, name + ".scargox")) {
+            print_err("error: cannot copy library '" +
+                      add_toml_escape(name) +
+                      "' into scargox_packages/")
+            return 1
+        }
     } elif is_dir(target) {
         name = path_basename(path_abs(target))
+        if !add_name_ok(name) {
+            print_err("error: bad package name '" +
+                      add_toml_escape(name) +
+                      "' from folder '" +
+                      add_toml_escape(target) + "'")
+            print_err("Rename the folder to a plain name " +
+                      "(no path separators or control " +
+                      "characters) and try again.")
+            return 1
+        }
+        if !add_ensure_pkg(pkg_dir) {
+            print_err("error: cannot create scargox_packages/")
+            return 1
+        }
         dest = path_join(pkg_dir, name)
         make_dir(dest)
+        if !is_dir(dest) {
+            print_err("error: cannot create " +
+                      "scargox_packages/" +
+                      add_toml_escape(name))
+            return 1
+        }
         names = dict()
         count = split_lines(list_dir(target), names)
         names = sorted_names(names, count)
@@ -146,15 +301,23 @@ fn add_cli(g: dict, target: str) -> i64 {
         i = 0
         while i < count {
             fn_name = get_str(names, str_of_int(i))
-            if ends_with(fn_name, ".scargox") {
-                copy_file(path_join(target, fn_name),
-                          path_join(dest, fn_name))
+            if ends_with(fn_name, ".scargox") &&
+                    add_name_ok(fn_name) {
+                if !add_copy_into(path_join(target, fn_name),
+                                  path_join(dest, fn_name)) {
+                    print_err("error: cannot copy '" +
+                              add_toml_escape(fn_name) +
+                              "' into scargox_packages/" +
+                              add_toml_escape(name) + "/")
+                    return 1
+                }
                 copied = copied + 1
             }
             i = i + 1
         }
         if copied == 0 {
-            print_err("error: no .scargox files in " + target)
+            print_err("error: no .scargox files in " +
+                      add_toml_escape(target))
             return 1
         }
     } elif starts_with(target, "https://") ||
@@ -165,6 +328,17 @@ fn add_cli(g: dict, target: str) -> i64 {
         name = path_basename(t)
         if ends_with(name, ".git") {
             name = substr(name, 0, len(name) - 4)
+        }
+        if !add_name_ok(name) {
+            print_err("error: bad package name '" +
+                      add_toml_escape(name) +
+                      "' from git URL '" +
+                      add_toml_escape(target) + "'")
+            return 1
+        }
+        if !add_ensure_pkg(pkg_dir) {
+            print_err("error: cannot create scargox_packages/")
+            return 1
         }
         dest = path_join(pkg_dir, name)
         if is_dir(dest) {
@@ -178,7 +352,8 @@ fn add_cli(g: dict, target: str) -> i64 {
             }
         }
     } else {
-        print_err("error: cannot find library or folder '" + target + "'")
+        print_err("error: cannot find library or folder '" +
+                  add_toml_escape(target) + "'")
         print_err("Run ./scargox libs to see built-in libraries.")
         return 1
     }
@@ -189,14 +364,21 @@ fn add_cli(g: dict, target: str) -> i64 {
         count = split_lines(read(manifest), lines)
     }
     has_deps = false
-    entry = name + " = \"" + target + "\""
+    // Escaped key + value: one manifest entry, always,
+    // whatever bytes the folder path / git URL carried.
+    entry = add_toml_key(name) + " = " + chr(34) +
+        add_toml_escape(target) + chr(34)
+    legacy_entry = name + " = " + chr(34) + target + chr(34)
     has_entry = false
     i = 0
     while i < count {
         if trim(get_str(lines, str_of_int(i))) == "[dependencies]" {
             has_deps = true
         }
-        if get_str(lines, str_of_int(i)) == entry { has_entry = true }
+        if get_str(lines, str_of_int(i)) == entry ||
+                get_str(lines, str_of_int(i)) == legacy_entry {
+            has_entry = true
+        }
         i = i + 1
     }
     if !has_deps {

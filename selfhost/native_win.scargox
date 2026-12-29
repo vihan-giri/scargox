@@ -666,8 +666,8 @@ fn cgxrt_win_entry(argc_ptr: i64, argv_ptr: i64,
 fn cgxrt_win_open_common(st: i64, wide: i64, flags: i64,
                          mode: i64) -> i64 {
     // known bits: accmode|CREAT|EXCL|NOCTTY|TRUNC|APPEND|
-    // NONBLOCK|DIRECTORY|CLOEXEC = 593859
-    if (flags & (0 - 593860)) != 0 { return 0 - 22 }
+    // NONBLOCK|DIRECTORY|NOFOLLOW|CLOEXEC = 724931
+    if (flags & (0 - 724932)) != 0 { return 0 - 22 }
     acc = flags & 3
     if acc == 3 { return 0 - 22 }
     if cgxrt_win_free_fd(st) < 0 { return 0 - 24 }
@@ -715,9 +715,34 @@ fn cgxrt_win_open_common(st: i64, wide: i64, flags: i64,
     cgxrt_win_zero(ext, 32)
     __mem_set32(ext, 0, 32)
     __mem_set32(ext, 4, file_attrs)
-    __mem_set32(ext, 8, 33554432)
+    ext_flags = 33554432
+    if (flags & 131072) != 0 {
+        // O_NOFOLLOW: FILE_FLAG_OPEN_REPARSE_POINT
+        // (2097152) opens the link itself instead of its
+        // target, so the handle check below decides on
+        // the object actually opened -- no check-then-open
+        // race. Every reparse point (symlink, junction,
+        // cloud placeholder) is refused with -ELOOP, the
+        // closest Windows shape of Linux O_NOFOLLOW.
+        ext_flags = ext_flags + 2097152
+    }
+    __mem_set32(ext, 8, ext_flags)
     h = __win_call("CreateFile2", wide, access, 7, disp, ext, 0)
     if h == 0 - 1 { return cgxrt_win_err(st) }
+    if (flags & 131072) != 0 {
+        info = __alloc(64)
+        cgxrt_win_zero(info, 64)
+        if __win_call("GetFileInformationByHandle", h, info,
+                      0, 0, 0, 0) == 0 {
+            r = cgxrt_win_err(st)
+            __win_call("CloseHandle", h, 0, 0, 0, 0, 0)
+            return r
+        }
+        if (__mem32(info, 0) & 1024) != 0 {
+            __win_call("CloseHandle", h, 0, 0, 0, 0, 0)
+            return 0 - 40
+        }
+    }
     fd = cgxrt_win_free_fd(st)
     if fd < 0 {
         __win_call("CloseHandle", h, 0, 0, 0, 0, 0)

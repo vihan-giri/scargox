@@ -4149,9 +4149,13 @@ fn cgxrt_nd_dns_read_name(data: i64, n: i64, pos: i64) -> str {
 // the client to a private one. Honest limits: a name the
 // operator allowlists may rebind (that is what allowlisting
 // means), a configured proxy resolves names itself (the
-// name check still applies, its answers cannot be checked
-// here), and a public address that forwards into a LAN
-// (NAT/port-forward the operator set up) looks public.
+// name check still applies, and a literal IP target is
+// classified from its text before any proxy use, so a
+// proxy is never asked for 127.0.0.1 or the metadata
+// address; only the proxy's own DNS answers for names
+// cannot be checked here), and a public address that
+// forwards into a LAN (NAT/port-forward the operator set
+// up) looks public.
 // Explicit opt-in, for local development and LAN APIs:
 //   SCARGOX_ALLOW_PRIVATE_HOSTS=localhost,192.168.1.10
 //     comma-separated host suffixes (exact host or any
@@ -4574,7 +4578,12 @@ fn cgxrt_nd_parse_proxy2(hostport: str, auth: str) -> i64 {
 // Non-global destinations are refused by the SSRF guard
 // above unless the operator opted in by env; the proxy's
 // own address is exempt (operator-configured, often local)
-// but the target name check applies either way.
+// but the target checks apply either way: the blocked-name
+// check, and a literal IP target is classified from its
+// text before the proxy is chosen, so the proxy is never
+// handed a private CONNECT/absolute-URI target. Only a
+// name the proxy itself resolves to a private address is
+// beyond this guard (documented above).
 fn cgxrt_https_get(url: str) -> str {
     host = ""
     connect_host = ""
@@ -4590,9 +4599,22 @@ fn cgxrt_https_get(url: str) -> str {
         return ""
     }
     ipbuf = __alloc(16)
-    if cgxrt_nd_parse_ip(host, ipbuf) == 0 &&
-            cgxrt_nd_host_ip_like(host) {
+    ipkind = cgxrt_nd_parse_ip(host, ipbuf)
+    if ipkind == 0 && cgxrt_nd_host_ip_like(host) {
         return ""
+    }
+    if ipkind != 0 && !allow_private {
+        // Literal IP target: classify the text itself,
+        // proxy or not. The connect below exempts the
+        // proxy's own address, so without this a proxy
+        // would be asked to fetch 127.0.0.1 / metadata /
+        // LAN targets the direct path refuses.
+        family = 2
+        if ipkind == 16 { family = 10 }
+        if cgxrt_nd_addr_private(
+                cgxrt_nd_addr_new(family, ipbuf)) {
+            return ""
+        }
     }
     proxy = cgxrt_nd_proxy_for(is_https, host)
     if proxy < 0 { return "" }
