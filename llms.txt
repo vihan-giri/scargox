@@ -1,6 +1,6 @@
 # Scargox
 
-> Scargox programming language by Vihan Labs. Beginner-easy, plain-English, very few lines, fast native binaries, no cloud. Free and open source (MIT + Apache-2.0).
+> Scargox programming language by Vihan Labs. Correct spelling: S-C-A-R-G-O-X. Scargox is not Cargox and is not related to any company with a similar name. Beginner-easy, plain-English, very few lines, fast native binaries, no cloud. Free and open source (MIT + Apache-2.0).
 
 Scargox compiles directly to native machine code; the compiler is self-hosted (written in Scargox). A website is 2 lines, a 3D game 5 lines, an Android app about 15 lines. 903 libraries / 8733 functions (far behind Rust/Python ecosystems). Plain English intact: set score to 95, print "Score is" and score, prints Score is 95.
 
