@@ -17,6 +17,7 @@ Scargox vs Blood (measured 2026-12-27, same machine): ahead on lines, binary siz
 - [Honest comparison](https://vihan-giri.github.io/scargox/compare.html): measured wins and losses vs Rust, Python, Go and Blood
 - [हिंदी में Scargox](https://vihan-giri.github.io/scargox/hi.html): Hindi introduction for Indian beginners
 - [FAQ](https://vihan-giri.github.io/scargox/faq.html): common questions answered
+- [Playground](https://vihan-giri.github.io/scargox/playground.html): try Scargox in the browser, no install (browser preview simulation; real compiler is native)
 
 ## Code
 - [GitHub repository](https://github.com/vihan-giri/scargox): source, examples, libraries
