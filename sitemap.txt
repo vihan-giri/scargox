@@ -6,3 +6,4 @@ https://vihan-giri.github.io/scargox/compare.html
 https://vihan-giri.github.io/scargox/use-cases.html
 https://vihan-giri.github.io/scargox/faq.html
 https://vihan-giri.github.io/scargox/hi.html
+https://vihan-giri.github.io/scargox/playground.html
