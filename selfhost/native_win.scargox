@@ -178,10 +178,8 @@ fn nx_win_runtime_source() -> str {
 //     Strict UTF-8 validation on paths (invalid -> -EINVAL,
 //     B2 section 6); lone surrogates -> U+FFFD on the way
 //     out (B5 section 3 flags-0 behaviour).
-//   * CreateProcessW (10 args) cannot be called at all, so
-//     cgxrt_win_run_cmd uses msvcrt:system for now; see its
-//     caveats. Extending __win_call to a7..a10 is the fix
-//     that unlocks the B2 section 9 design verbatim.
+//   * CreateProcessW (10 args) goes through __win_call10;
+//     cgxrt_win_run_cmd is the B2 section 9 design.
 //
 // State block: ONE VirtualAlloc'd block (never __alloc, so
 // init cannot recurse through the arena), pointer kept in
@@ -1568,16 +1566,14 @@ fn cgxrt_win_sys_getdents(st: i64, fd: i64, buf: i64,
     }
     return packed
 }
-// ---- run_cmd (process core; B2 section 9 interim) ----
-// CreateProcessW needs 10 args and __win_call carries 6, so
-// this uses msvcrt:system (cmd.exe /c, waits, exit code).
-// Honest divergences vs the B2 design: command bytes go
-// through the ANSI codepage (non-ASCII may mangle), and a
-// file redirected onto fd 1/2 in the fd table is NOT seen by
-// the child (it inherits the process std handles). Extending
-// __win_call to a7..a10 unlocks CreateProcessW + ComSpec +
-// STARTUPINFOW std handles exactly as B2 section 9 specs.
-// cmd is a utf8 char*. Returns exit status 0..255 or -1.
+// ---- run_cmd (process core; B2 section 9) ----
+// CreateProcessW via __win_call10 (10 args), waits, returns
+// the child exit code. The child inherits the process std
+// handles; a file redirected onto fd 1/2 in the fd table
+// is NOT seen by the child. cmd is a utf8 char* command
+// line (first token = module, quote paths with spaces).
+// Returns exit status 0..255, or -1 if the child could
+// not be started at all.
 fn cgxrt_win_run_cmd(cmd: i64) -> i64 {
     if cmd == 0 { return 0 - 1 }
     st = cgxrt_win_st()

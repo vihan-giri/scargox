@@ -56,6 +56,23 @@ fn host_is_windows() -> i64 {
     return 0
 }
 
+// macOS host detection, same heuristic spirit as
+// host_is_windows: the SystemVersion plist only exists on
+// macOS, and /Users + /var/folders shapes cover sandboxes
+// where /System is hidden. Linux results unchanged (none
+// of these exist there in practice).
+fn host_is_macos() -> i64 {
+    if host_is_windows() == 1 { return 0 }
+    if file_exists("/System/Library/CoreServices/" +
+            "SystemVersion.plist") { return 1 }
+    if starts_with(env("HOME"), "/Users/") &&
+            is_dir("/Applications") { return 1 }
+    if starts_with(env("TMPDIR"), "/var/folders/") { return 1 }
+    if starts_with(current_dir(), "/Users/") &&
+            is_dir("/Applications") { return 1 }
+    return 0
+}
+
 fn host_path_norm(p: str) -> str {
     if host_is_windows() == 1 { return replace(p, "\\", "/") }
     return p

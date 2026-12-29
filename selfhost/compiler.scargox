@@ -757,7 +757,12 @@ fn main() -> i64 {
     if (windows == 1 || macos == 1) && cmd == "check" {
         cmd = "deskcheck"
     }
-    if (windows == 1 || macos == 1) && cmd == "run" {
+    // --windows/--macos run is only impossible when the
+    // target is not this host; on the matching host it is
+    // just plain run (build_maybe_native targets the host).
+    if (windows == 1 || macos == 1) && cmd == "run" &&
+            !(windows == 1 && host_is_windows() == 1) &&
+            !(macos == 1 && host_is_macos() == 1) {
         cmd = "deskrun"
     }
     if arm64 != 0 && cmd == "check" { cmd = "arm64check" }
@@ -1041,7 +1046,9 @@ fn main() -> i64 {
         if out_path == "" {
             out_path = path_no_ext(path_basename(src_path))
             if arm64 == 2 { out_path = out_path + ".so" }
-            if windows == 1 { out_path = out_path + ".exe" }
+            if windows == 1 || host_is_windows() == 1 {
+                out_path = out_path + ".exe"
+            }
         }
         out_overwrites = 0
         if host_same_file(out_path, src_path) == 1 ||
@@ -1182,6 +1189,14 @@ fn main() -> i64 {
                 k = k + 1
             }
             rc = run_cmd(run_cmdline)
+            if rc == 0 - 1 {
+                // run_cmd returns -1 only when the child
+                // could not be started at all (a started
+                // child reports 0..255); never fail silent.
+                print_err("error: could not start the built " +
+                    "program: " + binary)
+                rc = 1
+            }
             if out_path == "" {
                 host_delete_temp(binary, tmp)
             }
@@ -1469,6 +1484,30 @@ fn build_maybe_native(g: dict, src_path: str, src_text: str,
     // validate + native compile calls below.
     gs(g, "bmn_t_start", time_ms())
     gs(g, "nt_small", small)
+    // Host target: plain build/run/voice/playground on a
+    // Windows or macOS host must produce that host's format
+    // (PE / Mach-O), not a Linux ELF. This was the os-equal
+    // run failure: `scargox.exe run hello.scargox` built
+    // an ELF into a temp .exe name, CreateProcessW refused
+    // it (ERROR_BAD_EXE_FORMAT), run_cmd returned -1 and the
+    // compiler exited 255. build -o x.exe worked only
+    // because the build branch infers windows=1 from the
+    // suffix; the run branch had no equivalent. Routing
+    // here fixes every caller at once. Linux is unchanged:
+    // both host checks are 0 there.
+    if host_is_windows() == 1 || host_is_macos() == 1 {
+        desk_target = 2
+        if host_is_windows() == 1 { desk_target = 1 }
+        rc = build_desk_validated(g, src_path, src_text,
+                                  out_path, desk_target, fast)
+        if timings == 1 {
+            print_err("timings: native validate+frontend+" +
+                "codegen " +
+                str_of_int(native_elapsed_ms(g)) + " ms")
+        }
+        if rc < 0 { enrich_native_error(g) }
+        return rc
+    }
     expanded = expand_imports(g, src_text,
         path_dirname(path_abs(src_path)), path_abs(src_path))
     if has_err(g) { return 0 - 1 }
