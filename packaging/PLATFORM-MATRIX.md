@@ -36,8 +36,8 @@ and what does not exist yet. Updated 2026-12-28.
 | Host OS / arch | Status | How you get it |
 |---|---|---|
 | Linux x86_64 | Full, proven | Release tarball + `packaging/install.sh` (no sudo, no network), or build from source |
-| Windows x86_64 | Built, real-runner proof pending | Release zip + `packaging/install-windows.ps1` (per-user, no admin, sha256 verified); unsigned, SmartScreen warning expected |
-| macOS Apple Silicon (arm64) | Built, real-runner proof pending | Release tarball + `packaging/install-macos.sh` (no sudo, sha256 verified); ad-hoc signed, not notarized, Gatekeeper warning expected |
+| Windows x86_64 | Proven on real Windows (os-equal run #11, 2026-12-29) | Release zip + `packaging/install-windows.ps1` (per-user, no admin, sha256 verified); unsigned, SmartScreen warning expected |
+| macOS Apple Silicon (arm64) | Built, real-runner proof pending (GitHub Mac capacity) | Release tarball + `packaging/install-macos.sh` (no sudo, sha256 verified); ad-hoc signed, not notarized, Gatekeeper warning expected |
 | macOS Intel (x86_64) | No host build | Not claimed |
 | Windows ARM64 | No host build | x86_64 under emulation is untested, not a support claim |
 | Linux ARM64 / ARM32 / x86 (32-bit) | No host build | ARM64/ARM32 are program targets, not compiler hosts |

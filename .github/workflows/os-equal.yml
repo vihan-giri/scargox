@@ -17,11 +17,17 @@
 # "the Scargox compiler itself runs on Windows / macOS and
 # builds+runs programs there", not merely "a generated hello ran".
 #
-# Status 2026-12-28: the --windows/--macos backends build general
-# programs and the compiler itself on Linux (structure-verified),
-# but this workflow has not yet run green on real Windows/Mac
-# runners. Until it does, proven equality on real Windows/Mac is
-# not claimed. A red run is the gate working, not a workflow bug.
+# Status 2026-12-29 (run #11, 1f0782d): cross-build green and the
+# Windows job green end to end on windows-latest (version, hello,
+# Score is 95, run, website serve + curl). The macOS job never
+# started: GitHub cancelled it after 15m01s queued with runner_id 0
+# and no steps ("not acquired by Runner of type hosted", macOS
+# arm64 capacity constraints). That is a GitHub capacity shortage,
+# not a Scargox failure, and timeout-minutes cannot help a job
+# that never starts. Fix: try two arm64 labels in parallel
+# (macos-15 + macos-26) and gate on at least one real Mac proof
+# artifact. Windows is proven; Mac is not claimed until a Mac
+# job actually runs green.
 
 name: os-equal (Windows + macOS compiler hosts)
 
@@ -393,12 +399,20 @@ jobs:
   #    *-large labels are Intel + billed, never use them).
   # ----------------------------------------------------------------
   macos-compiler:
-    name: compiler host test (macos-15 arm64)
+    name: compiler host test (${{ matrix.label }} arm64)
     needs: build-compilers
-    runs-on: macos-15
-    # 45, not 15: run #2's macOS job was cancelled at 15m01s
-    # without ever acquiring a runner (hosted capacity), so the
-    # timeout must leave room for queueing, not just execution.
+    # Two arm64 labels in parallel: GitHub's macOS arm64 pool is
+    # capacity-short (runs #2 and #11 cancelled at ~15m queued,
+    # runner_id 0, no steps). Either label acquiring a runner and
+    # passing every assertion is the proof; macos-gate below fails
+    # the run if neither produces a proof artifact, so
+    # continue-on-error here cannot fake a green Mac.
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [macos-15, macos-26]
+    runs-on: ${{ matrix.label }}
+    continue-on-error: true
     timeout-minutes: 45
     env:
       SCARGOX_HOME: ${{ github.workspace }}
@@ -569,17 +583,50 @@ jobs:
           for f in out/hello out/score out/website; do
             echo "built $f $(wc -c < "$f" | tr -d ' ') bytes sha256=$(shasum -a 256 "$f" | cut -d' ' -f1)"
           done
+          echo "label=${{ matrix.label }} $(sw_vers -productName) $(sw_vers -productVersion) $(uname -m)" > macos-proof.txt
           echo "MACOS COMPILER HOST: ALL ASSERTIONS PASSED"
 
       - name: Upload macOS proof (built programs + website body)
-        if: always()
+        # success() only: this artifact is the gate's evidence that
+        # a real Mac ran every assertion. A queued/cancelled or
+        # failed attempt must not upload proof.
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: proof-macos
+          name: proof-macos-${{ matrix.label }}
           path: |
+            macos-proof.txt
             out/
             website-body.html
             website-stdout.txt
             website-stderr.txt
           if-no-files-found: ignore
           retention-days: 14
+
+  # ----------------------------------------------------------------
+  # 4. Mac gate: at least one macOS label must have produced proof.
+  # ----------------------------------------------------------------
+  macos-gate:
+    name: macOS proof gate (at least one real Mac)
+    needs: macos-compiler
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download any macOS proof
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: proof-macos-*
+          path: mac-proof
+          merge-multiple: true
+
+      - name: Require a real Mac proof artifact
+        run: |
+          set -euo pipefail
+          if [ ! -f mac-proof/macos-proof.txt ]; then
+            echo "FAIL: no macOS job produced proof (capacity-cancelled or failed); Mac proof still pending" >&2
+            exit 1
+          fi
+          cat mac-proof/macos-proof.txt
+          echo "macOS proof present: OK"

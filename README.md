@@ -1035,8 +1035,8 @@ Measured and verified, with the proof level stated for each:
 | Platform | Status | Proof |
 |---|---|---|
 | Linux x86_64 | ✅ Full language, native | Self-hosted compiler, bootstrap byte-identical, full test gates |
-| Windows x86_64 | ⚠️ Compiler host built, proof pending | Host built from same self-hosted source; real-runner CI included, not yet green. Earlier subset hello + GUI ran on real Windows, 2026-12-21 |
-| macOS arm64 | ⚠️ Compiler host built, proof pending | Host built from same self-hosted source; real-runner CI included, not yet green. Earlier subset hello ran on a real Mac, 2026-12-21. No Mac GUI yet; web single-threaded |
+| Windows x86_64 | ✅ Compiler host proven on real Windows | os-equal run #11 (2026-12-29, 1f0782d): windows-latest green end to end — version, hello, Score is 95, run, website serve + curl. Unsigned, SmartScreen warning expected |
+| macOS arm64 | ⚠️ Compiler host built, proof pending | Host built from same self-hosted source; os-equal run #11 Mac job never got a runner (GitHub macOS arm64 capacity, cancelled queued), so Mac proof is still pending. No Mac GUI yet; web single-threaded |
 | Android (pure APK) | ✅ Real-phone pass | Pure Scargox APK v2.0 opens on Redmi 9, all tabs working, screenshots 2026-12-22 |
 | Android (emulator) | ✅ Pass | 32-bit ARM emulator, first frame drawn, full UI |
 | ARM64 | ✅ Emulated pass | 161/161 tests under qemu-aarch64: website server, SQLite, game, LLM |
