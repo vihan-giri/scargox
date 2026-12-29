@@ -873,6 +873,8 @@ where timing matters. Measured numbers are stated inline below
 `WEBSITE-LINES.md`, `GAME-LINES.md`, `LLM-LINES.md`). Nothing is
 hard-coded to a benchmark, and rivals are never slowed down.
 
+> **Era note (2026-12-29 audit):** the 2026-12-20/21 numbers below are from the old C-backend era (deleted 2026-12-21). On the current native compiler the fib+loop ranking has flipped — Rust 1,174 ms vs Scargox 1,418 ms measured 2026-12-26 (see blood-gap-plus/SPEED-TABLES.md). Rows not yet re-measured on the native compiler are historical, not today's speed.
+
 ### Startup, binary size, compile time
 
 Same hello program, interleaved rounds, median of 51, fork/exec included
@@ -901,7 +903,7 @@ comparison. Small binaries stay small in pack mode too:
 
 | Workload | Scargox | Rust | Others | Verdict |
 |---|---:|---:|---|---|
-| fib + loop compute | **1,037–1,043 ms** | 1,155–1,170 ms | C 1,067–1,079, C++ 1,054, Go 1,307 | **win** (this workload) |
+| fib + loop compute | **1,037–1,043 ms** | 1,155–1,170 ms | C 1,067–1,079, C++ 1,054, Go 1,307 | historical (C-backend era); native re-measure 2026-12-26: Scargox ~21% behind Rust on fib(38)+300M |
 | Loop, runtime bound (10M) | **5.89 ms** | — | C (gcc -O3) 6.47 ms | **win vs C** |
 | Loop, constant bound (10M) | 6.04 ms | — | C **1.06 ms** (GCC closed-forms the sum) | **lose vs C** — no closed-form summation yet |
 | String doubling to 128 MB | **0.55 ms** (lazy rope) | 212.8 ms (earlier) | Bun 7.41 ms, Node 87 ms | **win** |
@@ -1049,7 +1051,7 @@ Redmi 9 pass is a real device, confirmed by the owner's screenshots.
 
 ## Honest comparison — wins and losses
 
-Where Scargox wins today (measured):
+Where Scargox wins (measured; era stated per row — 2026-12-20/21 rows are C-backend era until re-measured natively):
 
 - **Startup:** 0.53 ms vs Rust 1.47 ms, C 1.17 ms, Go 2.6 ms.
 - **Binary size:** 1,240 B hello vs Rust 289,760 B.
