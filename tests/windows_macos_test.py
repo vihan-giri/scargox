@@ -293,6 +293,21 @@ def main():
     check("run --windows friendly", r.returncode == 1
           and "cannot be run directly here" in r.stderr, r.stderr)
 
+    # Serve-crash regressions (os-equal run 10): affinity
+    # mask pointer, clone caller frame, Winsock timeout
+    # format. Source-level: real proof is the Windows runner.
+    win_src = open(os.path.join(
+        ROOT, "selfhost/native_win.scargox"),
+        encoding="utf-8").read()
+    check("affinity writes mask a3 not size a2",
+          "__mem_set8(a3, i, 255)" in win_src
+          and "__mem_set8(a2, i, 255)" not in win_src)
+    check("clone child rbp is caller frame",
+          "__mem_set64(param, 16, __mem64(frame, 0))"
+          in win_src)
+    check("winsock timeout timeval to ms DWORD",
+          "* 1000 + __mem64(val, 8) / 1000" in win_src)
+
     print(f"\n{PASS} passed, {FAIL} failed "
           f"(structure only; real Windows/Mac unverified)")
     return 1 if FAIL else 0
