@@ -1201,11 +1201,36 @@ fn nt_emit_runtime(g: dict) {
     nb_push(g, 3)
     nb_mov_rr(g, 12, 7)
     nb_mov_rr(g, 13, 6)
-    nb_call(g, "rt_strlen")
-    nb_mov_rr(g, 14, 0)
-    nb_mov_rr(g, 7, 13)
-    nb_call(g, "rt_strlen")
-    nb_mov_rr(g, 15, 0)
+    if gi(g, "nt_opt") == 1 {
+        // Rope length is in the node: read it inline instead
+        // of a rt_strlen call on every append (the append
+        // loop's left side is a rope after 256 bytes). Flat
+        // strings keep the exact rt_strlen path.
+        nb_test_ri(g, 12, 1)
+        nb_jcc(g, 4, "rt_strcat_lenl_flat")
+        nb_load(g, 14, 12, 0 - 1)
+        nb_jmp(g, "rt_strcat_lenr")
+        nb_label(g, "rt_strcat_lenl_flat")
+        nb_mov_rr(g, 7, 12)
+        nb_call(g, "rt_strlen")
+        nb_mov_rr(g, 14, 0)
+        nb_label(g, "rt_strcat_lenr")
+        nb_test_ri(g, 13, 1)
+        nb_jcc(g, 4, "rt_strcat_lenr_flat")
+        nb_load(g, 15, 13, 0 - 1)
+        nb_jmp(g, "rt_strcat_lens_done")
+        nb_label(g, "rt_strcat_lenr_flat")
+        nb_mov_rr(g, 7, 13)
+        nb_call(g, "rt_strlen")
+        nb_mov_rr(g, 15, 0)
+        nb_label(g, "rt_strcat_lens_done")
+    } else {
+        nb_call(g, "rt_strlen")
+        nb_mov_rr(g, 14, 0)
+        nb_mov_rr(g, 7, 13)
+        nb_call(g, "rt_strlen")
+        nb_mov_rr(g, 15, 0)
+    }
     // rope above 256 bytes total: link, do not copy. A
     // total that wrapped negative is the clean OOM exit.
     // (Was 8192: append-building a page/source string copied
@@ -1243,9 +1268,31 @@ fn nt_emit_runtime(g: dict) {
     nb_mov_ri(g, 7, 0 - 1)
     nb_call(g, "rt_alloc")
     nb_label(g, "rt_strcat_rope")
-    nb_mov_ri(g, 7, 48)
-    nb_call(g, "rt_alloc")
-    nb_mov_rr(g, 3, 0)
+    if gi(g, "nt_opt") == 1 {
+        // Inline bump allocation of the 48-byte rope node:
+        // the arena is bump-only and 48 is 16-aligned, so
+        // when the current chunk has room this is exactly
+        // rt_alloc(48) without the call; a full chunk falls
+        // back to rt_alloc for growth/OOM, unchanged.
+        nb_load_label(g, 1, "g_heap")
+        nb_mov_rr(g, 2, 1)
+        nb_add_ri(g, 2, 48)
+        nb_load_label(g, 8, "g_heap_end")
+        nb_cmp_rr(g, 2, 8)
+        nb_jcc(g, 7, "rt_strcat_rope_alloc")
+        nb_store_label(g, "g_heap", 2)
+        nb_mov_rr(g, 3, 1)
+        nb_jmp(g, "rt_strcat_rope_have")
+        nb_label(g, "rt_strcat_rope_alloc")
+        nb_mov_ri(g, 7, 48)
+        nb_call(g, "rt_alloc")
+        nb_mov_rr(g, 3, 0)
+        nb_label(g, "rt_strcat_rope_have")
+    } else {
+        nb_mov_ri(g, 7, 48)
+        nb_call(g, "rt_alloc")
+        nb_mov_rr(g, 3, 0)
+    }
     nb_lea_idx(g, 1, 14, 15, 0)
     nb_store(g, 3, 0, 1)
     nb_store(g, 3, 8, 12)
@@ -4253,6 +4300,44 @@ fn nt_check_fail(g: dict, msg: str) {
     nb_syscall(g)
 }
 
+// Bounds guard for list/text indexing: index in rcx, length
+// in len_reg (>= 0) or the compile-time len_imm (len_reg < 0).
+// Emits the guard plus the fail label; the caller emits the
+// friendly error block, then the lbl_ok label. Optimizer form
+// is the Rust/LLVM unsigned trick: one cmp + jb covers both
+// sides, because a negative index read as unsigned is larger
+// than any real length (lengths here are never negative:
+// dyn header, fixed array size, byte length). That removes
+// one cmp and one branch from every index operation. The
+// error block, message and exit code are unchanged; the only
+// visible difference is that a negative dyn index now prints
+// the true size (the old form jumped to the fail block
+// before loading the length, printing a garbage size).
+// SCARGOX_NO_BOUNDS=1 (or SCARGOX_NO_OPT=1) restores the
+// two-compare signed form.
+fn nt_bounds_guard(g: dict, lbl_ok: str, len_reg: i64,
+                   len_imm: i64) {
+    if gi(g, "nt_opt_bounds") == 1 {
+        if len_reg >= 0 {
+            nb_cmp_rr(g, 1, len_reg)
+        } else {
+            nb_cmp_ri(g, 1, len_imm)
+        }
+        nb_jcc(g, 2, lbl_ok)
+        nb_label(g, "nt_idx_fail_" + lbl_ok)
+        return
+    }
+    nb_cmp_ri(g, 1, 0)
+    nb_jcc(g, 12, "nt_idx_fail_" + lbl_ok)
+    if len_reg >= 0 {
+        nb_cmp_rr(g, 1, len_reg)
+    } else {
+        nb_cmp_ri(g, 1, len_imm)
+    }
+    nb_jcc(g, 12, lbl_ok)
+    nb_label(g, "nt_idx_fail_" + lbl_ok)
+}
+
 // Overflow branch after an integer +,-,* (flags still live).
 // Elided only inside a range-proven loop body, where the
 // caller set nt_no_ovf after proving this add cannot
@@ -4421,11 +4506,7 @@ fn nt_expr(g: dict, e: i64) -> i64 {
             nb_pop(g, 8)
             nb_pop(g, 1)
             lbl_ok = nt_new_label(g, "nt_idx_ok")
-            nb_cmp_ri(g, 1, 0)
-            nb_jcc(g, 12, "nt_idx_fail_" + lbl_ok)
-            nb_cmp_rr(g, 1, 8)
-            nb_jcc(g, 12, lbl_ok)
-            nb_label(g, "nt_idx_fail_" + lbl_ok)
+            nt_bounds_guard(g, lbl_ok, 8, 0)
             nt_check_fail(g, "Oops! List index is outside the " +
                           "list at line " + str_of_int(line) + ".\n")
             nb_label(g, lbl_ok)
@@ -4440,12 +4521,8 @@ fn nt_expr(g: dict, e: i64) -> i64 {
                     "Like: weights = zeros(100) then weights[0]")
             }
             lbl_ok = nt_new_label(g, "nt_idx_ok")
-            nb_cmp_ri(g, 1, 0)
-            nb_jcc(g, 12, "nt_idx_fail_" + lbl_ok)
             nb_load(g, 8, 0, 8)
-            nb_cmp_rr(g, 1, 8)
-            nb_jcc(g, 12, lbl_ok)
-            nb_label(g, "nt_idx_fail_" + lbl_ok)
+            nt_bounds_guard(g, lbl_ok, 8, 0)
             nb_push(g, 1)
             nb_push(g, 8)
             nb_lea_label(g, 7, nb_str_const(g,
@@ -4476,11 +4553,7 @@ fn nt_expr(g: dict, e: i64) -> i64 {
         if starts_with(bt, "arr:") {
             if barr >= 0 {
                 lbl_ok = nt_new_label(g, "nt_idx_ok")
-                nb_cmp_ri(g, 1, 0)
-                nb_jcc(g, 12, "nt_idx_fail_" + lbl_ok)
-                nb_cmp_ri(g, 1, barr)
-                nb_jcc(g, 12, lbl_ok)
-                nb_label(g, "nt_idx_fail_" + lbl_ok)
+                nt_bounds_guard(g, lbl_ok, 0 - 1, barr)
                 // message with index value: print parts
                 nb_push(g, 1)
                 nb_lea_label(g, 7, nb_str_const(g,
@@ -4734,8 +4807,47 @@ fn nt_bin(g: dict, e: i64) -> i64 {
     if fast > 0 {
         if gi(g, "nt_bin_acc") == 0 &&
                 nt_expr(g, node_a(g, e)) < 0 { return 0 - 1 }
+        // Typed identities (optimizer only): the LHS is already
+        // evaluated, and these immediates cannot overflow,
+        // divide by zero, or change the value, so emitting no
+        // operation (or xor eax,eax for *0 / %1) is exact.
+        if fast == 1 && gi(g, "nt_opt") == 1 {
+            if (op == "+" && imm == 0) ||
+                    (op == "-" && imm == 0) ||
+                    (op == "*" && imm == 1) ||
+                    (op == "/" && imm == 1) ||
+                    (op == "|" && imm == 0) ||
+                    (op == "^" && imm == 0) ||
+                    (op == "&" && imm == 0 - 1) ||
+                    ((op == "<<" || op == ">>") && imm == 0) {
+                nt_set_type(g, "i64")
+                return 0
+            }
+            if (op == "*" && imm == 0) ||
+                    (op == "%" && imm == 1) {
+                nb_xor_rr(g, 0, 0)
+                nt_set_type(g, "i64")
+                return 0
+            }
+        }
+        // Register-direct RHS: a register-resident variable is
+        // used as the operand itself for + - * & | ^ and
+        // compares, instead of mov rcx,reg first. Shifts and
+        // div/mod keep the rcx form they require. The load
+        // still happens after LHS evaluation, exactly as
+        // before, so evaluation order is unchanged.
+        rhs_op = 1
         if fast == 2 {
-            nt_load_var(g, 1, rhs_slot)
+            rhs_reg = 0 - 1
+            if gi(g, "nt_opt") == 1 && op != "/" &&
+                    op != "%" && op != "<<" && op != ">>" {
+                rhs_reg = nt_sc_reg(g, rhs_slot)
+            }
+            if rhs_reg >= 0 {
+                rhs_op = rhs_reg
+            } else {
+                nt_load_var(g, 1, rhs_slot)
+            }
         }
         if op == "+" || op == "-" || op == "*" {
             if fast == 1 {
@@ -4743,9 +4855,9 @@ fn nt_bin(g: dict, e: i64) -> i64 {
                 if op == "-" { nb_sub_ri(g, 0, imm) }
                 if op == "*" { nx_imul_ri32(g, 0, imm) }
             } else {
-                if op == "+" { nb_add_rr(g, 0, 1) }
-                if op == "-" { nb_sub_rr(g, 0, 1) }
-                if op == "*" { nb_imul_rr(g, 0, 1) }
+                if op == "+" { nb_add_rr(g, 0, rhs_op) }
+                if op == "-" { nb_sub_rr(g, 0, rhs_op) }
+                if op == "*" { nb_imul_rr(g, 0, rhs_op) }
             }
             nt_emit_ovf_check(g, ox_b2i(op == "-"), line)
             nt_set_type(g, "i64")
@@ -4779,10 +4891,14 @@ fn nt_bin(g: dict, e: i64) -> i64 {
         }
         if op == "==" || op == "!=" || op == "<" || op == ">" ||
                 op == "<=" || op == ">=" {
-            if fast == 1 {
+            if fast == 1 && imm == 0 &&
+                    gi(g, "nt_opt") == 1 {
+                // test rax,rax sets the same flags as cmp 0
+                nb_test_rr(g, 0, 0)
+            } elif fast == 1 {
                 nb_cmp_ri(g, 0, imm)
             } else {
-                nb_cmp_rr(g, 0, 1)
+                nb_cmp_rr(g, 0, rhs_op)
             }
             cc = 4
             if op == "!=" { cc = 5 }
@@ -4800,9 +4916,9 @@ fn nt_bin(g: dict, e: i64) -> i64 {
                 elif op == "|" { nb_ri(g, 1, 0, imm) }
                 else { nb_ri(g, 6, 0, imm) }
             } else {
-                if op == "&" { nb_and_rr(g, 0, 1) }
-                elif op == "|" { nb_or_rr(g, 0, 1) }
-                else { nb_xor_rr(g, 0, 1) }
+                if op == "&" { nb_and_rr(g, 0, rhs_op) }
+                elif op == "|" { nb_or_rr(g, 0, rhs_op) }
+                else { nb_xor_rr(g, 0, rhs_op) }
             }
             nt_set_type(g, "i64")
             return 0
@@ -6676,6 +6792,78 @@ fn nt_stmt(g: dict, e: i64) -> i64 {
             }
             slot = nt_sc_slot(g, i)
             t = nt_sc_type(g, i)
+            // Blood-gap loop form: v = v OP (v INNER imm) with v
+            // register-resident (xorshift x = x ^ (x << 13)).
+            // Emit in place: mov v->rcx, inner op on rcx, outer
+            // op on v -- 3 instructions, no rax round-trip.
+            // Pure RHS, same ops, same overflow checks in the
+            // same order (inner first, then outer); anything
+            // outside this exact shape falls through unchanged.
+            if op == "=" && t == "i64" &&
+                    nt_sc_reg(g, i) >= 0 &&
+                    node_tag(g, node_b(g, e)) == "bin" &&
+                    node_tag(g, node_a(g, node_b(g, e))) == "var" &&
+                    node_s(g, node_a(g, node_b(g, e))) == name &&
+                    node_tag(g, node_b(g, node_b(g, e))) == "bin" &&
+                    node_tag(g, node_a(g, node_b(g, node_b(g, e)))) == "var" &&
+                    node_s(g, node_a(g, node_b(g, node_b(g, e)))) == name &&
+                    node_tag(g, node_b(g, node_b(g, node_b(g, e)))) == "int" {
+                bx_outer = node_s(g, node_b(g, e))
+                bx_inner = node_s(g, node_b(g, node_b(g, e)))
+                bx_imm = parse_int(node_s(g,
+                    node_b(g, node_b(g, node_b(g, e)))))
+                bx_shift_ok = 1
+                if bx_inner == "<<" || bx_inner == ">>" {
+                    if bx_imm < 0 || bx_imm > 63 {
+                        bx_shift_ok = 0
+                    }
+                }
+                if bx_shift_ok == 1 &&
+                        (bx_outer == "^" || bx_outer == "|" ||
+                         bx_outer == "&" || bx_outer == "+" ||
+                         bx_outer == "*") &&
+                        (bx_inner == "<<" || bx_inner == ">>" ||
+                         bx_inner == "&" || bx_inner == "|" ||
+                         bx_inner == "^" || bx_inner == "+" ||
+                         bx_inner == "*") {
+                    bx_vreg = nt_sc_reg(g, i)
+                    nb_mov_rr(g, 1, bx_vreg)
+                    if bx_inner == "<<" {
+                        nx_shift_ri(g, 4, 1, bx_imm)
+                    } elif bx_inner == ">>" {
+                        nx_shift_ri(g, 7, 1, bx_imm)
+                    } elif bx_inner == "&" {
+                        nb_and_ri(g, 1, bx_imm)
+                    } elif bx_inner == "|" {
+                        nb_ri(g, 1, 1, bx_imm)
+                    } elif bx_inner == "^" {
+                        nb_ri(g, 6, 1, bx_imm)
+                    } elif bx_inner == "+" {
+                        nb_add_ri(g, 1, bx_imm)
+                    } else {
+                        nx_imul_ri32(g, 1, bx_imm)
+                    }
+                    if bx_inner == "+" || bx_inner == "*" {
+                        nt_emit_ovf_check(g, 0, line)
+                    }
+                    if bx_outer == "^" {
+                        nb_xor_rr(g, bx_vreg, 1)
+                    } elif bx_outer == "|" {
+                        nb_or_rr(g, bx_vreg, 1)
+                    } elif bx_outer == "&" {
+                        nb_and_rr(g, bx_vreg, 1)
+                    } elif bx_outer == "+" {
+                        nb_add_rr(g, bx_vreg, 1)
+                    } else {
+                        nb_imul_rr(g, bx_vreg, 1)
+                    }
+                    if bx_outer == "+" || bx_outer == "*" {
+                        nt_emit_ovf_check(g, 0, line)
+                    }
+                    nt_set_type(g, "i64")
+                    return 0
+                }
+            }
             if op == "=" {
                 if nt_expr(g, node_b(g, e)) < 0 { return 0 - 1 }
                 if nt_convert(g, gstr(g, "nt_t"), t, line) < 0 {
@@ -6777,12 +6965,8 @@ fn nt_stmt(g: dict, e: i64) -> i64 {
             nb_pop(g, 0)
             if starts_with(bt, "dyn:") {
                 lbl_ok = nt_new_label(g, "nt_idx_ok")
-                nb_cmp_ri(g, 1, 0)
-                nb_jcc(g, 12, "nt_idx_fail_" + lbl_ok)
                 nb_load(g, 8, 0, 8)
-                nb_cmp_rr(g, 1, 8)
-                nb_jcc(g, 12, lbl_ok)
-                nb_label(g, "nt_idx_fail_" + lbl_ok)
+                nt_bounds_guard(g, lbl_ok, 8, 0)
                 nt_check_fail(g, "Oops! List index is outside " +
                               "the list at line " +
                               str_of_int(line) + ".\n")
@@ -6794,11 +6978,7 @@ fn nt_stmt(g: dict, e: i64) -> i64 {
             }
             if barr >= 0 {
                 lbl_ok = nt_new_label(g, "nt_idx_ok")
-                nb_cmp_ri(g, 1, 0)
-                nb_jcc(g, 12, "nt_idx_fail_" + lbl_ok)
-                nb_cmp_ri(g, 1, barr)
-                nb_jcc(g, 12, lbl_ok)
-                nb_label(g, "nt_idx_fail_" + lbl_ok)
+                nt_bounds_guard(g, lbl_ok, 0 - 1, barr)
                 nt_check_fail(g, "Oops! List index is outside " +
                               "the list at line " +
                               str_of_int(line) + ".\n")
@@ -8574,6 +8754,10 @@ fn compile_native_source(g: dict, src: str,
     gs(g, "nt_opt_reg", gi(g, "nt_opt"))
     if env("SCARGOX_NO_REGALLOC") == "1" {
         gs(g, "nt_opt_reg", 0)
+    }
+    gs(g, "nt_opt_bounds", gi(g, "nt_opt"))
+    if env("SCARGOX_NO_BOUNDS") == "1" {
+        gs(g, "nt_opt_bounds", 0)
     }
     gs(g, "nt_opt_ast", gi(g, "nt_opt"))
     if env("SCARGOX_NO_ASTOPT") == "1" {
