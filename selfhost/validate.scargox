@@ -4788,7 +4788,11 @@ fn saf_arith_error(g: dict, op: str, a: i64, b: i64,
                        "this one is 0, so it stops here instead " +
                        "of when the program runs.")
     }
-    if op == "<<" || op == ">>" {
+    // A legal shift amount whose result overflows i64 is
+    // an overflow, not a bad shift: only an out-of-range
+    // amount gets the shift message (same wording the
+    // constant-literal check above already gives).
+    if (op == "<<" || op == ">>") && (b < 0 || b >= 64) {
         return set_err(g, "Shift by " + str_of_int(b) +
                        " is not allowed (use 0 to 63)", line,
                        "Shifting by 64 or more (or below 0) has " +

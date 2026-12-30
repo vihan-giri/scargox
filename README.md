@@ -1210,7 +1210,10 @@ a home on someone else's server.
   runtime inclusion. Levels: `--fast` (default, all passes), `--safe`
   (cheap passes only), `--no-opt` (optimizer off), `--small` (tiny
   binary); `scargox scarforge passes` lists them, `--stats` shows what
-  ran, and `SCARGOX_NO_SIR=1` / `SCARGOX_NO_OPT=1` are kill switches.
+  ran, and `SCARGOX_NO_SIR=1` / `SCARGOX_NO_INLDEEP=1` /
+  `SCARGOX_NO_APPFAST=1` / `SCARGOX_NO_OPT=1` are kill switches
+  (recursive inlining one level deeper and the literal-append
+  fast entry are the newest passes).
   Overflow and div-zero folds are refused, so friendly runtime errors
   stay exact.
 - **Runtime:** lazy heap arena, lazy rope strings, in-place tensor ops,
@@ -1225,9 +1228,9 @@ a home on someone else's server.
 
 ```sh
 python3 tests/run_tests.py          # main suite, 107 tests
-python3 tests/security_test.py      # 20 security attacks
+python3 tests/security_test.py      # 53 security attacks
 python3 tests/safety_test.py        # 84 borrow/safety checks
-python3 tests/libraries_test.py     # 72 library tests
+python3 tests/libraries_test.py     # 1844 library tests
 sh selfhost/bootstrap.sh            # gen1=gen2=gen3 byte-identical
 ```
 

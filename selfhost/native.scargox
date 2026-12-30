@@ -1789,7 +1789,74 @@ fn nt_emit_runtime(g: dict) {
     nb_jmp(g, "rt_app_common")
     // rt_str_append_lit(rdi=s, rsi=chunk, rdx=chunk_len,
     // rcx=owner): literal chunk, length known at compile time
-    nb_label(g, "rt_str_append_lit")
+    if gi(g, "nt_opt_appfast") == 1 {
+        // round4 appfast: push/pop-free fast entry for the
+        // steady state (our own builder, tail has room, flat
+        // 8..16-byte chunk). Only caller-saved registers are
+        // touched and the argument registers stay intact, so
+        // any miss falls into the exact slow path below with
+        // the original arguments. Every check the slow path
+        // makes on this route is repeated here: non-empty
+        // chunk, builder tag + owner match, tail wrap with
+        // capacity, tail_len+chunk fits without wrapping,
+        // total length non-zero and not wrapping. The copy
+        // and the three header updates are byte-for-byte the
+        // slow path's. Kill switch: SCARGOX_NO_APPFAST=1
+        // (also off in --safe/--small/--no-opt).
+        nb_label(g, "rt_str_append_lit")
+        nb_test_rr(g, 2, 2)
+        nb_jcc(g, 4, "rt_app_lit_slow")
+        nb_test_ri(g, 7, 1)
+        nb_jcc(g, 4, "rt_app_lit_slow")
+        nb_load(g, 0, 7, 39)
+        nb_cmp_rr(g, 0, 1)
+        nb_jcc(g, 5, "rt_app_lit_slow")
+        nb_load(g, 0, 7, 15)
+        nb_test_ri(g, 0, 1)
+        nb_jcc(g, 4, "rt_app_lit_slow")
+        nb_load(g, 8, 0, 39)
+        nb_test_rr(g, 8, 8)
+        nb_jcc(g, 4, "rt_app_lit_slow")
+        nb_load(g, 9, 0, 0 - 1)
+        nb_lea_idx(g, 10, 9, 2, 0)
+        nb_cmp_ri(g, 10, 0)
+        nb_jcc(g, 12, "rt_app_lit_slow")
+        nb_cmp_rr(g, 10, 8)
+        nb_jcc(g, 15, "rt_app_lit_slow")
+        nb_load(g, 11, 7, 0 - 1)
+        nb_test_rr(g, 11, 11)
+        nb_jcc(g, 4, "rt_app_lit_slow")
+        nb_lea_idx(g, 11, 11, 2, 0)
+        nb_cmp_ri(g, 11, 0)
+        nb_jcc(g, 12, "rt_app_lit_slow")
+        nb_test_ri(g, 6, 1)
+        nb_jcc(g, 5, "rt_app_lit_slow")
+        nb_cmp_ri(g, 2, 8)
+        nb_jcc(g, 12, "rt_app_lit_slow")
+        nb_cmp_ri(g, 2, 16)
+        nb_jcc(g, 15, "rt_app_lit_slow")
+        // rax = tail wrap|1, r9 = old tail_len,
+        // r10 = new tail_len, r11 = new total length
+        nb_load(g, 8, 0, 23)
+        nb_lea_idx(g, 8, 8, 9, 0)
+        nb_load(g, 9, 6, 0)
+        nb_store(g, 8, 0, 9)
+        nb_lea_idx(g, 1, 6, 2, 0)
+        nb_load(g, 9, 1, 0 - 8)
+        nb_lea_idx(g, 1, 8, 2, 0)
+        nb_store(g, 1, 0 - 8, 9)
+        nb_store(g, 0, 0 - 1, 10)
+        nb_load(g, 8, 0, 23)
+        nb_store(g, 7, 0 - 1, 11)
+        nb_xor_rr(g, 0, 0)
+        nb_store(g, 7, 23, 0)
+        nb_store_byte_idx(g, 8, 10)
+        nb_mov_rr(g, 0, 7)
+        nb_ret(g)
+        nb_label(g, "rt_app_lit_slow")
+    } else {
+        nb_label(g, "rt_str_append_lit")
+    }
     nb_push(g, 12)
     nb_push(g, 13)
     nb_push(g, 14)
@@ -5973,8 +6040,26 @@ fn nt_temp_reserve(g: dict, body: i64) {
             gs(g, "nt_temp_reg", reg)
         }
     }
+    // round4 inldeep: a self-recursive inlining-v2
+    // candidate also gets the pool, so the folded levels'
+    // parameters live in callee-saved registers instead of
+    // stack slots (the two extra push/pop in the prologue
+    // replace a store plus repeated loads per folded
+    // parameter). Gated by inldeep, so SCARGOX_NO_INLDEEP
+    // restores the round3 codegen exactly.
+    pool_want = 0
+    if scan >= 2 { pool_want = 1 }
+    if gi(g, "nt_opt_inldeep") == 1 &&
+            gi(g, "nt_opt_inline2") == 1 {
+        cur_name = gstr(g, "nt_cur_fnname") + ""
+        cfi = nt_fn_index(g, cur_name)
+        if cfi >= 0 && nt_inline2_eligible(g, cfi) == 1 &&
+                nt_body_has_call(g, body, cur_name, 0) == 1 {
+            pool_want = 1
+        }
+    }
     if gi(g, "nt_opt_inline2") == 1 &&
-            gi(g, "nt_opt_inline") == 1 && scan >= 2 {
+            gi(g, "nt_opt_inline") == 1 && pool_want == 1 {
         while gi(g, "nt_inl_pool_n") < 2 &&
                 array_len(regs) < 5 {
             reg = nt_spare_reg(g)
@@ -6827,9 +6912,10 @@ fn nt_inline_scan(g: dict, e: i64, fi: i64, depth: i64) -> bool {
 // may call other user functions -- including itself, which
 // is how fib(n-1)+fib(n-2) becomes one level of the
 // recursion tree folded into the caller -- but nesting is
-// depth-limited to 2 and a function already on the inline
-// stack is never re-inlined, so recursion and mutual
-// recursion always terminate at compile time. Size budget
+// depth-limited to 2; a small body may re-inline inside
+// its own copy (round4 inldeep, node-capped), so recursion
+// and mutual recursion always terminate at compile time.
+// Size budget
 // shrinks as the static call-site count grows (a body
 // duplicated at many sites must be small); a single call
 // site may inline a larger body. Kill switches:
@@ -7149,11 +7235,32 @@ fn nt_try_inline2(g: dict, e: i64, fi: i64,
     if gi(g, "nt_opt_inline") == 0 { return 0 }
     if gi(g, "nt_opt_inline2") == 0 { return 0 }
     if gi(g, "nt_inline_depth") >= 2 { return 0 }
-    if gi(g, "nt_inl_stack0") == fi + 1 { return 0 }
-    if gi(g, "nt_inl_stack1") == fi + 1 { return 0 }
+    // round4 inldeep: a small body may inline inside its
+    // own inlined copy (fib folds two levels, so one real
+    // call covers four leaf calls and the prologue/epilogue
+    // cost is paid half as often). The depth cap above is
+    // unchanged, so recursion still terminates at compile
+    // time; the node cap keeps a large recursive body from
+    // quadrupling. Parameter shadowing is safe: scope
+    // lookup is innermost-first and the outer entry is
+    // restored by the nscope save/restore below. A body
+    // with locals is still rejected at the inner site by
+    // the caller-variable check further down (its local
+    // names are already in scope from the outer copy).
+    // Kill switch: SCARGOX_NO_INLDEEP=1.
+    reinline = 0
+    if gi(g, "nt_inl_stack0") == fi + 1 ||
+            gi(g, "nt_inl_stack1") == fi + 1 {
+        if gi(g, "nt_opt_inldeep") == 0 { return 0 }
+        reinline = 1
+    }
     n = child_count(g, e)
     if n > 6 { return 0 }
     if nt_inline2_eligible(g, fi) == 0 { return 0 }
+    if reinline == 1 &&
+            gi(g, "nt_inl2nodes_" + str_of_int(fi)) > 24 {
+        return 0
+    }
     // hot-site heuristic: a multi-statement body inlines
     // only where it pays -- inside a loop, inside another
     // inline, at a recursive call site, or when the
@@ -12288,6 +12395,23 @@ fn compile_native_source(g: dict, src: str,
     gs(g, "nt_opt_inline2", gi(g, "nt_opt_inline"))
     if env("SCARGOX_NO_INLINE2") == "1" {
         gs(g, "nt_opt_inline2", 0)
+    }
+    // round4 (ScarForge): recursive inlining one level
+    // deeper (a small recursive body inlines inside its own
+    // inlined copy, depth cap unchanged) and a push/pop-free
+    // fast entry for the literal append builder. Kill
+    // switches SCARGOX_NO_INLDEEP / SCARGOX_NO_APPFAST;
+    // SCARGOX_NO_OPT kills both, --safe/--small kill both
+    // (inldeep derives from inline2, appfast is dropped
+    // explicitly below like the SIMD kernels).
+    gs(g, "nt_opt_inldeep", gi(g, "nt_opt_inline2"))
+    if env("SCARGOX_NO_INLDEEP") == "1" {
+        gs(g, "nt_opt_inldeep", 0)
+    }
+    gs(g, "nt_opt_appfast", gi(g, "nt_opt_append"))
+    if env("SCARGOX_NO_APPFAST") == "1" ||
+            sf_level == 1 || gi(g, "nt_small") == 1 {
+        gs(g, "nt_opt_appfast", 0)
     }
     gs(g, "nt_temp_reg", 0 - 1)
     gs(g, "nt_temp_depth", 0)

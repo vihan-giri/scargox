@@ -589,6 +589,30 @@ def main():
                     if err.strip() else "(no stderr)"
                 print(f"fallback-friendly-error: {name}: {first}")
 
+    # Regression (2026-12-30): a known-value left shift whose
+    # result overflows i64 (xorshift with a big seed) was
+    # reported as "Shift by 13 is not allowed" even though 13
+    # is a legal shift amount. It must say overflow, like the
+    # constant-literal form; truly bad amounts (64, negative)
+    # keep the shift message.
+    for name, code, want, ban in (
+            ("known shift overflow message",
+             "x = 88172645463325252\nx = x ^ (x << 13)\n"
+             "print(x)\n",
+             "too big (overflow)", "Shift by 13"),
+            ("known shift 64 message unchanged",
+             "x = 1\nn = 64\nprint(x << n)\n",
+             "Shift by 64 is not allowed", "too big"),
+            ("known shift negative message unchanged",
+             "x = 1\nn = 0 - 1\nprint(x << n)\n",
+             "Shift by -1 is not allowed", "too big")):
+        path = os.path.join(tmp, "shiftmsg.scargox")
+        with open(path, "w") as f:
+            f.write(code)
+        rc, out, err = run([STAGE3, "check", path], env=env)
+        check(name, rc == 1 and want in err and ban not in err,
+              f"rc={rc} err={err[:200]!r}")
+
     # Regression (2026-12-20 night): the native game segfaulted
     # after writing its PPM when launched via env/subprocess,
     # but exited 0 from bash. Root cause was rt_strlen's
