@@ -390,4 +390,8 @@ fn ox_walk(g: dict, e: i64, depth: i64) {
 fn ox_optimize(g: dict, root: i64) {
     gs(g, "ox_folded", 0)
     ox_walk(g, root, 0)
+    // ScarForge --stats reads the running total across the
+    // program and every merged runtime module (round3)
+    gs(g, "ox_folded_total",
+       gi(g, "ox_folded_total") + gi(g, "ox_folded"))
 }

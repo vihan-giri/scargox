@@ -58,7 +58,18 @@ fn print_help() {
     print("        fail-closed proof mode: inferred borrow lifetimes,")
     print("        inferred Send/Sync, trusted annotations rejected")
     print("    scargox build program.scargox --fast       quicker edit-to-binary")
+    print("        + ScarForge optimizer, all passes (the release default)")
+    print("    scargox build program.scargox --safe       ScarForge cheap passes")
+    print("        only (no inlining/unrolling/acc-guard code duplication)")
+    print("    scargox build program.scargox --no-opt     optimizer off, plain")
+    print("        codegen (debug / A-B measure; same as SCARGOX_NO_OPT=1)")
     print("    scargox build program.scargox --small      tiny native binary")
+    print("    scargox build program.scargox --stats      show ScarForge passes")
+    print("    scargox scarforge passes                   list optimizer passes")
+    print("    scargox scarforge explain unroll           explain one pass")
+    print("    scargox scarforge optimize program.scargox --fast --stats")
+    print("        build with ScarForge and show the real pass numbers")
+    print("        (plain words work too: scarforge optimize karo file)")
     print("    scargox build program.scargox --timings    show build timings")
     print("    scargox build program.scargox --native     same as the default")
     print("        (--native-only is the same native build, kept")
@@ -379,6 +390,273 @@ fn arg_or(i: i64, fallback: str) -> str {
     return fallback
 }
 
+// ---- ScarForge optimizer wiring (round3) ----
+// ScarForge is Scargox's own optimizer (by Vihan Labs). The
+// passes live in optimizer.scargox (AST fold/branch/dce) and
+// native.scargox (register allocation, scratch/call-temp,
+// inlining, loop rotation/unrolling, bounds guard, frame
+// shrink, append builder, ...). The CLI levels really set
+// those pass switches in compile_native_source:
+//   --fast / default  all passes on
+//   --safe            cheap non-duplicating passes only
+//   --no-opt          every pass off (old plain codegen)
+//   --small           size mode (no inline/unroll/frame pad)
+// SCARGOX_NO_OPT=1 and SCARGOX_NO_<PASS>=1 still override.
+fn scarforge_level_name(level: i64, small: i64) -> str {
+    nm = "fast (all ScarForge passes)"
+    if level == 0 { nm = "no-opt (optimizer off)" }
+    if level == 1 { nm = "safe (cheap passes only)" }
+    if small == 1 { nm = nm + " + small (tiny binary)" }
+    return nm
+}
+
+fn scarforge_pass_line(g: dict, label: str, key: str) -> str {
+    state = "off"
+    if gi(g, key) == 1 { state = "on" }
+    return "  " + label + ": " + state
+}
+
+// Real numbers from the build that just ran: the pass
+// switches compile_native_source actually set, how many
+// AST folds the optimizer really made, and the binary size.
+fn scarforge_stats(g: dict, out_path: str) {
+    print_err("ScarForge: " + scarforge_level_name(
+        gi(g, "nt_opt_level"), gi(g, "nt_small")))
+    print_err(scarforge_pass_line(g, "fold/branch/dce (AST)",
+        "nt_opt_ast"))
+    print_err(scarforge_pass_line(g, "register allocation",
+        "nt_opt_reg"))
+    print_err(scarforge_pass_line(g, "scratch registers",
+        "nt_opt_scratch"))
+    print_err(scarforge_pass_line(g, "call-temp register",
+        "nt_opt_calltemp"))
+    print_err(scarforge_pass_line(g, "inlining",
+        "nt_opt_inline"))
+    print_err(scarforge_pass_line(g, "tail calls",
+        "nt_opt_tail"))
+    print_err(scarforge_pass_line(g, "bounds guard",
+        "nt_opt_bounds"))
+    print_err(scarforge_pass_line(g, "foreach rotation",
+        "nt_opt_foreach_rot"))
+    print_err(scarforge_pass_line(g, "loop unrolling x4",
+        "nt_opt_unroll"))
+    print_err(scarforge_pass_line(g, "acc-guard versioning",
+        "nt_opt_acc"))
+    print_err(scarforge_pass_line(g, "frame shrink",
+        "nt_opt_frame"))
+    print_err(scarforge_pass_line(g, "frame-pointer omission",
+        "nt_opt_omit_fp"))
+    print_err(scarforge_pass_line(g, "leaf multi-arg calls",
+        "nt_opt_argfast"))
+    print_err(scarforge_pass_line(g, "string append builder",
+        "nt_opt_append"))
+    print_err("  AST folds made: " +
+        str_of_int(gi(g, "ox_folded_total")))
+    if out_path != "" && file_exists(out_path) {
+        print_err("  binary size: " +
+            str_of_int(file_size(out_path)) + " bytes")
+    }
+}
+
+fn scarforge_passes() -> i64 {
+    print("ScarForge passes (Scargox optimizer, by Vihan Labs)")
+    print("Levels: --fast/default = all, --safe = cheap only,")
+    print("--no-opt = none, --small = tiny binary. One pass off:")
+    print("SCARGOX_NO_<PASS>=1, everything off: SCARGOX_NO_OPT=1.")
+    print("")
+    print("  fold       constant folding + branch folding +")
+    print("             dead literal code removal (AST)")
+    print("  regalloc   hottest locals in callee-saved registers")
+    print("  scratch    expression values in scratch registers")
+    print("  calltemp   call result kept in a register, no")
+    print("             push/pop around the next call")
+    print("  inline     small functions copied at the call site")
+    print("  tail       tail calls become jumps")
+    print("  bounds     one unsigned compare per index check")
+    print("  foreach    foreach loop rotation")
+    print("  unroll     counted loops unrolled x4 with tail")
+    print("  accguard   proven-safe overflow check elision")
+    print("  frame      exact frame size + frame-pointer omission")
+    print("  argfast    leaf multi-arg calls straight to registers")
+    print("  append     escape-approved string append builder")
+    print("")
+    print("Explain one: scargox scarforge explain unroll")
+    return 0
+}
+
+fn scarforge_explain(name: str) -> i64 {
+    if name == "fold" || name == "dce" {
+        print("fold: 6 * 7 becomes 42 at compile time, a")
+        print("branch on a literal keeps only the live side,")
+        print("and pure literal statements disappear. A fold")
+        print("that could overflow or divide by zero is never")
+        print("done, so the friendly runtime error stays.")
+    } elif name == "regalloc" {
+        print("regalloc: the 5 hottest locals live in")
+        print("callee-saved registers (rbx, r12-r15) instead")
+        print("of stack slots, so loops stop loading/storing.")
+    } elif name == "scratch" {
+        print("scratch: a pure integer right-hand side is")
+        print("computed while the left value waits in r10,")
+        print("instead of push/pop on the stack.")
+    } elif name == "calltemp" {
+        print("calltemp: in fib(n-1) + fib(n-2) the first")
+        print("result waits in a free callee-saved register")
+        print("across the second call, not on the stack, and")
+        print("the add combines straight into rax.")
+    } elif name == "inline" {
+        print("inline: a tiny single-statement function is")
+        print("copied at its call site; no call/return cost.")
+        print("Off in --safe and --small (it duplicates code).")
+    } elif name == "tail" {
+        print("tail: a call in return position becomes a")
+        print("jump after the epilogue, so deep recursion")
+        print("does not grow the stack.")
+    } elif name == "bounds" {
+        print("bounds: each list index check is one unsigned")
+        print("compare (negative and too-big in a single")
+        print("test). The check itself is never removed.")
+    } elif name == "foreach" {
+        print("foreach: the loop test runs once before the")
+        print("loop, then body/increment/test at the bottom:")
+        print("one conditional jump per item.")
+    } elif name == "unroll" {
+        print("unroll: a small counted loop body runs 4")
+        print("times per test, with the plain loop as tail")
+        print("for the remainder. Off in --safe/--small.")
+    } elif name == "accguard" {
+        print("accguard: acc += x & 1023 in a counted loop")
+        print("gets one runtime guard proving the total")
+        print("cannot overflow; only then is the per-item")
+        print("overflow branch skipped. Unproven = checked.")
+    } elif name == "frame" {
+        print("frame: the stack frame is patched to the exact")
+        print("slots used, and register-only small functions")
+        print("skip the frame pointer entirely.")
+    } elif name == "argfast" {
+        print("argfast: a call whose 2-6 arguments are")
+        print("literals or integer variables loads them")
+        print("straight into argument registers.")
+    } elif name == "append" {
+        print("append: s = s + chunk, when the compiler")
+        print("proves s is never aliased, grows in a tail")
+        print("buffer in place instead of a rope node per")
+        print("append. Aliased strings keep the old rope.")
+    } else {
+        print_err("error: unknown ScarForge pass '" + name +
+            "' (try: scargox scarforge passes)")
+        return 1
+    }
+    return 0
+}
+
+// scargox scarforge [passes|explain <pass>|optimize ...]
+// Plain words work too: optimize karo, samjhao, madad.
+fn scarforge_cli(g: dict) -> i64 {
+    sub = arg_or(2, "passes")
+    arg_start = 3
+    if gi(g, "sf_bare_optimize") == 1 {
+        sub = "optimize"
+        arg_start = 2
+    }
+    if sub == "passes" || sub == "help" || sub == "madad" {
+        return scarforge_passes()
+    }
+    if sub == "explain" || sub == "samjhao" {
+        return scarforge_explain(arg_or(3, ""))
+    }
+    if sub != "optimize" && sub != "optimise" {
+        print_err("error: scargox scarforge passes | " +
+            "explain <pass> | optimize <file.scargox> " +
+            "[--fast|--safe|--small|--no-opt] [--stats] " +
+            "[-o program]")
+        return 1
+    }
+    src_path = ""
+    out_path = ""
+    level = 2
+    small = 0
+    stats = 0
+    i = arg_start
+    while i < argc() {
+        a = arg(i)
+        if a == "karo" || a == "kar" {
+            i = i + 1
+        } elif a == "-o" && i + 1 < argc() {
+            out_path = arg(i + 1)
+            i = i + 2
+        } elif a == "--fast" {
+            level = 2
+            i = i + 1
+        } elif a == "--safe" {
+            level = 1
+            i = i + 1
+        } elif a == "--no-opt" {
+            level = 0
+            i = i + 1
+        } elif a == "--small" {
+            small = 1
+            i = i + 1
+        } elif a == "--stats" {
+            stats = 1
+            i = i + 1
+        } elif starts_with(a, "--") {
+            print_err("error: unknown ScarForge option " + a)
+            return 1
+        } elif src_path == "" {
+            src_path = a
+            i = i + 1
+        } else {
+            print_err("error: one file at a time: " + a)
+            return 1
+        }
+    }
+    if src_path == "" {
+        print_err("error: give a file, e.g. scargox " +
+            "scarforge optimize program.scargox --fast")
+        return 1
+    }
+    src_path = host_path_norm(src_path)
+    if !file_exists(src_path) || is_dir(src_path) {
+        print_err("error: file not found: " + src_path)
+        return 1
+    }
+    if file_size(src_path) > host_max_source_bytes() {
+        print_err("error: source file is too large (over " +
+            "16 MiB): " + src_path)
+        return 1
+    }
+    src_text = read(src_path)
+    if substr(src_text, 0, 8) == "SCARGXZ1" {
+        print_err("error: packed .scargoxz source: build " +
+            "it with scargox build instead")
+        return 1
+    }
+    if out_path == "" {
+        out_path = path_no_ext(path_basename(src_path))
+        if host_is_windows() == 1 {
+            out_path = out_path + ".exe"
+        }
+    }
+    out_path = host_path_norm(out_path)
+    if host_same_file(out_path, src_path) == 1 {
+        print_err("error: output would overwrite the " +
+            "source file; choose a different -o name")
+        return 1
+    }
+    gs(g, "nt_opt_level", level)
+    gs(g, "nt_opt_level_set", 1)
+    print("ScarForge: " + scarforge_level_name(level, small))
+    if build_maybe_native(g, src_path, src_text, out_path,
+                          0, 0, 0, small, 0, 0) < 0 {
+        print_err(show_error(g, src_path, src_text))
+        return 1
+    }
+    print("built: " + out_path)
+    if stats == 1 { scarforge_stats(g, out_path) }
+    return 0
+}
+
 fn main() -> i64 {
     g = dict()
     gsets(g, "err_msg", "")
@@ -422,6 +700,14 @@ fn main() -> i64 {
     if arg(1) == "-v" || arg(1) == "--version" {
         print("Scargox v5.0")
         return 0
+    }
+    if arg(1) == "scarforge" || arg(1) == "optimize" {
+        // bare "optimize" is scarforge optimize with the
+        // file shifted: rewrite by handling arg(2) as sub
+        if arg(1) == "optimize" {
+            gs(g, "sf_bare_optimize", 1)
+        }
+        return scarforge_cli(g)
     }
     if arg(1) == "libs" {
         return libs_cli(g)
@@ -582,6 +868,9 @@ fn main() -> i64 {
     strict_safety = 0
     strict_bounds = 0
     strict_proof = 0
+    opt_level = 2
+    opt_level_set = 0
+    opt_stats = 0
     // arm64: 0 = host target, 1 = --arm64 Linux ELF,
     // 2 = --arm64-so Android .so (last flag wins)
     prog_args = dict()
@@ -595,6 +884,19 @@ fn main() -> i64 {
             i = i + 2
         } elif a == "--fast" || a == "--dev" {
             fast = 1
+            opt_level = 2
+            opt_level_set = 1
+            i = i + 1
+        } elif a == "--safe" {
+            opt_level = 1
+            opt_level_set = 1
+            i = i + 1
+        } elif a == "--no-opt" {
+            opt_level = 0
+            opt_level_set = 1
+            i = i + 1
+        } elif a == "--stats" {
+            opt_stats = 1
             i = i + 1
         } elif a == "--emit-c" {
             emit_c = 1
@@ -666,6 +968,10 @@ fn main() -> i64 {
     // there. Every check/build/run path below validates via
     // check_validate (native, ARM64, Windows/macOS), so the
     // flag is enforced by this binary, not a separate tool.
+    // ScarForge level for compile_native_source (last
+    // level flag wins; --small is orthogonal size mode)
+    gs(g, "nt_opt_level", opt_level)
+    gs(g, "nt_opt_level_set", opt_level_set)
     gs(g, "sp_flag_strict", strict_safety)
     gs(g, "sp_flag_bounds", strict_bounds)
     gs(g, "sp_flag_proof", strict_proof)
@@ -729,6 +1035,19 @@ fn main() -> i64 {
         rc = report_error(g, src_path, src_text, json_out)
         if packed_tmp != "" { host_delete_temp(packed_tmp, packed_dir) }
         return rc
+    }
+    if (opt_level_set == 1 && opt_level != 2 ||
+            opt_stats == 1) &&
+            (arm64 != 0 || macos == 1 || apk_native == 1 ||
+             host_ends_with_ci(out_path, ".apk")) {
+        // ARM64/macOS/APK backends do not run the ScarForge
+        // native passes yet; never silently ignore the flag
+        print_err("error: --safe/--no-opt/--stats (ScarForge) " +
+            "work on the native x86_64/Windows build today, " +
+            "not --arm64/--macos/APK yet. Drop the flag or " +
+            "build natively. Nothing was built.")
+        if packed_tmp != "" { host_delete_temp(packed_tmp, packed_dir) }
+        return 1
     }
     if apk_native == 1 && cmd != "build" {
         print_err("error: --apk-native builds an APK, so use " +
@@ -1143,6 +1462,9 @@ fn main() -> i64 {
             rc = report_error(g, src_path, src_text, json_out)
         } else {
             print("built: " + out_path)
+            if opt_stats == 1 {
+                scarforge_stats(g, out_path)
+            }
         }
       }
     } else {
@@ -1181,6 +1503,9 @@ fn main() -> i64 {
                 host_delete_temp(binary, tmp)
             }
         } else {
+            if opt_stats == 1 {
+                scarforge_stats(g, binary)
+            }
             run_cmdline = shell_quote(path_abs(binary))
             k = 0
             while k < prog_count {
