@@ -12158,6 +12158,12 @@ fn compile_native_source(g: dict, src: str,
     }
     gs(g, "nt_opt_level", sf_level)
     gs(g, "ox_folded_total", 0)
+    gs(g, "sir_instr_total", 0)
+    gs(g, "sir_fold_total", 0)
+    gs(g, "sir_gvn_total", 0)
+    gs(g, "sir_dce_total", 0)
+    gs(g, "sir_applied_total", 0)
+    gs(g, "sir_verify_fail_total", 0)
     gs(g, "nt_opt", 1)
     if sf_level == 0 { gs(g, "nt_opt", 0) }
     if env("SCARGOX_NO_OPT") == "1" { gs(g, "nt_opt", 0) }
@@ -12183,6 +12189,16 @@ fn compile_native_source(g: dict, src: str,
     gs(g, "nt_opt_ast", gi(g, "nt_opt"))
     if env("SCARGOX_NO_ASTOPT") == "1" {
         gs(g, "nt_opt_ast", 0)
+    }
+    // round4 SIR embed: the standalone ScarForge
+    // fold/GVN/DCE passes now run inside the compiler
+    // (selfhost/sir.scargox) before the AST pass. On in
+    // --fast/default, --safe and --small (cheap and
+    // shrinking); off in --no-opt / SCARGOX_NO_OPT and
+    // with its own kill switch SCARGOX_NO_SIR=1.
+    gs(g, "nt_opt_sir", gi(g, "nt_opt"))
+    if env("SCARGOX_NO_SIR") == "1" {
+        gs(g, "nt_opt_sir", 0)
     }
     // round2 (2026-12-30): scratch-register allocation,
     // foreach rotation, for-loop unrolling, frame shrink /
@@ -12306,6 +12322,7 @@ fn compile_native_source(g: dict, src: str,
         gs(g, "nt_fatal", 1)
         return 0 - 1
     }
+    if gi(g, "nt_opt_sir") == 1 { sir_optimize(g, root) }
     if gi(g, "nt_opt_ast") == 1 { ox_optimize(g, root) }
     // Higher-level runtime written in Scargox (JSON/hash/zip/pack,
     // LLM/web/game/TLS/SQLite): parse and merge only the runtime
@@ -12387,6 +12404,7 @@ fn compile_native_source(g: dict, src: str,
                            "Nothing was built. Please report " +
                            "this program as a compiler bug.")
         }
+        if gi(g, "nt_opt_sir") == 1 { sir_optimize(g, rt_root) }
         if gi(g, "nt_opt_ast") == 1 { ox_optimize(g, rt_root) }
         if nt_register(g, rt_root) < 0 { return 0 - 1 }
     }

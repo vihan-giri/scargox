@@ -1199,11 +1199,20 @@ a home on someone else's server.
   PE32+ and macOS Mach-O writers are all inside Scargox. The old Python
   compiler and C backend were deleted on 2026-12-21 (stage N4) after the
   native path passed every gate. `--emit-c` now returns a friendly error.
-- **Optimizer:** an original LLVM-style optimizer approach rewritten in
-  Scargox (not copied from LLVM): LICM, loop rotation, overflow-check
-  elision where a runtime guard proves safety, dead-runtime elimination,
-  selective runtime inclusion (only the modules a program uses are
-  compiled in — this is most of the build RAM/time/binary win).
+- **Optimizer:** ScarForge, Scargox's own optimizer by Vihan Labs,
+  written in Scargox inside the compiler (`selfhost/sir.scargox`,
+  `selfhost/optimizer.scargox`, `selfhost/native.scargox`): an embedded
+  SIR (flat SSA intermediate representation) with constant folding,
+  GVN/CSE and dead-code elimination over straight-line integer/boolean
+  code, AST fold/branch/DCE, inlining, register allocation, loop
+  rotation/unrolling, overflow-check elision where a guard proves
+  safety, AVX2 SIMD kernels, dead-runtime elimination and selective
+  runtime inclusion. Levels: `--fast` (default, all passes), `--safe`
+  (cheap passes only), `--no-opt` (optimizer off), `--small` (tiny
+  binary); `scargox scarforge passes` lists them, `--stats` shows what
+  ran, and `SCARGOX_NO_SIR=1` / `SCARGOX_NO_OPT=1` are kill switches.
+  Overflow and div-zero folds are refused, so friendly runtime errors
+  stay exact.
 - **Runtime:** lazy heap arena, lazy rope strings, in-place tensor ops,
   bounds/overflow/div-zero checks that stay on in release builds and
   report friendly errors instead of crashing.

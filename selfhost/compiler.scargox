@@ -16,6 +16,7 @@ import "voice"
 import "android"
 import "playground"
 import "optimizer"
+import "sir"
 import "native"
 import "native2"
 import "native_attn"
@@ -424,6 +425,8 @@ fn scarforge_stats(g: dict, out_path: str) {
         gi(g, "nt_opt_level"), gi(g, "nt_small")))
     print_err(scarforge_pass_line(g, "fold/branch/dce (AST)",
         "nt_opt_ast"))
+    print_err(scarforge_pass_line(g,
+        "SIR fold/gvn/dce (embedded)", "nt_opt_sir"))
     print_err(scarforge_pass_line(g, "register allocation",
         "nt_opt_reg"))
     print_err(scarforge_pass_line(g, "scratch registers",
@@ -460,6 +463,12 @@ fn scarforge_stats(g: dict, out_path: str) {
         "nt_opt_simd"))
     print_err("  AST folds made: " +
         str_of_int(gi(g, "ox_folded_total")))
+    print_err("  SIR: " + str_of_int(gi(g, "sir_instr_total")) +
+        " instructions, fold " +
+        str_of_int(gi(g, "sir_fold_total")) + ", gvn " +
+        str_of_int(gi(g, "sir_gvn_total")) + ", dce " +
+        str_of_int(gi(g, "sir_dce_total")) + ", applied " +
+        str_of_int(gi(g, "sir_applied_total")))
     if out_path != "" && file_exists(out_path) {
         print_err("  binary size: " +
             str_of_int(file_size(out_path)) + " bytes")
@@ -474,6 +483,9 @@ fn scarforge_passes() -> i64 {
     print("")
     print("  fold       constant folding + branch folding +")
     print("             dead literal code removal (AST)")
+    print("  sir        embedded SIR optimizer: fold +")
+    print("             GVN/CSE + DCE over straight-line")
+    print("             integer/boolean code (SCARGOX_NO_SIR)")
     print("  regalloc   hottest locals in callee-saved registers")
     print("  scratch    expression values in scratch registers")
     print("  calltemp   call result kept in a register, no")
@@ -498,7 +510,26 @@ fn scarforge_passes() -> i64 {
 }
 
 fn scarforge_explain(name: str) -> i64 {
-    if name == "fold" || name == "dce" {
+    if name == "sir" || name == "gvn" {
+        print("sir: pure integer/boolean code is lowered")
+        print("to flat SIR (SSA) inside the compiler and")
+        print("run through fold, GVN/CSE and DCE, then")
+        print("written back: constants become literals,")
+        print("a duplicate expression becomes a read of")
+        print("the variable already holding its value,")
+        print("dead pure statements disappear. Overflow")
+        print("and div-zero folds are refused, so the")
+        print("friendly runtime error stays exact. On in")
+        print("--fast/--safe/--small, off in --no-opt and")
+        print("with SCARGOX_NO_SIR=1.")
+    } elif name == "dce" {
+        print("dce: dead pure code is removed: unused")
+        print("constant lets and pure expression")
+        print("statements (SIR), literal statements and")
+        print("literal-only dead branches (AST). Code")
+        print("that could error or has a side effect is")
+        print("never removed.")
+    } elif name == "fold" {
         print("fold: 6 * 7 becomes 42 at compile time, a")
         print("branch on a literal keeps only the live side,")
         print("and pure literal statements disappear. A fold")

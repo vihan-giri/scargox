@@ -1,0 +1,1320 @@
+// ScarForge SIR, embedded in the compiler (round4).
+// By Vihan Labs. Original implementation: SSA, constant
+// folding, GVN/CSE and DCE are textbook compiler ideas,
+// rewritten here from scratch for Scargox. No LLVM/Rust/
+// Blood code is copied or used.
+//
+// This is the standalone ScarForge optimizer
+// (scarforge.scargox: flat SIR + fold/gvn/dce passes)
+// connected into the real build pipeline. For every
+// straight-line block region the compiler:
+//   1. lowers each provably pure integer/boolean
+//      subexpression to flat SIR instructions
+//      (stride 8: [op, a, b, imm, flags, line, subst,
+//      dead], operands always earlier = SSA order),
+//      tracking the current SSA value of every local
+//      whose type is proven int/bool by its assignment;
+//   2. runs verify -> fold -> gvn -> fold -> dce ->
+//      verify on that SIR (same pass order as the
+//      standalone optimizer);
+//   3. writes the result back into the AST: a proven
+//      constant becomes a literal, an identity becomes
+//      its operand, and a GVN duplicate becomes a read
+//      of the variable that already holds the value.
+//      Dead pure statements (unused constant let,
+//      pure expression statement) are removed (DCE).
+//
+// Hard rule (same as optimizer.scargox): no transform
+// may change stdout/stderr/exit code, friendly error
+// text, evaluation order, or overflow/div-zero/shift
+// checks. A fold that would overflow, divide by zero
+// or shift badly is never done, so the runtime error
+// stays byte-identical. Anything not provably pure
+// int/bool (calls, indexing, fields, strings, floats,
+// unknown-typed variables) is left exactly as written;
+// only its pure subexpressions may fold. Control flow
+// (if/while/for/foreach/repeat) ends a region: values
+// are never propagated across it, so loop-carried and
+// branch-assigned variables are never mis-folded.
+//
+// Switches: on in --fast/default and --safe/--small,
+// off in --no-opt, SCARGOX_NO_OPT=1 or SCARGOX_NO_SIR=1
+// (see native.scargox / native_arm64.scargox).
+//
+// SIR opcodes: 0 const 1 var(unused: a tracked variable
+//   lowers straight to its SSA value) 2 add 3 sub 4 mul
+//   5 and 6 or 7 xor 8 shl 9 shr 10 div 11 mod 12 neg
+//   13 bit-not 14 eq 15 ne 16 lt 17 gt 18 le 19 ge
+//   20 logic-not 21 logic-and 22 logic-or
+// Kinds: 0 = int, 1 = bool.
+
+fn sir_n(g: dict) -> i64 {
+    return array_len(arr_h(g, "sir_ir")) / 8
+}
+
+fn sir_get(g: dict, i: i64, f: i64) -> i64 {
+    return array_get_int(arr_h(g, "sir_ir"), i * 8 + f)
+}
+
+fn sir_set(g: dict, i: i64, f: i64, v: i64) {
+    array_set_int(arr_h(g, "sir_ir"), i * 8 + f, v)
+}
+
+fn sir_emit(g: dict, op: i64, a: i64, b: i64, imm: i64,
+            kind: i64, ast: i64, stmt: i64, line: i64) -> i64 {
+    id = sir_n(g)
+    ir = arr_h(g, "sir_ir")
+    array_push_int(ir, op)
+    array_push_int(ir, a)
+    array_push_int(ir, b)
+    array_push_int(ir, imm)
+    array_push_int(ir, 1)
+    array_push_int(ir, line)
+    array_push_int(ir, 0 - 1)
+    array_push_int(ir, 0)
+    array_push_int(arr_h(g, "sir_ast"), ast)
+    array_push_int(arr_h(g, "sir_kind"), kind)
+    array_push_int(arr_h(g, "sir_stmt"), stmt)
+    array_push_int(arr_h(g, "sir_ident"), 0)
+    return id
+}
+
+fn sir_resolve(g: dict, i: i64) -> i64 {
+    r = i
+    while sir_get(g, r, 6) >= 0 { r = sir_get(g, r, 6) }
+    return r
+}
+
+fn sir_is_const(g: dict, i: i64) -> i64 {
+    if sir_get(g, sir_resolve(g, i), 0) == 0 { return 1 }
+    return 0
+}
+
+fn sir_cval(g: dict, i: i64) -> i64 {
+    return sir_get(g, sir_resolve(g, i), 3)
+}
+
+fn sir_kind_of_instr(g: dict, i: i64) -> i64 {
+    return array_get_int(arr_h(g, "sir_kind"), i)
+}
+
+// Would x+y / x-y overflow i64? Checked WITHOUT computing
+// it, because Scargox itself traps on overflow: the
+// folder must never trigger or erase the user's error.
+fn sir_add_overflows(x: i64, y: i64) -> i64 {
+    mx = 9223372036854775807
+    if y > 0 && x > mx - y { return 1 }
+    if y < 0 && x < (0 - mx - 1) - y { return 1 }
+    return 0
+}
+
+fn sir_sub_overflows(x: i64, y: i64) -> i64 {
+    mx = 9223372036854775807
+    if y < 0 && x > mx + y { return 1 }
+    if y > 0 && x < (0 - mx - 1) + y { return 1 }
+    return 0
+}
+
+// ---- environment: proven int/bool locals -> SSA value ----
+// Dict keys for per-variable state use a '#' separator
+// ("sir_env#names"): with '_' a variable literally named
+// "names" would overwrite the sir_env_names array handle
+// in the same dict and corrupt the compiler.
+
+fn sir_env_get(g: dict, name: str) -> i64 {
+    return gi(g, "sir_env#" + name) - 1
+}
+
+fn sir_env_set(g: dict, name: str, instr: i64) {
+    if gi(g, "sir_env#" + name) == 0 {
+        array_push_str(arr_h(g, "sir_env_names"), name)
+    }
+    gs(g, "sir_env#" + name, instr + 1)
+}
+
+fn sir_env_clear(g: dict) {
+    names = arr_h(g, "sir_env_names")
+    i = 0
+    while i < array_len(names) {
+        gs(g, "sir_env#" + array_get_str(names, i), 0)
+        i = i + 1
+    }
+    array_clear(names)
+}
+
+// Assignment / clear-all events, in statement order. After
+// the passes these become holder intervals: which variable
+// holds which SSA value between which statements. That is
+// what makes a GVN duplicate safe to replace by a variable
+// read (the first computation already ran and did not
+// trap, the operands are the same SSA values, and the
+// holder was not reassigned in between).
+fn sir_event(g: dict, stmt: i64, name: str, instr: i64) {
+    array_push_int(arr_h(g, "sir_ev_stmt"), stmt)
+    array_push_str(arr_h(g, "sir_ev_name"), name)
+    array_push_int(arr_h(g, "sir_ev_instr"), instr)
+}
+
+fn sir_clear_region(g: dict, stmt: i64) {
+    sir_env_clear(g)
+    sir_event(g, stmt, "", 0 - 1)
+}
+
+// ---- eligibility: provably pure int/bool expression ----
+// Returns kind 0 (int), 1 (bool), or -1 (not eligible).
+
+fn sir_bin_opcode(op: str) -> i64 {
+    if op == "+" { return 2 }
+    if op == "-" { return 3 }
+    if op == "*" { return 4 }
+    if op == "&" { return 5 }
+    if op == "|" { return 6 }
+    if op == "^" { return 7 }
+    if op == "<<" { return 8 }
+    if op == ">>" { return 9 }
+    if op == "/" { return 10 }
+    if op == "%" { return 11 }
+    if op == "==" { return 14 }
+    if op == "!=" { return 15 }
+    if op == "<" { return 16 }
+    if op == ">" { return 17 }
+    if op == "<=" { return 18 }
+    if op == ">=" { return 19 }
+    if op == "&&" { return 21 }
+    if op == "||" { return 22 }
+    return 0 - 1
+}
+
+fn sir_expr_kind(g: dict, e: i64, depth: i64) -> i64 {
+    if e < 0 || depth > 200 { return 0 - 1 }
+    tag = node_tag(g, e)
+    if tag == "int" { return 0 }
+    if tag == "bool" { return 1 }
+    if tag == "var" {
+        instr = sir_env_get(g, node_s(g, e))
+        if instr < 0 { return 0 - 1 }
+        return sir_kind_of_instr(g, instr)
+    }
+    if tag == "un" {
+        op = node_s(g, e)
+        ck = sir_expr_kind(g, node_a(g, e), depth + 1)
+        if (op == "-" || op == "~") && ck == 0 { return 0 }
+        if op == "!" && ck == 1 { return 1 }
+        return 0 - 1
+    }
+    if tag == "bin" {
+        opcode = sir_bin_opcode(node_s(g, e))
+        if opcode < 0 { return 0 - 1 }
+        lk = sir_expr_kind(g, node_a(g, e), depth + 1)
+        rk = sir_expr_kind(g, node_b(g, e), depth + 1)
+        if opcode >= 2 && opcode <= 11 {
+            if lk == 0 && rk == 0 { return 0 }
+            return 0 - 1
+        }
+        if opcode == 14 || opcode == 15 {
+            if lk >= 0 && lk == rk { return 1 }
+            return 0 - 1
+        }
+        if opcode >= 16 && opcode <= 19 {
+            if lk == 0 && rk == 0 { return 1 }
+            return 0 - 1
+        }
+        if lk == 1 && rk == 1 { return 1 }
+        return 0 - 1
+    }
+    return 0 - 1
+}
+
+// Lower an eligible expression to SIR. A tracked variable
+// lowers to its current SSA value (no copy instruction),
+// which is what makes constant propagation and x-x style
+// identities fall out of the fold pass.
+fn sir_lower(g: dict, e: i64, stmt: i64, depth: i64) -> i64 {
+    tag = node_tag(g, e)
+    line = node_line(g, e)
+    if tag == "int" {
+        return sir_emit(g, 0, 0 - 1, 0 - 1,
+                        parse_int(node_s(g, e)), 0, e, stmt, line)
+    }
+    if tag == "bool" {
+        return sir_emit(g, 0, 0 - 1, 0 - 1,
+                        node_a(g, e), 1, e, stmt, line)
+    }
+    if tag == "var" {
+        return sir_env_get(g, node_s(g, e))
+    }
+    if tag == "un" {
+        a = sir_lower(g, node_a(g, e), stmt, depth + 1)
+        op = node_s(g, e)
+        opcode = 12
+        kind = 0
+        if op == "~" { opcode = 13 }
+        if op == "!" { opcode = 20; kind = 1 }
+        return sir_emit(g, opcode, a, 0 - 1, 0, kind, e,
+                        stmt, line)
+    }
+    // bin
+    a = sir_lower(g, node_a(g, e), stmt, depth + 1)
+    b = sir_lower(g, node_b(g, e), stmt, depth + 1)
+    opcode = sir_bin_opcode(node_s(g, e))
+    kind = 0
+    if opcode >= 14 { kind = 1 }
+    return sir_emit(g, opcode, a, b, 0, kind, e, stmt, line)
+}
+
+// Roots: eligible subtrees found in statements.
+// ctx: 0 plain subtree, 1 let/assign whole RHS,
+//      2 compound-assign synthetic root, 3 exprstmt,
+//      4 return / if-condition / loop bound
+fn sir_add_root(g: dict, ast: i64, instr: i64, stmt: i64,
+                ctx: i64, name: str, stmt_node: i64) {
+    array_push_int(arr_h(g, "sir_r_ast"), ast)
+    array_push_int(arr_h(g, "sir_r_instr"), instr)
+    array_push_int(arr_h(g, "sir_r_stmt"), stmt)
+    array_push_int(arr_h(g, "sir_r_ctx"), ctx)
+    array_push_str(arr_h(g, "sir_r_name"), name)
+    array_push_int(arr_h(g, "sir_r_node"), stmt_node)
+}
+
+// Scan one expression: lower it whole if eligible, else
+// recurse into its children looking for eligible pure
+// subtrees (the rest of the expression is untouched).
+// allow_leaf=0 stops a lone tracked variable inside an
+// ineligible parent from being rewritten (its parent may
+// be a type error whose message must stay identical).
+// Returns the root instr if the whole expression was
+// eligible, else -1.
+fn sir_scan_expr(g: dict, e: i64, stmt: i64, ctx: i64,
+                 name: str, stmt_node: i64,
+                 allow_leaf: i64) -> i64 {
+    if e < 0 { return 0 - 1 }
+    kind = sir_expr_kind(g, e, 0)
+    tag = node_tag(g, e)
+    if kind >= 0 && (allow_leaf == 1 || tag == "bin" ||
+                     tag == "un") {
+        instr = sir_lower(g, e, stmt, 0)
+        sir_add_root(g, e, instr, stmt, ctx, name, stmt_node)
+        return instr
+    }
+    if kind >= 0 { return 0 - 1 }
+    if tag == "bin" || tag == "index" {
+        sir_scan_expr(g, node_a(g, e), stmt, 0, "", stmt_node, 0)
+        sir_scan_expr(g, node_b(g, e), stmt, 0, "", stmt_node, 0)
+    } elif tag == "un" || tag == "cast" {
+        sir_scan_expr(g, node_a(g, e), stmt, 0, "", stmt_node, 0)
+    } elif tag == "field" {
+        sir_scan_expr(g, node_a(g, e), stmt, 0, "", stmt_node, 0)
+    } elif tag == "call" || tag == "array" {
+        i = 0
+        while i < child_count(g, e) {
+            sir_scan_expr(g, child_at(g, e, i), stmt, 0, "",
+                          stmt_node, 1)
+            i = i + 1
+        }
+    }
+    return 0 - 1
+}
+
+// ---- passes (adapted from standalone scarforge.scargox) ----
+
+fn sir_verify(g: dict) -> i64 {
+    n = sir_n(g)
+    i = 0
+    while i < n {
+        op = sir_get(g, i, 0)
+        if op < 0 || op > 22 { return 1 }
+        if sir_get(g, i, 1) >= i || sir_get(g, i, 2) >= i {
+            return 2
+        }
+        if sir_get(g, i, 6) >= i { return 3 }
+        i = i + 1
+    }
+    return 0
+}
+
+fn sir_make_const(g: dict, i: i64, v: i64) {
+    sir_set(g, i, 0, 0)
+    sir_set(g, i, 3, v)
+    sir_set(g, i, 1, 0 - 1)
+    sir_set(g, i, 2, 0 - 1)
+}
+
+fn sir_subst(g: dict, i: i64, target: i64) {
+    sir_set(g, i, 6, target)
+    array_set_int(arr_h(g, "sir_ident"), i, 1)
+}
+
+// Pass 1: fold + identities. Forward scan is enough:
+// operands are always earlier, subst chains propagate in
+// one pass. Every identity is trap-safe, and a constant
+// fold that would overflow / divide by zero / shift
+// badly is refused so the runtime error stays exact.
+fn sir_fold(g: dict) -> i64 {
+    changes = 0
+    n = sir_n(g)
+    mx = 9223372036854775807
+    i = 0
+    while i < n {
+        op = sir_get(g, i, 0)
+        if op >= 2 && sir_get(g, i, 6) < 0 {
+            a = sir_resolve(g, sir_get(g, i, 1))
+            b = 0 - 1
+            if sir_get(g, i, 2) >= 0 {
+                b = sir_resolve(g, sir_get(g, i, 2))
+            }
+            // canonical order for commutative ops feeds GVN
+            if b >= 0 && a > b && (op == 2 || op == 4 ||
+                    op == 5 || op == 6 || op == 7 ||
+                    op == 14 || op == 15) {
+                t = a
+                a = b
+                b = t
+            }
+            sir_set(g, i, 1, a)
+            sir_set(g, i, 2, b)
+            done = 0
+            // short-circuit: the skipped side never ran,
+            // so folding it away preserves semantics even
+            // if it contains a checked operation
+            if op == 21 && sir_is_const(g, a) == 1 {
+                if sir_cval(g, a) == 0 {
+                    sir_make_const(g, i, 0)
+                } else {
+                    sir_subst(g, i, b)
+                }
+                changes = changes + 1
+                done = 1
+            }
+            if op == 22 && sir_is_const(g, a) == 1 {
+                if sir_cval(g, a) != 0 {
+                    sir_make_const(g, i, 1)
+                } else {
+                    sir_subst(g, i, b)
+                }
+                changes = changes + 1
+                done = 1
+            }
+            if done == 0 && sir_is_const(g, a) == 1 &&
+                    (b < 0 || sir_is_const(g, b) == 1) {
+                x = sir_cval(g, a)
+                y = 0
+                if b >= 0 { y = sir_cval(g, b) }
+                v = 0
+                ok = 1
+                if op == 2 {
+                    if sir_add_overflows(x, y) == 1 {
+                        ok = 0
+                    } else { v = x + y }
+                } elif op == 3 {
+                    if sir_sub_overflows(x, y) == 1 {
+                        ok = 0
+                    } else { v = x - y }
+                } elif op == 4 {
+                    // fold only where the product provably
+                    // fits (3037000499^2 < i64 max)
+                    if x > 3037000499 || x < 0 - 3037000499 ||
+                            y > 3037000499 ||
+                            y < 0 - 3037000499 {
+                        ok = 0
+                    } else { v = x * y }
+                } elif op == 5 { v = x & y
+                } elif op == 6 { v = x | y
+                } elif op == 7 { v = x ^ y
+                } elif op == 8 {
+                    if y < 0 || y > 62 {
+                        ok = 0
+                    } else {
+                        limit = 1 << (62 - y)
+                        if x >= limit || x <= 0 - limit {
+                            ok = 0
+                        } else { v = x << y }
+                    }
+                } elif op == 9 {
+                    if y < 0 || y > 63 {
+                        ok = 0
+                    } else { v = x >> y }
+                } elif op == 10 || op == 11 {
+                    if y == 0 || (x == 0 - mx - 1 && y == 0 - 1) {
+                        ok = 0
+                    } elif op == 10 { v = x / y
+                    } else { v = x % y }
+                } elif op == 12 {
+                    if x == 0 - mx - 1 {
+                        ok = 0
+                    } else { v = 0 - x }
+                } elif op == 13 { v = ~x
+                } elif op == 14 { v = ox_b2i(x == y)
+                } elif op == 15 { v = ox_b2i(x != y)
+                } elif op == 16 { v = ox_b2i(x < y)
+                } elif op == 17 { v = ox_b2i(x > y)
+                } elif op == 18 { v = ox_b2i(x <= y)
+                } elif op == 19 { v = ox_b2i(x >= y)
+                } elif op == 20 { v = ox_b2i(x == 0)
+                } elif op == 21 { v = ox_b2i(x != 0 && y != 0)
+                } elif op == 22 { v = ox_b2i(x != 0 || y != 0)
+                } else { ok = 0 }
+                if ok == 1 {
+                    sir_make_const(g, i, v)
+                    changes = changes + 1
+                    done = 1
+                }
+            }
+            if done == 0 && b >= 0 {
+                // identities; target -2 means constant 0,
+                // -3 means constant 1 (bool true)
+                target = 0 - 1
+                if op == 2 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 { target = a }
+                if op == 2 && sir_is_const(g, a) == 1 &&
+                        sir_cval(g, a) == 0 { target = b }
+                if op == 3 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 { target = a }
+                if op == 3 && a == b { target = 0 - 2 }
+                if op == 4 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 1 { target = a }
+                if op == 4 && sir_is_const(g, a) == 1 &&
+                        sir_cval(g, a) == 1 { target = b }
+                if op == 4 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 { target = 0 - 2 }
+                if op == 4 && sir_is_const(g, a) == 1 &&
+                        sir_cval(g, a) == 0 { target = 0 - 2 }
+                if op == 5 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 { target = 0 - 2 }
+                if op == 5 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 - 1 { target = a }
+                if op == 5 && a == b { target = a }
+                if op == 6 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 { target = a }
+                if op == 6 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 - 1 {
+                    target = 0 - 4
+                }
+                if op == 6 && a == b { target = a }
+                if op == 7 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 { target = a }
+                if op == 7 && a == b { target = 0 - 2 }
+                if op == 8 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 { target = a }
+                if op == 9 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 { target = a }
+                if op == 10 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 1 { target = a }
+                if op == 11 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 1 { target = 0 - 2 }
+                if op == 11 && sir_is_const(g, b) == 1 &&
+                        sir_cval(g, b) == 0 - 1 {
+                    target = 0 - 2
+                }
+                // x/x and x%x are NOT folded: x may be 0
+                // and the div-zero error must survive.
+                if a == b && (op == 14 || op == 18 ||
+                        op == 19) { target = 0 - 3 }
+                if a == b && (op == 15 || op == 16 ||
+                        op == 17) { target = 0 - 2 }
+                if target == 0 - 2 {
+                    sir_make_const(g, i, 0)
+                    changes = changes + 1
+                } elif target == 0 - 3 {
+                    sir_make_const(g, i, 1)
+                    changes = changes + 1
+                } elif target == 0 - 4 {
+                    sir_make_const(g, i, 0 - 1)
+                    changes = changes + 1
+                } elif target >= 0 {
+                    sir_subst(g, i, target)
+                    changes = changes + 1
+                }
+            }
+            if done == 0 && b < 0 && (op == 13 || op == 20) {
+                // ~~x == x and !!x == x, trap-free.
+                // --x is NOT folded: -x traps at i64 min.
+                if sir_get(g, a, 0) == op {
+                    sir_subst(g, i, sir_resolve(g,
+                                              sir_get(g, a, 1)))
+                    changes = changes + 1
+                }
+            }
+        }
+        i = i + 1
+    }
+    return changes
+}
+
+// Pass 2: GVN/CSE. Same op + same resolved operands =
+// same value. For a checked op this is trap-safe when
+// written back through a holder variable: the first
+// computation ran and did not trap, so the identical
+// second one cannot. Hash table, O(n) average.
+fn sir_gvn(g: dict) -> i64 {
+    changes = 0
+    n = sir_n(g)
+    size = 1024
+    while size < n * 2 { size = size * 2 }
+    table = array_new()
+    i = 0
+    while i < size {
+        array_push_int(table, 0)
+        i = i + 1
+    }
+    mask = size - 1
+    i = 0
+    while i < n {
+        op = sir_get(g, i, 0)
+        if op != 1 && sir_get(g, i, 6) < 0 {
+            a = 0 - 1
+            b = 0 - 1
+            if op == 0 {
+                // constants merge by value+kind, so two
+                // literal 3s are one SSA value for GVN
+                a = sir_get(g, i, 3)
+                b = sir_kind_of_instr(g, i)
+            } else {
+                a = sir_resolve(g, sir_get(g, i, 1))
+                if sir_get(g, i, 2) >= 0 {
+                    b = sir_resolve(g, sir_get(g, i, 2))
+                }
+                sir_set(g, i, 1, a)
+                sir_set(g, i, 2, b)
+            }
+            h = ((a & 1048575) * 1000003) ^
+                (((a >> 20) & 1048575) * 97) ^
+                ((b + 1) * 131) ^ op
+            slot = h & mask
+            probing = 1
+            while probing == 1 {
+                entry = array_get_int(table, slot)
+                if entry == 0 {
+                    array_set_int(table, slot, i + 1)
+                    probing = 0
+                } else {
+                    j = entry - 1
+                    same = 0
+                    if sir_get(g, j, 0) == op {
+                        if op == 0 {
+                            if sir_get(g, j, 3) == a &&
+                                    sir_kind_of_instr(g, j) == b {
+                                same = 1
+                            }
+                        } elif sir_resolve(g,
+                                sir_get(g, j, 1)) == a &&
+                                (sir_get(g, j, 2) < 0 && b < 0 ||
+                                 sir_get(g, j, 2) >= 0 &&
+                                 sir_resolve(g,
+                                     sir_get(g, j, 2)) == b) {
+                            same = 1
+                        }
+                    }
+                    if same == 1 {
+                        sir_set(g, i, 6, j)
+                        // constant dedup feeds expression
+                        // GVN but is not counted as a merge
+                        if op >= 2 {
+                            changes = changes + 1
+                        }
+                        probing = 0
+                    } else {
+                        slot = (slot + 1) & mask
+                    }
+                }
+            }
+        }
+        i = i + 1
+    }
+    return changes
+}
+
+// Pass 3: DCE. Roots are every lowered statement subtree;
+// backward marking over SSA operands is exact in one pass.
+fn sir_dce(g: dict) -> i64 {
+    n = sir_n(g)
+    live = array_new()
+    i = 0
+    while i < n {
+        array_push_int(live, 0)
+        i = i + 1
+    }
+    roots = arr_h(g, "sir_r_instr")
+    i = 0
+    while i < array_len(roots) {
+        array_set_int(live,
+                      sir_resolve(g, array_get_int(roots, i)), 1)
+        i = i + 1
+    }
+    i = n - 1
+    while i >= 0 {
+        if array_get_int(live, i) == 1 {
+            a = sir_get(g, i, 1)
+            b = sir_get(g, i, 2)
+            if a >= 0 {
+                array_set_int(live, sir_resolve(g, a), 1)
+            }
+            if b >= 0 {
+                array_set_int(live, sir_resolve(g, b), 1)
+            }
+        }
+        i = i - 1
+    }
+    dead = 0
+    i = 0
+    while i < n {
+        if array_get_int(live, i) == 0 {
+            sir_set(g, i, 7, 1)
+            // only eliminated computations count as DCE;
+            // deduplicated constants / unused opaque
+            // seeds are not dead code in that sense
+            if sir_get(g, i, 0) >= 2 {
+                dead = dead + 1
+            }
+        } else {
+            sir_set(g, i, 7, 0)
+        }
+        i = i + 1
+    }
+    return dead
+}
+
+// Holder intervals from assignment/clear events.
+fn sir_build_intervals(g: dict) {
+    array_clear(arr_h(g, "sir_iv_val"))
+    array_clear(arr_h(g, "sir_iv_name"))
+    array_clear(arr_h(g, "sir_iv_from"))
+    array_clear(arr_h(g, "sir_iv_until"))
+    ev_stmt = arr_h(g, "sir_ev_stmt")
+    ev_name = arr_h(g, "sir_ev_name")
+    ev_instr = arr_h(g, "sir_ev_instr")
+    i = 0
+    while i < array_len(ev_stmt) {
+        stmt = array_get_int(ev_stmt, i)
+        name = array_get_str(ev_name, i)
+        instr = array_get_int(ev_instr, i)
+        // close open intervals: all for clear-all, else
+        // only this name. Until = stmt+1, so a duplicate
+        // in the assigning statement's own RHS (evaluated
+        // before the assignment) may still use the old
+        // holder, and nothing after it may.
+        j = 0
+        while j < array_len(arr_h(g, "sir_iv_val")) {
+            if array_get_int(arr_h(g, "sir_iv_until"), j) < 0 &&
+                    (name == "" ||
+                     array_get_str(arr_h(g, "sir_iv_name"), j) ==
+                     name) {
+                array_set_int(arr_h(g, "sir_iv_until"), j,
+                              stmt + 1)
+            }
+            j = j + 1
+        }
+        if name != "" && instr >= 0 {
+            array_push_int(arr_h(g, "sir_iv_val"),
+                           sir_resolve(g, instr))
+            array_push_str(arr_h(g, "sir_iv_name"), name)
+            array_push_int(arr_h(g, "sir_iv_from"), stmt)
+            array_push_int(arr_h(g, "sir_iv_until"), 0 - 1)
+        }
+        i = i + 1
+    }
+}
+
+fn sir_holder_at(g: dict, value: i64, stmt: i64) -> str {
+    i = 0
+    while i < array_len(arr_h(g, "sir_iv_val")) {
+        if array_get_int(arr_h(g, "sir_iv_val"), i) == value {
+            from_stmt = array_get_int(arr_h(g, "sir_iv_from"), i)
+            until = array_get_int(arr_h(g, "sir_iv_until"), i)
+            if from_stmt < stmt && (until < 0 || stmt < until) {
+                return array_get_str(arr_h(g, "sir_iv_name"), i)
+            }
+        }
+        i = i + 1
+    }
+    return ""
+}
+
+// ---- writeback into the AST ----
+
+fn sir_node_done(g: dict, node: i64) -> i64 {
+    return gi(g, "sir_wb#" + str_of_int(node))
+}
+
+fn sir_mark_done(g: dict, node: i64) {
+    if sir_node_done(g, node) == 0 {
+        array_push_int(arr_h(g, "sir_wb_nodes"), node)
+    }
+    gs(g, "sir_wb#" + str_of_int(node), 1)
+}
+
+fn sir_make_literal(g: dict, node: i64, kind: i64, v: i64) {
+    if kind == 1 {
+        ox_make_bool(g, node, v)
+    } else {
+        ox_make_int(g, node, v)
+    }
+    // ox_make_* count as AST folds; SIR keeps its own
+    // counters, so undo that part.
+    gs(g, "ox_folded", gi(g, "ox_folded") - 1)
+}
+
+fn sir_make_var(g: dict, node: i64, name: str) {
+    ox_set_tag(g, node, "var")
+    set_s(g, node, name)
+    set_s2(g, node, "")
+    set_a(g, node, 0 - 1)
+    set_b(g, node, 0 - 1)
+    set_c(g, node, 0 - 1)
+    set_d(g, node, 0 - 1)
+    ox_clear_children(g, node)
+}
+
+// Deep-copy an eligible subtree (int/bool/var/bin/un)
+// into dst. Used for identity writeback, where the
+// operand subtree is the value and the identity op
+// around it disappears.
+fn sir_copy_subtree(g: dict, dst: i64, src: i64, depth: i64) {
+    tag = node_tag(g, src)
+    ox_set_tag(g, dst, tag)
+    set_s(g, dst, node_s(g, src) + "")
+    set_s2(g, dst, node_s2(g, src) + "")
+    set_c(g, dst, 0 - 1)
+    set_d(g, dst, 0 - 1)
+    ox_clear_children(g, dst)
+    if tag == "bin" {
+        left = new_node(g, "int", node_line(g, src))
+        right = new_node(g, "int", node_line(g, src))
+        sir_copy_subtree(g, left, node_a(g, src), depth + 1)
+        sir_copy_subtree(g, right, node_b(g, src), depth + 1)
+        set_a(g, dst, left)
+        set_b(g, dst, right)
+    } elif tag == "un" {
+        child = new_node(g, "int", node_line(g, src))
+        sir_copy_subtree(g, child, node_a(g, src), depth + 1)
+        set_a(g, dst, child)
+        set_b(g, dst, 0 - 1)
+    } else {
+        set_a(g, dst, node_a(g, src))
+        set_b(g, dst, node_b(g, src))
+    }
+}
+
+// Try to rewrite one AST node from its SIR instruction.
+// Returns 1 if the node changed.
+fn sir_rewrite_node(g: dict, node: i64, instr: i64,
+                    stmt: i64) -> i64 {
+    if node < 0 || sir_node_done(g, node) == 1 { return 0 }
+    t = sir_resolve(g, instr)
+    kind = sir_kind_of_instr(g, instr)
+    if sir_get(g, t, 0) == 0 {
+        v = sir_get(g, t, 3)
+        tag = node_tag(g, node)
+        if kind == 0 && tag == "int" &&
+                parse_int(node_s(g, node)) == v {
+            return 0
+        }
+        if kind == 1 && tag == "bool" && node_a(g, node) == v {
+            return 0
+        }
+        sir_make_literal(g, node, kind, v)
+        sir_mark_done(g, node)
+        return 1
+    }
+    holder = sir_holder_at(g, t, stmt)
+    if holder != "" {
+        if node_tag(g, node) == "var" &&
+                node_s(g, node) == holder {
+            return 0
+        }
+        sir_make_var(g, node, holder)
+        sir_mark_done(g, node)
+        return 1
+    }
+    if t != instr &&
+            array_get_int(arr_h(g, "sir_ident"), instr) == 1 {
+        src = array_get_int(arr_h(g, "sir_ast"), t)
+        src_stmt = array_get_int(arr_h(g, "sir_stmt"), t)
+        if src >= 0 && src != node &&
+                (src_stmt == stmt ||
+                 node_tag(g, src) == "var" ||
+                 node_tag(g, src) == "int" ||
+                 node_tag(g, src) == "bool") {
+            sir_copy_subtree(g, node, src, 0)
+            sir_mark_done(g, node)
+            return 1
+        }
+    }
+    return 0
+}
+
+// ---- variable reads in one function (for let DCE) ----
+
+fn sir_collect_reads(g: dict, e: i64, depth: i64) {
+    if e < 0 || depth > 400 { return }
+    tag = node_tag(g, e)
+    if tag == "var" {
+        name = node_s(g, e)
+        if gi(g, "sir_read#" + name) == 0 {
+            array_push_str(arr_h(g, "sir_read_names"), name)
+        }
+        gs(g, "sir_read#" + name, 1)
+        return
+    }
+    if tag == "assign" {
+        target = node_a(g, e)
+        if node_tag(g, target) == "var" {
+            if node_s(g, e) != "=" {
+                sir_collect_reads(g, target, depth + 1)
+            }
+        } else {
+            sir_collect_reads(g, target, depth + 1)
+        }
+        sir_collect_reads(g, node_b(g, e), depth + 1)
+        return
+    }
+    if tag == "block" || tag == "call" || tag == "array" ||
+            tag == "program" {
+        i = 0
+        while i < child_count(g, e) {
+            sir_collect_reads(g, child_at(g, e, i), depth + 1)
+            i = i + 1
+        }
+        return
+    }
+    if tag == "fn" || tag == "let" || tag == "return" ||
+            tag == "exprstmt" || tag == "un" ||
+            tag == "cast" || tag == "field" ||
+            tag == "const" {
+        sir_collect_reads(g, node_a(g, e), depth + 1)
+        return
+    }
+    if tag == "bin" || tag == "index" || tag == "while" ||
+            tag == "repeat" || tag == "foreach" {
+        sir_collect_reads(g, node_a(g, e), depth + 1)
+        sir_collect_reads(g, node_b(g, e), depth + 1)
+        return
+    }
+    if tag == "if" {
+        sir_collect_reads(g, node_a(g, e), depth + 1)
+        sir_collect_reads(g, node_b(g, e), depth + 1)
+        sir_collect_reads(g, node_c(g, e), depth + 1)
+        return
+    }
+    if tag == "for" {
+        sir_collect_reads(g, node_a(g, e), depth + 1)
+        sir_collect_reads(g, node_b(g, e), depth + 1)
+        sir_collect_reads(g, node_d(g, e), depth + 1)
+        return
+    }
+}
+
+fn sir_clear_reads(g: dict) {
+    names = arr_h(g, "sir_read_names")
+    i = 0
+    while i < array_len(names) {
+        gs(g, "sir_read#" + array_get_str(names, i), 0)
+        i = i + 1
+    }
+    array_clear(names)
+}
+
+// ---- one straight-line block region ----
+
+fn sir_reset_region(g: dict) {
+    array_clear(arr_h(g, "sir_ir"))
+    array_clear(arr_h(g, "sir_ast"))
+    array_clear(arr_h(g, "sir_kind"))
+    array_clear(arr_h(g, "sir_stmt"))
+    array_clear(arr_h(g, "sir_ident"))
+    array_clear(arr_h(g, "sir_r_ast"))
+    array_clear(arr_h(g, "sir_r_instr"))
+    array_clear(arr_h(g, "sir_r_stmt"))
+    array_clear(arr_h(g, "sir_r_ctx"))
+    array_clear(arr_h(g, "sir_r_name"))
+    array_clear(arr_h(g, "sir_r_node"))
+    array_clear(arr_h(g, "sir_ev_stmt"))
+    array_clear(arr_h(g, "sir_ev_name"))
+    array_clear(arr_h(g, "sir_ev_instr"))
+    sir_env_clear(g)
+    nodes = arr_h(g, "sir_wb_nodes")
+    i = 0
+    while i < array_len(nodes) {
+        gs(g, "sir_wb#" + str_of_int(array_get_int(nodes, i)), 0)
+        i = i + 1
+    }
+    array_clear(nodes)
+}
+
+// Track a let/assign result if its type is proven.
+// Returns nothing; records the holder event either way.
+fn sir_track_assign(g: dict, name: str, instr: i64,
+                    stmt: i64, type_name: str) {
+    ok = 0
+    if instr >= 0 {
+        kind = sir_kind_of_instr(g, instr)
+        if type_name == "" { ok = 1 }
+        if kind == 0 && type_name == "i64" { ok = 1 }
+        if kind == 1 && type_name == "bool" { ok = 1 }
+    }
+    if ok == 1 {
+        sir_env_set(g, name, instr)
+        sir_event(g, stmt, name, instr)
+    } else {
+        sir_env_set(g, name, 0 - 1)
+        sir_event(g, stmt, name, 0 - 1)
+    }
+}
+
+// A variable whose type is proven by annotation but
+// whose value is unknown (typed parameter, typed let
+// with a call RHS, for-loop variable): seed it as an
+// opaque SIR value so expressions over it are eligible
+// for fold identities and GVN.
+fn sir_seed_var(g: dict, name: str, kind: i64) {
+    instr = sir_emit(g, 1, 0 - 1, 0 - 1, 0, kind, 0 - 1,
+                     0 - 1, 0)
+    sir_env_set(g, name, instr)
+    sir_event(g, 0 - 1, name, instr)
+}
+
+fn sir_compound_opcode(op: str) -> i64 {
+    if op == "+=" { return 2 }
+    if op == "-=" { return 3 }
+    if op == "*=" { return 4 }
+    if op == "&=" { return 5 }
+    if op == "|=" { return 6 }
+    if op == "^=" { return 7 }
+    if op == "<<=" { return 8 }
+    if op == ">>=" { return 9 }
+    if op == "/=" { return 10 }
+    if op == "%=" { return 11 }
+    return 0 - 1
+}
+
+fn sir_block(g: dict, block: i64, seed: i64) {
+    if block < 0 || node_tag(g, block) != "block" { return }
+    sir_reset_region(g)
+    if seed == 1 {
+        si = 0
+        while si < array_len(arr_h(g, "sir_seed_name")) {
+            sir_seed_var(g,
+                array_get_str(arr_h(g, "sir_seed_name"), si),
+                array_get_int(arr_h(g, "sir_seed_kind"), si))
+            si = si + 1
+        }
+    }
+    nested = array_new()
+    nested_seed = array_new()
+    stmts = array_new()
+    i = 0
+    while i < child_count(g, block) {
+        array_push_int(stmts, child_at(g, block, i))
+        i = i + 1
+    }
+    k = 0
+    while k < array_len(stmts) {
+        st = array_get_int(stmts, k)
+        tag = node_tag(g, st)
+        if tag == "let" {
+            instr = sir_scan_expr(g, node_a(g, st), k, 1,
+                                  node_s(g, st), st, 1)
+            if instr < 0 && (node_s2(g, st) == "i64" ||
+                    node_s2(g, st) == "bool") {
+                kind = 0
+                if node_s2(g, st) == "bool" { kind = 1 }
+                sir_seed_var(g, node_s(g, st), kind)
+                // holder interval must start at this
+                // statement, not before it
+                array_set_int(arr_h(g, "sir_ev_stmt"),
+                    array_len(arr_h(g, "sir_ev_stmt")) - 1, k)
+            } else {
+                sir_track_assign(g, node_s(g, st), instr, k,
+                                 node_s2(g, st))
+            }
+        } elif tag == "assign" {
+            target = node_a(g, st)
+            op = node_s(g, st)
+            if node_tag(g, target) == "var" && op == "=" {
+                instr = sir_scan_expr(g, node_b(g, st), k, 1,
+                                      node_s(g, target), st, 1)
+                sir_track_assign(g, node_s(g, target), instr,
+                                 k, "")
+            } elif node_tag(g, target) == "var" &&
+                    sir_compound_opcode(op) > 0 {
+                name = node_s(g, target)
+                cur = sir_env_get(g, name)
+                rhs = 0 - 1
+                if cur >= 0 &&
+                        sir_kind_of_instr(g, cur) == 0 &&
+                        sir_expr_kind(g, node_b(g, st), 0) == 0 {
+                    rhs = sir_lower(g, node_b(g, st), k, 0)
+                    instr = sir_emit(g,
+                        sir_compound_opcode(op), cur, rhs, 0,
+                        0, 0 - 1, k, node_line(g, st))
+                    sir_add_root(g, node_b(g, st), instr, k, 2,
+                                 name, st)
+                    sir_track_assign(g, name, instr, k, "")
+                } else {
+                    sir_scan_expr(g, node_b(g, st), k, 0, "",
+                                  st, 1)
+                    sir_track_assign(g, name, 0 - 1, k, "")
+                }
+            } else {
+                // index/field target: pure subtrees in the
+                // target and RHS may fold; locals are not
+                // affected by the store itself
+                if node_tag(g, target) == "index" {
+                    sir_scan_expr(g, node_a(g, target), k, 0,
+                                  "", st, 0)
+                    sir_scan_expr(g, node_b(g, target), k, 0,
+                                  "", st, 1)
+                } elif node_tag(g, target) == "field" {
+                    sir_scan_expr(g, node_a(g, target), k, 0,
+                                  "", st, 0)
+                }
+                sir_scan_expr(g, node_b(g, st), k, 0, "", st, 1)
+            }
+        } elif tag == "exprstmt" {
+            sir_scan_expr(g, node_a(g, st), k, 3, "", st, 1)
+        } elif tag == "return" {
+            if node_a(g, st) >= 0 {
+                sir_scan_expr(g, node_a(g, st), k, 4, "", st, 1)
+            }
+        } elif tag == "if" {
+            sir_scan_expr(g, node_a(g, st), k, 4, "", st, 1)
+            if node_b(g, st) >= 0 {
+                array_push_int(nested, node_b(g, st))
+                array_push_str(nested_seed, "")
+            }
+            if node_c(g, st) >= 0 {
+                array_push_int(nested, node_c(g, st))
+                array_push_str(nested_seed, "")
+            }
+            sir_clear_region(g, k)
+        } elif tag == "while" || tag == "repeat" ||
+                tag == "foreach" {
+            if tag == "repeat" || tag == "foreach" {
+                // count/iterable evaluate once, before the
+                // loop; the while condition repeats, so it
+                // is never folded from pre-loop values
+                sir_scan_expr(g, node_a(g, st), k, 4, "", st, 1)
+            }
+            if node_b(g, st) >= 0 {
+                array_push_int(nested, node_b(g, st))
+                array_push_str(nested_seed, "")
+            }
+            sir_clear_region(g, k)
+        } elif tag == "for" {
+            sir_scan_expr(g, node_a(g, st), k, 4, "", st, 1)
+            sir_scan_expr(g, node_b(g, st), k, 4, "", st, 1)
+            if node_d(g, st) >= 0 {
+                array_push_int(nested, node_d(g, st))
+                // the loop variable is a proven integer
+                array_push_str(nested_seed, node_s(g, st))
+            }
+            sir_clear_region(g, k)
+        } elif tag == "block" {
+            array_push_int(nested, st)
+            array_push_str(nested_seed, "")
+            sir_clear_region(g, k)
+        } elif tag == "break" || tag == "continue" {
+            // following statements in this block are
+            // unreachable; sequential values stay valid
+        } else {
+            sir_clear_region(g, k)
+        }
+        k = k + 1
+    }
+
+    if sir_n(g) > 0 {
+        v0 = sir_verify(g)
+        f1 = sir_fold(g)
+        g1 = sir_gvn(g)
+        f2 = sir_fold(g)
+        sir_build_intervals(g)
+        d1 = sir_dce(g)
+        v1 = sir_verify(g)
+        gs(g, "sir_instr_total",
+           gi(g, "sir_instr_total") + sir_n(g))
+        if v0 + v1 == 0 {
+            applied = 0
+            stmt_dead = 0
+            // roots first (covers lone-variable roots
+            // whose instr belongs to an earlier node)
+            r = 0
+            while r < array_len(arr_h(g, "sir_r_ast")) {
+                ctx = array_get_int(arr_h(g, "sir_r_ctx"), r)
+                if ctx != 2 {
+                    applied = applied + sir_rewrite_node(g,
+                        array_get_int(arr_h(g, "sir_r_ast"), r),
+                        array_get_int(arr_h(g, "sir_r_instr"), r),
+                        array_get_int(arr_h(g, "sir_r_stmt"), r))
+                }
+                r = r + 1
+            }
+            // then every instruction node, so a duplicate
+            // or folded subexpression inside a larger
+            // tree is rewritten in place too
+            i = 0
+            while i < sir_n(g) {
+                node = array_get_int(arr_h(g, "sir_ast"), i)
+                if node >= 0 {
+                    applied = applied + sir_rewrite_node(g,
+                        node, i,
+                        array_get_int(arr_h(g, "sir_stmt"), i))
+                }
+                i = i + 1
+            }
+            // compound assigns: a += <dup/const/identity>
+            r = 0
+            while r < array_len(arr_h(g, "sir_r_ast")) {
+                ctx = array_get_int(arr_h(g, "sir_r_ctx"), r)
+                if ctx == 2 {
+                    instr = array_get_int(
+                        arr_h(g, "sir_r_instr"), r)
+                    stmt = array_get_int(
+                        arr_h(g, "sir_r_stmt"), r)
+                    name = array_get_str(
+                        arr_h(g, "sir_r_name"), r)
+                    st = array_get_int(arr_h(g, "sir_r_node"), r)
+                    t = sir_resolve(g, instr)
+                    if sir_get(g, t, 0) == 0 {
+                        set_s(g, st, "=")
+                        sir_make_literal(g, node_b(g, st), 0,
+                                         sir_get(g, t, 3))
+                        applied = applied + 1
+                    } elif array_get_int(
+                            arr_h(g, "sir_ident"), instr) == 1 &&
+                            sir_resolve(g, sir_get(g, instr, 1)) ==
+                            t {
+                        // a += 0 / a *= 1 / a -= 0 ... :
+                        // the statement does nothing and
+                        // cannot trap (a is proven int)
+                        ox_become_block(g, st, 0 - 1)
+                        gs(g, "ox_folded",
+                           gi(g, "ox_folded") - 1)
+                        stmt_dead = stmt_dead + 1
+                    } else {
+                        holder = sir_holder_at(g, t, stmt)
+                        if holder != "" && holder != name {
+                            set_s(g, st, "=")
+                            sir_make_var(g, node_b(g, st),
+                                         holder)
+                            applied = applied + 1
+                        }
+                    }
+                }
+                r = r + 1
+            }
+            // statement DCE
+            r = 0
+            while r < array_len(arr_h(g, "sir_r_ast")) {
+                ctx = array_get_int(arr_h(g, "sir_r_ctx"), r)
+                st = array_get_int(arr_h(g, "sir_r_node"), r)
+                instr = array_get_int(arr_h(g, "sir_r_instr"), r)
+                if ctx == 3 && node_tag(g, st) == "exprstmt" {
+                    etag = node_tag(g, node_a(g, st))
+                    if etag == "int" || etag == "bool" ||
+                            etag == "var" {
+                        // pure value, no trap, no effect
+                        ox_become_block(g, st, 0 - 1)
+                        gs(g, "ox_folded",
+                           gi(g, "ox_folded") - 1)
+                        stmt_dead = stmt_dead + 1
+                    }
+                }
+                if ctx == 1 && node_tag(g, st) == "let" {
+                    name = array_get_str(
+                        arr_h(g, "sir_r_name"), r)
+                    t = sir_resolve(g, instr)
+                    if sir_get(g, t, 0) == 0 &&
+                            gi(g, "sir_read#" + name) == 0 &&
+                            !starts_with(name, "__") &&
+                            name != "argument" &&
+                            (node_s2(g, st) == "" ||
+                             node_s2(g, st) == "i64" ||
+                             node_s2(g, st) == "bool") {
+                        // unused constant let: removing it
+                        // cannot change behaviour (the RHS
+                        // is a proven constant, no trap)
+                        ox_become_block(g, st, 0 - 1)
+                        gs(g, "ox_folded",
+                           gi(g, "ox_folded") - 1)
+                        stmt_dead = stmt_dead + 1
+                    }
+                }
+                r = r + 1
+            }
+            gs(g, "sir_fold_total",
+               gi(g, "sir_fold_total") + f1 + f2)
+            gs(g, "sir_gvn_total",
+               gi(g, "sir_gvn_total") + g1)
+            gs(g, "sir_dce_total",
+               gi(g, "sir_dce_total") + d1 + stmt_dead)
+            gs(g, "sir_applied_total",
+               gi(g, "sir_applied_total") + applied)
+        } else {
+            gs(g, "sir_verify_fail_total",
+               gi(g, "sir_verify_fail_total") + 1)
+        }
+    }
+
+    i = 0
+    while i < array_len(nested) {
+        seed_name = array_get_str(nested_seed, i)
+        array_clear(arr_h(g, "sir_seed_name"))
+        array_clear(arr_h(g, "sir_seed_kind"))
+        if seed_name != "" {
+            array_push_str(arr_h(g, "sir_seed_name"), seed_name)
+            array_push_int(arr_h(g, "sir_seed_kind"), 0)
+            sir_block(g, array_get_int(nested, i), 1)
+        } else {
+            sir_block(g, array_get_int(nested, i), 0)
+        }
+        i = i + 1
+    }
+}
+
+// Entry point: SIR-optimize one parsed program root.
+// Runs before ox_optimize so a folded if-condition can
+// still branch-fold in the AST pass.
+fn sir_optimize(g: dict, root: i64) {
+    if root < 0 { return }
+    if node_tag(g, root) == "program" {
+        i = 0
+        while i < child_count(g, root) {
+            child = child_at(g, root, i)
+            if node_tag(g, child) == "fn" {
+                sir_clear_reads(g)
+                sir_collect_reads(g, node_a(g, child), 0)
+                array_clear(arr_h(g, "sir_seed_name"))
+                array_clear(arr_h(g, "sir_seed_kind"))
+                pi = 0
+                while pi < child_count(g, child) {
+                    param = child_at(g, child, pi)
+                    if node_tag(g, param) == "param" &&
+                            (node_s2(g, param) == "i64" ||
+                             node_s2(g, param) == "bool") {
+                        kind = 0
+                        if node_s2(g, param) == "bool" {
+                            kind = 1
+                        }
+                        array_push_str(
+                            arr_h(g, "sir_seed_name"),
+                            node_s(g, param))
+                        array_push_int(
+                            arr_h(g, "sir_seed_kind"), kind)
+                    }
+                    pi = pi + 1
+                }
+                sir_block(g, node_a(g, child), 1)
+                sir_clear_reads(g)
+            }
+            i = i + 1
+        }
+        return
+    }
+    if node_tag(g, root) == "block" {
+        sir_clear_reads(g)
+        sir_collect_reads(g, root, 0)
+        array_clear(arr_h(g, "sir_seed_name"))
+        array_clear(arr_h(g, "sir_seed_kind"))
+        sir_block(g, root, 0)
+        sir_clear_reads(g)
+    }
+}
