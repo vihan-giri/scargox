@@ -3,9 +3,9 @@
 Scargox programming language by Vihan Labs: **903 libraries /
 8733 functions**, zero install, plain English intact. This page
 states exactly what is proven, what is built but not yet proven,
-and what does not exist yet. Updated 2026-12-28.
+and what does not exist yet. Updated 2026-12-29.
 
-## Status today (2026-12-28)
+## Status today (2026-12-29)
 
 - **Linux x86_64: full and proven.** Self-hosted compiler,
   bootstrap gen1 = gen2 = gen3 byte-identical, full test gates.
@@ -15,11 +15,13 @@ and what does not exist yet. Updated 2026-12-28.
   `selfhost/native_mac.scargox`), with installers
   (`packaging/install-windows.ps1`, `packaging/install-macos.sh`,
   `packaging/uninstall-windows.ps1`, `packaging/make-release-os.sh`).
-- **Real Windows/Mac runner proof is pending.** The CI workflow
-  `.github/workflows/os-equal.yml` runs the built compiler on
-  real Windows and Mac runners; it is included and **not yet
-  green**. Until it passes, proven equality on real Windows/Mac
-  is **not claimed**. Linux structure tests
+- **Windows runner proof is done; Mac proof is pending.**
+  os-equal run #11 (2026-12-29, 1f0782d) went green end to end on
+  real windows-latest (version, hello, Score is 95, run, website
+  serve + curl), so the Windows x86_64 compiler host is proven on
+  real Windows. The run #11 Mac job never got a runner (GitHub
+  macOS arm64 capacity, cancelled queued), so proven equality on
+  a real Mac is **not claimed** yet. Linux structure tests
   (`tests/os_equal_test.py`) cross-build and parse the PE/Mach-O
   bytes; structure alone does not prove execution.
 - Earlier subset proof (2026-12-21): Windows hello + GUI app ran
@@ -54,8 +56,8 @@ the supported route, with a `.sha256` beside every artifact.
 | Target | Status | Evidence / limits |
 |---|---|---|
 | Linux x86_64 ELF | Full language, native | Self-hosted compiler, bootstrap byte-identical, full test gates |
-| Windows PE32+ (`.exe`) | General writer built, real-runner proof pending | Scargox's own PE writer, no C compiler/MinGW/external linker; console and GUI programs |
-| macOS arm64 Mach-O | General writer built, real-runner proof pending | Scargox's own Mach-O writer + ad-hoc signature, no external linker; no Mac GUI yet |
+| Windows PE32+ (`.exe`) | General writer built; compiler host proven on real Windows (os-equal run #11, 2026-12-29, 1f0782d) | Scargox's own PE writer, no C compiler/MinGW/external linker; console and GUI programs |
+| macOS arm64 Mach-O | General writer built, real-runner proof pending (Mac job got no runner, capacity) | Scargox's own Mach-O writer + ad-hoc signature, no external linker; no Mac GUI yet |
 | Android APK | Subset, real-phone pass | Pure Scargox APK opened on Redmi 9, tabs working, 2026-12-22; deep Android APIs are intent/settings-level |
 | ARM64 Linux | Emulated pass | 161/161 under qemu-aarch64; labelled emulated, never a real-device pass |
 | ARM32 | Harness-proven only | ARM32 `.so` is qemu-arm harness-proven, not phone-proven |

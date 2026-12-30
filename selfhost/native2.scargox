@@ -1277,6 +1277,14 @@ fn nx_emit_vec_sum_dot(g: dict, kind: i64) {
     nb_push(g, 12)
     nb_load(g, 12, 7, 0)
     nb_load(g, 0, 7, 8)
+    if kind != 1 && kind != 2 && gi(g, "nt_opt_simd") == 1 {
+        // AVX2 sum for n >= 64 (exact-tree, below); smaller
+        // sums keep the SSE2 path with no dispatch cost
+        nb_cmp_ri(g, 0, 64)
+        nb_jcc(g, 12, name + "_sse")
+        nt_simd_dispatch(g, name + "_avx2", name + "_d")
+        nb_label(g, name + "_sse")
+    }
     nx_mm_zero_xmm(g, 0)
     nx_mm_zero_xmm(g, 1)
     if kind == 8 {
@@ -1366,6 +1374,108 @@ fn nx_emit_vec_sum_dot(g: dict, kind: i64) {
     nb_pop(g, 12)
     nb_ret(g)
 
+    if kind == 8 && gi(g, "nt_opt_simd") == 1 {
+        // AVX2 f64 sum, BIT-IDENTICAL to the SSE2 path: the
+        // SSE2 loop keeps 8 partial sums p0..p7 (acc t lane
+        // 0/1 = residues 2t/2t+1 mod 8, each adding its
+        // residue class in increasing index order). Here
+        // ymm0 = [p0,p4,p2,p6] and ymm1 = [p1,p5,p3,p7]:
+        // vunpcklpd/vunpckhpd of the two ymm loads of an
+        // 8-element group produce exactly the even/odd
+        // residue lanes, and groups are added in the same
+        // order, so every lane performs the identical
+        // sequence of f64 additions. 16 elements per
+        // iteration = two such groups added sequentially
+        // (never a wider tree, never FMA). The <8 tail and
+        // horizontal finish are the SSE2 ones: partials are
+        // unshuffled back into xmm0-xmm3 and control joins
+        // name_l2, so tail/horiz rounding is unchanged.
+        nb_label(g, name + "_avx2")
+        nt_vpxor_ymm(g, 0)
+        nt_vpxor_ymm(g, 1)
+        nb_label(g, name + "_avx2_l16")
+        nb_cmp_ri(g, 0, 16)
+        nb_jcc(g, 12, name + "_avx2_l8")
+        grp = 0
+        while grp < 2 {
+            nt_vmovupd_ymm_mem(g, 2, 12, grp * 64)
+            nt_vmovupd_ymm_mem(g, 3, 12, grp * 64 + 32)
+            nt_vunpckpd(g, 0, 1, 4, 2, 3)
+            nt_vunpckpd(g, 1, 1, 5, 2, 3)
+            nt_vpd_ymm(g, 88, 0, 0, 4)
+            nt_vpd_ymm(g, 88, 1, 1, 5)
+            grp = grp + 1
+        }
+        nb_add_ri(g, 12, 128)
+        nb_sub_ri(g, 0, 16)
+        nb_jmp(g, name + "_avx2_l16")
+        nb_label(g, name + "_avx2_l8")
+        nb_cmp_ri(g, 0, 8)
+        nb_jcc(g, 12, name + "_avx2_extract")
+        nt_vmovupd_ymm_mem(g, 2, 12, 0)
+        nt_vmovupd_ymm_mem(g, 3, 12, 32)
+        nt_vunpckpd(g, 0, 1, 4, 2, 3)
+        nt_vunpckpd(g, 1, 1, 5, 2, 3)
+        nt_vpd_ymm(g, 88, 0, 0, 4)
+        nt_vpd_ymm(g, 88, 1, 1, 5)
+        nb_add_ri(g, 12, 64)
+        nb_sub_ri(g, 0, 8)
+        nb_label(g, name + "_avx2_extract")
+        nt_vextractf128(g, 2, 0, 1)
+        nt_vextractf128(g, 3, 1, 1)
+        nt_vunpckpd(g, 0, 0, 4, 0, 1)
+        nt_vunpckpd(g, 0, 0, 5, 2, 3)
+        nt_vunpckpd(g, 1, 0, 6, 0, 1)
+        nt_vunpckpd(g, 1, 0, 7, 2, 3)
+        nt_vmovaps_xmm(g, 0, 4)
+        nt_vmovaps_xmm(g, 1, 5)
+        nt_vmovaps_xmm(g, 2, 6)
+        nt_vmovaps_xmm(g, 3, 7)
+        nt_vzeroupper(g)
+        nb_jmp(g, name + "_l2")
+    } elif kind == 4 && gi(g, "nt_opt_simd") == 1 {
+        // AVX2 f32 sum, bit-identical to SSE2: SSE2 keeps
+        // 4 partials p0..p3 (residues mod 4, f32 widened to
+        // f64 before adding). ymm0 = [p0,p1,p2,p3]; each
+        // 8-element group widens low 4 then high 4 and adds
+        // both in that order, so lane k adds residues
+        // k, k+4, k+8... exactly as SSE2. Tail joins the
+        // SSE2 l4 loop with xmm0=[p0,p1], xmm1=[p2,p3].
+        nb_label(g, name + "_avx2")
+        nt_vpxor_ymm(g, 0)
+        nb_label(g, name + "_avx2_l16")
+        nb_cmp_ri(g, 0, 16)
+        nb_jcc(g, 12, name + "_avx2_l8")
+        grp = 0
+        while grp < 2 {
+            nt_vmovups_ymm_mem(g, 2, 12, grp * 32)
+            nt_vcvtps2pd_ymm(g, 4, 2)
+            nt_vpd_ymm(g, 88, 0, 0, 4)
+            nt_vextractf128(g, 6, 2, 1)
+            nt_vcvtps2pd_ymm(g, 4, 6)
+            nt_vpd_ymm(g, 88, 0, 0, 4)
+            grp = grp + 1
+        }
+        nb_add_ri(g, 12, 64)
+        nb_sub_ri(g, 0, 16)
+        nb_jmp(g, name + "_avx2_l16")
+        nb_label(g, name + "_avx2_l8")
+        nb_cmp_ri(g, 0, 8)
+        nb_jcc(g, 12, name + "_avx2_extract")
+        nt_vmovups_ymm_mem(g, 2, 12, 0)
+        nt_vcvtps2pd_ymm(g, 4, 2)
+        nt_vpd_ymm(g, 88, 0, 0, 4)
+        nt_vextractf128(g, 6, 2, 1)
+        nt_vcvtps2pd_ymm(g, 4, 6)
+        nt_vpd_ymm(g, 88, 0, 0, 4)
+        nb_add_ri(g, 12, 32)
+        nb_sub_ri(g, 0, 8)
+        nb_label(g, name + "_avx2_extract")
+        nt_vextractf128(g, 1, 0, 1)
+        nt_vzeroupper(g)
+        nb_jmp(g, name + "_l4")
+    }
+
     name = nx_vec_name(kind, "dot")
     nb_label(g, name)
     nb_push(g, 12)
@@ -1378,6 +1488,12 @@ fn nx_emit_vec_sum_dot(g: dict, kind: i64) {
     nb_jcc(g, 14, name + "_n")
     nb_mov_rr(g, 0, 1)
     nb_label(g, name + "_n")
+    if kind != 1 && kind != 2 && gi(g, "nt_opt_simd") == 1 {
+        nb_cmp_ri(g, 0, 64)
+        nb_jcc(g, 12, name + "_sse")
+        nt_simd_dispatch(g, name + "_avx2", name + "_d")
+        nb_label(g, name + "_sse")
+    }
     nx_mm_zero_xmm(g, 0)
     nx_mm_zero_xmm(g, 1)
     if kind == 8 {
@@ -1483,6 +1599,117 @@ fn nx_emit_vec_sum_dot(g: dict, kind: i64) {
     nb_pop(g, 13)
     nb_pop(g, 12)
     nb_ret(g)
+
+    if kind == 8 && gi(g, "nt_opt_simd") == 1 {
+        // AVX2 f64 dot, bit-identical to SSE2 for the same
+        // reason as sum above: ymm0/ymm1 hold the same 8
+        // partials in the same lane order, each product is
+        // the same mulpd (no FMA: a fused multiply-add
+        // would skip the product rounding and change bits),
+        // and the <8 tail/horizontal finish is shared with
+        // the SSE2 path via name_l2.
+        nb_label(g, name + "_avx2")
+        nt_vpxor_ymm(g, 0)
+        nt_vpxor_ymm(g, 1)
+        nb_label(g, name + "_avx2_l16")
+        nb_cmp_ri(g, 0, 16)
+        nb_jcc(g, 12, name + "_avx2_l8")
+        grp = 0
+        while grp < 2 {
+            nt_vmovupd_ymm_mem(g, 2, 12, grp * 64)
+            nt_vmovupd_ymm_mem(g, 3, 12, grp * 64 + 32)
+            nt_vmovupd_ymm_mem(g, 6, 13, grp * 64)
+            nt_vmovupd_ymm_mem(g, 7, 13, grp * 64 + 32)
+            nt_vunpckpd(g, 0, 1, 4, 2, 3)
+            nt_vunpckpd(g, 0, 1, 5, 6, 7)
+            nt_vpd_ymm(g, 89, 4, 4, 5)
+            nt_vpd_ymm(g, 88, 0, 0, 4)
+            nt_vunpckpd(g, 1, 1, 4, 2, 3)
+            nt_vunpckpd(g, 1, 1, 5, 6, 7)
+            nt_vpd_ymm(g, 89, 4, 4, 5)
+            nt_vpd_ymm(g, 88, 1, 1, 4)
+            grp = grp + 1
+        }
+        nb_add_ri(g, 12, 128)
+        nb_add_ri(g, 13, 128)
+        nb_sub_ri(g, 0, 16)
+        nb_jmp(g, name + "_avx2_l16")
+        nb_label(g, name + "_avx2_l8")
+        nb_cmp_ri(g, 0, 8)
+        nb_jcc(g, 12, name + "_avx2_extract")
+        nt_vmovupd_ymm_mem(g, 2, 12, 0)
+        nt_vmovupd_ymm_mem(g, 3, 12, 32)
+        nt_vmovupd_ymm_mem(g, 6, 13, 0)
+        nt_vmovupd_ymm_mem(g, 7, 13, 32)
+        nt_vunpckpd(g, 0, 1, 4, 2, 3)
+        nt_vunpckpd(g, 0, 1, 5, 6, 7)
+        nt_vpd_ymm(g, 89, 4, 4, 5)
+        nt_vpd_ymm(g, 88, 0, 0, 4)
+        nt_vunpckpd(g, 1, 1, 4, 2, 3)
+        nt_vunpckpd(g, 1, 1, 5, 6, 7)
+        nt_vpd_ymm(g, 89, 4, 4, 5)
+        nt_vpd_ymm(g, 88, 1, 1, 4)
+        nb_add_ri(g, 12, 64)
+        nb_add_ri(g, 13, 64)
+        nb_sub_ri(g, 0, 8)
+        nb_label(g, name + "_avx2_extract")
+        nt_vextractf128(g, 2, 0, 1)
+        nt_vextractf128(g, 3, 1, 1)
+        nt_vunpckpd(g, 0, 0, 4, 0, 1)
+        nt_vunpckpd(g, 0, 0, 5, 2, 3)
+        nt_vunpckpd(g, 1, 0, 6, 0, 1)
+        nt_vunpckpd(g, 1, 0, 7, 2, 3)
+        nt_vmovaps_xmm(g, 0, 4)
+        nt_vmovaps_xmm(g, 1, 5)
+        nt_vmovaps_xmm(g, 2, 6)
+        nt_vmovaps_xmm(g, 3, 7)
+        nt_vzeroupper(g)
+        nb_jmp(g, name + "_l2")
+    } elif kind == 4 && gi(g, "nt_opt_simd") == 1 {
+        // AVX2 f32 dot, bit-identical to SSE2: products are
+        // the same mulps, widened low-4 then high-4 into
+        // the same 4 partials in the same order; tail joins
+        // SSE2 l4. No FMA.
+        nb_label(g, name + "_avx2")
+        nt_vpxor_ymm(g, 0)
+        nb_label(g, name + "_avx2_l16")
+        nb_cmp_ri(g, 0, 16)
+        nb_jcc(g, 12, name + "_avx2_l8")
+        grp = 0
+        while grp < 2 {
+            nt_vmovups_ymm_mem(g, 2, 12, grp * 32)
+            nt_vmovups_ymm_mem(g, 3, 13, grp * 32)
+            nt_vps_ymm(g, 89, 2, 2, 3)
+            nt_vcvtps2pd_ymm(g, 4, 2)
+            nt_vpd_ymm(g, 88, 0, 0, 4)
+            nt_vextractf128(g, 6, 2, 1)
+            nt_vcvtps2pd_ymm(g, 4, 6)
+            nt_vpd_ymm(g, 88, 0, 0, 4)
+            grp = grp + 1
+        }
+        nb_add_ri(g, 12, 64)
+        nb_add_ri(g, 13, 64)
+        nb_sub_ri(g, 0, 16)
+        nb_jmp(g, name + "_avx2_l16")
+        nb_label(g, name + "_avx2_l8")
+        nb_cmp_ri(g, 0, 8)
+        nb_jcc(g, 12, name + "_avx2_extract")
+        nt_vmovups_ymm_mem(g, 2, 12, 0)
+        nt_vmovups_ymm_mem(g, 3, 13, 0)
+        nt_vps_ymm(g, 89, 2, 2, 3)
+        nt_vcvtps2pd_ymm(g, 4, 2)
+        nt_vpd_ymm(g, 88, 0, 0, 4)
+        nt_vextractf128(g, 6, 2, 1)
+        nt_vcvtps2pd_ymm(g, 4, 6)
+        nt_vpd_ymm(g, 88, 0, 0, 4)
+        nb_add_ri(g, 12, 32)
+        nb_add_ri(g, 13, 32)
+        nb_sub_ri(g, 0, 8)
+        nb_label(g, name + "_avx2_extract")
+        nt_vextractf128(g, 1, 0, 1)
+        nt_vzeroupper(g)
+        nb_jmp(g, name + "_l4")
+    }
 }
 
 // int8 / bf16 tensor kernels: rt_vec8_sum/dot, rt_vec16_sum/dot.

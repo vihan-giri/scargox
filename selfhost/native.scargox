@@ -674,6 +674,293 @@ fn nb_store_byte_idx(g: dict, base: i64, index: i64) {
     }
 }
 
+// ---- AVX2 kernels (ScarForge round3, 2026-12-30) ----
+// First real SIMD wider than SSE2, behind runtime CPUID
+// dispatch (rt_cpu_detect, cached in g_cpu_simd: 0 unknown,
+// 1 no AVX2, 2 AVX2). Only kernels whose result is EXACTLY
+// the scalar/SSE2 result use it:
+//   - rt_strlen: byte search for NUL, same length.
+//   - rt_find_from: first-byte scan, candidates visited in
+//     the same increasing order, same verify, same index.
+//   - rt_vec64_sum/dot: the AVX2 form keeps the SSE2
+//     accumulation tree lane for lane (see native2), so the
+//     f64 result is bit-identical; no FMA (that would change
+//     rounding), no reassociation.
+// Integer-array sum is deliberately NOT vectorized: Scargox
+// traps on overflow at the exact sequential addition, and a
+// packed vpaddq wraps, so an intermediate overflow that later
+// cancels would trap scalar but not vector. Float sum with a
+// different tree would likewise change bits. Those need a
+// proof (bounded elements) or a documented semantics change,
+// neither of which this round smuggles in.
+// SCARGOX_NO_SIMD=1 (or SCARGOX_NO_OPT=1, or --small) emits
+// none of this: no dispatch, no AVX2 code, no BSS slot, so
+// the old codegen is byte-identical. On a CPU without AVX2
+// (or without OS YMM state) the cached flag routes every
+// kernel to the existing SSE2/scalar path unchanged.
+// Every AVX2 exit runs vzeroupper so callers never pay an
+// SSE transition penalty or see dirty upper lanes.
+
+// 3-byte VEX prefix. pp: 0 none, 1 = 66, 2 = F3, 3 = F2.
+// m: 1 = 0F, 2 = 0F38, 3 = 0F3A. reg is the ModRM reg
+// field, vvvv the first source (pass 0 when unused: the
+// stored field is the complement, 1111), xreg/breg supply
+// the X/B extension bits (index/base or ModRM r/m reg).
+fn nt_vex(g: dict, pp: i64, m: i64, w: i64, l: i64,
+           reg: i64, vvvv: i64, xreg: i64, breg: i64) {
+    nb_b(g, 196)
+    nb_b(g, ((1 - ((reg >> 3) & 1)) << 7) |
+            ((1 - ((xreg >> 3) & 1)) << 6) |
+            ((1 - ((breg >> 3) & 1)) << 5) | m)
+    nb_b(g, (w << 7) | ((15 - (vvvv & 15)) << 3) |
+            (l << 2) | pp)
+}
+
+fn nt_vzeroupper(g: dict) {
+    nb_b(g, 197); nb_b(g, 248); nb_b(g, 119)
+}
+
+// vpxor ymm, ymm, ymm
+fn nt_vpxor_ymm(g: dict, ymm: i64) {
+    nt_vex(g, 1, 1, 0, 1, ymm, ymm, 0, ymm)
+    nb_b(g, 239)
+    nb_modrm(g, 3, ymm, ymm)
+}
+
+// vmovdqa ymm, [base+disp] (aligned load; base is never
+// rsp/rbp here, disp is a small non-negative offset)
+fn nt_vmovdqa_ymm_mem(g: dict, ymm: i64, base: i64,
+                       disp: i64) {
+    nt_vex(g, 1, 1, 0, 1, ymm, 0, 0, base)
+    nb_b(g, 111)
+    if disp == 0 && (base & 7) != 5 {
+        nb_modrm(g, 0, ymm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+    } elif disp <= 127 {
+        nb_modrm(g, 1, ymm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_b(g, disp)
+    } else {
+        nb_modrm(g, 2, ymm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_32(g, disp)
+    }
+}
+
+// vmovdqu ymm, [base+index] (scale 1)
+fn nt_vmovdqu_ymm_sib(g: dict, ymm: i64, base: i64,
+                       index: i64) {
+    nt_vex(g, 2, 1, 0, 1, ymm, 0, index, base)
+    nb_b(g, 111)
+    nb_modrm(g, 0, ymm, 4)
+    nb_b(g, ((index & 7) << 3) | (base & 7))
+}
+
+// vpcmpeqb dst, s1, s2 (ymm)
+fn nt_vpcmpeqb_ymm(g: dict, dst: i64, s1: i64, s2: i64) {
+    nt_vex(g, 1, 1, 0, 1, dst, s1, 0, s2)
+    nb_b(g, 116)
+    nb_modrm(g, 3, dst, s2)
+}
+
+// vpor dst, s1, s2 (ymm)
+fn nt_vpor_ymm(g: dict, dst: i64, s1: i64, s2: i64) {
+    nt_vex(g, 1, 1, 0, 1, dst, s1, 0, s2)
+    nb_b(g, 235)
+    nb_modrm(g, 3, dst, s2)
+}
+
+// vpmovmskb greg, ymm
+fn nt_vpmovmskb(g: dict, greg: i64, ymm: i64) {
+    nt_vex(g, 1, 1, 0, 1, greg, 0, 0, ymm)
+    nb_b(g, 215)
+    nb_modrm(g, 3, greg, ymm)
+}
+
+// vpbroadcastb ymm, greg low byte to 32 lanes. The AVX2
+// form broadcasts from xmm/m8 only (the r32 source form is
+// AVX512BW EVEX), so go through movd xmm, greg first.
+fn nt_vpbroadcastb_ymm(g: dict, ymm: i64, greg: i64) {
+    nb_b(g, 102); nb_b(g, 15); nb_b(g, 110)
+    nb_modrm(g, 3, ymm, greg)
+    nt_vex(g, 1, 2, 0, 1, ymm, 0, 0, ymm)
+    nb_b(g, 120)
+    nb_modrm(g, 3, ymm, ymm)
+}
+
+// vmovupd ymm, [base+disp]
+fn nt_vmovupd_ymm_mem(g: dict, ymm: i64, base: i64,
+                       disp: i64) {
+    nt_vex(g, 1, 1, 0, 1, ymm, 0, 0, base)
+    nb_b(g, 16)
+    if disp == 0 && (base & 7) != 5 {
+        nb_modrm(g, 0, ymm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+    } elif disp <= 127 {
+        nb_modrm(g, 1, ymm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_b(g, disp)
+    } else {
+        nb_modrm(g, 2, ymm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_32(g, disp)
+    }
+}
+
+// vaddpd / vmulpd dst, s1, s2 (ymm, op 88 / 89)
+fn nt_vpd_ymm(g: dict, op: i64, dst: i64, s1: i64,
+               s2: i64) {
+    nt_vex(g, 1, 1, 0, 1, dst, s1, 0, s2)
+    nb_b(g, op)
+    nb_modrm(g, 3, dst, s2)
+}
+
+// vunpcklpd (hi=0) / vunpckhpd (hi=1) dst, s1, s2; l=1 ymm,
+// l=0 xmm
+fn nt_vunpckpd(g: dict, hi: i64, l: i64, dst: i64,
+                s1: i64, s2: i64) {
+    nt_vex(g, 1, 1, 0, l, dst, s1, 0, s2)
+    nb_b(g, 20 + hi)
+    nb_modrm(g, 3, dst, s2)
+}
+
+// vextractf128 xmm, ymm, imm (ModRM reg is the ymm
+// source, r/m the xmm destination -- reversed vs most)
+fn nt_vextractf128(g: dict, xmm: i64, ymm: i64,
+                    imm: i64) {
+    nt_vex(g, 1, 3, 0, 1, ymm, 0, 0, xmm)
+    nb_b(g, 25)
+    nb_modrm(g, 3, ymm, xmm)
+    nb_b(g, imm)
+}
+
+// vmovups ymm, [base+disp] (f32 vec data)
+fn nt_vmovups_ymm_mem(g: dict, ymm: i64, base: i64,
+                       disp: i64) {
+    nt_vex(g, 0, 1, 0, 1, ymm, 0, 0, base)
+    nb_b(g, 16)
+    if disp == 0 && (base & 7) != 5 {
+        nb_modrm(g, 0, ymm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+    } elif disp <= 127 {
+        nb_modrm(g, 1, ymm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_b(g, disp)
+    } else {
+        nb_modrm(g, 2, ymm, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_32(g, disp)
+    }
+}
+
+// vaddps / vmulps dst, s1, s2 (ymm, op 88 / 89)
+fn nt_vps_ymm(g: dict, op: i64, dst: i64, s1: i64,
+               s2: i64) {
+    nt_vex(g, 0, 1, 0, 1, dst, s1, 0, s2)
+    nb_b(g, op)
+    nb_modrm(g, 3, dst, s2)
+}
+
+// vcvtps2pd ymm, xmm (4 f32 widened to 4 f64, exact)
+fn nt_vcvtps2pd_ymm(g: dict, ymm: i64, xmm: i64) {
+    nt_vex(g, 0, 1, 0, 1, ymm, 0, 0, xmm)
+    nb_b(g, 90)
+    nb_modrm(g, 3, ymm, xmm)
+}
+
+// vmovaps xmm, xmm (VEX form: no upper-lane penalty)
+fn nt_vmovaps_xmm(g: dict, dst: i64, src: i64) {
+    nt_vex(g, 0, 1, 0, 0, dst, 0, 0, src)
+    nb_b(g, 40)
+    nb_modrm(g, 3, dst, src)
+}
+
+// rt_cpu_detect() -> rax 1 if AVX2 usable, else 0. Stores
+// 2/1 in g_cpu_simd so later calls never re-run CPUID.
+// Preserves rbx, rcx, rdx, rsi, rdi (CPUID clobbers the
+// first three); callers keep their live registers across
+// the first, detecting call. Two threads detecting at once
+// compute and store the same value, so the race is benign.
+// AVX2 usable means all of: max leaf >= 7, leaf1 ECX
+// OSXSAVE+AVX, XCR0 XMM+YMM state enabled by the OS, and
+// leaf7 EBX bit5 (AVX2). Checking only the AVX2 bit would
+// fault on an OS that does not save YMM registers.
+fn nt_emit_cpu_detect(g: dict) {
+    nb_label(g, "rt_cpu_detect")
+    nb_push(g, 3)
+    nb_push(g, 1)
+    nb_push(g, 2)
+    nb_push(g, 7)
+    nb_push(g, 6)
+    nb_xor_rr(g, 0, 0)
+    nb_b(g, 15); nb_b(g, 162)
+    nb_cmp_ri(g, 0, 7)
+    nb_jcc(g, 2, "rt_cpu_no")
+    nb_mov_ri(g, 0, 1)
+    nb_xor_rr(g, 1, 1)
+    nb_b(g, 15); nb_b(g, 162)
+    nb_and_ri(g, 1, 402653184)
+    nb_cmp_ri(g, 1, 402653184)
+    nb_jcc(g, 5, "rt_cpu_no")
+    nb_xor_rr(g, 1, 1)
+    // xgetbv
+    nb_b(g, 15); nb_b(g, 1); nb_b(g, 208)
+    nb_and_ri(g, 0, 6)
+    nb_cmp_ri(g, 0, 6)
+    nb_jcc(g, 5, "rt_cpu_no")
+    nb_mov_ri(g, 0, 7)
+    nb_xor_rr(g, 1, 1)
+    nb_b(g, 15); nb_b(g, 162)
+    nb_test_ri(g, 3, 32)
+    nb_jcc(g, 4, "rt_cpu_no")
+    nb_mov_ri(g, 0, 2)
+    nb_jmp(g, "rt_cpu_store")
+    nb_label(g, "rt_cpu_no")
+    nb_mov_ri(g, 0, 1)
+    nb_label(g, "rt_cpu_store")
+    nb_store_label(g, "g_cpu_simd", 0)
+    nb_dec(g, 0)
+    nb_pop(g, 6)
+    nb_pop(g, 7)
+    nb_pop(g, 2)
+    nb_pop(g, 1)
+    nb_pop(g, 3)
+    nb_ret(g)
+}
+
+// Inline dispatch check at a kernel entry: jump to avx_lbl
+// when AVX2 is usable, fall through to the old path when
+// not. Preserves every register except r8 (caller-saved
+// scratch in the runtime convention): the flag is read into
+// r8 and rax is saved around the first-time rt_cpu_detect
+// call. The flag load+compare is the whole steady-state
+// cost, and short inputs never reach it (callers check a
+// length threshold first).
+fn nt_simd_dispatch(g: dict, avx_lbl: str, tag: str) {
+    nb_load_label(g, 8, "g_cpu_simd")
+    nb_cmp_ri(g, 8, 2)
+    nb_jcc(g, 4, avx_lbl)
+    nb_cmp_ri(g, 8, 1)
+    nb_jcc(g, 4, tag + "_sse")
+    nb_push(g, 0)
+    nb_call(g, "rt_cpu_detect")
+    nb_mov_rr(g, 8, 0)
+    nb_pop(g, 0)
+    nb_test_rr(g, 8, 8)
+    nb_jcc(g, 5, avx_lbl)
+    nb_label(g, tag + "_sse")
+}
+
+// vmovdqu ymm, [base+index+disp] (scale 1, small disp)
+fn nt_vmovdqu_ymm_sib_disp(g: dict, ymm: i64, base: i64,
+                            index: i64, disp: i64) {
+    nt_vex(g, 2, 1, 0, 1, ymm, 0, index, base)
+    nb_b(g, 111)
+    nb_modrm(g, 1, ymm, 4)
+    nb_b(g, ((index & 7) << 3) | (base & 7))
+    nb_b(g, disp)
+}
+
 // ---- runtime routines (syscall only) ----
 // Convention: args rdi, rsi, rdx; result rax; clobbers rcx, rdx,
 // rsi, rdi, r8-r11. rbx/rbp/r12-r15 preserved by routines using them.
@@ -690,6 +977,9 @@ fn nt_rt_write_fd(g: dict, name: str, fd: i64) {
 }
 
 fn nt_emit_runtime(g: dict) {
+    if gi(g, "nt_opt_simd") == 1 {
+        nt_emit_cpu_detect(g)
+    }
     // rt_alloc(rdi=size) -> rax (bump arena, 16-byte aligned,
     // bounds-checked: a genuine allocation failure is a clean
     // exit(1) with a message, never a segfault past the mmap)
@@ -947,6 +1237,24 @@ fn nt_emit_runtime(g: dict) {
     nb_b(g, 211); nb_b(g, 234)
     nb_test_rr(g, 2, 2)
     nb_jcc(g, 5, "rt_strlen_first")
+    if gi(g, "nt_opt_simd") == 1 {
+        // Check the second block with SSE2 first, so
+        // strings up to ~47 bytes never pay the dispatch
+        // flag load; longer strings take the AVX2 main
+        // loop when the CPU has it (rax = second aligned
+        // block, no NUL in it, rdi = original pointer,
+        // xmm4 = 0). The SSE2 loop below adds 16 to rax
+        // first, so it resumes at the third block.
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 111); nb_b(g, 64)
+        nb_b(g, 16)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 116); nb_b(g, 196)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 215); nb_b(g, 208)
+        nb_test_rr(g, 2, 2)
+        nb_jcc(g, 5, "rt_strlen_found16")
+        nb_add_ri(g, 0, 16)
+        nt_simd_dispatch(g, "rt_strlen_avx2",
+                         "rt_strlen_d")
+    }
     nb_label(g, "rt_strlen_loop")
     nb_add_ri(g, 0, 16)
     // page guard: 64-byte unroll only when [rax, rax+64) lies
@@ -1031,6 +1339,89 @@ fn nt_emit_runtime(g: dict) {
     nb_test_rr(g, 2, 2)
     nb_jcc(g, 5, "rt_strlen_found")
     nb_jmp(g, "rt_strlen_loop")
+
+    if gi(g, "nt_opt_simd") == 1 {
+        // AVX2 strlen: 256 bytes per iteration, eight
+        // aligned ymm loads, one vpmovmskb. Same result as
+        // the SSE2 loop above (first NUL position), same
+        // page discipline: the 256-byte unroll only runs
+        // when [rax, rax+256) lies in one page, otherwise
+        // one aligned 32-byte block at a time (a 32-aligned
+        // block never crosses a page). Entry: rax = second
+        // 16-aligned block (known NUL-free), rdi = original
+        // pointer, xmm4 = 0. Clobbers rcx, rdx, ymm0-ymm8.
+        nb_label(g, "rt_strlen_avx2")
+        nb_add_ri(g, 0, 16)
+        nb_test_ri(g, 0, 16)
+        nb_jcc(g, 4, "rt_strlen_avx2_aligned")
+        // one SSE2 block to reach 32-byte alignment
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 111); nb_b(g, 0)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 116); nb_b(g, 196)
+        nb_b(g, 102); nb_b(g, 15); nb_b(g, 215); nb_b(g, 208)
+        nb_test_rr(g, 2, 2)
+        nb_jcc(g, 5, "rt_strlen_found")
+        nb_add_ri(g, 0, 16)
+        nb_label(g, "rt_strlen_avx2_aligned")
+        nt_vpxor_ymm(g, 8)
+        nb_label(g, "rt_strlen_avx2_loop")
+        nb_mov_rr(g, 1, 0)
+        nb_and_ri(g, 1, 4095)
+        nb_cmp_ri(g, 1, 3840)
+        nb_jcc(g, 7, "rt_strlen_avx2_single")
+        t = 0
+        while t < 8 {
+            nt_vmovdqa_ymm_mem(g, t, 0, t * 32)
+            t = t + 1
+        }
+        t = 0
+        while t < 8 {
+            nt_vpcmpeqb_ymm(g, t, t, 8)
+            t = t + 1
+        }
+        t = 1
+        while t < 8 {
+            nt_vpor_ymm(g, 0, 0, t)
+            t = t + 1
+        }
+        nt_vpmovmskb(g, 2, 0)
+        nb_test_rr(g, 2, 2)
+        nb_jcc(g, 5, "rt_strlen_avx2_recheck")
+        nb_add_ri(g, 0, 256)
+        nb_jmp(g, "rt_strlen_avx2_loop")
+        // cold path (once per call): walk the 8 blocks to
+        // find which one holds the NUL; a loop here keeps
+        // hello-class binaries small, the hot loop above
+        // stays fully unrolled
+        nb_label(g, "rt_strlen_avx2_recheck")
+        nb_mov_ri(g, 1, 8)
+        nb_label(g, "rt_strlen_avx2_recheck_loop")
+        nt_vmovdqa_ymm_mem(g, 0, 0, 0)
+        nt_vpcmpeqb_ymm(g, 0, 0, 8)
+        nt_vpmovmskb(g, 2, 0)
+        nb_test_rr(g, 2, 2)
+        nb_jcc(g, 5, "rt_strlen_avx2_found0")
+        nb_add_ri(g, 0, 32)
+        nb_dec(g, 1)
+        nb_jcc(g, 5, "rt_strlen_avx2_recheck_loop")
+        // unreachable: the combined mask was nonzero, so
+        // some block above matches; kept as a safe landing
+        nb_jmp(g, "rt_strlen_avx2_found0")
+        nb_label(g, "rt_strlen_avx2_single")
+        nt_vmovdqa_ymm_mem(g, 0, 0, 0)
+        nt_vpcmpeqb_ymm(g, 0, 0, 8)
+        nt_vpmovmskb(g, 2, 0)
+        nb_test_rr(g, 2, 2)
+        nb_jcc(g, 5, "rt_strlen_avx2_found0")
+        nb_add_ri(g, 0, 32)
+        nb_jmp(g, "rt_strlen_avx2_loop")
+        nb_label(g, "rt_strlen_avx2_found0")
+        // bsf edx, edx
+        nb_b(g, 15); nb_b(g, 188); nb_b(g, 210)
+        nb_lea_idx(g, 0, 0, 2, 0)
+        nb_sub_rr(g, 0, 7)
+        nt_vzeroupper(g)
+        nb_ret(g)
+    }
 
     // rt_str_wrap(rdi=flat buf, rsi=true byte len) -> rax
     // Length-carrying string: a rope node {len,0,0,buf,0}|1
@@ -1841,6 +2232,18 @@ fn nt_emit_runtime(g: dict) {
     nb_b(g, 200)
     nb_b(g, 102); nb_b(g, 15); nb_b(g, 112); nb_b(g, 201)
     nb_b(g, 0)
+    if gi(g, "nt_opt_simd") == 1 {
+        // at least 64 candidate bytes left? then the AVX2
+        // scan (64 bytes/iteration) when the CPU has it;
+        // short searches keep the SSE2 path below with no
+        // dispatch cost at all
+        nb_mov_rr(g, 0, 3)
+        nb_add_ri(g, 0, 63)
+        nb_cmp_rr(g, 0, 14)
+        nb_jcc(g, 15, "rt_ff_block")
+        nt_simd_dispatch(g, "rt_ff_avx2", "rt_ff_d")
+        nb_jmp(g, "rt_ff_block")
+    }
     nb_label(g, "rt_ff_block")
     nb_mov_rr(g, 0, 3)
     nb_add_ri(g, 0, 15)
@@ -1916,6 +2319,95 @@ fn nt_emit_runtime(g: dict) {
     nb_pop(g, 13)
     nb_pop(g, 12)
     nb_ret(g)
+
+    if gi(g, "nt_opt_simd") == 1 {
+        // AVX2 first-byte scan for rt_find_from: 64 bytes
+        // per iteration (two ymm blocks, one combined
+        // mask), then the same candidate order (lowest
+        // first, bsf) and the same byte verify as the SSE2
+        // scan, so the returned index is identical. Loads
+        // stay inside the hay string exactly like the SSE2
+        // block load: a 64-byte block runs only when
+        // pos+63 <= limit (limit = hlen-nlen), so the last
+        // byte read is at most hay[hlen-1]. Entry state is
+        // rt_find_from's: r12 hay, r13 needle, r14 limit,
+        // r15 nlen, rbx pos. Exits vzeroupper, then share
+        // rt_ff_ret's pops.
+        nb_label(g, "rt_ff_avx2")
+        nb_load_byte(g, 13)
+        nt_vpbroadcastb_ymm(g, 1, 0)
+        nb_label(g, "rt_ff_avx2_loop64")
+        nb_mov_rr(g, 0, 3)
+        nb_add_ri(g, 0, 63)
+        nb_cmp_rr(g, 0, 14)
+        nb_jcc(g, 15, "rt_ff_avx2_loop32")
+        nt_vmovdqu_ymm_sib(g, 0, 12, 3)
+        nt_vmovdqu_ymm_sib_disp(g, 2, 12, 3, 32)
+        nt_vpcmpeqb_ymm(g, 0, 0, 1)
+        nt_vpcmpeqb_ymm(g, 2, 2, 1)
+        nt_vpor_ymm(g, 3, 0, 2)
+        nt_vpmovmskb(g, 2, 3)
+        nb_test_rr(g, 2, 2)
+        nb_jcc(g, 5, "rt_ff_avx2_cand64")
+        nb_add_ri(g, 3, 64)
+        nb_jmp(g, "rt_ff_avx2_loop64")
+        nb_label(g, "rt_ff_avx2_cand64")
+        nt_vpmovmskb(g, 2, 0)
+        nb_test_rr(g, 2, 2)
+        nb_jcc(g, 5, "rt_ff_avx2_cand")
+        nb_add_ri(g, 3, 32)
+        nt_vpmovmskb(g, 2, 2)
+        nb_jmp(g, "rt_ff_avx2_cand")
+        nb_label(g, "rt_ff_avx2_loop32")
+        nb_mov_rr(g, 0, 3)
+        nb_add_ri(g, 0, 31)
+        nb_cmp_rr(g, 0, 14)
+        nb_jcc(g, 15, "rt_ff_avx2_exit_sse")
+        nt_vmovdqu_ymm_sib(g, 0, 12, 3)
+        nt_vpcmpeqb_ymm(g, 0, 0, 1)
+        nt_vpmovmskb(g, 2, 0)
+        nb_test_rr(g, 2, 2)
+        nb_jcc(g, 4, "rt_ff_avx2_next")
+        nb_label(g, "rt_ff_avx2_cand")
+        nb_test_rr(g, 2, 2)
+        nb_jcc(g, 4, "rt_ff_avx2_next")
+        // bsf ecx, edx
+        nb_b(g, 15); nb_b(g, 188); nb_b(g, 202)
+        nb_lea_idx(g, 7, 3, 1, 0)
+        nb_cmp_rr(g, 7, 14)
+        nb_jcc(g, 15, "rt_ff_avx2_notfound")
+        nb_mov_ri(g, 1, 1)
+        nb_label(g, "rt_ff_avx2_verify")
+        nb_cmp_rr(g, 1, 15)
+        nb_jcc(g, 13, "rt_ff_avx2_found")
+        nb_lea_idx(g, 10, 12, 7, 0)
+        nb_load_byte_idx(g, 10, 1)
+        nb_mov_rr(g, 11, 0)
+        nb_load_byte_idx(g, 13, 1)
+        nb_cmp_rr(g, 11, 0)
+        nb_jcc(g, 5, "rt_ff_avx2_cand_next")
+        nb_inc(g, 1)
+        nb_jmp(g, "rt_ff_avx2_verify")
+        nb_label(g, "rt_ff_avx2_cand_next")
+        nb_mov_rr(g, 1, 2)
+        nb_dec(g, 1)
+        nb_and_rr(g, 2, 1)
+        nb_jmp(g, "rt_ff_avx2_cand")
+        nb_label(g, "rt_ff_avx2_next")
+        nb_add_ri(g, 3, 32)
+        nb_jmp(g, "rt_ff_avx2_loop64")
+        nb_label(g, "rt_ff_avx2_exit_sse")
+        nt_vzeroupper(g)
+        nb_jmp(g, "rt_ff_block")
+        nb_label(g, "rt_ff_avx2_found")
+        nb_mov_rr(g, 0, 7)
+        nt_vzeroupper(g)
+        nb_jmp(g, "rt_ff_ret")
+        nb_label(g, "rt_ff_avx2_notfound")
+        nb_mov_ri(g, 0, 0 - 1)
+        nt_vzeroupper(g)
+        nb_jmp(g, "rt_ff_ret")
+    }
 
     // rt_index_of(rdi=hay, rsi=needle) -> rax
     nb_label(g, "rt_index_of")
@@ -5124,6 +5616,377 @@ fn nt_pure_int_tree(g: dict, e: i64) -> i64 {
     return 0
 }
 
+// ---- round3 (ScarForge): dominating-guard range facts ----
+// After `if x < K { ...; return ... }` with no else, the
+// fallthrough path proves x >= K (and the mirrored forms
+// prove x <= K). While that fact is live, `x - imm` with
+// 0 <= imm <= K cannot overflow, so its overflow branch is
+// elided; the check is proved away, never just removed, and
+// every other site keeps the byte-identical error. The fact
+// is compile-time state only: it is cleared by any assign or
+// let of x, by entering any loop (the body may assign x and
+// the condition re-runs), at the end of the block it was set
+// in, and it is suspended while an inlined body is emitted
+// (its params/locals shadow caller names). Kill switch:
+// SCARGOX_NO_RANGE=1 (SCARGOX_NO_OPT kills it too).
+fn nt_fact_clear(g: dict) {
+    gs(g, "nt_fact_on", 0)
+    gsets(g, "nt_fact_name", "")
+    gs(g, "nt_fact_lb_on", 0)
+    gs(g, "nt_fact_ub_on", 0)
+    gs(g, "nt_fact_depth", 0 - 1)
+}
+
+// 1 when `name op imm` (op + or -, imm >= 0) is proved by
+// the live range fact to stay inside i64.
+fn nt_range_elide(g: dict, name: str, op: str,
+                  imm: i64) -> i64 {
+    if gi(g, "nt_opt_range") == 0 { return 0 }
+    if imm < 0 { return 0 }
+    if name == "" || name != gstr(g, "nt_fact_name") {
+        return 0
+    }
+    if op == "-" && gi(g, "nt_fact_lb_on") == 1 &&
+            gi(g, "nt_fact_lb") >= imm {
+        return 1
+    }
+    if op == "+" && gi(g, "nt_fact_ub_on") == 1 &&
+            gi(g, "nt_fact_ub") <= 4611686018427387903 &&
+            imm <= 4611686018427387903 {
+        return 1
+    }
+    return 0
+}
+
+// Record the fallthrough fact of a guard-if, when the shape
+// proves one. Called by the nt_stmt wrapper after the if is
+// emitted; anything unrecognised leaves the fact untouched.
+fn nt_fact_from_guard(g: dict, e: i64) {
+    if gi(g, "nt_opt_range") == 0 { return }
+    if node_c(g, e) >= 0 &&
+            child_count(g, node_c(g, e)) > 0 {
+        return
+    }
+    then = node_b(g, e)
+    if then < 0 || child_count(g, then) == 0 { return }
+    last = child_at(g, then, child_count(g, then) - 1)
+    if node_tag(g, last) != "return" { return }
+    cond = node_a(g, e)
+    if cond < 0 || node_tag(g, cond) != "bin" { return }
+    op = node_s(g, cond)
+    if op != "<" && op != "<=" && op != ">" && op != ">=" {
+        return
+    }
+    lhs = node_a(g, cond)
+    rhs = node_b(g, cond)
+    name = ""
+    imm = 0
+    flipped = 0
+    if node_tag(g, lhs) == "var" &&
+            node_tag(g, rhs) == "int" {
+        name = node_s(g, lhs)
+        imm = parse_int(node_s(g, rhs))
+    } elif node_tag(g, rhs) == "var" &&
+            node_tag(g, lhs) == "int" {
+        name = node_s(g, rhs)
+        imm = parse_int(node_s(g, lhs))
+        flipped = 1
+    } else {
+        return
+    }
+    vi = nt_scope_find(g, name)
+    if vi < 0 { return }
+    vt = nt_sc_type(g, vi)
+    if vt != "i64" && vt != "i32" { return }
+    // normalise to `name op imm` for the taken branch; the
+    // fallthrough proves the negation
+    if flipped == 1 {
+        if op == "<" { op = ">" }
+        elif op == "<=" { op = ">=" }
+        elif op == ">" { op = "<" }
+        else { op = "<=" }
+    }
+    lb_on = 0
+    lb = 0
+    ub_on = 0
+    ub = 0
+    if op == "<" { lb_on = 1; lb = imm }
+    elif op == "<=" {
+        if imm >= 9223372036854775807 { return }
+        lb_on = 1; lb = imm + 1
+    } elif op == ">" { ub_on = 1; ub = imm }
+    else {
+        if imm <= 0 - 9223372036854775807 - 1 { return }
+        ub_on = 1; ub = imm - 1
+    }
+    // Fact bounds live in the dict `g`, whose numbers pass
+    // through f64 (get_num/set_key): a bound near 2^63 would
+    // round to 2^63 and fail conversion on read-back, and a
+    // lower bound above 2^53 could round up into a claim
+    // that was never proved. Clamp to sound weaker bounds:
+    // a huge lower bound still proves x >= 10^15, a very
+    // negative upper bound still proves x <= -10^15, and an
+    // upper bound past the elision limit proves nothing the
+    // elision can use, so it is dropped.
+    if lb_on == 1 && lb < 0 { lb_on = 0 }
+    if lb_on == 1 && lb > 1000000000000000 {
+        lb = 1000000000000000
+    }
+    if ub_on == 1 && ub > 4611686018427387903 { ub_on = 0 }
+    if ub_on == 1 && ub < 0 - 1000000000000000 {
+        ub = 0 - 1000000000000000
+    }
+    if gstr(g, "nt_fact_name") == name &&
+            gi(g, "nt_fact_depth") == gi(g, "nt_block_depth") {
+        // merge with the live fact for the same variable
+        if lb_on == 1 && gi(g, "nt_fact_lb_on") == 1 &&
+                gi(g, "nt_fact_lb") > lb {
+            lb = gi(g, "nt_fact_lb")
+        }
+        if lb_on == 0 && gi(g, "nt_fact_lb_on") == 1 {
+            lb_on = 1
+            lb = gi(g, "nt_fact_lb")
+        }
+        if ub_on == 1 && gi(g, "nt_fact_ub_on") == 1 &&
+                gi(g, "nt_fact_ub") < ub {
+            ub = gi(g, "nt_fact_ub")
+        }
+        if ub_on == 0 && gi(g, "nt_fact_ub_on") == 1 {
+            ub_on = 1
+            ub = gi(g, "nt_fact_ub")
+        }
+    }
+    if lb_on == 0 { lb = 0 }
+    if ub_on == 0 { ub = 0 }
+    gs(g, "nt_fact_on", 1)
+    gsets(g, "nt_fact_name", name + "")
+    gs(g, "nt_fact_lb_on", lb_on)
+    gs(g, "nt_fact_lb", lb)
+    gs(g, "nt_fact_ub_on", ub_on)
+    gs(g, "nt_fact_ub", ub)
+    gs(g, "nt_fact_depth", gi(g, "nt_block_depth"))
+}
+
+// 1 when the expression's value is reliably a whole number
+// (i64/i32/bool) at runtime, by shape alone: a user call
+// with a whole-number return, a whole-number variable, a
+// literal, a cast to a whole type, or a binop of reliable
+// operands. Shapes whose guessed type can lie (unary minus
+// of a float, record fields) are excluded.
+fn nt_int_reliable(g: dict, e: i64, depth: i64) -> i64 {
+    if e < 0 || depth > 40 { return 0 }
+    tag = node_tag(g, e)
+    if tag == "int" || tag == "bool" { return 1 }
+    if tag == "var" {
+        vi = nt_scope_find(g, node_s(g, e))
+        if vi < 0 { return 0 }
+        vt = nt_sc_type(g, vi)
+        if vt == "i64" || vt == "i32" || vt == "bool" {
+            return 1
+        }
+        return 0
+    }
+    if tag == "call" {
+        fi = nt_fn_index(g, node_s(g, e))
+        if fi < 0 { return 0 }
+        rt = gstr(g, "nt_fnret" + str_of_int(fi))
+        if rt == "i64" || rt == "i32" || rt == "bool" {
+            return 1
+        }
+        return 0
+    }
+    if tag == "cast" {
+        ct = node_s(g, e)
+        if ct == "i64" || ct == "i32" || ct == "bool" {
+            return 1
+        }
+        return 0
+    }
+    if tag == "bin" {
+        if nt_int_reliable(g, node_a(g, e), depth + 1) == 0 {
+            return 0
+        }
+        return nt_int_reliable(g, node_b(g, e), depth + 1)
+    }
+    return 0
+}
+
+// ---- round3: callee-saved expression temporary ----
+// A generic int binop whose RHS contains a call (fib(n-1) +
+// fib(n-2)) used to push the left value, evaluate the RHS,
+// then pop it back -- two stack memory ops and an rsp
+// dependency chain around every such call. When the function
+// uses fewer than five callee-saved registers for named
+// locals, one spare (rbx/r12-r15) is reserved as an
+// expression temporary: left value moves there, RHS runs
+// (callees preserve it), combine is register-register. The
+// prologue/epilogue push/pop of the temp replaces the
+// per-binop push/pop; nested temp binops fall back to the
+// stack form via nt_temp_depth. Kill switch:
+// SCARGOX_NO_TEMPREG=1 (SCARGOX_NO_REGALLOC / NO_OPT too).
+// 1 when a loop in this body calls an inlining-v2
+// candidate: those call sites get a small pool of spare
+// callee-saved registers for inline parameters/locals, so
+// an inlined helper in a hot loop does not trade the call
+// for stack-slot traffic on every iteration.
+// Next spare pool register for an inline parameter/local,
+// or -1 when the pool is exhausted (slot fallback).
+fn nt_pool_alloc(g: dict) -> i64 {
+    used = gi(g, "nt_inl_pool_used")
+    if used >= gi(g, "nt_inl_pool_n") { return 0 - 1 }
+    gs(g, "nt_inl_pool_used", used + 1)
+    return gi(g, "nt_inl_pool" + str_of_int(used))
+}
+
+fn nt_spare_reg(g: dict) -> i64 {
+    regs = arr_h(g, "nt_reg_regs")
+    ci = 0
+    while ci < 5 {
+        reg = 3
+        if ci == 1 { reg = 12 }
+        elif ci == 2 { reg = 13 }
+        elif ci == 3 { reg = 14 }
+        elif ci == 4 { reg = 15 }
+        used = 0
+        i = 0
+        while i < array_len(regs) {
+            if array_get_int(regs, i) == reg { used = 1 }
+            i = i + 1
+        }
+        if used == 0 { return reg }
+        ci = ci + 1
+    }
+    return 0 - 1
+}
+
+// One walk deciding both reservations for a function:
+// bit 1 = a binop can use the callee-saved temp, bit 2 = a
+// loop calls an inlining-v2 candidate (pool registers).
+// Merged because walking every function body twice in the
+// compiler itself was measurable compile time.
+fn nt_reserve_scan(g: dict, e: i64, depth: i64,
+                    loopdepth: i64) -> i64 {
+    if e < 0 || depth > 400 { return 0 }
+    tag = node_tag(g, e)
+    if tag == "fn" { return 0 }
+    result = 0
+    if tag == "bin" {
+        op = node_s(g, e)
+        if (op == "+" || op == "-" || op == "*" ||
+                op == "&" || op == "|" || op == "^" ||
+                op == "==" || op == "!=" || op == "<" ||
+                op == ">" || op == "<=" || op == ">=") &&
+                nt_pure_int_tree(g, node_b(g, e)) == 0 &&
+                nt_int_reliable(g, node_a(g, e), 34) == 1 &&
+                nt_int_reliable(g, node_b(g, e), 34) == 1 {
+            result = 1
+        }
+    }
+    if tag == "call" && loopdepth > 0 {
+        fi = nt_fn_index(g, node_s(g, e))
+        if fi >= 0 && nt_inline2_eligible(g, fi) == 1 {
+            result = result + 2
+        }
+    }
+    if tag == "while" || tag == "repeat" ||
+            tag == "foreach" {
+        result = result + nt_reserve_scan(g, node_a(g, e),
+                                          depth + 1,
+                                          loopdepth)
+        if result >= 3 { return 3 }
+        return result + nt_reserve_scan(g, node_b(g, e),
+                                        depth + 1,
+                                        loopdepth + 1)
+    }
+    if tag == "for" {
+        result = result + nt_reserve_scan(g, node_a(g, e),
+                                          depth + 1,
+                                          loopdepth)
+        result = result + nt_reserve_scan(g, node_b(g, e),
+                                          depth + 1,
+                                          loopdepth)
+        if result >= 3 { return 3 }
+        return result + nt_reserve_scan(g, node_d(g, e),
+                                        depth + 1,
+                                        loopdepth + 1)
+    }
+    if tag == "block" || tag == "call" || tag == "array" ||
+            tag == "program" {
+        i = 0
+        while i < child_count(g, e) {
+            result = result + nt_reserve_scan(
+                g, child_at(g, e, i), depth + 1, loopdepth)
+            if result >= 3 { return 3 }
+            i = i + 1
+        }
+        return result
+    }
+    if tag == "let" || tag == "return" ||
+            tag == "exprstmt" || tag == "un" ||
+            tag == "cast" || tag == "field" ||
+            tag == "const" {
+        return result + nt_reserve_scan(g, node_a(g, e),
+                                        depth + 1, loopdepth)
+    }
+    if tag == "bin" || tag == "assign" || tag == "index" {
+        result = result + nt_reserve_scan(g, node_a(g, e),
+                                          depth + 1, loopdepth)
+        if result >= 3 { return 3 }
+        return result + nt_reserve_scan(g, node_b(g, e),
+                                        depth + 1, loopdepth)
+    }
+    if tag == "if" {
+        result = result + nt_reserve_scan(g, node_a(g, e),
+                                          depth + 1, loopdepth)
+        result = result + nt_reserve_scan(g, node_b(g, e),
+                                          depth + 1, loopdepth)
+        if result >= 3 { return 3 }
+        return result + nt_reserve_scan(g, node_c(g, e),
+                                        depth + 1, loopdepth)
+    }
+    i = 0
+    while i < child_count(g, e) {
+        result = result + nt_reserve_scan(
+            g, child_at(g, e, i), depth + 1, loopdepth)
+        if result >= 3 { return 3 }
+        i = i + 1
+    }
+    return result
+}
+
+fn nt_temp_reserve(g: dict, body: i64) {
+    gs(g, "nt_temp_reg", 0 - 1)
+    gs(g, "nt_temp_depth", 0)
+    gs(g, "nt_inl_pool_n", 0)
+    gs(g, "nt_inl_pool_used", 0)
+    regs = arr_h(g, "nt_reg_regs")
+    scan = 0
+    if gi(g, "nt_opt_temp") == 1 ||
+            gi(g, "nt_opt_inline2") == 1 {
+        scan = nt_reserve_scan(g, body, 0, 0)
+    }
+    if gi(g, "nt_opt_temp") == 1 && array_len(regs) < 5 &&
+            scan - scan / 2 * 2 == 1 {
+        reg = nt_spare_reg(g)
+        if reg >= 0 {
+            array_push_int(regs, reg)
+            gs(g, "nt_temp_reg", reg)
+        }
+    }
+    if gi(g, "nt_opt_inline2") == 1 &&
+            gi(g, "nt_opt_inline") == 1 && scan >= 2 {
+        while gi(g, "nt_inl_pool_n") < 2 &&
+                array_len(regs) < 5 {
+            reg = nt_spare_reg(g)
+            if reg < 0 { return }
+            array_push_int(regs, reg)
+            gs(g, "nt_inl_pool" +
+               str_of_int(gi(g, "nt_inl_pool_n")), reg)
+            gs(g, "nt_inl_pool_n", gi(g, "nt_inl_pool_n") + 1)
+        }
+    }
+}
+
 fn nt_bin(g: dict, e: i64) -> i64 {
     op = node_s(g, e)
     line = node_line(g, e)
@@ -5244,7 +6107,17 @@ fn nt_bin(g: dict, e: i64) -> i64 {
                 if op == "-" { nb_sub_rr(g, 0, rhs_op) }
                 if op == "*" { nb_imul_rr(g, 0, rhs_op) }
             }
-            nt_emit_ovf_check(g, ox_b2i(op == "-"), line)
+            // round3: dominating-guard range proof can
+            // elide this branch (x - imm with x >= imm)
+            elide = 0
+            if fast == 1 && (op == "+" || op == "-") &&
+                    node_tag(g, node_a(g, e)) == "var" {
+                elide = nt_range_elide(g,
+                    node_s(g, node_a(g, e)), op, imm)
+            }
+            if elide == 0 {
+                nt_emit_ovf_check(g, ox_b2i(op == "-"), line)
+            }
             nt_set_type(g, "i64")
             return 0
         }
@@ -5592,6 +6465,70 @@ fn nt_bin(g: dict, e: i64) -> i64 {
         nt_set_type(g, "bool")
         return 0
     }
+    // Callee-saved temporary (round3): left value waits in
+    // the reserved register while an impure RHS (a call)
+    // evaluates, instead of push/pop around it. Both sides
+    // are shape-proved whole numbers, evaluation order and
+    // overflow checks are unchanged, and a nested temp
+    // binop inside the RHS falls back to push/pop so the
+    // live temp is never clobbered.
+    if gi(g, "nt_opt_temp") == 1 &&
+            gi(g, "nt_temp_reg") >= 0 &&
+            gi(g, "nt_temp_depth") == 0 &&
+            (op == "+" || op == "-" || op == "*" ||
+             op == "&" || op == "|" || op == "^" ||
+             op == "==" || op == "!=" || op == "<" ||
+             op == ">" || op == "<=" || op == ">=") &&
+            nt_pure_int_tree(g, rhs) == 0 &&
+            nt_int_reliable(g, node_a(g, e), 34) == 1 &&
+            nt_int_reliable(g, rhs, 34) == 1 {
+        if gi(g, "nt_bin_acc") == 0 &&
+                nt_expr(g, node_a(g, e)) < 0 { return 0 - 1 }
+        treg = gi(g, "nt_temp_reg")
+        nb_mov_rr(g, treg, 0)
+        gs(g, "nt_temp_depth", 1)
+        rc3 = nt_expr(g, rhs)
+        gs(g, "nt_temp_depth", 0)
+        if rc3 < 0 { return 0 - 1 }
+        if op == "+" || op == "*" || op == "&" ||
+                op == "|" || op == "^" {
+            if op == "+" { nb_add_rr(g, 0, treg) }
+            elif op == "*" { nb_imul_rr(g, 0, treg) }
+            elif op == "&" { nb_and_rr(g, 0, treg) }
+            elif op == "|" { nb_or_rr(g, 0, treg) }
+            else { nb_xor_rr(g, 0, treg) }
+            if op == "+" || op == "*" {
+                nt_emit_ovf_check(g, 0, line)
+            }
+            nt_set_type(g, "i64")
+            return 0
+        }
+        if op == "==" || op == "!=" {
+            nb_cmp_rr(g, 0, treg)
+            cc = 4
+            if op == "!=" { cc = 5 }
+            nb_setcc(g, cc)
+            nt_set_type(g, "bool")
+            return 0
+        }
+        // -, <, >, <=, >=: left back into rax, right in rcx
+        nb_mov_rr(g, 1, 0)
+        nb_mov_rr(g, 0, treg)
+        if op == "-" {
+            nb_sub_rr(g, 0, 1)
+            nt_emit_ovf_check(g, 1, line)
+            nt_set_type(g, "i64")
+            return 0
+        }
+        nb_cmp_rr(g, 0, 1)
+        cc = 12
+        if op == ">" { cc = 15 }
+        if op == "<=" { cc = 14 }
+        if op == ">=" { cc = 13 }
+        nb_setcc(g, cc)
+        nt_set_type(g, "bool")
+        return 0
+    }
     if gi(g, "nt_bin_acc") == 0 &&
             nt_expr(g, node_a(g, e)) < 0 { return 0 - 1 }
     lt = gstr(g, "nt_t")
@@ -5876,6 +6813,591 @@ fn nt_inline_scan(g: dict, e: i64, fi: i64, depth: i64) -> bool {
     return true
 }
 
+
+// ---- round3: inlining v2 ----
+// v1 inlined only a single return/expression statement with
+// no user calls inside. v2 inlines a small multi-statement
+// body (let/assign/if/return/exprstmt, no loops, no
+// break/continue, no index/field assignment) at the call
+// site: params and locals live in fresh frame slots exactly
+// as in a real call (record params are copied, argument
+// evaluation order and conversions are preserved), returns
+// jump to an end label instead of the caller epilogue, and
+// tail calls are disabled while the body is emitted. A body
+// may call other user functions -- including itself, which
+// is how fib(n-1)+fib(n-2) becomes one level of the
+// recursion tree folded into the caller -- but nesting is
+// depth-limited to 2 and a function already on the inline
+// stack is never re-inlined, so recursion and mutual
+// recursion always terminate at compile time. Size budget
+// shrinks as the static call-site count grows (a body
+// duplicated at many sites must be small); a single call
+// site may inline a larger body. Kill switches:
+// SCARGOX_NO_INLINE2=1 for v2 only, SCARGOX_NO_INLINE=1 and
+// SCARGOX_NO_OPT=1 for all inlining, --small as before.
+fn nt_count_calls(g: dict, e: i64, depth: i64) {
+    if e < 0 || depth > 400 { return }
+    tag = node_tag(g, e)
+    if tag == "call" {
+        key = "nt_callcount_" + node_s(g, e)
+        gs(g, key, gi(g, key) + 1)
+    }
+    if tag == "while" || tag == "repeat" ||
+            tag == "foreach" {
+        nt_count_calls(g, node_a(g, e), depth + 1)
+        nt_count_calls(g, node_b(g, e), depth + 1)
+    } elif tag == "for" {
+        nt_count_calls(g, node_a(g, e), depth + 1)
+        nt_count_calls(g, node_b(g, e), depth + 1)
+        nt_count_calls(g, node_d(g, e), depth + 1)
+    } elif tag == "block" || tag == "call" ||
+            tag == "array" || tag == "program" ||
+            tag == "fn" {
+        i = 0
+        while i < child_count(g, e) {
+            nt_count_calls(g, child_at(g, e, i), depth + 1)
+            i = i + 1
+        }
+        if tag == "fn" {
+            nt_count_calls(g, node_a(g, e), depth + 1)
+        }
+    } elif tag == "let" || tag == "return" ||
+            tag == "exprstmt" || tag == "un" ||
+            tag == "cast" || tag == "field" ||
+            tag == "const" {
+        nt_count_calls(g, node_a(g, e), depth + 1)
+    } elif tag == "bin" || tag == "assign" ||
+            tag == "index" {
+        nt_count_calls(g, node_a(g, e), depth + 1)
+        nt_count_calls(g, node_b(g, e), depth + 1)
+    } elif tag == "if" {
+        nt_count_calls(g, node_a(g, e), depth + 1)
+        nt_count_calls(g, node_b(g, e), depth + 1)
+        nt_count_calls(g, node_c(g, e), depth + 1)
+    } else {
+        i = 0
+        while i < child_count(g, e) {
+            nt_count_calls(g, child_at(g, e, i), depth + 1)
+            i = i + 1
+        }
+    }
+}
+
+fn nt_body_has_call(g: dict, e: i64, name: str,
+                    depth: i64) -> i64 {
+    // pattern walk, each subtree once: walking children
+    // AND a/b/c/d fields double-visits loop bodies and is
+    // exponential on nested loops
+    if e < 0 || depth > 400 { return 0 }
+    tag = node_tag(g, e)
+    if tag == "fn" { return 0 }
+    if tag == "call" && node_s(g, e) == name { return 1 }
+    if tag == "while" || tag == "repeat" ||
+            tag == "foreach" {
+        if nt_body_has_call(g, node_a(g, e), name,
+                            depth + 1) == 1 { return 1 }
+        return nt_body_has_call(g, node_b(g, e), name,
+                                depth + 1)
+    }
+    if tag == "for" {
+        if nt_body_has_call(g, node_a(g, e), name,
+                            depth + 1) == 1 { return 1 }
+        if nt_body_has_call(g, node_b(g, e), name,
+                            depth + 1) == 1 { return 1 }
+        return nt_body_has_call(g, node_d(g, e), name,
+                                depth + 1)
+    }
+    if tag == "block" || tag == "call" || tag == "array" ||
+            tag == "program" {
+        i = 0
+        while i < child_count(g, e) {
+            if nt_body_has_call(g, child_at(g, e, i), name,
+                                depth + 1) == 1 { return 1 }
+            i = i + 1
+        }
+        return 0
+    }
+    if tag == "let" || tag == "return" ||
+            tag == "exprstmt" || tag == "un" ||
+            tag == "cast" || tag == "field" ||
+            tag == "const" {
+        return nt_body_has_call(g, node_a(g, e), name,
+                                depth + 1)
+    }
+    if tag == "bin" || tag == "assign" || tag == "index" {
+        if nt_body_has_call(g, node_a(g, e), name,
+                            depth + 1) == 1 { return 1 }
+        return nt_body_has_call(g, node_b(g, e), name,
+                                depth + 1)
+    }
+    if tag == "if" {
+        if nt_body_has_call(g, node_a(g, e), name,
+                            depth + 1) == 1 { return 1 }
+        if nt_body_has_call(g, node_b(g, e), name,
+                            depth + 1) == 1 { return 1 }
+        return nt_body_has_call(g, node_c(g, e), name,
+                                depth + 1)
+    }
+    i = 0
+    while i < child_count(g, e) {
+        if nt_body_has_call(g, child_at(g, e, i), name,
+                            depth + 1) == 1 { return 1 }
+        i = i + 1
+    }
+    return 0
+}
+
+// Collect let/assign local names of a candidate body into
+// nt_inl2loc_<fi>_<name> flags plus an indexed name list.
+fn nt_inline2_locals(g: dict, e: i64, fi: i64, depth: i64) {
+    if e < 0 || depth > 200 { return }
+    tag = node_tag(g, e)
+    if tag == "fn" { return }
+    lname = ""
+    if tag == "let" { lname = node_s(g, e) }
+    if tag == "assign" &&
+            node_tag(g, node_a(g, e)) == "var" {
+        lname = node_s(g, node_a(g, e))
+    }
+    if lname != "" {
+        key = "nt_inl2loc_" + str_of_int(fi) + "_" + lname
+        if gi(g, key) == 0 {
+            gs(g, key, 1)
+            cnt = gi(g, "nt_inl2locn_" + str_of_int(fi))
+            gsets(g, "nt_inl2locname_" + str_of_int(fi) + "_" +
+                  str_of_int(cnt), lname + "")
+            gs(g, "nt_inl2locn_" + str_of_int(fi), cnt + 1)
+        }
+    }
+    // pattern walk, each subtree once (children + fields
+    // double-visits loop bodies: exponential when nested)
+    if tag == "while" || tag == "repeat" ||
+            tag == "foreach" {
+        nt_inline2_locals(g, node_a(g, e), fi, depth + 1)
+        nt_inline2_locals(g, node_b(g, e), fi, depth + 1)
+    } elif tag == "for" {
+        nt_inline2_locals(g, node_a(g, e), fi, depth + 1)
+        nt_inline2_locals(g, node_b(g, e), fi, depth + 1)
+        nt_inline2_locals(g, node_d(g, e), fi, depth + 1)
+    } elif tag == "block" || tag == "call" ||
+            tag == "array" || tag == "program" {
+        i = 0
+        while i < child_count(g, e) {
+            nt_inline2_locals(g, child_at(g, e, i), fi,
+                              depth + 1)
+            i = i + 1
+        }
+    } elif tag == "let" || tag == "return" ||
+            tag == "exprstmt" || tag == "un" ||
+            tag == "cast" || tag == "field" ||
+            tag == "const" {
+        nt_inline2_locals(g, node_a(g, e), fi, depth + 1)
+    } elif tag == "bin" || tag == "assign" ||
+            tag == "index" {
+        nt_inline2_locals(g, node_a(g, e), fi, depth + 1)
+        nt_inline2_locals(g, node_b(g, e), fi, depth + 1)
+    } elif tag == "if" {
+        nt_inline2_locals(g, node_a(g, e), fi, depth + 1)
+        nt_inline2_locals(g, node_b(g, e), fi, depth + 1)
+        nt_inline2_locals(g, node_c(g, e), fi, depth + 1)
+    } else {
+        i = 0
+        while i < child_count(g, e) {
+            nt_inline2_locals(g, child_at(g, e, i), fi,
+                              depth + 1)
+            i = i + 1
+        }
+    }
+}
+
+// 0 = not inlinable, 1 = leaf body, 2 = body calls user fns
+fn nt_inline2_scan(g: dict, e: i64, fi: i64,
+                   depth: i64) -> i64 {
+    if e < 0 { return 1 }
+    if depth > 200 { return 0 }
+    tag = node_tag(g, e)
+    if tag != "block" && tag != "let" && tag != "assign" &&
+            tag != "if" && tag != "return" &&
+            tag != "exprstmt" && tag != "bin" &&
+            tag != "un" && tag != "cast" && tag != "call" &&
+            tag != "index" && tag != "field" &&
+            tag != "var" && tag != "int" && tag != "float" &&
+            tag != "str" && tag != "bool" && tag != "array" {
+        return 0
+    }
+    result = 1
+    if tag == "assign" &&
+            node_tag(g, node_a(g, e)) != "var" {
+        return 0
+    }
+    if tag == "call" && nt_fn_index(g, node_s(g, e)) >= 0 {
+        result = 2
+        key = "nt_inl2calls_" + str_of_int(fi)
+        gs(g, key, gi(g, key) + 1)
+    }
+    if tag == "var" {
+        name = node_s(g, e)
+        if gi(g, "nt_inl2loc_" + str_of_int(fi) + "_" +
+                name) == 1 {
+            return 1
+        }
+        item = gi(g, "nt_fnnode" + str_of_int(fi))
+        p = 0
+        found = 0
+        while p < child_count(g, item) {
+            if node_s(g, child_at(g, item, p)) == name {
+                found = 1
+            }
+            p = p + 1
+        }
+        if found == 0 && nt_const_index(g, name) < 0 {
+            return 0
+        }
+        return 1
+    }
+    i = 0
+    while i < child_count(g, e) {
+        r = nt_inline2_scan(g, child_at(g, e, i), fi,
+                            depth + 1)
+        if r == 0 { return 0 }
+        if r > result { result = r }
+        i = i + 1
+    }
+    r = nt_inline2_scan(g, node_a(g, e), fi, depth + 1)
+    if r == 0 { return 0 }
+    if r > result { result = r }
+    r = nt_inline2_scan(g, node_b(g, e), fi, depth + 1)
+    if r == 0 { return 0 }
+    if r > result { result = r }
+    r = nt_inline2_scan(g, node_c(g, e), fi, depth + 1)
+    if r == 0 { return 0 }
+    if r > result { result = r }
+    r = nt_inline2_scan(g, node_d(g, e), fi, depth + 1)
+    if r == 0 { return 0 }
+    if r > result { result = r }
+    return result
+}
+
+fn nt_inline2_eligible(g: dict, fi: i64) -> i64 {
+    key = "nt_inl2_" + str_of_int(fi)
+    if has_key(g, key) { return gi(g, key) }
+    ok = 1
+    name = gstr(g, "nt_fnname" + str_of_int(fi))
+    if name == "main" || starts_with(name, "__") { ok = 0 }
+    item = gi(g, "nt_fnnode" + str_of_int(fi))
+    body = node_a(g, item)
+    if child_count(g, item) > 6 { ok = 0 }
+    if body < 0 || child_count(g, body) == 0 ||
+            child_count(g, body) > 6 {
+        ok = 0
+    }
+    if ok == 1 {
+        gs(g, "nt_inl2locn_" + str_of_int(fi), 0)
+        nt_inline2_locals(g, body, fi, 0)
+        if gi(g, "nt_inl2locn_" + str_of_int(fi)) > 6 {
+            ok = 0
+        }
+        // a local shadowing a parameter is rejected: the
+        // slot/scope dance would need care for no gain
+        li = 0
+        while li < gi(g, "nt_inl2locn_" + str_of_int(fi)) {
+            lname = gstr(g, "nt_inl2locname_" +
+                         str_of_int(fi) + "_" + str_of_int(li))
+            p = 0
+            while p < child_count(g, item) {
+                if node_s(g, child_at(g, item, p)) == lname {
+                    ok = 0
+                }
+                p = p + 1
+            }
+            li = li + 1
+        }
+    }
+    if ok == 1 {
+        gs(g, "nt_inl2calls_" + str_of_int(fi), 0)
+        scan = nt_inline2_scan(g, body, fi, 0)
+        if scan == 0 { ok = 0 }
+        nodes = 0
+        i = 0
+        while i < child_count(g, body) {
+            nodes = nodes +
+                nt_count_nodes(g, child_at(g, body, i), 0)
+            i = i + 1
+        }
+        calls = gi(g, "nt_callcount_" + name)
+        budget = 12
+        if calls <= 1 { budget = 96 }
+        elif calls <= 4 { budget = 40 }
+        elif calls <= 16 { budget = 20 }
+        if scan == 2 {
+            if budget > 40 { budget = 40 }
+            if child_count(g, body) > 4 { ok = 0 }
+            if gi(g, "nt_inl2calls_" + str_of_int(fi)) > 4 {
+                ok = 0
+            }
+        }
+        gs(g, "nt_inl2nodes_" + str_of_int(fi), nodes)
+        if nodes > budget { ok = 0 }
+    }
+    gs(g, key, ok)
+    return ok
+}
+
+// returns 1 inlined, 0 not eligible, -1 error
+fn nt_try_inline2(g: dict, e: i64, fi: i64,
+                  line: i64) -> i64 {
+    if gi(g, "nt_opt_inline") == 0 { return 0 }
+    if gi(g, "nt_opt_inline2") == 0 { return 0 }
+    if gi(g, "nt_inline_depth") >= 2 { return 0 }
+    if gi(g, "nt_inl_stack0") == fi + 1 { return 0 }
+    if gi(g, "nt_inl_stack1") == fi + 1 { return 0 }
+    n = child_count(g, e)
+    if n > 6 { return 0 }
+    if nt_inline2_eligible(g, fi) == 0 { return 0 }
+    // hot-site heuristic: a multi-statement body inlines
+    // only where it pays -- inside a loop, inside another
+    // inline, at a recursive call site, or when the
+    // function has a single call site in total. Cold call
+    // sites of a much-called helper keep the call, so code
+    // size and compile time do not balloon (measured on the
+    // compiler itself: unrestricted v2 inlining grew it
+    // 18% and slowed its self-build by half).
+    if gi(g, "nt_nloop") == 0 &&
+            gi(g, "nt_inline_depth") == 0 &&
+            gstr(g, "nt_cur_fnname") !=
+                gstr(g, "nt_fnname" + str_of_int(fi)) &&
+            gi(g, "nt_callcount_" +
+               gstr(g, "nt_fnname" + str_of_int(fi))) > 1 {
+        return 0
+    }
+    // a body local that already names a caller variable is
+    // rejected at this site: a use before its let would read
+    // the caller's variable instead of erroring as the real
+    // function body does
+    li = 0
+    while li < gi(g, "nt_inl2locn_" + str_of_int(fi)) {
+        lname = gstr(g, "nt_inl2locname_" + str_of_int(fi) +
+                     "_" + str_of_int(li))
+        if nt_scope_find(g, lname) >= 0 { return 0 }
+        li = li + 1
+    }
+    item = gi(g, "nt_fnnode" + str_of_int(fi))
+    body = node_a(g, item)
+    slots = array_new()
+    p = 0
+    while p < n {
+        array_push_int(slots, nt_alloc_slot(g))
+        p = p + 1
+    }
+    // Parameter placement, decided before any argument is
+    // evaluated: a whole-number parameter whose argument is
+    // a caller variable, which the body never assigns, and
+    // where every argument is pure (so no later argument can
+    // change that variable first) aliases the caller
+    // variable's register/slot directly -- no copy at all.
+    // Other whole-number parameters take a spare pool
+    // register when one is reserved for this site. The rest
+    // use the parameter slot. Arguments are then evaluated
+    // left to right and stored straight to their placement:
+    // unlike argument registers, frame slots and pool
+    // registers cannot be clobbered by evaluating a later
+    // argument, so the push/pop round trip is unnecessary.
+    saved_pool = gi(g, "nt_inl_pool_used")
+    all_pure = 1
+    p = 0
+    while p < n {
+        if nt_expr_pure(g, child_at(g, e, p)) == 0 {
+            all_pure = 0
+        }
+        p = p + 1
+    }
+    pregs = array_new()
+    palias = array_new()
+    p = 0
+    while p < n {
+        arg = child_at(g, e, p)
+        pt = gstr(g, "nt_fnparamtype" + str_of_int(fi) + "_" +
+                  str_of_int(p))
+        pname = node_s(g, child_at(g, item, p))
+        alias = 0 - 1
+        preg = 0 - 1
+        if all_pure == 1 && node_tag(g, arg) == "var" &&
+                (pt == "i64" || pt == "i32" ||
+                 pt == "bool") &&
+                nt_body_assigns(g, body, pname, 0) == 0 {
+            ai = nt_scope_find(g, node_s(g, arg))
+            if ai >= 0 {
+                at = nt_sc_type(g, ai)
+                if at == pt ||
+                        (pt == "i64" &&
+                         (at == "i32" || at == "bool")) {
+                    alias = ai
+                }
+            }
+        }
+        if alias < 0 &&
+                (pt == "i64" || pt == "i32" ||
+                 pt == "bool") &&
+                gi(g, "nt_inl_pool_used") +
+                    gi(g, "nt_inl2locn_" + str_of_int(fi)) <
+                    gi(g, "nt_inl_pool_n") {
+            // locals keep priority for pool registers:
+            // they are usually read/written more often than
+            // a parameter, which is often used once
+            preg = nt_pool_alloc(g)
+        }
+        array_push_int(palias, alias)
+        array_push_int(pregs, preg)
+        p = p + 1
+    }
+    p = 0
+    while p < n {
+        if array_get_int(palias, p) < 0 {
+            arg = child_at(g, e, p)
+            pt = gstr(g, "nt_fnparamtype" + str_of_int(fi) +
+                      "_" + str_of_int(p))
+            leaf = 0
+            if pt == "i64" || pt == "i32" || pt == "bool" {
+                if node_tag(g, arg) == "int" ||
+                        node_tag(g, arg) == "bool" {
+                    leaf = 1
+                } elif node_tag(g, arg) == "var" {
+                    ai = nt_scope_find(g, node_s(g, arg))
+                    if ai >= 0 {
+                        at = nt_sc_type(g, ai)
+                        if at == "i64" || at == "i32" ||
+                                at == "bool" {
+                            leaf = 1
+                        }
+                    }
+                }
+            }
+            if leaf == 1 {
+                if node_tag(g, arg) == "var" {
+                    nt_load_var(g, 0,
+                        nt_scope_find(g, node_s(g, arg)))
+                } elif node_tag(g, arg) == "bool" {
+                    nb_mov_ri(g, 0, node_a(g, arg))
+                } else {
+                    nb_mov_ri(g, 0, parse_int(node_s(g, arg)))
+                }
+            } else {
+                if nt_expr(g, arg) < 0 {
+                    gs(g, "nt_inl_pool_used", saved_pool)
+                    return 0 - 1
+                }
+                if pt != "" &&
+                        nt_convert(g, gstr(g, "nt_t"), pt,
+                                   line) < 0 {
+                    gs(g, "nt_inl_pool_used", saved_pool)
+                    return 0 - 1
+                }
+            }
+            if array_get_int(pregs, p) >= 0 {
+                nb_mov_rr(g, array_get_int(pregs, p), 0)
+            } else {
+                nb_store(g, 5, array_get_int(slots, p), 0)
+            }
+        }
+        p = p + 1
+    }
+    saved = gi(g, "nt_nscope")
+    p = 0
+    while p < n {
+        param = child_at(g, item, p)
+        pt = gstr(g, "nt_fnparamtype" + str_of_int(fi) + "_" +
+                  str_of_int(p))
+        if pt == "" { pt = "i64" }
+        pslot = array_get_int(slots, p)
+        if array_get_int(palias, p) >= 0 {
+            pslot = nt_sc_slot(g, array_get_int(palias, p))
+        }
+        gs(g, "nt_reg_force_slot", 1)
+        nt_scope_add(g, node_s(g, param), pt, pslot, 0 - 1, "")
+        gs(g, "nt_reg_force_slot", 0)
+        if array_get_int(palias, p) >= 0 {
+            array_set_int(arr_h(g, "nt_sc_regs"),
+                          gi(g, "nt_nscope") - 1,
+                          nt_sc_reg(g,
+                              array_get_int(palias, p)))
+        } elif array_get_int(pregs, p) >= 0 {
+            array_set_int(arr_h(g, "nt_sc_regs"),
+                          gi(g, "nt_nscope") - 1,
+                          array_get_int(pregs, p))
+        }
+        if starts_with(pt, "record:") {
+            nb_load(g, 0, 5, array_get_int(slots, p))
+            nx_copy_if_record(g, pt)
+            nb_store(g, 5, array_get_int(slots, p), 0)
+        }
+        p = p + 1
+    }
+    ret = gstr(g, "nt_fnret" + str_of_int(fi)) + ""
+    if ret == "" { ret = "i64" }
+    end_lbl = nt_new_label(g, "nt_inl_end")
+    saved_epi = gstr(g, "nt_cur_epilogue") + ""
+    saved_ret = gstr(g, "nt_cur_ret") + ""
+    saved_tail = gi(g, "nt_opt_tail")
+    saved_force = gi(g, "nt_reg_force_slot")
+    saved_fon = gi(g, "nt_fact_on")
+    saved_fname = gstr(g, "nt_fact_name") + ""
+    saved_flb_on = gi(g, "nt_fact_lb_on")
+    saved_flb = gi(g, "nt_fact_lb")
+    saved_fub_on = gi(g, "nt_fact_ub_on")
+    saved_fub = gi(g, "nt_fact_ub")
+    saved_fdepth = gi(g, "nt_fact_depth")
+    gsets(g, "nt_cur_epilogue", end_lbl)
+    gsets(g, "nt_cur_ret", ret)
+    gs(g, "nt_opt_tail", 0)
+    gs(g, "nt_reg_force_slot", 1)
+    nt_fact_clear(g)
+    depth = gi(g, "nt_inline_depth")
+    gs(g, "nt_inl_stack" + str_of_int(depth), fi + 1)
+    gs(g, "nt_inline_depth", depth + 1)
+    rc = nt_block(g, body)
+    if rc >= 0 {
+        last = child_at(g, body, child_count(g, body) - 1)
+        if node_tag(g, last) == "exprstmt" && ret != "void" {
+            // implicit return of the last expression, as in
+            // nt_emit_fn; a void last call keeps leftover rax
+            if gstr(g, "nt_t") != "void" &&
+                    nt_convert(g, gstr(g, "nt_t"), ret,
+                               node_line(g, last)) < 0 {
+                rc = 0 - 1
+            } else {
+                nb_jmp(g, end_lbl)
+                nb_label(g, end_lbl)
+            }
+        } else {
+            // falling off the end returns 0, as a real call
+            nb_xor_rr(g, 0, 0)
+            nb_label(g, end_lbl)
+        }
+    }
+    gs(g, "nt_inline_depth", depth)
+    gs(g, "nt_inl_stack" + str_of_int(depth), 0)
+    gsets(g, "nt_cur_epilogue", saved_epi)
+    gsets(g, "nt_cur_ret", saved_ret)
+    gs(g, "nt_opt_tail", saved_tail)
+    gs(g, "nt_reg_force_slot", saved_force)
+    gs(g, "nt_fact_on", saved_fon)
+    gsets(g, "nt_fact_name", saved_fname)
+    gs(g, "nt_fact_lb_on", saved_flb_on)
+    gs(g, "nt_fact_lb", saved_flb)
+    gs(g, "nt_fact_ub_on", saved_fub_on)
+    gs(g, "nt_fact_ub", saved_fub)
+    gs(g, "nt_fact_depth", saved_fdepth)
+    gs(g, "nt_nscope", saved)
+    gs(g, "nt_inl_pool_used", saved_pool)
+    if rc < 0 { return 0 - 1 }
+    if ret == "void" {
+        nt_set_type(g, "void")
+    } else {
+        nt_set_type(g, ret)
+    }
+    return 1
+}
+
 // returns 1 inlined, 0 not eligible, -1 error
 fn nt_try_inline(g: dict, e: i64, fi: i64, line: i64) -> i64 {
     if gi(g, "nt_opt_inline") == 0 { return 0 }
@@ -5906,7 +7428,9 @@ fn nt_try_inline(g: dict, e: i64, fi: i64, line: i64) -> i64 {
         }
         gs(g, key, ok)
     }
-    if gi(g, key) == 0 { return 0 }
+    if gi(g, key) == 0 {
+        return nt_try_inline2(g, e, fi, line)
+    }
     item = gi(g, "nt_fnnode" + str_of_int(fi))
     stmt = child_at(g, node_a(g, item), 0)
     // fresh slots for params, allocated before argument
@@ -5959,11 +7483,24 @@ fn nt_try_inline(g: dict, e: i64, fi: i64, line: i64) -> i64 {
         }
         p = p + 1
     }
-    if nt_expr(g, node_a(g, stmt)) < 0 {
-        gs(g, "nt_nscope", saved)
-        return 0 - 1
-    }
+    saved_fon = gi(g, "nt_fact_on")
+    saved_fname = gstr(g, "nt_fact_name") + ""
+    saved_flb_on = gi(g, "nt_fact_lb_on")
+    saved_flb = gi(g, "nt_fact_lb")
+    saved_fub_on = gi(g, "nt_fact_ub_on")
+    saved_fub = gi(g, "nt_fact_ub")
+    saved_fdepth = gi(g, "nt_fact_depth")
+    nt_fact_clear(g)
+    rc1 = nt_expr(g, node_a(g, stmt))
+    gs(g, "nt_fact_on", saved_fon)
+    gsets(g, "nt_fact_name", saved_fname)
+    gs(g, "nt_fact_lb_on", saved_flb_on)
+    gs(g, "nt_fact_lb", saved_flb)
+    gs(g, "nt_fact_ub_on", saved_fub_on)
+    gs(g, "nt_fact_ub", saved_fub)
+    gs(g, "nt_fact_depth", saved_fdepth)
     gs(g, "nt_nscope", saved)
+    if rc1 < 0 { return 0 - 1 }
     ret = gstr(g, "nt_fnret" + str_of_int(fi))
     if ret != "void" && ret != "" {
         if nt_convert(g, gstr(g, "nt_t"), ret, line) < 0 {
@@ -6094,7 +7631,12 @@ fn nt_call(g: dict, e: i64) -> i64 {
                             } else {
                                 nb_sub_ri(g, 7, imm)
                             }
-                            nt_emit_ovf_check(g, ox_b2i(node_s(g, arg0) == "-"), line)
+                            if nt_range_elide(g,
+                                    node_s(g, node_a(g, arg0)),
+                                    node_s(g, arg0),
+                                    imm) == 0 {
+                                nt_emit_ovf_check(g, ox_b2i(node_s(g, arg0) == "-"), line)
+                            }
                             fast_arg = 1
                         }
                     }
@@ -6594,10 +8136,22 @@ fn nt_alloc_slot(g: dict) -> i64 {
 
 fn nt_block(g: dict, e: i64) -> i64 {
     saved = gi(g, "nt_nscope")
+    entry_depth = gi(g, "nt_block_depth")
+    gs(g, "nt_block_depth", entry_depth + 1)
     i = 0
     while i < child_count(g, e) {
-        if nt_stmt(g, child_at(g, e, i)) < 0 { return 0 - 1 }
+        if nt_stmt(g, child_at(g, e, i)) < 0 {
+            gs(g, "nt_block_depth", entry_depth)
+            return 0 - 1
+        }
         i = i + 1
+    }
+    gs(g, "nt_block_depth", entry_depth)
+    // a range fact set inside this block dies with it; a
+    // fact from an outer block survives unless an assign or
+    // let inside already cleared it
+    if gi(g, "nt_fact_depth") > entry_depth {
+        nt_fact_clear(g)
     }
     gs(g, "nt_nscope", saved)
     return 0
@@ -7507,7 +9061,36 @@ fn nt_emit_append(g: dict, chunk: i64, vi: i64, name: str,
     return 0
 }
 
+// Range-fact bookkeeping around every statement (round3):
+// entering a loop clears the fact (its condition re-runs
+// after a body that may assign the variable), an assign or
+// let of the fact variable clears it after the RHS has been
+// emitted with the fact still valid, and a guard-if records
+// its fallthrough fact for the statements that follow.
 fn nt_stmt(g: dict, e: i64) -> i64 {
+    tag = node_tag(g, e)
+    if tag == "while" || tag == "for" || tag == "foreach" ||
+            tag == "repeat" {
+        nt_fact_clear(g)
+    }
+    rc = nt_stmt_inner(g, e)
+    if rc < 0 { return rc }
+    if gi(g, "nt_fact_on") == 1 {
+        if tag == "let" &&
+                node_s(g, e) == gstr(g, "nt_fact_name") {
+            nt_fact_clear(g)
+        } elif tag == "assign" &&
+                node_tag(g, node_a(g, e)) == "var" &&
+                node_s(g, node_a(g, e)) ==
+                    gstr(g, "nt_fact_name") {
+            nt_fact_clear(g)
+        }
+    }
+    if tag == "if" { nt_fact_from_guard(g, e) }
+    return rc
+}
+
+fn nt_stmt_inner(g: dict, e: i64) -> i64 {
     tag = node_tag(g, e)
     line = node_line(g, e)
     if tag == "block" { return nt_block(g, e) }
@@ -7536,6 +9119,16 @@ fn nt_stmt(g: dict, e: i64) -> i64 {
         }
         slot = nt_alloc_slot(g)
         nt_scope_add(g, name, t, slot, arr, "")
+        // inlined local in a spare pool register when one
+        // is reserved for this call site (round3)
+        if gi(g, "nt_inline_depth") > 0 &&
+                (t == "i64" || t == "i32" || t == "bool") {
+            preg2 = nt_pool_alloc(g)
+            if preg2 >= 0 {
+                array_set_int(arr_h(g, "nt_sc_regs"),
+                              gi(g, "nt_nscope") - 1, preg2)
+            }
+        }
         nt_store_var(g, gi(g, "nt_nscope") - 1, 0)
         return 0
     }
@@ -9558,6 +11151,12 @@ fn nt_reg_clear(g: dict) {
     gs(g, "nt_frame_patch", 0)
     gs(g, "nt_frame_slots_max", 0)
     array_clear(arr_h(g, "nt_frame_patch_poss"))
+    gs(g, "nt_temp_reg", 0 - 1)
+    gs(g, "nt_temp_depth", 0)
+    gs(g, "nt_inl_pool_n", 0)
+    gs(g, "nt_inl_pool_used", 0)
+    gs(g, "nt_block_depth", 0)
+    nt_fact_clear(g)
 }
 
 // Upper bound on frame slots a body can allocate: every
@@ -9566,6 +11165,97 @@ fn nt_reg_clear(g: dict) {
 // (<=6 per call node). Over-counting is safe (bigger frame);
 // under-counting would corrupt the stack, so this walk counts
 // children and fields even where they overlap.
+// Frame slots an inlined call can allocate, counted
+// accurately per callee: parameters, let/assign slots in
+// the body, and nested inline expansions up to the depth
+// limit. A flat per-call allowance would either under-count
+// (frame too small, stack corruption) or, multiplied by the
+// hundreds of call sites in a big function, reserve a huge
+// probing frame that blows the stack under recursion.
+fn nt_call_slot_cost(g: dict, name: str, depth: i64) -> i64 {
+    if gi(g, "nt_opt_inline") == 0 { return 0 }
+    fi = nt_fn_index(g, name)
+    if fi < 0 { return 0 }
+    ckey = "nt_slotcost_" + str_of_int(fi) + "_" +
+        str_of_int(depth)
+    if has_key(g, ckey) { return gi(g, ckey) }
+    item = gi(g, "nt_fnnode" + str_of_int(fi))
+    if child_count(g, item) > 6 { return 0 }
+    if depth < 2 && gi(g, "nt_opt_inline2") == 1 &&
+            nt_inline2_eligible(g, fi) == 1 {
+        cost = child_count(g, item) +
+            nt_inline_cost_walk(g, node_a(g, item), 0,
+                                depth + 1)
+        gs(g, ckey, cost)
+        return cost
+    }
+    // v1 upper bound: parameter slots only
+    gs(g, ckey, child_count(g, item))
+    return child_count(g, item)
+}
+
+fn nt_inline_cost_walk(g: dict, e: i64, depth: i64,
+                       idepth: i64) -> i64 {
+    if e < 0 || depth > 400 { return 0 }
+    tag = node_tag(g, e)
+    if tag == "fn" { return 0 }
+    total = 0
+    if tag == "let" || tag == "assign" { total = 1 }
+    if tag == "call" {
+        total = total + nt_call_slot_cost(g, node_s(g, e),
+                                          idepth)
+    }
+    if tag == "while" || tag == "repeat" ||
+            tag == "foreach" {
+        total = total + nt_inline_cost_walk(g, node_a(g, e),
+                                            depth + 1, idepth)
+        total = total + nt_inline_cost_walk(g, node_b(g, e),
+                                            depth + 1, idepth)
+    } elif tag == "for" {
+        total = total + nt_inline_cost_walk(g, node_a(g, e),
+                                            depth + 1, idepth)
+        total = total + nt_inline_cost_walk(g, node_b(g, e),
+                                            depth + 1, idepth)
+        total = total + nt_inline_cost_walk(g, node_d(g, e),
+                                            depth + 1, idepth)
+    } elif tag == "block" || tag == "call" ||
+            tag == "array" || tag == "program" {
+        i = 0
+        while i < child_count(g, e) {
+            total = total + nt_inline_cost_walk(
+                g, child_at(g, e, i), depth + 1, idepth)
+            i = i + 1
+        }
+    } elif tag == "let" || tag == "return" ||
+            tag == "exprstmt" || tag == "un" ||
+            tag == "cast" || tag == "field" ||
+            tag == "const" {
+        total = total + nt_inline_cost_walk(g, node_a(g, e),
+                                            depth + 1, idepth)
+    } elif tag == "bin" || tag == "assign" ||
+            tag == "index" {
+        total = total + nt_inline_cost_walk(g, node_a(g, e),
+                                            depth + 1, idepth)
+        total = total + nt_inline_cost_walk(g, node_b(g, e),
+                                            depth + 1, idepth)
+    } elif tag == "if" {
+        total = total + nt_inline_cost_walk(g, node_a(g, e),
+                                            depth + 1, idepth)
+        total = total + nt_inline_cost_walk(g, node_b(g, e),
+                                            depth + 1, idepth)
+        total = total + nt_inline_cost_walk(g, node_c(g, e),
+                                            depth + 1, idepth)
+    } else {
+        i = 0
+        while i < child_count(g, e) {
+            total = total + nt_inline_cost_walk(
+                g, child_at(g, e, i), depth + 1, idepth)
+            i = i + 1
+        }
+    }
+    return total
+}
+
 fn nt_count_slots(g: dict, e: i64, depth: i64) -> i64 {
     if e < 0 || depth > 400 { return 0 }
     tag = node_tag(g, e)
@@ -9578,7 +11268,13 @@ fn nt_count_slots(g: dict, e: i64, depth: i64) -> i64 {
     } elif tag == "foreach" {
         total = 3
     } elif tag == "call" {
-        total = 6
+        // inlining allocates parameter/local slots at the
+        // call site; count the actual expansion cost of
+        // this callee (see nt_call_slot_cost)
+        total = nt_call_slot_cost(g, node_s(g, e), 0)
+        if total < 6 && gi(g, "nt_opt_inline") == 1 {
+            total = 6
+        }
     }
     i = 0
     while i < child_count(g, e) {
@@ -9926,6 +11622,7 @@ fn nt_emit_fn(g: dict, fi: i64) -> i64 {
     name = gstr(g, "nt_fnname" + str_of_int(fi))
     ret = gstr(g, "nt_fnret" + str_of_int(fi))
     nb_label(g, "fn_" + name)
+    gsets(g, "nt_cur_fnname", name + "")
     nt_reg_clear(g)
     p0 = 0
     while p0 < child_count(g, item) {
@@ -9938,6 +11635,7 @@ fn nt_emit_fn(g: dict, fi: i64) -> i64 {
     nt_reg_select(g)
     nt_calltemp_prepare(g, node_a(g, item))
     nt_app_prepare(g, node_a(g, item), item)
+    nt_temp_reserve(g, node_a(g, item))
     frame = 0
     if gi(g, "nt_opt") == 1 {
         frame = (nt_count_slots(g, node_a(g, item), 0) +
@@ -9953,7 +11651,17 @@ fn nt_emit_fn(g: dict, fi: i64) -> i64 {
     // frame-pointer omission (round2): small register-only
     // functions (fib shape) skip push rbp/mov/sub/add/pop
     omit = 0
-    if gi(g, "nt_opt_omit_fp") == 1 &&
+    // a self-recursive inlining-v2 candidate needs frame
+    // slots for the folded level, so it keeps its frame
+    // pointer; the folded recursion is worth far more
+    self_inl = 0
+    if gi(g, "nt_opt_inline") == 1 &&
+            gi(g, "nt_opt_inline2") == 1 &&
+            nt_body_has_call(g, node_a(g, item), name, 0) == 1 &&
+            nt_inline2_eligible(g, fi) == 1 {
+        self_inl = 1
+    }
+    if gi(g, "nt_opt_omit_fp") == 1 && self_inl == 0 &&
             child_count(g, item) <= 6 &&
             nt_omit_fp_ok(g, node_a(g, item), 0) == 1 {
         omit = 1
@@ -10107,6 +11815,7 @@ fn nb_lea_rsp(g: dict, reg: i64, disp: i64) {
 }
 
 fn nt_emit_main(g: dict, root: i64) -> i64 {
+    gsets(g, "nt_cur_fnname", "__main")
     nb_label(g, "fn___main")
     nb_push(g, 5)
     nb_mov_rr(g, 5, 4)
@@ -10116,6 +11825,7 @@ fn nt_emit_main(g: dict, root: i64) -> i64 {
     nt_reg_select(g)
     nt_calltemp_prepare(g, root)
     nt_app_prepare(g, root, 0 - 1)
+    nt_temp_reserve(g, root)
     frame_nodes = 16
     fi2 = 0
     while fi2 < child_count(g, root) {
@@ -10514,16 +12224,29 @@ fn compile_native_source(g: dict, src: str,
     if env("SCARGOX_NO_CALLTEMP") == "1" {
         gs(g, "nt_opt_calltemp", 0)
     }
+    // round3 SIMD: AVX2 kernels behind runtime CPUID
+    // dispatch (strlen / find_from / vec sum+dot, all
+    // exact-result). SCARGOX_NO_SIMD or SCARGOX_NO_OPT
+    // emits none of it; --safe and --small also drop it
+    // (dispatch + kernel code is size a tiny or
+    // conservative binary should not pay).
+    gs(g, "nt_opt_simd", gi(g, "nt_opt"))
+    if env("SCARGOX_NO_SIMD") == "1" {
+        gs(g, "nt_opt_simd", 0)
+    }
     // --safe: only the cheap, non-duplicating passes.
-    // Inlining, loop unrolling and acc-guard versioning
-    // (the passes that duplicate code) stay off; AST
-    // fold/dce, register allocation, scratch/call-temp,
-    // bounds guard, foreach rotation, frame shrink,
-    // append builder and the rest still run.
+    // Inlining (v1 and v2: nt_opt_inline2 below derives
+    // from nt_opt_inline, so it stays off here), loop
+    // unrolling, acc-guard versioning and the SIMD
+    // kernels stay off; AST fold/dce, register
+    // allocation, scratch/call-temp/temp-register,
+    // bounds guard, range elision, foreach rotation,
+    // frame shrink, append builder and the rest run.
     if sf_level == 1 {
         gs(g, "nt_opt_inline", 0)
         gs(g, "nt_opt_unroll", 0)
         gs(g, "nt_opt_acc", 0)
+        gs(g, "nt_opt_simd", 0)
     }
     // --small: unrolling and guard versioning duplicate the
     // loop body, and frame patching forces imm32 sub/add;
@@ -10531,7 +12254,34 @@ fn compile_native_source(g: dict, src: str,
     if gi(g, "nt_small") == 1 {
         gs(g, "nt_opt_unroll", 0)
         gs(g, "nt_opt_frame", 0)
+        gs(g, "nt_opt_simd", 0)
     }
+    // round3 (ScarForge): callee-saved expression temp,
+    // dominating-guard range elision, inlining v2. Each has
+    // its own kill switch; SCARGOX_NO_OPT kills all three,
+    // SCARGOX_NO_REGALLOC also kills the temp, and
+    // SCARGOX_NO_INLINE also kills inlining v2.
+    gs(g, "nt_opt_temp", gi(g, "nt_opt_reg"))
+    if env("SCARGOX_NO_TEMPREG") == "1" {
+        gs(g, "nt_opt_temp", 0)
+    }
+    gs(g, "nt_opt_range", gi(g, "nt_opt"))
+    if env("SCARGOX_NO_RANGE") == "1" {
+        gs(g, "nt_opt_range", 0)
+    }
+    gs(g, "nt_opt_inline2", gi(g, "nt_opt_inline"))
+    if env("SCARGOX_NO_INLINE2") == "1" {
+        gs(g, "nt_opt_inline2", 0)
+    }
+    gs(g, "nt_temp_reg", 0 - 1)
+    gs(g, "nt_temp_depth", 0)
+    gs(g, "nt_inl_pool_n", 0)
+    gs(g, "nt_inl_pool_used", 0)
+    gs(g, "nt_inline_depth", 0)
+    gs(g, "nt_inl_stack0", 0)
+    gs(g, "nt_inl_stack1", 0)
+    gs(g, "nt_block_depth", 0)
+    nt_fact_clear(g)
     gs(g, "nt_scratch_depth", 0)
     gs(g, "nt_omit_fp", 0)
     gs(g, "nt_frame_patch", 0)
@@ -10641,6 +12391,7 @@ fn compile_native_source(g: dict, src: str,
         if nt_register(g, rt_root) < 0 { return 0 - 1 }
     }
     if nt_register(g, root) < 0 { return 0 - 1 }
+    nt_count_calls(g, root, 0)
     nb_bss(g, "g_heap")
     nb_bss(g, "g_heap_end")
     nb_bss(g, "g_heap_next")
@@ -10653,6 +12404,9 @@ fn compile_native_source(g: dict, src: str,
     nb_bss(g, "g_state")
     nb_bss(g, "g_rf")
     nb_bss(g, "g_rr")
+    if gi(g, "nt_opt_simd") == 1 {
+        nb_bss(g, "g_cpu_simd")
+    }
     ri = 0
     while ri < 31 {
         nb_bss(g, "g_rs" + str_of_int(ri))

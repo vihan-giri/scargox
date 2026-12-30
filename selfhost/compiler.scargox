@@ -450,6 +450,14 @@ fn scarforge_stats(g: dict, out_path: str) {
         "nt_opt_argfast"))
     print_err(scarforge_pass_line(g, "string append builder",
         "nt_opt_append"))
+    print_err(scarforge_pass_line(g, "inlining v2",
+        "nt_opt_inline2"))
+    print_err(scarforge_pass_line(g, "temp register",
+        "nt_opt_temp"))
+    print_err(scarforge_pass_line(g, "range elision",
+        "nt_opt_range"))
+    print_err(scarforge_pass_line(g, "SIMD AVX2 kernels",
+        "nt_opt_simd"))
     print_err("  AST folds made: " +
         str_of_int(gi(g, "ox_folded_total")))
     if out_path != "" && file_exists(out_path) {
@@ -479,6 +487,11 @@ fn scarforge_passes() -> i64 {
     print("  frame      exact frame size + frame-pointer omission")
     print("  argfast    leaf multi-arg calls straight to registers")
     print("  append     escape-approved string append builder")
+    print("  inline2    multi-statement + recursive inlining")
+    print("  tempreg    expression temp in callee-saved reg")
+    print("  range      guard-proven overflow check elision")
+    print("  simd       AVX2 string/vector kernels, CPUID")
+    print("             dispatch, exact results only")
     print("")
     print("Explain one: scargox scarforge explain unroll")
     return 0
@@ -537,6 +550,26 @@ fn scarforge_explain(name: str) -> i64 {
         print("argfast: a call whose 2-6 arguments are")
         print("literals or integer variables loads them")
         print("straight into argument registers.")
+    } elif name == "inline2" {
+        print("inline2: a small multi-statement function is")
+        print("copied at hot call sites, including one level")
+        print("of its own recursion (fib folds one level).")
+        print("Off in --safe and --small, like inline.")
+    } elif name == "tempreg" {
+        print("tempreg: the left value of an integer binop")
+        print("whose right side calls a function waits in a")
+        print("free callee-saved register, not on the stack.")
+    } elif name == "range" {
+        print("range: after if x < K { ... return }, the")
+        print("fallthrough proves x >= K, so an x - imm")
+        print("overflow check that cannot fire is elided.")
+        print("Every unproven site keeps its exact check.")
+    } elif name == "simd" {
+        print("simd: AVX2 kernels for long string length/")
+        print("search and float vector sum/dot, behind a")
+        print("runtime CPUID + OS YMM-state check, with")
+        print("bit-identical results. Off in --safe/--small")
+        print("and on CPUs without AVX2 (scalar fallback).")
     } elif name == "append" {
         print("append: s = s + chunk, when the compiler")
         print("proves s is never aliased, grows in a tail")

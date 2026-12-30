@@ -110,7 +110,7 @@
           "name": "How do I install Scargox?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Clone the GitHub repository, decode the bootstrap seed binary once, then run programs with ./scargox run. The get-started page has the exact commands. Linux x86_64 is the proven path today; Windows/macOS compiler hosts are built from the same source with real-runner proof pending."
+            "text": "Clone the GitHub repository, decode the bootstrap seed binary once, then run programs with ./scargox run. The get-started page has the exact commands. Linux x86_64 is full and proven and the Windows x86_64 compiler host is proven on real Windows (os-equal run #11, 2026-12-29, 1f0782d); the macOS arm64 host is built from the same source with proof pending (Mac job got no runner, capacity)."
           }
         },
         {
@@ -142,7 +142,7 @@
           "name": "Which platforms does Scargox support?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Linux x86_64 is full and proven. Windows x86_64 and macOS arm64 compiler hosts are built from the same self-hosted Scargox source; real Windows/Mac runner proof is pending (CI workflow included, not yet green), so proven equality there is not claimed yet. Builds are unsigned (SmartScreen/Gatekeeper warnings), there is no Mac GUI yet, Mac web serving is single-threaded, and there is no WebAssembly target yet. Scargox has 903 libraries / 8733 functions."
+            "text": "Linux x86_64 is full and proven. The Windows x86_64 compiler host is proven on real Windows (os-equal run #11, 2026-12-29, 1f0782d: windows-latest green end to end). The macOS arm64 host is built from the same self-hosted Scargox source; its proof is pending (run #11 Mac job never got a runner, GitHub capacity), so proven equality on a real Mac is not claimed yet. Builds are unsigned (SmartScreen/Gatekeeper warnings), there is no Mac GUI yet, Mac web serving is single-threaded, and there is no WebAssembly target yet. Scargox has 903 libraries / 8733 functions."
           }
         },
         {
@@ -219,7 +219,7 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute)}footer 
 <h2>Can Scargox make games and Android apps?</h2>
 <p>Yes. A 3D game starts in 5 lines and an Android app example is about 15 lines with tabs, cards, items and forms, local data only. The renderer is a software renderer today, not GPU or AAA, and that limit is stated openly.</p>
 <h2>Which platforms does Scargox support?</h2>
-<p>Linux x86_64 is full and proven. Windows x86_64 and macOS arm64 compiler hosts are built from the same self-hosted Scargox source; real Windows/Mac runner proof is pending (CI workflow included, not yet green), so proven equality there is not claimed yet. Builds are unsigned (SmartScreen/Gatekeeper warnings), there is no Mac GUI yet, Mac web serving is single-threaded, and there is no WebAssembly target yet. Scargox has 903 libraries / 8733 functions.</p>
+<p>Linux x86_64 is full and proven. The Windows x86_64 compiler host is proven on real Windows (os-equal run #11, 2026-12-29, 1f0782d: windows-latest green end to end). The macOS arm64 host is built from the same self-hosted Scargox source; its proof is pending (run #11 Mac job never got a runner, GitHub capacity), so proven equality on a real Mac is not claimed yet. Builds are unsigned (SmartScreen/Gatekeeper warnings), there is no Mac GUI yet, Mac web serving is single-threaded, and there is no WebAssembly target yet. Scargox has 903 libraries / 8733 functions.</p>
 <h2>Is Scargox faster than Rust or Python?</h2>
 <p>In measured tests Scargox wins some and loses some. Startup measured 0.53 ms vs Rust 1.47 ms and the hello binary is 1,240 bytes vs Rust 289,760 bytes, but libraries (903 vs Rust's roughly 150,000 crates) and safety proof (no lifetimes or thread-safety proof) are far behind. The honest comparison page lists wins and losses with scope.</p>
 <h2>Does Scargox need Python or a C compiler?</h2>
@@ -229,9 +229,9 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute)}footer 
 <h2>Where do I report a bug or ask a question?</h2>
 <p>Open an issue on the GitHub repository: github.com/vihan-giri/scargox. Small frequent updates are the plan, and the library set grows in tested batches.</p>
 <p>Still curious? <a href="get-started.html">Install Scargox</a>, see <a href="examples.html">examples</a>, or read the <a href="compare.html">honest comparison</a>.</p>
-<section id="update-2026-12-28"><h2>Update 2026-12-28: honest numbers, three operating systems</h2>
+<section id="update-2026-12-28"><h2>Update 2026-12-29: honest numbers, three operating systems</h2>
 <p>Scargox programming language by Vihan Labs now has <b>903 libraries / 8733 functions</b>, zero install. Plain English stays intact: <code>set score to 95</code> then <code>print "Score is" and score</code> prints <code>Score is 95</code>.</p>
-<p><b>Windows, macOS and Linux, honestly:</b> Linux x86_64 is full and proven. Windows x86_64 and macOS arm64 compiler hosts are now <b>built from the same self-hosted Scargox source</b>, and a CI workflow that runs them on real Windows and Mac runners is included — but that real-runner proof is <b>pending, not yet green</b>, so Scargox is not claimed proven equal on real Windows/Mac yet. Downloads are unsigned, so Windows SmartScreen and macOS Gatekeeper warnings are expected (verify the sha256, then allow it). There is no Mac GUI yet, and the Mac web server is single-threaded.</p>
+<p><b>Windows, macOS and Linux, honestly:</b> Linux x86_64 is full and proven. The Windows x86_64 compiler host is proven on real Windows (os-equal run #11, 2026-12-29, 1f0782d: windows-latest green end to end — version, hello, Score is 95, run, website serve + curl). The macOS arm64 compiler host is built from the same self-hosted source, but its proof is still pending: the os-equal run #11 Mac job never got a runner (GitHub macOS arm64 capacity, cancelled queued), so proven equality on a real Mac is not claimed yet. Downloads are unsigned, so Windows SmartScreen and macOS Gatekeeper warnings are expected (verify the sha256, then allow it). There is no Mac GUI yet, and the Mac web server is single-threaded.</p>
 <p><b>Scargox vs Blood (measured 2026-12-27, same machine):</b> Scargox is ahead on lines, binary size, startup, compile speed and the one-line-change check (57 ms vs Blood 89 ms). Blood is ahead on loop runtime (Scargox about 5% behind), web throughput (Scargox about 91-95% of Blood in sequential close-mode, rough parity concurrent), default-on safety, users (Blood 8,000+ stars vs Scargox about 1) and HTTPS: HTTPS serving is not implemented yet for Scargox-served sites. Full table: <a href="compare.html">honest comparison</a>.</p>
 </section>
 </main>

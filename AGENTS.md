@@ -254,16 +254,19 @@ Built-ins now include:
   map rows are used; permissions are least-privilege per row kind).
   Example:
   examples/android-app.scargox (15 lines).
-- Windows/macOS (updated 2026-12-28): `build f.scargox -o f.exe
+- Windows/macOS (updated 2026-12-29): `build f.scargox -o f.exe
   --windows` = own PE32+ writer (selfhost/native_pe.scargox +
   native_win.scargox), no C/MinGW; `build f.scargox -o f --macos`
   = own arm64 Mach-O writer (native_mac.scargox) with in-Scargox
   ad-hoc code signature. General programs and the compiler itself
   now cross-build for both from the same self-hosted source;
-  Linux x86_64 is full and proven. Real Windows/Mac runner proof
-  of the new compiler hosts is PENDING: .github/workflows/
-  os-equal.yml is included and not yet green -- never claim proven
-  equality on real Windows/Mac until it passes. Builds unsigned
+  Linux x86_64 is full and proven. Windows x86_64 compiler host
+  is PROVEN on real Windows (os-equal run #11, 2026-12-29,
+  1f0782d, windows-latest green end to end). macOS arm64 host
+  proof is PENDING: the run #11 Mac job never got a runner
+  (GitHub capacity, cancelled queued) -- never claim proven
+  equality on a real Mac until a Mac runner goes green. Builds
+  unsigned
   (SmartScreen/Gatekeeper warnings; verify sha256). No Mac GUI
   yet; Mac web serving single-threaded. Earlier subset proof:
   real Windows hello+GUI and real Mac hello passed 2026-12-21.
@@ -326,7 +329,7 @@ ke saath (self-hosted, cloud nahi). Proof: `benchmarks/dense-custom/`
 hain kyunki spec unhi me hota hai — ratio honestly dono number se
 batao). Game/app bhi dense: game 5 lines, Android app 15 lines.
 
-## Update 2026-12-28 (honest status for agents)
+## Update 2026-12-29 (honest status for agents)
 
 Scargox programming language by Vihan Labs: 903 libraries / 8733
 functions. Vs Blood (measured 2026-12-27, same machine): ahead on
@@ -336,8 +339,9 @@ throughput (91-95% of Blood sequential close-mode, rough parity
 concurrent), default-on safety (Blood ahead overall), users
 (Blood 8,000+ stars vs Scargox ~1) and HTTPS serving (not
 implemented yet for Scargox-served sites). Three OS: Linux full;
-Windows x86_64 / macOS arm64 compiler hosts built from the same
-self-hosted source, real-runner proof pending (CI included, not
-yet green) — do not claim proven equal on real Windows/Mac.
+Windows x86_64 compiler host proven on real Windows (os-equal
+run #11, 2026-12-29, 1f0782d); macOS arm64 host built from the
+same self-hosted source, proof pending (Mac job got no runner,
+capacity) — do not claim proven equal on a real Mac.
 Unsigned SmartScreen/Gatekeeper warnings; no Mac GUI; Mac web
 single-threaded. Plain English intact.

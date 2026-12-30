@@ -15,9 +15,11 @@ maintainer's explicit go-ahead, on the correct account.
       output disagrees with the tarball name, stop and fix that
       first; a mismatched version is worse than no release.
 - [ ] Write release notes that state the honest platform scope
-      (copy the one-liner from `PLATFORM-MATRIX.md`): compiler host
-      Linux x86_64 only; Windows/Android generated-program subsets;
-      macOS target retest pending. No "runs everywhere" wording.
+      (copy the one-liner from `PLATFORM-MATRIX.md`): Linux x86_64
+      full and proven; Windows x86_64 compiler host proven on real
+      Windows (os-equal run #11, 2026-12-29, 1f0782d); macOS arm64
+      host built, proof pending (Mac job got no runner, capacity).
+      No "runs everywhere" wording.
 
 ## 1. Gates on the exact tree being released
 
@@ -95,19 +97,25 @@ in the way (fresh user or container; not the dev tree):
       download **only after** the download actually works, with the
       platform one-liner next to it. Until then, "build from
       source on Linux" stays the documented path.
-- [ ] Do not announce Windows/macOS installers. There are none.
+- [ ] Announce installers only at their proven level: Windows
+      x86_64 host proven on real Windows (os-equal run #11,
+      2026-12-29, 1f0782d); macOS arm64 host/installer built,
+      proof pending (run #11 Mac job got no runner, capacity) —
+      never announce Mac as proven until a Mac runner is green.
 
 ## 5. Future platform releases (not yet — do not fake these)
 
 Each of these needs its own host build + signing + clean-machine
 test before it may be listed as supported in `PLATFORM-MATRIX.md`:
 
-- [ ] Windows x86_64 compiler host → MSI and/or winget + Scoop
-      manifest, Authenticode signing, clean-Windows test,
-      `install-windows.ps1` replaced by a real installer.
-- [ ] macOS arm64 + Intel compiler host → `.pkg` and/or Homebrew
-      formula, Developer ID signing + notarization, real-Mac test
-      (also resolves the macOS *target* retest in the matrix).
+- [ ] Windows x86_64: host + `install-windows.ps1` exist and the
+      host is proven on real Windows (os-equal run #11,
+      2026-12-29, 1f0782d). Still future: MSI and/or winget +
+      Scoop manifest, Authenticode signing.
+- [ ] macOS arm64: host + `install-macos.sh` built, proof
+      pending (run #11 Mac job got no runner, capacity). Still
+      future: real-Mac green run, `.pkg` and/or Homebrew formula,
+      Developer ID signing + notarization. No Intel host build.
 - [ ] Linux ARM64 compiler host → tarball first, then `.deb`/`.rpm`
       if demand justifies maintaining them.
 - [ ] Package-manager submissions (Homebrew, winget, Scoop, AUR,
@@ -117,5 +125,6 @@ test before it may be listed as supported in `PLATFORM-MATRIX.md`:
 - [ ] CI release workflow: `packaging/ci/release.yml.example` is a
       starting point only. Enabling it (moving it to
       `.github/workflows/`) is a maintainer decision; its
-      Windows/macOS jobs must stay honest (target-generation checks,
-      not host claims) until host builds exist.
+      Windows/macOS jobs must stay honest: Windows host claim is
+      proven (run #11); Mac stays unclaimed until a Mac runner
+      actually goes green (capacity-pending, not a pass).

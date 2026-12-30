@@ -180,7 +180,7 @@ HOW TO WORK FOR ME
   Never claim "faster" without the numbers.
 - Do not publish/open-source Scargox until I say it is final.
 
-UPDATE 2026-12-28 (honest status)
+UPDATE 2026-12-29 (honest status)
 - Scargox programming language by Vihan Labs: 903 libraries /
   8733 functions. Plain English intact.
 - Vs Blood (measured 2026-12-27, same machine): ahead on lines,
@@ -189,10 +189,12 @@ UPDATE 2026-12-28 (honest status)
   close-mode, rough parity concurrent), default-on safety,
   users (8,000+ stars vs ~1) and HTTPS serving (not implemented
   for Scargox-served sites).
-- Three OS: Linux x86_64 full and proven. Windows x86_64 and
-  macOS arm64 compiler hosts are built from the same self-hosted
-  source; real Windows/Mac runner proof is pending (CI workflow
-  included, not yet green) — never claim proven equal there yet.
+- Three OS: Linux x86_64 full and proven. Windows x86_64
+  compiler host is proven on real Windows (os-equal run #11,
+  2026-12-29, 1f0782d, windows-latest green end to end). macOS
+  arm64 host is built from the same self-hosted source; its
+  proof is pending (run #11 Mac job got no runner, GitHub
+  capacity) — never claim proven equal on a real Mac yet.
   Unsigned builds: SmartScreen/Gatekeeper warnings. No Mac GUI
   yet; Mac web serving single-threaded.
 

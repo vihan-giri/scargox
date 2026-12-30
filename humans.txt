@@ -3,10 +3,12 @@ Scargox programming language by Vihan Labs
 Site: https://vihan-giri.github.io/scargox/
 Code: https://github.com/vihan-giri/scargox
 
-/* UPDATE 2026-12-28 */
+/* UPDATE 2026-12-29 */
 903 libraries / 8733 functions. Linux x86_64 full; Windows x86_64
-and macOS arm64 compiler hosts built from the same self-hosted
-source, real-runner proof pending (CI included, not yet green).
+compiler host proven on real Windows (os-equal run #11,
+2026-12-29, 1f0782d); macOS arm64 host built from the same
+self-hosted source, proof pending (Mac job got no runner,
+GitHub capacity).
 Unsigned builds (SmartScreen/Gatekeeper warnings). No Mac GUI yet;
 Mac web single-threaded. Vs Blood: ahead lines/binary/startup/
 compile/one-line check 57 ms vs 89 ms; behind loop ~5%, web

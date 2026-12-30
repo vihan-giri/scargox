@@ -224,12 +224,15 @@ Builds are cached: if the source did not change, a rebuild returns from
 cache almost instantly. Set `SCARGOX_NO_CACHE=1` to disable the cache.
 
 > **Platform note:** Linux x86_64 is full and proven, and the shipped
-> bootstrap seed targets it. Windows x86_64 and macOS arm64 compiler
-> hosts are built from the same self-hosted Scargox source, with
-> installers and a real-runner CI workflow included — that proof is
-> pending, not yet green, so proven equality on real Windows/Mac is
-> not claimed yet. Builds are unsigned (SmartScreen/Gatekeeper
-> warnings). See [Platform proof](#platform-proof) and
+> bootstrap seed targets it. The Windows x86_64 compiler host is
+> proven on real Windows (os-equal run #11, 2026-12-29, 1f0782d:
+> windows-latest green end to end). The macOS arm64 compiler host
+> is built from the same self-hosted Scargox source, but its proof
+> is still pending — the run #11 Mac job never got a runner
+> (GitHub macOS arm64 capacity, cancelled queued), so proven
+> equality on a real Mac is not claimed yet. Builds are unsigned
+> (SmartScreen/Gatekeeper warnings). See
+> [Platform proof](#platform-proof) and
 > `packaging/PLATFORM-MATRIX.md`.
 
 ---
@@ -557,11 +560,14 @@ written in Scargox itself — no C compiler, no MinGW, no external linker.
 **Update 2026-12-28:** the Windows/macOS writers now build general
 programs and the compiler itself from the same self-hosted source
 (Windows x86_64 PE, macOS arm64 Mach-O), not only the old console/app
-subset. Real Windows/Mac runner proof of the new compiler hosts is
-pending — the CI workflow is included and not yet green — so proven
-equality on real Windows/Mac is not claimed yet. Builds are unsigned
-(SmartScreen/Gatekeeper warnings; verify the sha256). No Mac GUI yet;
-Mac web serving is single-threaded.
+subset. **Update 2026-12-29:** the Windows x86_64 compiler host is
+proven on real Windows (os-equal run #11, 1f0782d: windows-latest
+green end to end — version, hello, Score is 95, run, website serve
++ curl). The macOS arm64 host proof is still pending: the run #11
+Mac job never got a runner (GitHub macOS arm64 capacity, cancelled
+queued), so proven equality on a real Mac is not claimed yet.
+Builds are unsigned (SmartScreen/Gatekeeper warnings; verify the
+sha256). No Mac GUI yet; Mac web serving is single-threaded.
 
 ### Playground and voice coding
 
@@ -996,13 +1002,15 @@ compact mode (it is for humans). Errors are token-cheap too:
 
 - Borrow checker + definite-error compile-time checks: **84/84** (`tests/safety_test.py`)
 - Security attacks (traversal, header injection, oversized/slow
-  requests, and more): **20/20** (`tests/security_test.py`)
+  requests, and more): **53/53** (`tests/security_test.py`)
 - Main suite: **107/107** (`tests/run_tests.py`)
 - Native tests: **266 passed / 0 failed / 46 skipped**
 - Libraries: **1844/1844** (`tests/libraries_test.py`)
 - Windows/macOS structure tests: **36/36** (`tests/windows_macos_test.py`)
 - OS-equal structure tests: **257/257** (`tests/os_equal_test.py`,
-  Linux cross-build + structure; real Windows/Mac execution pending CI)
+  Linux cross-build + structure; real Windows execution proven in
+  os-equal run #11, 2026-12-29, 1f0782d — Mac job got no runner,
+  capacity, so Mac execution proof is still pending)
 - ARM64 under qemu: **161/161**
 - Bootstrap: gen1 = gen2 = gen3 **byte-identical**
 
@@ -1042,9 +1050,12 @@ Measured and verified, with the proof level stated for each:
 | ARM64 | ✅ Emulated pass | 161/161 tests under qemu-aarch64: website server, SQLite, game, LLM |
 | ARM32 | ✅ Emulated pass | qemu-arm harness ALL PASS against the shipped armeabi-v7a library |
 
-Honest scope: Linux is full and proven. Windows/macOS compiler hosts
-are built from the same source; real-runner proof is pending and
-proven equality there is not claimed yet. Emulator/qemu passes
+Honest scope: Linux is full and proven. The Windows x86_64
+compiler host is proven on real Windows (os-equal run #11,
+2026-12-29, 1f0782d). The macOS arm64 host is built from the same
+source; its real-runner proof is pending (run #11 Mac job never
+got a runner — GitHub capacity) and proven equality on a real Mac
+is not claimed yet. Emulator/qemu passes
 are labelled as such and never presented as real-device passes. The
 Redmi 9 pass is a real device, confirmed by the owner's screenshots.
 
@@ -1080,8 +1091,10 @@ Where Scargox loses today (stated, not hidden):
 - **Renderer:** ~4.0x faster frame measured 2026-12-22 (248.1 -> 61.8 ms,
   same scene/quality); still a software renderer, not GPU/AAA.
 - **Tiny LLM lines:** PyTorch 58 lines vs Scargox 187 (manual backprop).
-- **Targets:** Linux full; Windows x86_64 / macOS arm64 hosts built,
-  real-runner proof pending; no wasm target yet; rope strings not yet
+- **Targets:** Linux full; Windows x86_64 host proven on real
+  Windows (os-equal run #11, 2026-12-29, 1f0782d), macOS arm64
+  host built, proof pending (Mac job got no runner, capacity);
+  no wasm target yet; rope strings not yet
   on ARM/Android/Windows/macOS runtimes.
 - **Tooling:** no LSP/formatter/debugger maturity, no package registry,
   small hiring pool — the things companies need beyond speed.
@@ -1119,7 +1132,7 @@ behind on loop runtime, web close-mode throughput, default-on safety,
 community size and HTTPS. No number here is a promise for other
 machines or workloads.
 
-## Update 2026-12-28: three operating systems, honestly
+## Update 2026-12-29: three operating systems, honestly
 
 Scargox programming language by Vihan Labs: **903 libraries /
 8733 functions**, zero install, plain English intact
@@ -1134,11 +1147,14 @@ Scargox programming language by Vihan Labs: **903 libraries /
   (`packaging/install-windows.ps1`, `packaging/install-macos.sh`)
   and a CI workflow (`.github/workflows/os-equal.yml`) that runs
   the built compiler on real Windows and Mac runners.
-- **Real Windows/Mac runner proof is pending** — the workflow is
-  included and **not yet green**, so proven equality on real
-  Windows/Mac is **not claimed yet**. Structure tests on Linux
-  (`tests/os_equal_test.py`) cross-build and parse the PE/Mach-O
-  bytes; they do not prove execution on those systems.
+- **Windows runner proof is done; Mac proof is pending** —
+  os-equal run #11 (2026-12-29, 1f0782d) went green end to end on
+  real windows-latest, so the Windows x86_64 compiler host is
+  proven on real Windows. The run #11 Mac job never got a runner
+  (GitHub macOS arm64 capacity, cancelled queued), so proven
+  equality on a real Mac is **not claimed yet**. Structure tests
+  on Linux (`tests/os_equal_test.py`) cross-build and parse the
+  PE/Mach-O bytes; they do not by themselves prove execution.
 - Builds are **unsigned**: expect Windows SmartScreen and macOS
   Gatekeeper warnings (verify the sha256, then allow it). macOS
   arm64 builds are ad-hoc signed, not notarized.
@@ -1224,7 +1240,8 @@ Planned, not claimed:
 
 - Structs/classes, generics, modules/import improvements, closures,
   hash maps everywhere.
-- Real Windows/Mac runner proof (CI green), Mac GUI, signed/notarized
+- Real Mac runner proof (CI green on a Mac runner; Windows already
+  proven in os-equal run #11), Mac GUI, signed/notarized
   builds; wasm target.
 - Website: server TLS (HTTPS), websockets, database helpers.
 - Game: GLTF/OBJ model loading, textures, sound, physics, GPU path.

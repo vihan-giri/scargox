@@ -4,14 +4,18 @@ This folder closes the "how does a stranger actually install
 Scargox?" gap as far as today's platform reality allows, and is
 explicit about the rest.
 
-**Honest status:** the Scargox *compiler* runs on **Linux x86_64
-only** today. From Linux it can *generate* Windows, Android and
-(other subsets) macOS/ARM64 programs — see
+**Honest status:** Linux x86_64 is full and proven. The Windows
+x86_64 compiler host is proven on real Windows (os-equal run #11,
+2026-12-29, 1f0782d: windows-latest green end to end) and has a
+real per-user installer (`install-windows.ps1`). The macOS arm64
+compiler host and installer (`install-macos.sh`) are built, but
+Mac proof is still pending: the run #11 Mac job never got a
+runner (GitHub macOS arm64 capacity, cancelled queued), so
+proven equality on a real Mac is not claimed yet. See
 [`PLATFORM-MATRIX.md`](PLATFORM-MATRIX.md) for exactly what is
-proven, what is subset-only, and what does not exist yet. There is
-no Windows/macOS installer because there is no Windows/macOS
-compiler-host build to install; the scripts below refuse on those
-OSes instead of pretending.
+proven, what is subset-only, and what does not exist yet. Builds
+are unsigned (SmartScreen/Gatekeeper warnings; verify the
+sha256).
 
 ## Install (Linux x86_64)
 
@@ -70,13 +74,19 @@ nothing — follow [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md)
 
 ## Windows / macOS
 
-- Windows: `install-windows.ps1` explains the status and installs
-  nothing (exit 1, on purpose). WSL2 x86_64 Linux + the Linux
-  tarball is an *untested* workaround, labelled as such.
-- macOS: `install.sh` refuses on Darwin with the same explanation.
-- What a real Windows/macOS release needs (host build, signing,
-  MSI/pkg/Homebrew/winget, clean-machine tests) is listed in
-  `RELEASE-CHECKLIST.md` §5 and `PLATFORM-MATRIX.md`.
+- Windows x86_64: `install-windows.ps1` installs a Windows host
+  release zip per-user (no admin, sha256 verified; unsigned, so a
+  SmartScreen warning is expected). The Windows compiler host is
+  proven on real Windows (os-equal run #11, 2026-12-29, 1f0782d).
+  `uninstall-windows.ps1` removes only what it installed.
+- macOS arm64: `install-macos.sh` installs a macOS host release
+  tarball per-user (no sudo, sha256 verified; ad-hoc signed, not
+  notarized, Gatekeeper warning expected). The host is built but
+  its real-Mac proof is pending (run #11 Mac job got no runner,
+  GitHub capacity) — do not claim it proven yet.
+- Per-OS release archives are built by `make-release-os.sh`.
+  Signing and MSI/pkg/Homebrew/winget packaging do not exist yet;
+  see `RELEASE-CHECKLIST.md` §5 and `PLATFORM-MATRIX.md`.
 
 ## Tests
 

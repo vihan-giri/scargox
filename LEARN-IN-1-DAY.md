@@ -17,11 +17,12 @@ cd scargox
 ```
 
 
-> **Update 2026-12-28:** Scargox programming language by Vihan Labs — 903 libraries / 8733 functions, plain English intact
+> **Update 2026-12-29:** Scargox programming language by Vihan Labs — 903 libraries / 8733 functions, plain English intact
 > (`set score to 95`, `print "Score is" and score` → `Score is 95`).
-> Linux x86_64 full and proven; Windows x86_64 / macOS arm64
-> compiler hosts built from the same self-hosted source, real
-> Windows/Mac runner proof pending (CI included, not yet green),
+> Linux x86_64 full and proven; Windows x86_64 compiler host
+> proven on real Windows (os-equal run #11, 2026-12-29, 1f0782d);
+> macOS arm64 host built from the same self-hosted source, proof
+> pending (Mac job got no runner, GitHub capacity),
 > unsigned SmartScreen/Gatekeeper warnings, no Mac GUI yet, Mac
 > web single-threaded. Vs Blood (measured 2026-12-27): ahead on
 > lines, binary size, startup, compile and one-line check

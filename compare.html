@@ -112,7 +112,7 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute)}footer 
 <li><b>Safety proof:</b> borrow/ownership checker + definite-error checks (84/84) + runtime checks, but not Rust-equal — no lifetimes, moves, thread-safety or formal proof.</li>
 <li><b>Renderer:</b> about 4.0x faster frame measured 2026-12-22 (248.1 → 61.8 ms, same scene/quality); still a software renderer, not GPU/AAA.</li>
 <li><b>Tiny LLM lines:</b> PyTorch 58 lines vs Scargox 187 (manual backprop).</li>
-<li><b>Targets:</b> Linux full; Windows x86_64 / macOS arm64 compiler hosts built from the same source, real-runner proof pending (CI included, not yet green); no wasm target yet.</li>
+<li><b>Targets:</b> Linux full; Windows x86_64 compiler host proven on real Windows (os-equal run #11, 2026-12-29, 1f0782d), macOS arm64 host built from the same source, proof pending (Mac job got no runner, capacity); no wasm target yet.</li>
 <li><b>Tooling:</b> no LSP/debugger maturity, no package registry, small hiring pool.</li>
 <li><b>Unmeasured:</b> Java/C# were not benchmarked; no numbers are invented for them.</li>
 </ul>
@@ -131,8 +131,8 @@ footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute)}footer 
 <li><b>Users:</b> Blood 8,000+ GitHub stars; Scargox ~1 star, no independent users found yet. Blood ahead by far.</li>
 <li><b>HTTPS server:</b> Blood has TLS (unaudited); Scargox server HTTPS not implemented yet (HTTP; this GitHub Pages site is HTTPS). Blood ahead.</li>
 </ul></section>
-<section id="update-2026-12-28"><h2>Update 2026-12-28: three operating systems, honestly</h2>
-<p>Scargox programming language by Vihan Labs: <b>903 libraries / 8733 functions</b>. Linux x86_64 is full and proven. Windows x86_64 and macOS arm64 compiler hosts are now built from the same self-hosted Scargox source, with a CI workflow included to run them on real Windows and Mac runners — that proof is <b>pending, not yet green</b>, so proven equality on real Windows/Mac is not claimed yet. Builds are unsigned (SmartScreen/Gatekeeper warnings expected; verify the sha256). No Mac GUI yet; Mac web serving is single-threaded. Plain English is unchanged.</p>
+<section id="update-2026-12-28"><h2>Update 2026-12-29: three operating systems, honestly</h2>
+<p>Scargox programming language by Vihan Labs: <b>903 libraries / 8733 functions</b>. Linux x86_64 is full and proven. The Windows x86_64 compiler host is proven on real Windows (os-equal run #11, 2026-12-29, 1f0782d: windows-latest green end to end). The macOS arm64 host is built from the same self-hosted Scargox source, but its proof is <b>still pending</b> — the run #11 Mac job never got a runner (GitHub capacity, cancelled queued) — so proven equality on a real Mac is not claimed yet. Builds are unsigned (SmartScreen/Gatekeeper warnings expected; verify the sha256). No Mac GUI yet; Mac web serving is single-threaded. Plain English is unchanged.</p>
 </section>
 </main>
 <footer><div class="wrap">Scargox programming language by Vihan Labs. <a href="index.html">Home</a><a href="get-started.html">Get started</a><a href="examples.html">Examples</a><a href="learn.html">Learn in 1 day</a><a href="use-cases.html">Use cases</a><a href="compare.html">Honest comparison</a><a href="faq.html">FAQ</a><a href="hi.html">हिंदी में Scargox</a> · <a href="https://github.com/vihan-giri/scargox">Scargox on GitHub</a></div></footer>
