@@ -1117,6 +1117,14 @@ fn nt_emit_runtime(g: dict) {
     nb_label(g, "rt_str_flat")
     nb_test_ri(g, 7, 1)
     nb_jcc(g, 4, "rt_flat_is_flat")
+    if gi(g, "nt_opt_appfast") == 1 {
+        // round5 cursor builder: seal before the walk reads
+        // cache/depth/tail length (owner > 0 = unsealed)
+        nb_cmp_mem_ri(g, 7, 39, 0)
+        nb_jcc(g, 14, "rt_flat_sealed")
+        nb_call(g, "rt_app_seal")
+        nb_label(g, "rt_flat_sealed")
+    }
     nb_push(g, 12)
     nb_push(g, 13)
     nb_push(g, 14)
@@ -1595,6 +1603,23 @@ fn nt_emit_runtime(g: dict) {
     nb_push(g, 3)
     nb_mov_rr(g, 12, 7)
     nb_mov_rr(g, 13, 6)
+    if gi(g, "nt_opt_appfast") == 1 {
+        // seal cursor builders before linking/depth reads
+        nb_test_ri(g, 12, 1)
+        nb_jcc(g, 4, "rt_strcat_seal_r")
+        nb_cmp_mem_ri(g, 12, 39, 0)
+        nb_jcc(g, 14, "rt_strcat_seal_r")
+        nb_mov_rr(g, 7, 12)
+        nb_call(g, "rt_app_seal")
+        nb_label(g, "rt_strcat_seal_r")
+        nb_test_ri(g, 13, 1)
+        nb_jcc(g, 4, "rt_strcat_sealed")
+        nb_cmp_mem_ri(g, 13, 39, 0)
+        nb_jcc(g, 14, "rt_strcat_sealed")
+        nb_mov_rr(g, 7, 13)
+        nb_call(g, "rt_app_seal")
+        nb_label(g, "rt_strcat_sealed")
+    }
     if gi(g, "nt_opt") == 1 {
         // Rope length is in the node: read it inline instead
         // of a rt_strlen call on every append (the append
@@ -1743,6 +1768,391 @@ fn nt_emit_runtime(g: dict) {
     nb_pop(g, 12)
     nb_ret(g)
 
+    // rt_str_append(rdi=s, rsi=chunk, rdx=owner) -> rax
+    // Self-append builder, emitted ONLY for a variable the
+    // compiler's escape scan proved is never aliased
+    // (nt_app_scan below). Two representations, chosen at
+    // compile time by appfast:
+    //
+    // appfast on (round5): cursor-tail builder. Same tail
+    // buffers as round4 (append writes each byte once, no
+    // growth copy, peak RAM is the string plus <1MB tail
+    // slack), but the builder node carries the write
+    // cursor and tail end in the cache/depth slots:
+    // {len,prefix,tail_wrap,cursor,end,owner}|1, tail wrap
+    // {stale_len,0,0,buf,0,cap}|1. The steady-state append
+    // (inlined at the call site for literal chunks) is tag
+    // + owner + cursor fit check + copy + cursor/len
+    // stores, with no tail-node load chain. The price is
+    // a seal step: rt_str_flat and rt_strcat first seal an
+    // unsealed builder (rt_app_seal: tail length =
+    // cursor-buf, depth recomputed from the prefix, cache
+    // cleared, owner sign bit set), turning it back into
+    // an ordinary rope node the flatten walk understands;
+    // the next append by the owner resumes the same tail
+    // (cursor/end rebuilt from the tail wrap), abandoning
+    // the flat cache copy. Owner > 0 means unsealed
+    // builder, owner < 0 sealed, 0 is an ordinary rope or
+    // wrap, so the seal check is one compare. Anything
+    // that is not our own builder copy-on-writes into a
+    // fresh builder over an immutable/flattened prefix,
+    // exactly as round4.
+    //
+    // appfast off (--safe/--small/SCARGOX_NO_APPFAST=1):
+    // the round4 tail-buffer rope builder below, byte for
+    // byte the old code, so the kill switch restores the
+    // exact round4-off binary.
+    if gi(g, "nt_opt_appfast") == 1 {
+    // rt_app_seal(rdi=builder|1): unsealed -> ordinary rope
+    // node. Preserves rdi; clobbers rax, rcx, rdx.
+    nb_label(g, "rt_app_seal")
+    nb_load(g, 0, 7, 15)
+    nb_load(g, 1, 7, 23)
+    nb_load(g, 2, 0, 23)
+    nb_sub_rr(g, 1, 2)
+    nb_store(g, 0, 0 - 1, 1)
+    nb_load(g, 1, 7, 7)
+    nb_test_ri(g, 1, 1)
+    nb_jcc(g, 4, "rt_app_seal_d0")
+    nb_load(g, 1, 1, 31)
+    nb_jmp(g, "rt_app_seal_depth")
+    nb_label(g, "rt_app_seal_d0")
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, "rt_app_seal_depth")
+    nb_inc(g, 1)
+    nb_store(g, 7, 31, 1)
+    nb_store_imm_disp(g, 7, 23, 0)
+    nb_mov_ri64(g, 0, 0 - 9223372036854775807 - 1)
+    nb_or_mem_reg(g, 7, 39, 0)
+    nb_ret(g)
+    nb_label(g, "rt_str_append")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_push(g, 14)
+    nb_push(g, 15)
+    nb_push(g, 3)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_mov_rr(g, 14, 2)
+    nb_test_ri(g, 13, 1)
+    nb_jcc(g, 4, "rt_appb_clen_scan")
+    nb_load(g, 15, 13, 0 - 1)
+    nb_jmp(g, "rt_appb_common")
+    nb_label(g, "rt_appb_clen_scan")
+    nb_mov_rr(g, 7, 13)
+    nb_call(g, "rt_strlen")
+    nb_mov_rr(g, 15, 0)
+    nb_jmp(g, "rt_appb_common")
+    // rt_str_append_lit(rdi=s, rsi=chunk, rdx=chunk_len,
+    // rcx=owner): push/pop-free fast entry, argument
+    // registers intact on a miss.
+    nb_label(g, "rt_str_append_lit")
+    nb_test_rr(g, 2, 2)
+    nb_jcc(g, 4, "rt_appb_lit_slow")
+    nb_test_ri(g, 7, 1)
+    nb_jcc(g, 4, "rt_appb_lit_slow")
+    nb_cmp_mem_reg(g, 7, 39, 1)
+    nb_jcc(g, 5, "rt_appb_lit_slow")
+    nb_load(g, 0, 7, 23)
+    nb_lea_idx(g, 8, 0, 2, 0)
+    nb_load(g, 9, 7, 31)
+    nb_cmp_rr(g, 8, 9)
+    nb_jcc(g, 7, "rt_appb_lit_slow")
+    nb_load(g, 9, 7, 0 - 1)
+    nb_test_rr(g, 9, 9)
+    nb_jcc(g, 4, "rt_appb_lit_slow")
+    nb_test_ri(g, 6, 1)
+    nb_jcc(g, 5, "rt_appb_lit_slow")
+    nb_cmp_ri(g, 2, 8)
+    nb_jcc(g, 12, "rt_appb_lit_slow")
+    nb_cmp_ri(g, 2, 16)
+    nb_jcc(g, 15, "rt_appb_lit_slow")
+    // rax = cursor, r8 = new cursor, r9 = old total
+    nb_load(g, 10, 6, 0)
+    nb_store(g, 0, 0, 10)
+    nb_lea_idx(g, 1, 6, 2, 0)
+    nb_load(g, 10, 1, 0 - 8)
+    nb_lea_idx(g, 1, 0, 2, 0)
+    nb_store(g, 1, 0 - 8, 10)
+    nb_store(g, 7, 23, 8)
+    nb_lea_idx(g, 9, 9, 2, 0)
+    nb_store(g, 7, 0 - 1, 9)
+    nb_store_byte_imm_disp(g, 8, 0, 0)
+    nb_mov_rr(g, 0, 7)
+    nb_ret(g)
+    nb_label(g, "rt_appb_lit_slow")
+    nb_push(g, 12)
+    nb_push(g, 13)
+    nb_push(g, 14)
+    nb_push(g, 15)
+    nb_push(g, 3)
+    nb_mov_rr(g, 12, 7)
+    nb_mov_rr(g, 13, 6)
+    nb_mov_rr(g, 15, 2)
+    nb_mov_rr(g, 14, 1)
+    nb_label(g, "rt_appb_common")
+    // r12 = s, r13 = chunk, r14 = owner, r15 = chunk_len
+    nb_test_rr(g, 15, 15)
+    nb_jcc(g, 5, "rt_appb_slen")
+    nb_mov_rr(g, 0, 12)
+    nb_jmp(g, "rt_appb_ret")
+    nb_label(g, "rt_appb_slen")
+    nb_test_ri(g, 12, 1)
+    nb_jcc(g, 4, "rt_appb_slen_scan")
+    nb_load(g, 3, 12, 0 - 1)
+    nb_jmp(g, "rt_appb_have_slen")
+    nb_label(g, "rt_appb_slen_scan")
+    nb_mov_rr(g, 7, 12)
+    nb_call(g, "rt_strlen")
+    nb_mov_rr(g, 3, 0)
+    nb_label(g, "rt_appb_have_slen")
+    // rbx = slen
+    nb_test_rr(g, 3, 3)
+    nb_jcc(g, 5, "rt_appb_total")
+    nb_mov_rr(g, 0, 13)
+    nb_jmp(g, "rt_appb_ret")
+    nb_label(g, "rt_appb_total")
+    nb_lea_idx(g, 0, 3, 15, 0)
+    nb_cmp_ri(g, 0, 0)
+    nb_jcc(g, 12, "rt_appb_oom")
+    nb_test_ri(g, 12, 1)
+    nb_jcc(g, 4, "rt_appb_create")
+    nb_cmp_mem_reg(g, 12, 39, 14)
+    nb_jcc(g, 4, "rt_appb_own")
+    // sealed own builder? owner with sign bit set
+    nb_load(g, 0, 12, 39)
+    nb_mov_ri64(g, 1, 0 - 9223372036854775807 - 1)
+    nb_or_rr(g, 1, 14)
+    nb_cmp_rr(g, 0, 1)
+    nb_jcc(g, 5, "rt_appb_create")
+    // resume: cursor/end rebuilt from the tail wrap
+    nb_load(g, 0, 12, 15)
+    nb_load(g, 1, 0, 23)
+    nb_load(g, 2, 0, 0 - 1)
+    nb_lea_idx(g, 1, 1, 2, 0)
+    nb_store(g, 12, 23, 1)
+    nb_load(g, 2, 0, 39)
+    nb_load(g, 1, 0, 23)
+    nb_lea_idx(g, 1, 1, 2, 0)
+    nb_store(g, 12, 31, 1)
+    nb_store(g, 12, 39, 14)
+    nb_label(g, "rt_appb_own")
+    nb_load(g, 0, 12, 23)
+    nb_lea_idx(g, 1, 0, 15, 0)
+    nb_load(g, 2, 12, 31)
+    nb_cmp_rr(g, 1, 2)
+    nb_jcc(g, 7, "rt_appb_roll")
+    // fits in tail: flatten chunk, copy at cursor
+    nb_mov_rr(g, 7, 13)
+    nb_call(g, "rt_str_flat")
+    nb_mov_rr(g, 6, 0)
+    nb_load(g, 7, 12, 23)
+    nb_mov_rr(g, 2, 15)
+    nb_call(g, "rt_memcpy")
+    nb_load(g, 0, 12, 23)
+    nb_lea_idx(g, 0, 0, 15, 0)
+    nb_store(g, 12, 23, 0)
+    nb_store_byte_imm_disp(g, 0, 0, 0)
+    nb_lea_idx(g, 0, 3, 15, 0)
+    nb_store(g, 12, 0 - 1, 0)
+    nb_mov_rr(g, 0, 12)
+    nb_jmp(g, "rt_appb_ret")
+    nb_label(g, "rt_appb_roll")
+    // seal the full tail, start a bigger one (cap doubles,
+    // capped at 1MB, at least the chunk). Flatten the
+    // chunk first so no allocation below can disturb it.
+    nb_mov_rr(g, 7, 13)
+    nb_call(g, "rt_str_flat")
+    nb_mov_rr(g, 13, 0)
+    nb_load(g, 0, 12, 15)
+    nb_load(g, 1, 12, 23)
+    nb_load(g, 2, 0, 23)
+    nb_sub_rr(g, 1, 2)
+    nb_store(g, 0, 0 - 1, 1)
+    nb_load(g, 0, 0, 39)
+    nb_cmp_ri(g, 0, 1048576)
+    nb_jcc(g, 13, "rt_appb_cap")
+    nb_add_rr(g, 0, 0)
+    nb_label(g, "rt_appb_cap")
+    nb_cmp_rr(g, 0, 15)
+    nb_jcc(g, 13, "rt_appb_cap2")
+    nb_mov_rr(g, 0, 15)
+    nb_label(g, "rt_appb_cap2")
+    nb_cmp_ri(g, 0, 1024)
+    nb_jcc(g, 13, "rt_appb_cap3")
+    nb_mov_ri(g, 0, 1024)
+    nb_label(g, "rt_appb_cap3")
+    nb_push(g, 0)
+    nb_lea_disp(g, 7, 0, 1)
+    nb_call(g, "rt_alloc")
+    nb_push(g, 0)
+    nb_mov_ri(g, 7, 48)
+    nb_call(g, "rt_alloc")
+    nb_push(g, 0)
+    nb_mov_ri(g, 7, 48)
+    nb_call(g, "rt_alloc")
+    // stack: tail wrap, buf, cap; rax = prefix rope node
+    // {slen, old prefix, old tail, 0, depth, 0}
+    nb_store(g, 0, 0, 3)
+    nb_load(g, 1, 12, 7)
+    nb_store(g, 0, 8, 1)
+    nb_load(g, 1, 12, 15)
+    nb_store(g, 0, 16, 1)
+    nb_xor_rr(g, 1, 1)
+    nb_store(g, 0, 24, 1)
+    nb_store(g, 0, 40, 1)
+    nb_load(g, 1, 12, 7)
+    nb_test_ri(g, 1, 1)
+    nb_jcc(g, 4, "rt_appb_rd0")
+    nb_load(g, 1, 1, 31)
+    nb_jmp(g, "rt_appb_rdepth")
+    nb_label(g, "rt_appb_rd0")
+    nb_xor_rr(g, 1, 1)
+    nb_label(g, "rt_appb_rdepth")
+    nb_inc(g, 1)
+    nb_store(g, 0, 32, 1)
+    nb_inc(g, 0)
+    nb_store(g, 12, 7, 0)
+    nb_load(g, 1, 4, 0)
+    nb_inc(g, 1)
+    nb_store(g, 12, 15, 1)
+    // init tail wrap {clen,0,0,buf,0,cap}
+    nb_load(g, 1, 4, 0)
+    nb_store(g, 1, 0, 15)
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 1, 8, 0)
+    nb_store(g, 1, 16, 0)
+    nb_store(g, 1, 32, 0)
+    nb_load(g, 0, 4, 8)
+    nb_store(g, 1, 24, 0)
+    nb_load(g, 0, 4, 16)
+    nb_store(g, 1, 40, 0)
+    // copy chunk into the new tail buffer
+    nb_load(g, 7, 4, 8)
+    nb_mov_rr(g, 6, 13)
+    nb_mov_rr(g, 2, 15)
+    nb_call(g, "rt_memcpy")
+    nb_load(g, 0, 4, 8)
+    nb_lea_idx(g, 0, 0, 15, 0)
+    nb_store(g, 12, 23, 0)
+    nb_store_byte_imm_disp(g, 0, 0, 0)
+    nb_load(g, 0, 4, 8)
+    nb_load(g, 1, 4, 16)
+    nb_lea_idx(g, 0, 0, 1, 0)
+    nb_store(g, 12, 31, 0)
+    nb_lea_idx(g, 0, 3, 15, 0)
+    nb_store(g, 12, 0 - 1, 0)
+    nb_add_ri(g, 4, 24)
+    nb_mov_rr(g, 0, 12)
+    nb_jmp(g, "rt_appb_ret")
+    nb_label(g, "rt_appb_create")
+    nb_lea_idx(g, 0, 3, 15, 0)
+    nb_cmp_ri(g, 0, 256)
+    nb_jcc(g, 15, "rt_appb_build")
+    nb_mov_rr(g, 7, 12)
+    nb_mov_rr(g, 6, 13)
+    nb_call(g, "rt_strcat")
+    nb_jmp(g, "rt_appb_ret")
+    nb_label(g, "rt_appb_build")
+    // prefix: flat and wrap strings are immutable, use as
+    // is; a rope/builder prefix is flattened once (sealing
+    // it first via rt_str_flat) so later in-place appends
+    // by its owner cannot reach into us
+    nb_test_ri(g, 12, 1)
+    nb_jcc(g, 4, "rt_appb_prefix")
+    nb_load(g, 0, 12, 7)
+    nb_test_rr(g, 0, 0)
+    nb_jcc(g, 5, "rt_appb_flatten")
+    nb_load(g, 0, 12, 15)
+    nb_test_rr(g, 0, 0)
+    nb_jcc(g, 5, "rt_appb_flatten")
+    nb_label(g, "rt_appb_prefix")
+    nb_push(g, 12)
+    nb_jmp(g, "rt_appb_have_prefix")
+    nb_label(g, "rt_appb_flatten")
+    nb_mov_rr(g, 7, 12)
+    nb_call(g, "rt_str_flat")
+    nb_push(g, 0)
+    nb_mov_ri(g, 7, 48)
+    nb_call(g, "rt_alloc")
+    nb_pop(g, 1)
+    nb_store(g, 0, 0, 3)
+    nb_xor_rr(g, 8, 8)
+    nb_store(g, 0, 8, 8)
+    nb_store(g, 0, 16, 8)
+    nb_store(g, 0, 24, 1)
+    nb_store(g, 0, 32, 8)
+    nb_store(g, 0, 40, 8)
+    nb_inc(g, 0)
+    nb_push(g, 0)
+    nb_label(g, "rt_appb_have_prefix")
+    // stack: prefix. capacity = max(1024, chunk_len)
+    nb_mov_ri(g, 0, 1024)
+    nb_cmp_rr(g, 15, 0)
+    nb_jcc(g, 14, "rt_appb_cap4")
+    nb_mov_rr(g, 0, 15)
+    nb_label(g, "rt_appb_cap4")
+    nb_push(g, 0)
+    nb_lea_disp(g, 7, 0, 1)
+    nb_call(g, "rt_alloc")
+    nb_push(g, 0)
+    nb_mov_ri(g, 7, 48)
+    nb_call(g, "rt_alloc")
+    nb_push(g, 0)
+    nb_mov_ri(g, 7, 48)
+    nb_call(g, "rt_alloc")
+    // stack: tail wrap, buf, cap, prefix; rax = builder
+    nb_lea_idx(g, 1, 3, 15, 0)
+    nb_store(g, 0, 0, 1)
+    nb_load(g, 1, 4, 24)
+    nb_store(g, 0, 8, 1)
+    nb_load(g, 1, 4, 0)
+    nb_inc(g, 1)
+    nb_store(g, 0, 16, 1)
+    nb_load(g, 1, 4, 8)
+    nb_lea_idx(g, 1, 1, 15, 0)
+    nb_store(g, 0, 24, 1)
+    nb_load(g, 1, 4, 8)
+    nb_load(g, 2, 4, 16)
+    nb_lea_idx(g, 1, 1, 2, 0)
+    nb_store(g, 0, 32, 1)
+    nb_store(g, 0, 40, 14)
+    nb_push(g, 0)
+    // stack: builder, tail wrap, buf, cap, prefix
+    nb_load(g, 1, 4, 8)
+    nb_store(g, 1, 0, 15)
+    nb_xor_rr(g, 0, 0)
+    nb_store(g, 1, 8, 0)
+    nb_store(g, 1, 16, 0)
+    nb_store(g, 1, 32, 0)
+    nb_load(g, 0, 4, 16)
+    nb_store(g, 1, 24, 0)
+    nb_load(g, 0, 4, 24)
+    nb_store(g, 1, 40, 0)
+    nb_mov_rr(g, 7, 13)
+    nb_call(g, "rt_str_flat")
+    nb_mov_rr(g, 6, 0)
+    nb_load(g, 7, 4, 16)
+    nb_mov_rr(g, 2, 15)
+    nb_call(g, "rt_memcpy")
+    nb_load(g, 0, 4, 16)
+    nb_lea_idx(g, 0, 0, 15, 0)
+    nb_store_byte_imm_disp(g, 0, 0, 0)
+    nb_pop(g, 0)
+    nb_add_ri(g, 4, 32)
+    nb_inc(g, 0)
+    nb_jmp(g, "rt_appb_ret")
+    nb_label(g, "rt_appb_oom")
+    nb_mov_ri(g, 7, 0 - 1)
+    nb_call(g, "rt_alloc")
+    nb_label(g, "rt_appb_ret")
+    nb_pop(g, 3)
+    nb_pop(g, 15)
+    nb_pop(g, 14)
+    nb_pop(g, 13)
+    nb_pop(g, 12)
+    nb_ret(g)
+    } else {
     // rt_str_append(rdi=s, rsi=chunk, rdx=owner) -> rax
     // Self-append fast path, emitted ONLY for a variable the
     // compiler's escape scan proved is never copied, stored,
@@ -2145,6 +2555,8 @@ fn nt_emit_runtime(g: dict) {
     nb_pop(g, 13)
     nb_pop(g, 12)
     nb_ret(g)
+    }
+
 
     // rt_strcmp(rdi, rsi) -> rax (-1/0/1). Pointer-equal fast
     // path, then 8 bytes at a time. A qword load can read past
@@ -9143,11 +9555,302 @@ fn nt_emit_closed_form(g: dict, e: i64, saved: i64,
     nt_store_var(g, saved, 0)
 }
 
+// cmp qword [base+disp], imm (disp8; base is never rsp/rbp
+// at the call sites below)
+fn nb_cmp_mem_ri(g: dict, base: i64, disp: i64, imm: i64) {
+    nb_rex(g, 0, 0, base)
+    if imm >= 0 - 128 && imm <= 127 {
+        nb_b(g, 131)
+        nb_modrm(g, 1, 7, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_b(g, disp)
+        nb_b(g, imm)
+    } else {
+        nb_b(g, 129)
+        nb_modrm(g, 1, 7, base)
+        if (base & 7) == 4 { nb_b(g, 36) }
+        nb_b(g, disp)
+        nb_32(g, imm)
+    }
+}
+
+// or qword [base+disp], reg (disp8)
+fn nb_or_mem_reg(g: dict, base: i64, disp: i64, reg: i64) {
+    nb_rex(g, reg, 0, base)
+    nb_b(g, 9)
+    nb_modrm(g, 1, reg, base)
+    if (base & 7) == 4 { nb_b(g, 36) }
+    nb_b(g, disp)
+}
+
+// cmp qword [base+disp], reg (disp8)
+fn nb_cmp_mem_reg(g: dict, base: i64, disp: i64, reg: i64) {
+    nb_rex(g, reg, 0, base)
+    nb_b(g, 57)
+    nb_modrm(g, 1, reg, base)
+    if (base & 7) == 4 { nb_b(g, 36) }
+    nb_b(g, disp)
+}
+
+// mov qword/dword/word [base+disp], imm (disp8)
+fn nb_store_imm_disp(g: dict, base: i64, disp: i64,
+                     imm: i64) {
+    nb_rex(g, 0, 0, base)
+    nb_b(g, 199)
+    nb_modrm(g, 1, 0, base)
+    if (base & 7) == 4 { nb_b(g, 36) }
+    nb_b(g, disp)
+    nb_32(g, imm)
+}
+fn nb_store32_imm_disp(g: dict, base: i64, disp: i64,
+                       imm: i64) {
+    if base >= 8 { nb_b(g, 65) }
+    nb_b(g, 199)
+    nb_modrm(g, 1, 0, base)
+    if (base & 7) == 4 { nb_b(g, 36) }
+    nb_b(g, disp)
+    nb_32(g, imm)
+}
+fn nb_store16_imm_disp(g: dict, base: i64, disp: i64,
+                       imm: i64) {
+    // imm16 only: reusing the imm32 form here emitted two
+    // stray zero bytes after the instruction
+    nb_b(g, 102)
+    if base >= 8 { nb_b(g, 65) }
+    nb_b(g, 199)
+    nb_modrm(g, 1, 0, base)
+    if (base & 7) == 4 { nb_b(g, 36) }
+    nb_b(g, disp)
+    nb_b(g, imm)
+    nb_b(g, imm >> 8)
+}
+
+// lea dst, [base+disp] (disp8)
+fn nb_lea_disp(g: dict, dst: i64, base: i64, disp: i64) {
+    nb_rex(g, dst, 0, base)
+    nb_b(g, 141)
+    nb_modrm(g, 1, dst, base)
+    if (base & 7) == 4 { nb_b(g, 36) }
+    nb_b(g, disp)
+}
+
+// mov [base+disp], reg32 / reg16 (no REX.W; disp8)
+fn nb_store32(g: dict, base: i64, disp: i64, reg: i64) {
+    if reg >= 8 || base >= 8 {
+        nb_b(g, 64 | ((reg & 8) >> 1) | ((base & 8) >> 3))
+    }
+    nb_b(g, 137)
+    nb_modrm(g, 1, reg, base)
+    if (base & 7) == 4 { nb_b(g, 36) }
+    nb_b(g, disp)
+}
+fn nb_store16(g: dict, base: i64, disp: i64, reg: i64) {
+    nb_b(g, 102)
+    nb_store32(g, base, disp, reg)
+}
+
+// mov byte [base+disp], imm8
+fn nb_store_byte_imm_disp(g: dict, base: i64, disp: i64,
+                          imm: i64) {
+    if base >= 8 { nb_b(g, 65) }
+    nb_b(g, 198)
+    nb_modrm(g, 1, 0, base)
+    if (base & 7) == 4 { nb_b(g, 36) }
+    nb_b(g, disp)
+    nb_b(g, imm)
+}
+
+// mov reg, imm64 always (nb_mov_ri would sign-extend an
+// imm32 that fits, which is wrong when the wanted upper
+// bytes are zero but bit 31 is set); the short C7 form is
+// used only when it is exact.
+fn nb_mov_ri64(g: dict, reg: i64, imm: i64) {
+    if imm >= 0 && imm <= 2147483647 {
+        nb_mov_ri(g, reg, imm)
+        return
+    }
+    nb_rex(g, 0, 0, reg)
+    nb_b(g, 184 + (reg & 7))
+    nb_64(g, imm)
+}
+
+// The nbytes of text starting at off as a little-endian
+// integer bit pattern. Built with | and shifts only, so a
+// high byte setting the sign bit cannot trip the overflow
+// trap the way + would.
+fn nt_app_imm(text: str, off: i64, nbytes: i64) -> i64 {
+    v = 0
+    i = 0
+    while i < nbytes {
+        v = v | (byte_at(text, off + i) << (i * 8))
+        i = i + 1
+    }
+    return v
+}
+
+// Copy a 1..32-byte literal chunk to [rdx] from immediates:
+// overlapping qword stores (last one ends exactly at the
+// chunk end, so no byte outside the chunk is written), or
+// dword/word/byte stores below 8 bytes. Clobbers r11.
+fn nt_app_copy_imm(g: dict, text: str, clen: i64) {
+    if clen > 16 {
+        off = 0
+        while off + 8 < clen {
+            nb_mov_ri64(g, 11, nt_app_imm(text, off, 8))
+            nb_store(g, 1, off, 11)
+            off = off + 8
+        }
+        nb_mov_ri64(g, 11,
+                    nt_app_imm(text, clen - 8, 8))
+        nb_store(g, 1, clen - 8, 11)
+    } elif clen >= 8 {
+        // first qword from a register, the remaining
+        // 0..8 bytes as imm-to-memory stores (shorter than
+        // a second movabs + store, one store each)
+        nb_mov_ri64(g, 11, nt_app_imm(text, 0, 8))
+        nb_store(g, 1, 0, 11)
+        rem = clen - 8
+        if rem == 1 {
+            nb_store_byte_imm_disp(g, 1, 8,
+                                   byte_at(text, 8))
+        } elif rem == 2 {
+            nb_store16_imm_disp(g, 1, 8,
+                                nt_app_imm(text, 8, 2))
+        } elif rem <= 4 {
+            v = nt_app_imm(text, clen - 4, 4)
+            if v >= 2147483648 { v = v - 4294967296 }
+            nb_store32_imm_disp(g, 1, clen - 4, v)
+        } elif rem > 4 {
+            v = nt_app_imm(text, 8, 4)
+            if v >= 2147483648 { v = v - 4294967296 }
+            nb_store32_imm_disp(g, 1, 8, v)
+            v = nt_app_imm(text, clen - 4, 4)
+            if v >= 2147483648 { v = v - 4294967296 }
+            nb_store32_imm_disp(g, 1, clen - 4, v)
+        }
+    } elif clen >= 4 {
+        v = nt_app_imm(text, 0, 4)
+        if v >= 2147483648 { v = v - 4294967296 }
+        nb_mov_ri(g, 11, v)
+        nb_store32(g, 1, 0, 11)
+        v = nt_app_imm(text, clen - 4, 4)
+        if v >= 2147483648 { v = v - 4294967296 }
+        nb_mov_ri(g, 11, v)
+        nb_store32(g, 1, clen - 4, 11)
+    } elif clen >= 2 {
+        nb_mov_ri(g, 11, nt_app_imm(text, 0, 2))
+        nb_store16(g, 1, 0, 11)
+        nb_mov_ri(g, 11, nt_app_imm(text, clen - 2, 2))
+        nb_store16(g, 1, clen - 2, 11)
+    } else {
+        nb_store_byte_imm_disp(g, 1, 0, byte_at(text, 0))
+    }
+}
+
 // Emit an approved self-append (see nt_app_scan): chunk is
 // evaluated first (it cannot mention the target variable),
 // a literal chunk passes its compile-time byte length.
 fn nt_emit_append(g: dict, chunk: i64, vi: i64, name: str,
                    line: i64) -> i64 {
+    if node_tag(g, chunk) == "str" &&
+            gi(g, "nt_opt_appfast") == 1 &&
+            len(node_s(g, chunk)) >= 1 &&
+            len(node_s(g, chunk)) <= 128 {
+        // round5 appfast inline: the steady state (our own
+        // builder, tail has room) runs at the call site with
+        // no call at all. The chunk length and bytes are
+        // compile-time known, so the checks the runtime fast
+        // entry repeats (non-empty, flat chunk, 8..16 size)
+        // are gone and the copy is immediates. What remains
+        // is exactly what can still vary: builder tag, owner
+        // match, and cursor+chunk fits the tail end. The
+        // right-child, total == 0 and
+        // total-wrap checks the runtime entry repeats need
+        // no inline copy: owner ids are unique program-wide
+        // and only the builder create path mints a node
+        // with this owner (a rope/wrap owner field is 0, a
+        // sealed builder's is negative), always with
+        // total > 0, and total is the length of a
+        // string that exists in memory, so total + 128
+        // cannot wrap. Only
+        // caller-saved registers are touched -- the same
+        // contract the call had -- and s stays in its own
+        // register or rax, so any miss falls into
+        // rt_str_append_lit with the original arguments.
+        // Kill switch: SCARGOX_NO_APPFAST=1 (also
+        // off in --safe/--small/--no-opt), which restores the
+        // exact round4-off call path.
+        text = node_s(g, chunk)
+        clen = len(text)
+        clabel = nb_str_const(g, text)
+        owner = gi(g, "nt_appok_" + name)
+        slow = nt_new_label(g, "nt_app_slow")
+        done = nt_new_label(g, "nt_app_done")
+        nt_set_type(g, "str")
+        // s itself is the base when it lives in a register
+        // (the loop case); otherwise rax holds it and the
+        // result is stored back at done.
+        base = nt_sc_reg(g, vi)
+        if base < 0 {
+            base = 0
+            nt_load_var(g, 0, vi)
+        }
+        // test base low byte, 1 (rope tag bit)
+        if base == 0 {
+            nb_b(g, 168); nb_b(g, 1)
+        } else {
+            if base >= 8 { nb_b(g, 65) }
+            nb_b(g, 246)
+            nb_modrm(g, 3, 0, base)
+            nb_b(g, 1)
+        }
+        nb_jcc(g, 4, slow)
+        nb_cmp_mem_ri(g, base, 39, owner)
+        nb_jcc(g, 5, slow)
+        nb_load(g, 2, base, 31)
+        nb_load(g, 1, base, 23)
+        if clen <= 127 {
+            nb_lea_disp(g, 9, 1, clen)
+        } else {
+            nb_mov_rr(g, 9, 1)
+            nb_add_ri(g, 9, clen)
+        }
+        nb_cmp_rr(g, 9, 2)
+        nb_jcc(g, 7, slow)
+        if clen <= 32 {
+            nt_app_copy_imm(g, text, clen)
+        } else {
+            // 33..128 bytes: overlapping qword load/stores
+            // from the literal, last one ends at the chunk
+            // end; still no call and no memcpy setup
+            nb_lea_label(g, 6, clabel)
+            off = 0
+            while off + 8 < clen {
+                nb_load(g, 11, 6, off)
+                nb_store(g, 1, off, 11)
+                off = off + 8
+            }
+            nb_load(g, 11, 6, clen - 8)
+            nb_store(g, 1, clen - 8, 11)
+        }
+        nb_store(g, base, 23, 9)
+        nb_load(g, 10, base, 0 - 1)
+        nb_add_ri(g, 10, clen)
+        nb_store(g, base, 0 - 1, 10)
+        nb_store_byte_imm_disp(g, 9, 0, 0)
+        if base != 0 { nb_mov_rr(g, 0, base) }
+        nb_jmp(g, done)
+        nb_label(g, slow)
+        nb_mov_rr(g, 7, base)
+        nb_lea_label(g, 6, clabel)
+        nb_mov_ri(g, 2, clen)
+        nb_mov_ri(g, 1, owner)
+        nb_call(g, "rt_str_append_lit")
+        nt_store_var(g, vi, 0)
+        nb_label(g, done)
+        if base == 0 { nt_store_var(g, vi, 0) }
+        return 0
+    }
     if nt_expr(g, chunk) < 0 { return 0 - 1 }
     if node_tag(g, chunk) == "str" {
         nb_mov_rr(g, 6, 0)
